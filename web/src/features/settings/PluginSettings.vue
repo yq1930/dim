@@ -1,29 +1,47 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import { ChevronRight, Plus, Search, X } from "lucide-vue-next"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readPlugins, type PluginEntry } from "../../rpc/general-settings"
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
+import { useToastStore } from "../../stores/toast"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
 import InstallSourceFields from "./InstallSourceFields.vue"
+import PluginRow from "./PluginRow.vue"
 import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./context"
-import { clearSource, idParams, installSource, sourceEdited, sourceParams } from "./install-source"
+import { clearSource, idParams, installSource, sourceEdited, sourceName, sourceParams } from "./install-source"
+import { pluginActions, shippedCandidate } from "./plugin-actions"
 
 const s = useSettingsText()
 const connection = useConnectionStore()
+const toast = useToastStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const plugins = ref<PluginEntry[]>()
-const choices = ref<Record<string, string>>({})
-const source = installSource()
-const enable = ref(false)
 const search = ref("")
 const busy = ref(false)
 const error = ref("")
+const installDialog = ref<HTMLDialogElement>()
+const source = installSource()
+const enable = ref(false)
+const installError = ref("")
+/** The plugins that ship with Lacus fold away under their heading; a search shows its matches among them. */
+const shippedOpen = ref(false)
 const dirty = computed(() => sourceEdited(source))
 bindSettingsDirty(dirty)
-const entries = computed(() => plugins.value?.filter((plugin) => plugin.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) ?? [])
+
+const matches = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return plugins.value?.filter((plugin) => plugin.name.toLocaleLowerCase().includes(query)) ?? []
+})
+const installed = computed(() => matches.value.filter((plugin) => plugin.candidates.some((candidate) => !shippedCandidate(candidate.id))))
+const shipped = computed(() => matches.value.filter((plugin) => plugin.candidates.every((candidate) => shippedCandidate(candidate.id))))
+const shippedShown = computed(() => shippedOpen.value || search.value.trim() !== "")
+const shippedProblems = computed(() => shipped.value.filter((plugin) => plugin.status === "failed" || plugin.error !== undefined || plugin.refused.length > 0).length)
+
 async function read(): Promise<void> {
   plugins.value = await connection.client.call("plugin.list", {}, readPlugins)
-  choices.value = Object.fromEntries(plugins.value.map((plugin) => [plugin.name, plugin.use ?? plugin.candidates[0]?.id ?? ""]))
 }
 async function load(): Promise<void> {
   busy.value = true
@@ -34,22 +52,48 @@ async function load(): Promise<void> {
   } catch (cause) { error.value = messageFrom(cause) }
   finally { busy.value = false }
 }
-async function action(method: string, params: Record<string, unknown>): Promise<void> {
+async function run(method: string, params: Record<string, unknown>): Promise<void> {
   if (busy.value) return
-  if (["plugin.install", "plugin.enable", "plugin.update", "plugin.reload"].includes(method) && !window.confirm(s('Plugins execute trusted code and configured commands with your user privileges. Continue?', '插件会以您的用户权限执行受信任代码和配置命令。是否继续？'))) return
-  if (method === "plugin.remove" && !window.confirm(s('Remove this installed plugin? Its content will be withdrawn.', '移除此已安装插件？其提供的内容也将撤回。'))) return
   busy.value = true
   error.value = ""
   try {
     await connection.client.call(method, params, readAck, 180_000)
-    if (method === "plugin.install") clearSource(source)
     await read()
   } catch (cause) { error.value = messageFrom(cause) }
   finally { busy.value = false }
 }
-function install(): void {
-  if (!source.location.trim()) return
-  void action("plugin.install", { source: sourceParams(source), ...idParams(source), enable: enable.value })
+const actions = pluginActions(s, async (text, options) => await confirm.value?.open(text, options) === true, run)
+
+function openInstall(): void {
+  installError.value = ""
+  installDialog.value?.showModal()
+}
+function resetInstall(): void {
+  clearSource(source)
+  enable.value = false
+  installError.value = ""
+}
+function closeInstall(): void {
+  if (busy.value) return
+  installDialog.value?.close()
+  resetInstall()
+}
+async function install(): Promise<void> {
+  if (busy.value || !source.location.trim()) return
+  busy.value = true
+  installError.value = ""
+  try {
+    await connection.client.call("plugin.install", { source: sourceParams(source), ...idParams(source), enable: enable.value }, readAck, 180_000)
+  } catch (cause) {
+    installError.value = messageFrom(cause)
+    busy.value = false
+    return
+  }
+  toast.push({ tone: "success", title: s('Plugin installed', '插件已安装'), description: sourceName(source) })
+  installDialog.value?.close()
+  resetInstall()
+  try { await read() } catch (cause) { error.value = messageFrom(cause) }
+  finally { busy.value = false }
 }
 reloadSettingsOnReconnect(connection, load, dirty)
 onMounted(load)
@@ -57,20 +101,58 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">{{ s('Plugins', '插件') }}</h2><p>{{ s('Install local or Git packages, select implementations and manage their lifecycle. Locked system plugins cannot be disabled or replaced.', '安装本地或 Git 包、选择实现并管理生命周期。锁定的系统插件不可禁用或替换。') }}</p></header>
+    <ConfirmDialog ref="confirm" />
+    <header>
+      <h2 data-route-heading tabindex="-1">{{ s('Plugins', '插件') }}</h2>
+      <p>{{ s('Install and manage the plugins that extend Lacus. Locked system plugins stay on.', '安装和管理扩展 Lacus 的插件。锁定的系统插件始终启用。') }}</p>
+    </header>
     <GeneralSettingsStatus :busy="busy" :error="error" @reload="load" />
-    <form class="settings-card settings-form" @submit.prevent="install"><h3>{{ s('Install plugin', '安装插件') }}</h3><fieldset :disabled="busy || !connection.supports('plugin.install')"><InstallSourceFields :source="source" path-placeholder="/path/to/plugin" git-placeholder="https://github.com/owner/plugin.git" /><label class="checkbox-label"><input v-model="enable" type="checkbox" />{{ s('Enable after installation (executes plugin code)', '安装后启用（执行插件代码）') }}</label><button class="ui-button" data-size="md" data-variant="primary">{{ s('Install', '安装') }}</button></fieldset></form>
-    <label class="search-label"><span>{{ s('Search plugins', '搜索插件') }}</span><input v-model="search" class="ui-field" data-size="md" type="search" /></label>
-    <section v-for="plugin in entries" :key="plugin.name" class="settings-card"><h3>{{ plugin.name }} <small v-if="plugin.locked">{{ s('Locked', '已锁定') }}</small></h3><p>{{ plugin.status ?? (plugin.off ? 'off' : 'content') }}<template v-if="plugin.use"> · {{ plugin.use }}</template></p><p v-if="plugin.error" class="ui-banner" data-tone="danger">{{ plugin.error }}</p><p v-for="refusal in plugin.refused" :key="refusal.kind" class="ui-banner" data-tone="danger">{{ refusal.kind }}: {{ refusal.error }}</p><div class="settings-actions"><select v-model="choices[plugin.name]" class="ui-field" data-size="md" :aria-label="s('Implementation', '实现')" :disabled="busy || plugin.locked"><option v-for="candidate in plugin.candidates" :key="candidate.id" :value="candidate.id">{{ candidate.id }} ({{ candidate.kinds.join(', ') }})</option></select><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || plugin.locked || !choices[plugin.name] || !connection.supports('plugin.enable')" @click="action('plugin.enable', { name: plugin.name, use: choices[plugin.name] })">{{ s('Enable / use', '启用 / 使用') }}</button><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || plugin.locked || plugin.off || !connection.supports('plugin.disable')" @click="action('plugin.disable', { name: plugin.name })">{{ s('Disable', '禁用') }}</button><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || plugin.off || !connection.supports('plugin.reload')" @click="action('plugin.reload', { name: plugin.name })">{{ s('Reload', '重新加载') }}</button></div><div v-for="candidate in plugin.candidates.filter((item) => item.id !== 'builtin' && item.id !== 'default')" :key="candidate.id" class="candidate-row"><code>{{ candidate.id }}</code><button v-if="candidate.git" class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !connection.supports('plugin.update')" @click="action('plugin.update', { id: candidate.id })">{{ s('Update', '更新') }}</button><button class="ui-button" data-size="sm" data-variant="danger-ghost" :disabled="busy || plugin.locked || !connection.supports('plugin.remove')" @click="action('plugin.remove', { id: candidate.id })">{{ s('Remove', '移除') }}</button></div></section>
-    <p v-if="plugins && !entries.length" role="status">{{ s('No matching plugins.', '没有匹配的插件。') }}</p>
-    <button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy" @click="load">{{ s('Refresh', '刷新') }}</button>
+    <div class="settings-list-toolbar">
+      <label class="ui-field-wrap">
+        <Search aria-hidden="true" />
+        <input v-model="search" class="ui-field" type="search" data-size="md" :placeholder="s('Search plugins', '搜索插件')" :aria-label="s('Search plugins', '搜索插件')">
+      </label>
+      <button class="ui-button" type="button" data-size="md" data-variant="primary" :disabled="busy || !connection.supports('plugin.install')" @click="openInstall"><Plus aria-hidden="true" />{{ s('Install plugin', '安装插件') }}</button>
+    </div>
+    <template v-if="plugins">
+      <h3 class="settings-section-title">{{ s('Installed', '已安装') }}</h3>
+      <div v-if="installed.length" class="settings-panel">
+        <PluginRow v-for="plugin in installed" :key="plugin.name" :plugin="plugin" :busy="busy" @toggle="actions.toggle(plugin)" @use="(id) => actions.use(plugin, id)" @reload="actions.reload(plugin)" @update="actions.update" @remove="actions.remove" />
+      </div>
+      <p v-else class="settings-panel settings-empty" role="status">{{ search.trim() ? s('No matching installed plugins.', '没有匹配的已安装插件。') : s('No plugins installed yet.', '还没有安装插件。') }}</p>
+      <template v-if="shipped.length">
+        <h3 class="settings-section-title">
+          <button class="settings-fold" type="button" :aria-expanded="shippedShown" aria-controls="plugins-shipped" :disabled="search.trim() !== ''" @click="shippedOpen = !shippedOpen">
+            <ChevronRight class="settings-fold-icon" aria-hidden="true" />{{ s('Built in', '内置') }}
+            <span class="ui-badge" data-size="sm">{{ shipped.length }}</span>
+            <span v-if="shippedProblems" class="ui-badge" data-size="sm" data-tone="danger">{{ s(`${shippedProblems} failing`, `${shippedProblems} 个异常`) }}</span>
+          </button>
+        </h3>
+        <div v-if="shippedShown" id="plugins-shipped" class="settings-panel">
+          <PluginRow v-for="plugin in shipped" :key="plugin.name" :plugin="plugin" :busy="busy" @toggle="actions.toggle(plugin)" @use="(id) => actions.use(plugin, id)" @reload="actions.reload(plugin)" @update="actions.update" @remove="actions.remove" />
+        </div>
+      </template>
+    </template>
+
+    <dialog ref="installDialog" class="ui-dialog" data-size="md" aria-labelledby="plugin-install-title" aria-describedby="plugin-install-note" @cancel.prevent="closeInstall">
+      <form class="settings-form" @submit.prevent="install">
+        <header class="ui-dialog-header">
+          <div>
+            <h2 id="plugin-install-title" class="ui-dialog-title">{{ s('Install plugin', '安装插件') }}</h2>
+            <p id="plugin-install-note" class="ui-dialog-description">{{ s('Plugins run code and configured commands with your user privileges.', '插件会以你的用户权限运行代码和已配置的命令。') }}</p>
+          </div>
+          <button class="ui-icon-button ui-dialog-close" type="button" data-variant="close" data-size="sm" :aria-label="s('Close', '关闭')" :disabled="busy" @click="closeInstall"><X aria-hidden="true" /></button>
+        </header>
+        <fieldset class="settings-fieldset" :disabled="busy">
+          <InstallSourceFields :source="source" path-placeholder="/path/to/plugin" git-placeholder="https://github.com/owner/plugin.git" />
+          <label class="settings-check"><button type="button" role="switch" class="ui-switch" :aria-checked="enable" @click="enable = !enable" />{{ s('Turn on after installing', '安装后启用') }}</label>
+        </fieldset>
+        <p v-if="installError" class="ui-banner" data-tone="danger" role="alert">{{ installError }}</p>
+        <footer class="ui-dialog-footer">
+          <button class="ui-button" type="button" data-variant="secondary" :disabled="busy" @click="closeInstall">{{ s('Cancel', '取消') }}</button>
+          <button class="ui-button" type="submit" data-variant="primary" :disabled="busy || !source.location.trim()" :aria-busy="busy">{{ busy ? s('Installing…', '正在安装…') : s('Install', '安装') }}</button>
+        </footer>
+      </form>
+    </dialog>
   </article>
 </template>
-
-<style scoped>
-fieldset { display: grid; gap: var(--space-4); min-width: 0; padding: 0; border: 0; }
-label { display: grid; gap: var(--space-2); }
-.checkbox-label, .candidate-row { display: flex; align-items: center; gap: var(--space-3); }
-.candidate-row { margin-top: var(--space-3); flex-wrap: wrap; }
-.search-label { margin-block: var(--space-4); }
-</style>

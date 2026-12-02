@@ -8,12 +8,15 @@ const { t } = useI18n({ messages: settingsMessages })
 const id = useId()
 const dialog = ref<HTMLDialogElement>()
 const message = ref("")
+const detail = ref("")
 const label = ref("")
 let settle: ((value: boolean) => void) | undefined
 
-function open(text: string, options: { confirmLabel?: string } = {}): Promise<boolean> {
+/** Asks `text`; `detail` adds a line on what follows, `confirmLabel` names the action. */
+function open(text: string, options: { confirmLabel?: string; detail?: string } = {}): Promise<boolean> {
   settle?.(false)
   message.value = text
+  detail.value = options.detail ?? ""
   label.value = options.confirmLabel ?? t("confirm")
   return new Promise((resolve) => {
     settle = resolve
@@ -31,10 +34,13 @@ defineExpose({ open })
 </script>
 
 <template>
-  <dialog ref="dialog" class="ui-dialog" data-size="md" :aria-labelledby="id" @cancel.prevent="finish(false)" @close="finish(false)">
+  <dialog ref="dialog" class="ui-dialog" data-size="md" :aria-labelledby="id" :aria-describedby="detail ? `${id}-detail` : undefined" @cancel.prevent="finish(false)" @close="finish(false)">
     <header class="ui-dialog-header">
       <span class="ui-dialog-icon" data-tone="warning"><TriangleAlert aria-hidden="true" /></span>
-      <h2 :id="id" class="ui-dialog-title">{{ message }}</h2>
+      <div>
+        <h2 :id="id" class="ui-dialog-title">{{ message }}</h2>
+        <p v-if="detail" :id="`${id}-detail`" class="ui-dialog-description">{{ detail }}</p>
+      </div>
     </header>
     <footer class="ui-dialog-footer">
       <button class="ui-button" data-variant="secondary" type="button" autofocus @click="finish(false)">{{ t("cancel") }}</button>

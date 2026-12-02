@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { Folder, Search } from "lucide-vue-next"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readSavedSessions, type SavedSessions } from "../../rpc/general-settings"
 import type { SessionSummary } from "../../rpc/protocol"
@@ -19,6 +20,7 @@ const { locale } = useI18n()
 const connection = useConnectionStore()
 const sessions = useSessionsStore()
 const drafts = useComposerDrafts()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const archiveSupported = computed(() => connection.supports("session.archive"))
 const page = ref<SavedSessions>()
 const query = ref("")
@@ -79,7 +81,7 @@ function archivedAt(at: number): string {
 }
 
 async function remove(session: SessionSummary): Promise<void> {
-  if (busy.value || !window.confirm(s('Permanently delete this session and all its history? This cannot be undone.', '永久删除此会话及其全部历史？此操作不可撤销。'))) return
+  if (busy.value || !await confirm.value?.open(s('Delete this chat permanently?', '永久删除这个聊天？'), { confirmLabel: s('Delete', '删除'), detail: s('Its whole history is deleted. This cannot be undone.', '它的全部历史都会删除，且无法撤销。') })) return
   busy.value = true
   error.value = ""
   try {
@@ -113,6 +115,7 @@ onMounted(() => load())
 
 <template>
   <article class="settings-page archived-page">
+    <ConfirmDialog ref="confirm" />
     <header>
       <h2 data-route-heading tabindex="-1">{{ archiveSupported ? s('Archived chats', '已归档的聊天') : s('Saved sessions', '已保存的会话') }}</h2>
       <p>{{ archiveSupported ? s('Find an archived chat and restore the ones you want to keep using.', '查找已归档的聊天，并恢复你想继续使用的聊天') : s('The sessions this server kept.', '此服务端保留的会话。') }}</p>

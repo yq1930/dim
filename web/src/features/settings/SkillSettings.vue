@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue"
+import { Download, Plus, RefreshCw, Search, Trash2, X } from "lucide-vue-next"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
+import RowActionMenu from "../../components/RowActionMenu.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import {
   readPlugins, readSkillInstall, readSkillInstallations, readSkillPreview, readSkillSourceText, readSkills,
@@ -8,37 +11,53 @@ import {
 import { RpcError } from "../../rpc/client"
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
+import { useToastStore } from "../../stores/toast"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
 import InstallSourceFields from "./InstallSourceFields.vue"
+import PluginRow from "./PluginRow.vue"
 import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./context"
-import { clearSource, idParams, installSource, sourceEdited, sourceParams } from "./install-source"
+import { clearSource, idParams, installSource, sourceEdited, sourceName, sourceParams } from "./install-source"
+import { pluginActions } from "./plugin-actions"
 
 const SOURCE_TIMEOUT_MS = 180_000
 
 const s = useSettingsText()
 const connection = useConnectionStore()
+const toast = useToastStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const ask = async (text: string, options: { confirmLabel: string; detail: string }) => await confirm.value?.open(text, options) === true
 const catalog = ref<SkillsView>()
 const cwd = ref("")
 const loadedCwd = ref("")
 const search = ref("")
 const busy = ref(false)
 const error = ref("")
-const status = ref("")
 const packages = ref<PluginEntry[]>([])
 const installations = ref<SkillInstallation[]>([])
 const installationsError = ref("")
-/** The source the preview reads and the Skill installation copies from. */
+const installDialog = ref<HTMLDialogElement>()
+/** `pick` previews a source without a manifest and installs the chosen skills; `package` installs a Dim skill package as a plugin. */
+const mode = ref<"pick" | "package">("pick")
 const source = installSource()
 const preview = ref<SkillPreview>()
-const previewError = ref("")
 const selection = ref<string[]>([])
-/** A skill package, installed as a plugin. */
 const packageSource = installSource()
+const dialogError = ref("")
 const dirty = computed(() => sourceEdited(source) || sourceEdited(packageSource) || selection.value.length > 0)
 bindSettingsDirty(dirty)
-const entries = computed(() => catalog.value?.entries.filter((skill) => `${skill.name}\n${skill.description}\n${skill.filePath}`.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) ?? [])
+
+const groups = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  const shown = catalog.value?.entries.filter((skill) => `${skill.name}\n${skill.description}\n${skill.filePath}`.toLocaleLowerCase().includes(query)) ?? []
+  return [
+    { key: "user", label: s('Personal', '个人'), skills: shown.filter((skill) => skill.source === "user") },
+    { key: "project", label: s('Project', '项目'), skills: shown.filter((skill) => skill.source === "project") },
+    { key: "plugin", label: s('From plugins', '来自插件'), skills: shown.filter((skill) => skill.source.startsWith("plugin:")) },
+  ].filter((group) => group.skills.length > 0)
+})
 function scope(): Record<string, unknown> { return loadedCwd.value ? { cwd: loadedCwd.value } : {} }
 watch(source, () => { preview.value = undefined; selection.value = [] })
+
 async function loadInstallations(): Promise<void> {
   if (!connection.supports("skills.installations")) return
   try { installations.value = await connection.client.call("skills.installations", {}, readSkillInstallations); installationsError.value = "" }
@@ -50,51 +69,97 @@ async function readPackages(): Promise<void> {
 async function readCatalog(): Promise<void> {
   catalog.value = await connection.client.call("skills.catalog", scope(), readSkills)
 }
-async function load(refresh = false): Promise<void> {
-  if (busy.value) return
+async function act(work: () => Promise<void>): Promise<void> {
   busy.value = true
   error.value = ""
-  status.value = ""
-  try {
+  try { await work() } catch (cause) { error.value = messageFrom(cause) } finally { busy.value = false }
+}
+async function load(refresh = false): Promise<void> {
+  if (busy.value) return
+  await act(async () => {
     if (!connection.supports("skills.catalog")) throw new Error(s('Skills management is not available on this server.', '此服务器不支持技能管理。'))
     const nextCwd = cwd.value.trim()
     const params = nextCwd ? { cwd: nextCwd } : {}
     if (refresh) await connection.client.call("skills.refresh", params, readAck)
-    await readCatalog()
+    catalog.value = await connection.client.call("skills.catalog", params, readSkills)
     loadedCwd.value = nextCwd
     await readPackages()
     await loadInstallations()
-  } catch (cause) { error.value = messageFrom(cause) }
-  finally { busy.value = false }
+  })
 }
 async function toggle(skill: SkillEntry): Promise<void> {
   if (busy.value) return
-  busy.value = true
-  error.value = ""
-  status.value = ""
-  try {
+  await act(async () => {
     await connection.client.call("skills.set_enabled", { ...scope(), id: skill.id, enabled: !skill.enabled }, readAck)
     await readCatalog()
-  } catch (cause) { error.value = messageFrom(cause) }
-  finally { busy.value = false }
-}
-async function action(run: () => Promise<void>): Promise<void> {
-  busy.value = true
-  error.value = ""
-  status.value = ""
-  try { await run() } catch (cause) { error.value = messageFrom(cause) } finally { busy.value = false }
-}
-function loadPreview(): void {
-  if (busy.value || !source.location.trim() || !connection.supports("skills.preview")) return
-  void action(async () => {
-    previewError.value = ""
-    try {
-      const next = await connection.client.call("skills.preview", { ...scope(), source: sourceParams(source), ...idParams(source) }, readSkillPreview, SOURCE_TIMEOUT_MS)
-      preview.value = next
-      const conflicted = new Set(next.conflicts.map((conflict) => conflict.path))
-      selection.value = next.skills.filter((skill) => !conflicted.has(skill.path)).map((skill) => skill.path)
-    } catch (cause) { preview.value = undefined; selection.value = []; previewError.value = messageFrom(cause) }
   })
+}
+async function update(id: string): Promise<void> {
+  if (busy.value || !await ask(s(`Update ${id}?`, `更新「${id}」？`), { confirmLabel: s('Update', '更新'), detail: s('Its source is read again and the installed files are replaced.', '会重新读取它的来源，并替换已安装的文件。') })) return
+  await act(async () => {
+    const result = await connection.client.call("skills.update", { id }, readSkillInstall, SOURCE_TIMEOUT_MS)
+    toast.push(result.previous?.revision === result.installation.revision
+      ? { tone: "info", title: s(`${id} is up to date`, `${id} 已是最新`) }
+      : { tone: "success", title: s(`Updated ${id}`, `已更新 ${id}`), description: result.installation.revision.slice(0, 16) })
+    await readCatalog()
+    await loadInstallations()
+  })
+}
+async function remove(id: string): Promise<void> {
+  if (busy.value || !await ask(s(`Remove ${id}?`, `移除「${id}」？`), { confirmLabel: s('Remove', '移除'), detail: s('The skills it installed are deleted. Its source is not.', '会删除它安装的技能，来源本身不会删除。') })) return
+  await act(async () => {
+    await connection.client.call("skills.remove", { id }, readAck, SOURCE_TIMEOUT_MS)
+    toast.push({ tone: "success", title: s(`Removed ${id}`, `已移除 ${id}`) })
+    await readCatalog()
+    await loadInstallations()
+  })
+}
+async function runPackage(method: string, params: Record<string, unknown>): Promise<void> {
+  if (busy.value) return
+  await act(async () => {
+    await connection.client.call(method, params, readAck, SOURCE_TIMEOUT_MS)
+    await readPackages()
+    await connection.client.call("skills.refresh", scope(), readAck)
+    await readCatalog()
+  })
+}
+const packageActions = pluginActions(s, ask, runPackage)
+
+function resetInstall(): void {
+  clearSource(source)
+  clearSource(packageSource)
+  preview.value = undefined
+  selection.value = []
+  dialogError.value = ""
+}
+function openInstall(): void {
+  if (!connection.supports("skills.preview")) mode.value = "package"
+  dialogError.value = ""
+  installDialog.value?.showModal()
+}
+function closeInstall(): void {
+  if (busy.value) return
+  installDialog.value?.close()
+  resetInstall()
+}
+/** Closes the dialog after an installation and reads what it changed. */
+async function installed(refresh: () => Promise<void>): Promise<void> {
+  busy.value = false
+  installDialog.value?.close()
+  resetInstall()
+  await act(refresh)
+}
+async function loadPreview(): Promise<void> {
+  if (busy.value || !source.location.trim() || !connection.supports("skills.preview")) return
+  busy.value = true
+  dialogError.value = ""
+  try {
+    const next = await connection.client.call("skills.preview", { ...scope(), source: sourceParams(source), ...idParams(source) }, readSkillPreview, SOURCE_TIMEOUT_MS)
+    preview.value = next
+    const conflicted = new Set(next.conflicts.map((conflict) => conflict.path))
+    selection.value = next.skills.filter((skill) => !conflicted.has(skill.path)).map((skill) => skill.path)
+  } catch (cause) { preview.value = undefined; selection.value = []; dialogError.value = messageFrom(cause) }
+  finally { busy.value = false }
 }
 function toggleSelection(path: string): void {
   selection.value = selection.value.includes(path) ? selection.value.filter((value) => value !== path) : [...selection.value, path]
@@ -102,71 +167,34 @@ function toggleSelection(path: string): void {
 async function install(overwrite: boolean): Promise<void> {
   const picked = preview.value
   if (busy.value || !picked || !selection.value.length) return
-  if (overwrite && !window.confirm(s('Replace the skills this installation installed? Files it no longer selects are deleted; the source checkout is not affected.', '替换此安装已安装的技能？不再选中的文件会被删除；源检出不受影响。'))) return
+  if (overwrite && !await ask(s('Replace the skills this installation installed?', '替换这次安装已有的技能？'), { confirmLabel: s('Replace', '替换'), detail: s('Files it no longer selects are deleted; the source is not affected.', '不再选中的文件会被删除，来源本身不受影响。') })) return
   busy.value = true
-  error.value = ""
-  status.value = ""
+  dialogError.value = ""
   try {
     const skills = picked.skills.filter((skill) => selection.value.includes(skill.path)).map((skill) => ({ path: skill.path, revision: skill.revision }))
     const result = await connection.client.call("skills.install", { source: sourceParams(source), ...idParams(source), skills, overwrite }, readSkillInstall, SOURCE_TIMEOUT_MS)
-    status.value = s(`Installed ${result.installation.skills.length} skill(s) as ${result.installation.id}.`, `已将 ${result.installation.skills.length} 个技能安装为 ${result.installation.id}。`)
-    preview.value = undefined
-    selection.value = []
-    clearSource(source)
-    await readCatalog()
-    await readPackages()
-    await loadInstallations()
+    toast.push({ tone: "success", title: s(`Installed ${result.installation.skills.length} skill(s)`, `已安装 ${result.installation.skills.length} 个技能`), description: result.installation.id })
   } catch (cause) {
-    if (!overwrite && cause instanceof RpcError && cause.appError === "skills_install_exists") {
-      busy.value = false
-      await install(true)
-      return
-    }
-    if (cause instanceof RpcError && cause.appError === "skills_preview_stale") previewError.value = messageFrom(cause)
-    error.value = messageFrom(cause)
-  } finally { busy.value = false }
+    busy.value = false
+    if (!overwrite && cause instanceof RpcError && cause.appError === "skills_install_exists") return install(true)
+    dialogError.value = messageFrom(cause)
+    return
+  }
+  await installed(async () => { await readCatalog(); await readPackages(); await loadInstallations() })
 }
-function update(id: string): void {
-  if (busy.value || !connection.supports("skills.update")) return
-  if (!window.confirm(s(`Update ${id}? Its source is read again and the installed files are replaced.`, `更新 ${id}？将重新读取其来源并替换已安装的文件。`))) return
-  void action(async () => {
-    const result = await connection.client.call("skills.update", { id }, readSkillInstall, SOURCE_TIMEOUT_MS)
-    status.value = result.previous?.revision === result.installation.revision
-      ? s(`${id} is already up to date.`, `${id} 已是最新。`)
-      : s(`Updated ${id} to ${result.installation.revision.slice(0, 16)}.`, `已将 ${id} 更新到 ${result.installation.revision.slice(0, 16)}。`)
-    await readCatalog()
-    await loadInstallations()
-  })
-}
-function remove(id: string): void {
-  if (busy.value || !connection.supports("skills.remove")) return
-  if (!window.confirm(s(`Remove ${id} and the skills it installed? The source is not deleted.`, `移除 ${id} 及其安装的技能？来源不会被删除。`))) return
-  void action(async () => {
-    await connection.client.call("skills.remove", { id }, readAck, SOURCE_TIMEOUT_MS)
-    status.value = s(`Removed ${id}.`, `已移除 ${id}。`)
-    await readCatalog()
-    await loadInstallations()
-  })
-}
-async function packageAction(method: string, params: Record<string, unknown>): Promise<void> {
-  if (busy.value) return
-  if (["plugin.enable", "plugin.reload", "plugin.update"].includes(method) && !window.confirm(s('Skill packages may also contain executable plugin code and configured commands. Continue?', '技能包也可能包含可执行插件代码和配置命令。是否继续？'))) return
-  if (method === "plugin.remove" && !window.confirm(s('Remove this installed package and all its skills? The original source is not deleted.', '移除此安装包及其全部技能？原始来源不会被删除。'))) return
+async function installPackage(): Promise<void> {
+  if (busy.value || !packageSource.location.trim()) return
   busy.value = true
-  error.value = ""
-  status.value = ""
+  dialogError.value = ""
   try {
-    await connection.client.call(method, params, readAck, SOURCE_TIMEOUT_MS)
-    if (method === "plugin.install") clearSource(packageSource)
-    await readPackages()
-    await connection.client.call("skills.refresh", scope(), readAck)
-    await readCatalog()
-  } catch (cause) { error.value = messageFrom(cause) }
-  finally { busy.value = false }
-}
-function installPackage(): void {
-  if (!packageSource.location.trim()) return
-  void packageAction("plugin.install", { source: sourceParams(packageSource), ...idParams(packageSource), enable: false })
+    await connection.client.call("plugin.install", { source: sourceParams(packageSource), ...idParams(packageSource), enable: false }, readAck, SOURCE_TIMEOUT_MS)
+    toast.push({ tone: "success", title: s('Skill package installed', '技能包已安装'), description: sourceName(packageSource) })
+  } catch (cause) {
+    dialogError.value = messageFrom(cause)
+    busy.value = false
+    return
+  }
+  await installed(async () => { await readPackages(); await connection.client.call("skills.refresh", scope(), readAck); await readCatalog() })
 }
 reloadSettingsOnReconnect(connection, () => load(), dirty)
 onMounted(() => load())
@@ -174,69 +202,134 @@ onMounted(() => load())
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">{{ s('Skills', '技能') }}</h2><p>{{ s('Discover installed skills and choose which the agent may use. Skill files are never edited here.', '发现已安装的技能并选择代理可使用的技能。此处不会编辑技能文件。') }}</p></header>
-    <form class="settings-card settings-form" @submit.prevent="load()"><label><span>{{ s('Project directory (optional, absolute path)', '项目目录（可选，绝对路径）') }}</span><input v-model="cwd" class="ui-field" data-size="md" placeholder="/path/to/project" :disabled="busy" /></label><div class="settings-actions"><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load', '加载') }}</button><button class="ui-button" data-size="md" data-variant="secondary" type="button" :disabled="busy || !connection.supports('skills.refresh')" @click="load(true)">{{ s('Rescan skills', '重新扫描技能') }}</button></div></form>
-    <GeneralSettingsStatus :busy="busy" :error="error" @reload="load()" />
-    <p v-if="status" role="status" class="settings-banner">{{ status }}</p>
-
-    <form class="settings-card settings-form" @submit.prevent="loadPreview">
-      <h3>{{ s('Install from a source', '从来源安装') }}</h3>
-      <p>{{ s('Preview the skills of a local directory or Git repository, without a plugin manifest, then install only the ones you choose into your user skills.', '预览本地目录或 Git 仓库中的技能（无需插件清单），然后只把你选中的技能安装到用户技能目录。') }}</p>
-      <fieldset :disabled="busy || !connection.supports('skills.preview')">
-        <InstallSourceFields :source="source" path-placeholder="/path/to/skills" git-placeholder="https://github.com/owner/skills.git" :id-placeholder="s('derived from the source', '由来源推导')" />
-        <button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !source.location.trim()">{{ s('Preview', '预览') }}</button>
-      </fieldset>
-      <p v-if="previewError" class="ui-banner" data-tone="danger">{{ previewError }}</p>
-      <div v-if="preview">
-        <p><code>{{ readSkillSourceText(preview.source) }}</code></p>
-        <p v-for="issue in preview.issues" :key="`${issue.path}:${issue.message}`" class="ui-banner" data-tone="warning"><code>{{ issue.path }}</code> — {{ issue.message }}</p>
-        <p v-for="conflict in preview.conflicts" :key="`conflict:${conflict.path}`" class="ui-banner" data-tone="warning">{{ s('Conflicts with', '与以下技能冲突') }} <code>{{ conflict.by }}</code>: {{ conflict.name }}</p>
-        <p v-for="shadow in preview.shadows" :key="`shadow:${shadow.path}`" class="ui-banner" data-tone="warning">{{ s('Will hide', '将隐藏') }} <code>{{ shadow.by }}</code></p>
-        <ul class="skill-preview">
-          <li v-for="skill in preview.skills" :key="skill.path">
-            <label><input type="checkbox" :checked="selection.includes(skill.path)" :disabled="busy" @change="toggleSelection(skill.path)" /> <strong>{{ skill.name }}</strong></label>
-            <p>{{ skill.description }}</p>
-            <code>{{ skill.path }}</code>
-          </li>
-        </ul>
-        <div class="settings-actions">
-          <button class="ui-button" data-size="md" data-variant="primary" type="button" :disabled="busy || !selection.length || !connection.supports('skills.install')" @click="install(false)">{{ s('Install selected', '安装选中项') }}</button>
-          <small>{{ s(`${selection.length} of ${preview.skills.length} selected`, `已选 ${selection.length} / ${preview.skills.length}`) }}</small>
-        </div>
-      </div>
+    <ConfirmDialog ref="confirm" />
+    <header>
+      <h2 data-route-heading tabindex="-1">{{ s('Skills', '技能') }}</h2>
+      <p>{{ s('Choose the skills the agent may use.', '选择 Agent 可以使用的技能。') }}</p>
+    </header>
+    <form class="settings-panel settings-scope" @submit.prevent="load()">
+      <label>
+        <span>{{ s('Project directory (optional)', '项目目录（可选）') }}</span>
+        <input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" :aria-describedby="catalog ? 'skills-loaded-scope' : undefined">
+      </label>
+      <button class="ui-button" type="submit" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load', '加载') }}</button>
+      <p v-if="catalog" id="skills-loaded-scope" class="ui-field-hint">{{ loadedCwd ? s('Project scope', '项目范围') : s('User scope', '用户范围') }}<span v-if="loadedCwd"> · {{ loadedCwd }}</span></p>
     </form>
-
-    <section class="settings-card">
-      <h3>{{ s('Installed sources', '已安装来源') }}</h3>
-      <p v-if="installationsError" class="ui-banner" data-tone="danger">{{ installationsError }}</p>
-      <div v-for="item in installations" :key="item.id" class="skill-installation">
-        <div class="skill-heading"><h4>{{ item.id }}</h4><div class="settings-actions"><button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !connection.supports('skills.update')" @click="update(item.id)">{{ s('Update', '更新') }}</button><button class="ui-button" data-size="sm" data-variant="danger-ghost" :disabled="busy || !connection.supports('skills.remove')" @click="remove(item.id)">{{ s('Remove', '移除') }}</button></div></div>
-        <p><code>{{ readSkillSourceText(item.source) }}</code></p>
-        <small>{{ item.skills.map((skill) => skill.path).join(', ') }}</small>
+    <GeneralSettingsStatus :busy="busy" :error="error" @reload="load()" />
+    <div class="settings-list-toolbar">
+      <label class="ui-field-wrap">
+        <Search aria-hidden="true" />
+        <input v-model="search" class="ui-field" type="search" data-size="md" :placeholder="s('Search skills', '搜索技能')" :aria-label="s('Search skills', '搜索技能')">
+      </label>
+      <div class="settings-actions">
+        <button class="ui-button" type="button" data-size="md" data-variant="secondary" :disabled="busy || !connection.supports('skills.refresh')" @click="load(true)"><RefreshCw aria-hidden="true" />{{ s('Rescan', '重新扫描') }}</button>
+        <button class="ui-button" type="button" data-size="md" data-variant="primary" :disabled="busy || (!connection.supports('skills.preview') && !connection.supports('plugin.install'))" @click="openInstall"><Plus aria-hidden="true" />{{ s('Add skills', '添加技能') }}</button>
       </div>
-      <p v-if="!installations.length && connection.supports('skills.installations')" role="status">{{ s('Nothing is installed from a source.', '还没有从来源安装任何技能。') }}</p>
-    </section>
-
-    <label class="skill-search"><span>{{ s('Search skills', '搜索技能') }}</span><input v-model="search" class="ui-field" data-size="md" type="search" /></label>
+    </div>
     <p v-for="issue in catalog?.issues" :key="`${issue.path}:${issue.message}`" class="ui-banner settings-banner" data-tone="warning"><code>{{ issue.path }}</code> — {{ issue.message }}</p>
-    <section v-for="skill in entries" :key="skill.filePath" class="settings-card"><div class="skill-heading"><h3>{{ skill.name }}</h3><button class="ui-button" data-size="md" data-variant="secondary" type="button" :disabled="busy || !!skill.shadowedBy || !connection.supports('skills.set_enabled')" @click="toggle(skill)">{{ skill.enabled ? s('Disable', '禁用') : s('Enable', '启用') }}</button></div><p>{{ skill.description }}</p><p><code>{{ skill.filePath }}</code></p><small v-if="skill.allowedTools.length">{{ s('Declared tools', '声明的工具') }}: {{ skill.allowedTools.join(', ') }}</small><p v-if="skill.shadowedBy" class="ui-banner" data-tone="warning">{{ s('Shadowed by', '被以下技能覆盖') }}: {{ skill.shadowedBy }}</p></section>
-    <p v-if="catalog && !entries.length" role="status">{{ s('No matching skills. Install a source above, install a skill package through Plugins, or add a skill to a configured skill root, then rescan.', '没有匹配的技能。请在上方安装来源、通过插件安装技能包，或将技能添加到已配置的技能目录，然后重新扫描。') }}</p>
+    <template v-for="group in groups" :key="group.key">
+      <h3 class="settings-section-title">{{ group.label }}</h3>
+      <div class="settings-panel">
+        <section v-for="skill in group.skills" :key="skill.filePath" class="settings-item skill-row" :aria-labelledby="`skill-${skill.id}`">
+          <div class="settings-item-main">
+            <h4 :id="`skill-${skill.id}`" class="settings-item-title">{{ skill.name }}</h4>
+            <p v-if="skill.description" class="settings-item-desc">{{ skill.description }}</p>
+            <p class="settings-item-meta" :title="skill.filePath"><template v-if="group.key === 'plugin'">{{ skill.source.slice('plugin:'.length) }} · </template>{{ skill.filePath }}</p>
+            <p v-if="skill.allowedTools.length" class="settings-item-meta">{{ s('Tools', '工具') }}: {{ skill.allowedTools.join(', ') }}</p>
+            <p v-if="skill.shadowedBy" class="ui-field-hint" data-tone="warning">{{ s(`Hidden by ${skill.shadowedBy}`, `被 ${skill.shadowedBy} 覆盖`) }}</p>
+          </div>
+          <button type="button" role="switch" class="ui-switch" :aria-checked="skill.enabled" :aria-labelledby="`skill-${skill.id}`" :disabled="busy || !!skill.shadowedBy || !connection.supports('skills.set_enabled')" @click="toggle(skill)" />
+        </section>
+      </div>
+    </template>
+    <p v-if="catalog && !groups.length" class="settings-panel settings-empty" role="status">
+      {{ search.trim() ? s('No matching skills.', '没有匹配的技能。') : s('No skills yet. Add some, or put skills in a skill folder and rescan.', '还没有技能。可以添加技能，或把技能放进技能目录后重新扫描。') }}
+    </p>
 
-    <section v-for="plugin in packages" :key="plugin.name" class="settings-card"><h3>{{ plugin.name }}</h3><p>{{ plugin.status ?? (plugin.off ? s('Disabled', '已禁用') : s('Content package', '内容包')) }}</p><p v-if="plugin.error" class="ui-banner" data-tone="danger">{{ plugin.error }}</p><div v-for="candidate in plugin.candidates.filter((item) => item.kinds.includes('skills'))" :key="candidate.id" class="settings-actions"><code>{{ candidate.id }}</code><button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || plugin.locked || !connection.supports('plugin.enable')" @click="packageAction('plugin.enable', { name: plugin.name, use: candidate.id })">{{ s('Enable / use', '启用 / 使用') }}</button><button v-if="candidate.git" class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !connection.supports('plugin.update')" @click="packageAction('plugin.update', { id: candidate.id })">{{ s('Update', '更新') }}</button><button v-if="candidate.id !== 'builtin' && candidate.id !== 'default'" class="ui-button" data-size="sm" data-variant="danger-ghost" :disabled="busy || plugin.locked || !connection.supports('plugin.remove')" @click="packageAction('plugin.remove', { id: candidate.id })">{{ s('Remove package', '移除包') }}</button></div><button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || plugin.locked || plugin.off || !connection.supports('plugin.disable')" @click="packageAction('plugin.disable', { name: plugin.name })">{{ s('Disable package', '禁用包') }}</button></section>
+    <template v-if="installations.length || installationsError">
+      <h3 class="settings-section-title">{{ s('Installed from sources', '从来源安装') }}</h3>
+      <p v-if="installationsError" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ installationsError }}</p>
+      <div v-if="installations.length" class="settings-panel">
+        <section v-for="item in installations" :key="item.id" class="settings-item" :aria-labelledby="`skill-installation-${item.id}`">
+          <div class="settings-item-main">
+            <h4 :id="`skill-installation-${item.id}`" class="settings-item-title">{{ item.id }}</h4>
+            <p class="settings-item-meta" :title="readSkillSourceText(item.source)">{{ readSkillSourceText(item.source) }}</p>
+            <p class="settings-item-desc">{{ item.skills.map((skill) => skill.path).join(', ') }}</p>
+          </div>
+          <RowActionMenu :label="s(`More actions for ${item.id}`, `${item.id} 的更多操作`)">
+            <button type="button" class="ui-menu-item" :disabled="busy || !connection.supports('skills.update')" @click="update(item.id)"><Download aria-hidden="true" />{{ s('Check for updates', '检查更新') }}</button>
+            <hr class="ui-menu-separator">
+            <button type="button" class="ui-menu-item" data-tone="danger" :disabled="busy || !connection.supports('skills.remove')" @click="remove(item.id)"><Trash2 aria-hidden="true" />{{ s('Remove', '移除') }}</button>
+          </RowActionMenu>
+        </section>
+      </div>
+    </template>
 
-    <form class="settings-card settings-form" @submit.prevent="installPackage"><h3>{{ s('Install a skill package', '安装技能包') }}</h3><p>{{ s('A Dim package declares its skills directory in dim-plugin.json and may also carry plugin code. A repository without a manifest is installed from the source preview above.', 'Dim 包在 dim-plugin.json 中声明技能目录，也可以包含插件代码。没有清单的仓库请使用上方的来源预览安装。') }}</p><fieldset :disabled="busy || !connection.supports('plugin.install')"><InstallSourceFields :source="packageSource" path-placeholder="/path/to/skill-package" git-placeholder="https://github.com/owner/skills.git" /><button class="ui-button" data-size="md" data-variant="primary">{{ s('Install package', '安装包') }}</button></fieldset></form>
+    <template v-if="packages.length">
+      <h3 class="settings-section-title">{{ s('Skill packages', '技能包') }}</h3>
+      <div class="settings-panel">
+        <PluginRow v-for="plugin in packages" :key="plugin.name" :plugin="plugin" :busy="busy" @toggle="packageActions.toggle(plugin)" @use="(id) => packageActions.use(plugin, id)" @reload="packageActions.reload(plugin)" @update="packageActions.update" @remove="packageActions.remove" />
+      </div>
+    </template>
+
+    <dialog ref="installDialog" class="ui-dialog" data-size="lg" aria-labelledby="skill-install-title" @cancel.prevent="closeInstall">
+      <header class="ui-dialog-header">
+        <div><h2 id="skill-install-title" class="ui-dialog-title">{{ s('Add skills', '添加技能') }}</h2></div>
+        <button class="ui-icon-button ui-dialog-close" type="button" data-variant="close" data-size="sm" :aria-label="s('Close', '关闭')" :disabled="busy" @click="closeInstall"><X aria-hidden="true" /></button>
+      </header>
+      <div class="ui-segmented skill-dialog-mode" role="radiogroup" :aria-label="s('How to install', '安装方式')">
+        <button type="button" role="radio" :aria-checked="mode === 'pick'" :disabled="busy || !connection.supports('skills.preview')" @click="mode = 'pick'">{{ s('Pick from a source', '从来源挑选') }}</button>
+        <button type="button" role="radio" :aria-checked="mode === 'package'" :disabled="busy || !connection.supports('plugin.install')" @click="mode = 'package'">{{ s('Skill package', '技能包') }}</button>
+      </div>
+      <form v-if="mode === 'pick'" class="settings-form" @submit.prevent="preview ? install(false) : loadPreview()">
+        <p class="ui-dialog-description">{{ s('Preview the skills of a local folder or Git repository, then install only the ones you choose into your personal skills.', '预览本地目录或 Git 仓库里的技能，只把选中的安装到个人技能。') }}</p>
+        <fieldset class="settings-fieldset" :disabled="busy">
+          <InstallSourceFields :source="source" path-placeholder="/path/to/skills" git-placeholder="https://github.com/owner/skills.git" />
+        </fieldset>
+        <template v-if="preview">
+          <p class="settings-item-meta" :title="readSkillSourceText(preview.source)">{{ readSkillSourceText(preview.source) }}</p>
+          <p v-for="issue in preview.issues" :key="`${issue.path}:${issue.message}`" class="ui-field-hint" data-tone="warning"><code>{{ issue.path }}</code> — {{ issue.message }}</p>
+          <p v-for="conflict in preview.conflicts" :key="`conflict:${conflict.path}`" class="ui-field-hint" data-tone="warning">{{ s(`${conflict.name} conflicts with`, `${conflict.name} 与以下技能冲突：`) }} <code>{{ conflict.by }}</code></p>
+          <p v-for="shadow in preview.shadows" :key="`shadow:${shadow.path}`" class="ui-field-hint" data-tone="warning">{{ s(`${shadow.name} will hide`, `${shadow.name} 将覆盖`) }} <code>{{ shadow.by }}</code></p>
+          <div v-if="preview.skills.length" class="settings-panel skill-picks">
+            <label v-for="skill in preview.skills" :key="skill.path" class="settings-item skill-pick">
+              <input type="checkbox" class="ui-check" :checked="selection.includes(skill.path)" :disabled="busy" @change="toggleSelection(skill.path)">
+              <span class="settings-item-main">
+                <strong class="settings-item-title">{{ skill.name }}</strong>
+                <span v-if="skill.description" class="settings-item-desc">{{ skill.description }}</span>
+                <span class="settings-item-meta">{{ skill.path }}</span>
+              </span>
+            </label>
+          </div>
+          <p v-else class="settings-panel settings-empty" role="status">{{ s('This source has no skills.', '这个来源里没有技能。') }}</p>
+        </template>
+        <p v-if="dialogError" class="ui-banner" data-tone="danger" role="alert">{{ dialogError }}</p>
+        <footer class="ui-dialog-footer">
+          <span v-if="preview" class="skill-pick-count">{{ s(`${selection.length} of ${preview.skills.length} selected`, `已选 ${selection.length} / ${preview.skills.length}`) }}</span>
+          <button class="ui-button" type="button" data-variant="secondary" :disabled="busy" @click="closeInstall">{{ s('Cancel', '取消') }}</button>
+          <button v-if="preview" class="ui-button" type="submit" data-variant="primary" :disabled="busy || !selection.length || !connection.supports('skills.install')">{{ s('Install selected', '安装选中项') }}</button>
+          <button v-else class="ui-button" type="submit" data-variant="primary" :disabled="busy || !source.location.trim()">{{ busy ? s('Reading…', '正在读取…') : s('Preview', '预览') }}</button>
+        </footer>
+      </form>
+      <form v-else class="settings-form" @submit.prevent="installPackage">
+        <p class="ui-dialog-description">{{ s('A Dim skill package declares its skills folder in dim-plugin.json and may carry plugin code. Turn it on under Skill packages after installing.', 'Dim 技能包在 dim-plugin.json 里声明技能目录，也可能带有插件代码。安装后在「技能包」里启用。') }}</p>
+        <fieldset class="settings-fieldset" :disabled="busy">
+          <InstallSourceFields :source="packageSource" path-placeholder="/path/to/skill-package" git-placeholder="https://github.com/owner/skills.git" />
+        </fieldset>
+        <p v-if="dialogError" class="ui-banner" data-tone="danger" role="alert">{{ dialogError }}</p>
+        <footer class="ui-dialog-footer">
+          <button class="ui-button" type="button" data-variant="secondary" :disabled="busy" @click="closeInstall">{{ s('Cancel', '取消') }}</button>
+          <button class="ui-button" type="submit" data-variant="primary" :disabled="busy || !packageSource.location.trim()">{{ busy ? s('Installing…', '正在安装…') : s('Install package', '安装技能包') }}</button>
+        </footer>
+      </form>
+    </dialog>
   </article>
 </template>
 
 <style scoped>
-fieldset { display: grid; gap: var(--space-4); min-width: 0; padding: 0; border: 0; }
-.skill-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.skill-heading h3, .skill-heading h4 { margin: 0; }
-.skill-search { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
-.skill-preview { display: grid; gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
-.skill-preview li { display: grid; gap: var(--space-1); }
-.skill-preview p { margin: 0; }
-.skill-installation { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-top: 1px solid var(--border); }
-.skill-installation:first-of-type { border-top: 0; }
-code { overflow-wrap: anywhere; }
+.skill-dialog-mode { margin-block: var(--space-4); }
+.skill-picks { max-height: min(40dvh, 360px); margin: 0; overflow-y: auto; }
+.skill-picks > label.skill-pick.settings-item { align-items: flex-start; gap: var(--space-3); cursor: pointer; }
+.skill-pick .ui-check { margin-top: 2px; }
+.skill-pick-count { margin-right: auto; align-self: center; color: var(--muted-foreground); font-size: var(--text-sm); }
 </style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readWebSearchSettings, type WebSearchSettings } from "../../rpc/general-settings"
 import { useConnectionStore } from "../../stores/connection"
@@ -15,6 +16,7 @@ const services = [
 
 const s = useSettingsText()
 const connection = useConnectionStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const snapshot = ref<WebSearchSettings>()
 const kind = ref(ACCOUNT)
 const apiKey = ref("")
@@ -55,7 +57,7 @@ function apply(next: WebSearchSettings): void {
 }
 async function load(): Promise<void> {
   if (busy.value) return
-  if (dirty.value && !window.confirm(s("Discard unsaved search settings?", "放弃未保存的搜索设置？"))) return
+  if (dirty.value && !await confirm.value?.open(s("Discard unsaved search settings?", "放弃未保存的搜索设置？"), { confirmLabel: s("Discard", "放弃") })) return
   busy.value = true
   error.value = ""
   saved.value = false
@@ -92,36 +94,53 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">{{ s('Web search', '网络搜索') }}</h2></header>
+    <ConfirmDialog ref="confirm" />
+    <header>
+      <h2 data-route-heading tabindex="-1">{{ s('Web search', '网络搜索') }}</h2>
+      <p>{{ s('Choose the service the agent searches the web with.', '选择 Agent 联网搜索时使用的服务。') }}</p>
+    </header>
     <GeneralSettingsStatus :busy="busy" :error="error" :saved="saved && !dirty" @reload="load" />
-    <form v-if="snapshot" class="settings-card settings-form" @submit.prevent="save">
-      <fieldset class="settings-form" :disabled="busy || !connection.supports('settings.update')">
-        <label>
-          <span>{{ s('Search service', '搜索服务') }}</span>
-          <select v-model="kind" class="ui-field">
-            <option :value="ACCOUNT">{{ s('Dim account', 'Dim 账号') }}</option>
-            <option v-for="service in services" :key="service.kind" :value="service.kind">{{ service.label }}</option>
-            <option v-if="storedKind !== ACCOUNT && !services.some((service) => service.kind === storedKind)" :value="storedKind">{{ storedKind }}</option>
-          </select>
-        </label>
-        <template v-if="usesKey">
-          <label>
-            <span>API Key</span>
-            <input v-model="apiKey" class="ui-field" type="password" autocomplete="new-password" :placeholder="keepsKey ? s('Saved. Leave empty to keep it.', '已保存，留空则保持不变') : ''" />
-          </label>
-          <label>
-            <span>{{ s('Endpoint', '接口地址') }}</span>
-            <input v-model="endpoint" class="ui-field" type="url" spellcheck="false" :placeholder="defaultEndpoint" />
-          </label>
-        </template>
-        <label>
-          <span>{{ s('Proxy', '代理') }}</span>
-          <input v-model="proxy" class="ui-field" type="url" spellcheck="false" :placeholder="snapshot.proxySet && !clearProxy ? s('Saved. Leave empty to keep it.', '已保存，留空则保持不变') : 'http://127.0.0.1:7890'" />
-        </label>
-        <label v-if="snapshot.proxySet"><input v-model="clearProxy" type="checkbox" />{{ s('Remove the saved proxy', '删除已保存的代理') }}</label>
+    <form v-if="snapshot" class="settings-form" @submit.prevent="save">
+      <fieldset class="settings-fieldset" :disabled="busy || !connection.supports('settings.update')">
+        <div class="settings-panel">
+          <section class="settings-control-line" aria-labelledby="web-search-service">
+            <div class="settings-control-label"><h3 id="web-search-service">{{ s('Search service', '搜索服务') }}</h3></div>
+            <select v-model="kind" class="ui-field" data-size="md" aria-labelledby="web-search-service">
+              <option :value="ACCOUNT">{{ s('Dim account', 'Dim 账号') }}</option>
+              <option v-for="service in services" :key="service.kind" :value="service.kind">{{ service.label }}</option>
+              <option v-if="storedKind !== ACCOUNT && !services.some((service) => service.kind === storedKind)" :value="storedKind">{{ storedKind }}</option>
+            </select>
+          </section>
+          <template v-if="usesKey">
+            <section class="settings-control-line" aria-labelledby="web-search-key">
+              <div class="settings-control-label">
+                <h3 id="web-search-key">API Key</h3>
+                <p v-if="keepsKey" id="web-search-key-note">{{ s('Saved. Leave empty to keep it.', '已保存，留空则保持不变。') }}</p>
+              </div>
+              <input v-model="apiKey" class="ui-field" data-size="md" type="password" autocomplete="new-password" spellcheck="false" aria-labelledby="web-search-key" :aria-describedby="keepsKey ? 'web-search-key-note' : undefined" :placeholder="keepsKey ? '••••••••' : ''">
+            </section>
+            <section class="settings-control-line" aria-labelledby="web-search-endpoint">
+              <div class="settings-control-label"><h3 id="web-search-endpoint">{{ s('Endpoint', '接口地址') }}</h3></div>
+              <input v-model="endpoint" class="ui-field" data-size="md" type="url" spellcheck="false" aria-labelledby="web-search-endpoint" :placeholder="defaultEndpoint">
+            </section>
+          </template>
+          <section class="settings-control-line" aria-labelledby="web-search-proxy">
+            <div class="settings-control-label">
+              <h3 id="web-search-proxy">{{ s('Proxy', '代理') }}</h3>
+              <p v-if="snapshot.proxySet && !clearProxy" id="web-search-proxy-note">{{ s('Saved. Leave empty to keep it.', '已保存，留空则保持不变。') }}</p>
+            </div>
+            <input v-model="proxy" class="ui-field" data-size="md" type="url" spellcheck="false" aria-labelledby="web-search-proxy" :aria-describedby="snapshot.proxySet && !clearProxy ? 'web-search-proxy-note' : undefined" :placeholder="snapshot.proxySet && !clearProxy ? '••••••••' : 'http://127.0.0.1:7890'">
+          </section>
+          <section v-if="snapshot.proxySet" class="settings-control-line" data-control="switch" aria-labelledby="web-search-clear-proxy">
+            <div class="settings-control-label"><h3 id="web-search-clear-proxy">{{ s('Remove the saved proxy', '删除已保存的代理') }}</h3></div>
+            <button type="button" role="switch" class="ui-switch" :aria-checked="clearProxy" aria-labelledby="web-search-clear-proxy" @click="clearProxy = !clearProxy" />
+          </section>
+        </div>
       </fieldset>
-      <p v-if="dirty && problem" class="ui-banner settings-banner" data-tone="warning" role="alert">{{ problem }}</p>
-      <div class="settings-actions"><button class="ui-button" data-variant="primary" type="submit" :disabled="busy || !dirty || problem !== ''">{{ s('Save', '保存') }}</button></div>
+      <p v-if="dirty && problem" class="ui-banner" data-tone="warning" role="alert">{{ problem }}</p>
+      <footer class="settings-actions settings-savebar">
+        <button class="ui-button" type="submit" data-size="md" data-variant="primary" :disabled="busy || !dirty || problem !== ''">{{ s('Save', '保存') }}</button>
+      </footer>
     </form>
   </article>
 </template>

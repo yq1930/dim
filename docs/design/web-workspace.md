@@ -391,6 +391,16 @@ list and add-dialog searches are independent; the custom-provider form can retur
 to the picker, confirming before discarding a changed draft. Dialog close buttons
 remain square at the top right.
 
+As in Claude Code, what is installed (plugins, skills, skill packages and the
+installations made from a source) is listed as rows in a panel: a name, its state
+and source on a second line, an on/off switch and a ⋯ menu for the other actions.
+Installing opens a dialog rather than a form on the page. Plugins that ship with
+Lacus fold under their own heading, and skills are grouped by where they were
+found (personal, project, plugin). A switch that is the setting itself, such as
+model-request recording, applies when flipped. Confirmations use the page's own
+dialog, never `window.confirm`: the desktop shell's dialog plugin replaces it with
+an asynchronous call, so a synchronous check would always proceed.
+
 Loading and failure states, including retry actions, remain inside the active
 dialog rather than behind it. Error banners wrap long server messages without
 widening the page. Account refresh retains the last successful usage and referral

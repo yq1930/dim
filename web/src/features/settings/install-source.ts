@@ -29,6 +29,11 @@ export function sourceEdited(source: InstallSource): boolean {
   return !!source.location || !!source.ref || !!source.id
 }
 
+/** The installation's short name: the typed id, else the folder or repository name. */
+export function sourceName(source: InstallSource): string {
+  return source.id.trim() || (source.location.trim().replace(/\/+$/, "").split("/").pop() ?? "").replace(/\.git$/, "")
+}
+
 /** Empties the typed fields after an installation, keeping the source kind. */
 export function clearSource(source: InstallSource): void {
   source.location = ""

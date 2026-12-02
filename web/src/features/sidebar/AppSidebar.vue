@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { CalendarClock, Ellipsis, FolderOpen, PanelLeftClose, Plus, Puzzle, Search } from "lucide-vue-next"
+import { CalendarClock, Ellipsis, FolderOpen, ListFilter, PanelLeftClose, Plus, Puzzle, Search } from "lucide-vue-next"
 import { useConnectionStore } from "../../stores/connection"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import { shortcutText, withKeys } from "../../app/shortcuts"
@@ -29,6 +29,20 @@ const router = useRouter()
 const sessions = useSessionsStore()
 const connection = useConnectionStore()
 const ui = useUiStore()
+const search = ref("")
+const filterOpen = ref(false)
+const filterInput = ref<HTMLInputElement>()
+
+function toggleSidebarFilter(): void {
+  filterOpen.value = !filterOpen.value
+  if (filterOpen.value) void nextTick(() => filterInput.value?.focus())
+  else search.value = ""
+}
+
+function openSearch(): void {
+  emit("navigate")
+  ui.switcherOpen = true
+}
 const workspaceScroll = ref<HTMLDivElement>()
 const workspaceDialog = ref<InstanceType<typeof WorkspaceOpenDialog>>()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
@@ -69,13 +83,22 @@ const activeCwd = computed(() => {
 /** A current session seeds the new one's workspace. */
 const newSessionTo = computed(() => ({ name: "chat-new" as const, ...(activeCwd.value === undefined ? {} : { query: { cwd: activeCwd.value } }) }))
 
+const query = computed(() => search.value.trim().toLocaleLowerCase())
+const titled = (session: SessionSummary) => [session.title, session.preview].some((value) => value?.toLocaleLowerCase().includes(query.value))
 /** Pinned Sessions head the sidebar instead of sitting in their workspace. */
 const pinned = computed(() => ui.pinnedSessions
   .map((sessionId) => sessions.byId.get(sessionId))
-  .filter((session): session is SessionSummary => session !== undefined))
+  .filter((session): session is SessionSummary => session !== undefined && (query.value === "" || titled(session) || session.cwd.toLocaleLowerCase().includes(query.value))))
 const pinnedCwds = computed(() => new Set(ui.pinnedSessions.flatMap((sessionId) => sessions.byId.get(sessionId)?.cwd ?? [])))
+/** The filter matches the workspace name or path, or the session preview. */
 const visible = computed(() => {
-  const groups = sessions.workspaces.map((workspace) => ({ ...workspace, sessions: sortSessions(workspace.sessions.filter((session) => !ui.pinnedSessions.includes(session.sessionId)), ui.sidebarSortBy) }))
+  const groups = sessions.workspaces.flatMap((workspace) => {
+    const unpinned = sortSessions(workspace.sessions.filter((session) => !ui.pinnedSessions.includes(session.sessionId)), ui.sidebarSortBy)
+    if (query.value === "") return [{ ...workspace, sessions: unpinned }]
+    const matched = workspace.name.toLocaleLowerCase().includes(query.value) || workspace.cwd.toLocaleLowerCase().includes(query.value)
+    const matching = matched ? unpinned : unpinned.filter(titled)
+    return !matched && matching.length === 0 ? [] : [{ ...workspace, sessions: matching }]
+  })
   if (ui.sidebarSortBy === "alpha") groups.sort((left, right) => left.name.localeCompare(right.name))
   if (ui.sidebarGroupBy !== "project" || ui.workspaceOrder.length === 0) return groups
   const rank = new Map(ui.workspaceOrder.map((cwd, index) => [cwd, index]))
@@ -90,7 +113,7 @@ const flat = computed(() => {
 })
 
 type Drop = { cwd: string; side: "before" | "after" }
-const reorderable = computed(() => ui.sidebarGroupBy === "project" && visible.value.length > 1)
+const reorderable = computed(() => ui.sidebarGroupBy === "project" && query.value === "" && visible.value.length > 1)
 const dragging = ref<string>()
 const drop = ref<Drop>()
 /** A press on a workspace row or its grip, a drag once it travels 5px; Esc cancels the drag, and its release still makes no click. */
@@ -226,10 +249,10 @@ onBeforeUnmount(clearDrag)
     </header>
 
     <nav class="sidebar-nav" :aria-label="t('a11y.primaryNavigation')">
-      <RouterLink class="sidebar-new" :to="newSessionTo" @click="$emit('navigate')">
+      <RouterLink class="sidebar-new" :data-active="route.name === 'chat-new'" :to="newSessionTo" @click="$emit('navigate')">
         <Plus aria-hidden="true" /><span>{{ t("sidebar.new") }}</span>
       </RouterLink>
-      <button class="sidebar-item" type="button" @click="ui.switcherOpen = true">
+      <button class="sidebar-item" type="button" aria-haspopup="dialog" @click="openSearch">
         <Search aria-hidden="true" /><span>{{ t("common.search") }}</span><kbd class="ui-kbd">{{ shortcutText("searchSessions") }}</kbd>
       </button>
       <RouterLink class="sidebar-item" :to="{ name: 'settings-plugins' }" @click="$emit('navigate')">
@@ -244,9 +267,15 @@ onBeforeUnmount(clearDrag)
         <button type="button" class="ui-menu-item" @click="workspaceDialog?.open(activeCwd ?? '')"><FolderOpen aria-hidden="true" />{{ t("workspace.open") }}</button>
         <button v-if="connection.supports('schedule.list')" type="button" class="ui-menu-item" @click="go('/schedules')"><CalendarClock aria-hidden="true" />{{ t("schedules.title") }}</button>
         <hr class="ui-menu-separator">
+        <button type="button" class="ui-menu-item" :aria-pressed="filterOpen" @click="toggleSidebarFilter"><ListFilter aria-hidden="true" />{{ t("sidebar.filter") }}</button>
         <SidebarViewMenu />
       </RowActionMenu>
     </nav>
+
+    <div v-if="filterOpen" class="ui-field-wrap sidebar-search">
+      <Search aria-hidden="true" />
+      <input ref="filterInput" v-model="search" class="ui-field" data-size="md" type="search" :placeholder="t('sidebar.searchPlaceholder')" :aria-label="t('sidebar.searchPlaceholder')">
+    </div>
 
     <div ref="workspaceScroll" class="workspace-scroll app-scroll-viewport" :data-reordering="dragging === undefined ? undefined : ''">
       <template v-if="pinned.length">
@@ -265,7 +294,7 @@ onBeforeUnmount(clearDrag)
         </ul>
       </template>
       <p v-if="sessions.error && !sessions.loaded" class="sidebar-empty" role="alert">{{ sessions.error }}</p>
-      <p v-else-if="sessions.loaded && visible.length === 0" class="sidebar-empty">{{ t("sidebar.noWorkspaces") }}</p>
+      <p v-else-if="sessions.loaded && visible.length === 0" class="sidebar-empty">{{ t(query ? "sidebar.noMatches" : "sidebar.noWorkspaces") }}</p>
       <template v-if="ui.sidebarGroupBy !== 'project'">
         <SidebarSessionGroup
           v-for="group in flat"
@@ -283,7 +312,7 @@ onBeforeUnmount(clearDrag)
         v-for="workspace in ui.sidebarGroupBy === 'project' ? visible : []"
         :key="workspace.cwd"
         :workspace="workspace"
-        :expanded="ui.isWorkspaceExpanded(workspace.cwd)"
+        :expanded="query !== '' || ui.isWorkspaceExpanded(workspace.cwd)"
         :active-session-id="activeSessionId"
         :busy="busy"
         :has-pinned="pinnedCwds.has(workspace.cwd)"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
-import { Box, FileDiff, FileText, Folder, GitBranch, RefreshCw } from "lucide-vue-next"
+import { Box, FileDiff, FileText, Folder, GitBranch, Laptop, RefreshCw } from "lucide-vue-next"
 import { MAIN_BRANCH, type ContextPartKind, type ContextUsage, type UsageReport } from "../../../rpc/protocol"
 import { useChatStore } from "../../../stores/chat"
 import { useFilesStore } from "../../../stores/files"
@@ -30,7 +30,9 @@ const toast = useToastStore()
 const view = computed(() => chat.views[props.sessionId])
 const summary = computed(() => sessions.byId.get(props.sessionId))
 const cwd = computed(() => summary.value?.cwd)
-const branch = computed(() => cwd.value === undefined ? undefined : git.places[cwd.value]?.branch)
+const workspace = computed(() => cwd.value === undefined ? undefined : git.linkedMain(cwd.value) ?? cwd.value)
+const place = computed(() => cwd.value === undefined ? undefined : git.places[cwd.value])
+const branch = computed(() => place.value?.root === undefined ? undefined : place.value.branch ?? t("git.detached"))
 const readable = computed(() => view.value?.methods.includes("session.context.usage") === true)
 const compactable = computed(() => view.value?.methods.includes("session.context.compact") === true)
 const model = computed(() => {
@@ -165,8 +167,9 @@ function openFile(path: string): void {
   <div class="session-details app-scroll-viewport">
     <section class="details-section" :aria-labelledby="`${sessionId}-environment`">
       <h3 :id="`${sessionId}-environment`">{{ t("details.environment") }}</h3>
-      <p v-if="cwd" class="details-row" :title="cwd"><Folder aria-hidden="true" /><span>{{ workspaceName(cwd) }}</span><small>{{ cwd }}</small></p>
-      <p v-if="branch" class="details-row"><GitBranch aria-hidden="true" /><span class="details-mono">{{ branch }}</span></p>
+      <p v-if="workspace !== undefined" class="details-row" :title="workspace"><Laptop aria-hidden="true" /><span>{{ workspaceName(workspace) }}</span></p>
+      <p v-if="cwd" class="details-row" :title="cwd"><Folder aria-hidden="true" /><span class="details-path">{{ cwd }}</span></p>
+      <button v-if="branch" type="button" class="details-row details-file" :title="branch" @click="panes.show(sessionId, 'git')"><GitBranch aria-hidden="true" /><span>{{ branch }}</span></button>
       <p v-if="model" class="details-row"><Box aria-hidden="true" /><span>{{ model.name }}</span><small v-if="model.provider">{{ model.provider }}</small></p>
     </section>
 
@@ -182,11 +185,11 @@ function openFile(path: string): void {
           <span v-for="part in parts" :key="part.kind" :style="{ width: `${part.tokens / size * 100}%`, background: COLORS[part.kind] }" />
           <span v-if="parts.length === 0" :style="{ width: `${used / size * 100}%`, background: COLORS.messages }" />
         </div>
-        <ul class="context-parts">
+        <ul class="context-parts" :aria-label="t('details.context')">
           <li v-for="part in parts" :key="part.kind">
             <i :style="{ background: COLORS[part.kind] }" aria-hidden="true" /><span>{{ t(`details.part.${part.kind}`) }}</span><small>{{ formatTokens(part.tokens) }}</small><small>{{ share(part.tokens) }}</small>
           </li>
-          <li class="is-quiet"><i aria-hidden="true" /><span>{{ t("details.reserve") }}</span><small>{{ formatTokens(reserve) }}</small><small>{{ share(reserve) }}</small></li>
+          <li class="is-quiet context-reserve"><i aria-hidden="true" /><span>{{ t("details.reserve") }}</span><small>{{ formatTokens(reserve) }}</small><small>{{ share(reserve) }}</small></li>
           <li class="is-quiet is-free"><i aria-hidden="true" /><span>{{ t("details.free") }}</span><small>{{ formatTokens(free) }}</small><small>{{ share(free) }}</small></li>
         </ul>
         <footer class="details-compact">
@@ -221,8 +224,8 @@ function openFile(path: string): void {
     <section v-if="changed.length > 0" class="details-section" :aria-labelledby="`${sessionId}-changes`">
       <header class="details-heading">
         <h3 :id="`${sessionId}-changes`">{{ t("details.changes") }}</h3>
-        <button type="button" class="details-stat" @click="panes.show(sessionId, 'changes')"><FileDiff aria-hidden="true" /><span class="is-added">+{{ added.toLocaleString() }}</span><span class="is-removed">−{{ removed.toLocaleString() }}</span></button>
       </header>
+      <button type="button" class="details-row details-file details-stat" @click="panes.show(sessionId, 'changes')"><FileDiff aria-hidden="true" /><span class="is-added">+{{ added.toLocaleString() }}</span><span class="is-removed">−{{ removed.toLocaleString() }}</span></button>
       <button v-for="file in shownChanges" :key="file.path" type="button" class="details-row details-file" :title="file.path" @click="openFile(file.path)">
         <FileText aria-hidden="true" /><span>{{ file.name }}</span><small v-if="file.folder">{{ file.folder }}</small>
       </button>
@@ -232,37 +235,36 @@ function openFile(path: string): void {
 </template>
 
 <style scoped>
-.session-details { display: flex; min-height: 0; flex-direction: column; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-6); }
-.details-section { display: grid; gap: 2px; padding-block: var(--space-3); }
+.session-details { display: flex; min-height: 0; flex-direction: column; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
+.details-section { display: grid; gap: 2px; padding-block: var(--space-4); }
 .details-section + .details-section { border-top: 1px solid var(--border); }
-.details-section h3 { margin: 0 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.details-section h3 { margin: 0 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-medium); }
 .details-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .details-heading h3 { margin-bottom: var(--space-1); }
-.details-row { display: flex; min-width: 0; min-height: var(--control-sm); align-items: center; gap: var(--space-3); margin: 0; padding: 0 var(--space-1); color: var(--foreground); font-size: var(--text-md); }
-.details-row > svg { width: 15px; height: 15px; flex: none; color: var(--muted-foreground); }
+.details-row { display: flex; min-width: 0; min-height: var(--control-sm); align-items: center; gap: var(--space-3); margin: 0; padding: 0; color: var(--foreground); font: inherit; font-size: var(--text-md); }
+.details-row > svg { width: 16px; height: 16px; flex: none; color: var(--muted-foreground); }
 .details-row > span { min-width: 0; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .details-row > small { min-width: 0; flex: 1; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.details-mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+.details-row > .details-path { max-width: none; flex: 1; color: var(--muted-foreground); font-size: var(--text-sm); }
 .details-file { width: 100%; border: 0; border-radius: var(--control-sm-radius); background: transparent; cursor: pointer; text-align: left; }
 .details-file:hover { background: var(--hover); }
 .details-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--space-2); font-size: var(--text-md); }
 .details-total strong { font-weight: var(--weight-medium); }
 .details-total span { color: var(--muted-foreground); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.context-bar { display: flex; height: 6px; overflow: hidden; border-radius: 3px; background: var(--muted); margin-bottom: var(--space-3); }
+.context-bar { display: flex; height: 4px; overflow: hidden; border-radius: 3px; background: var(--muted); margin-bottom: var(--space-3); }
 .context-bar > span { height: 100%; flex: none; }
-.context-bar > span + span { box-shadow: -1px 0 0 var(--background); }
+.context-bar > span + span { border-left: 1px solid var(--background); }
 .context-parts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .context-parts li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3.4em; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 .context-parts i { width: 10px; height: 10px; border-radius: 2px; }
 .context-parts li > span { overflow: hidden; color: var(--fg-2); text-overflow: ellipsis; white-space: nowrap; }
 .context-parts small { color: var(--muted-foreground); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: right; }
+.context-parts .context-reserve { margin-top: var(--space-2); }
 .context-parts .is-quiet i { background: var(--border-strong); }
 .context-parts .is-free i { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
 .details-compact { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); color: var(--muted-foreground); font-size: var(--text-sm); }
 .details-note { margin: 0; padding: 0 var(--space-1); color: var(--muted-foreground); font-size: var(--text-sm); }
-.details-stat { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; border-radius: var(--control-xs-radius); background: transparent; color: var(--fg-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; cursor: pointer; }
-.details-stat:hover { background: var(--hover); }
-.details-stat > svg { width: 14px; height: 14px; color: var(--muted-foreground); }
+.details-stat { gap: var(--space-2); font-variant-numeric: tabular-nums; }
 .is-added { color: var(--success); }
 .is-removed { color: var(--danger); }
 .details-more { justify-self: start; margin-top: 2px; padding: 4px var(--space-1); border: 0; background: transparent; color: var(--muted-foreground); font-size: var(--text-sm); cursor: pointer; }

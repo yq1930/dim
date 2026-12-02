@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { CalendarClock, History, Menu, Pencil, Play, Plus, Trash2 } from "lucide-vue-next"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
@@ -17,6 +18,7 @@ import { RUN_TONE, runDetail } from "./run-state"
 
 /** Scheduled tasks: prompts the Scheduler sends to a Session on their schedule (Scheduler A.3). */
 const { t, locale } = useI18n()
+const route = useRoute()
 const connection = useConnectionStore()
 const toast = useToastStore()
 const ui = useUiStore()
@@ -25,6 +27,13 @@ const editor = ref<InstanceType<typeof ScheduleEditor>>()
 const history = ref<InstanceType<typeof ScheduleHistory>>()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const jobs = ref<ScheduleJob[]>([])
+const foundJob = computed(() => jobs.value.find((job) => job.id === route.query.job)?.id)
+watch(foundJob, (id) => {
+  if (id === undefined) return
+  const item = document.getElementById(`schedule-${id}`)
+  item?.focus({ preventScroll: true })
+  item?.scrollIntoView({ block: "nearest" })
+}, { flush: "post" })
 const loaded = ref(false)
 const error = ref("")
 const busy = ref<string>()
@@ -133,7 +142,7 @@ onBeforeUnmount(() => {
         <button type="button" class="ui-button" data-variant="primary" data-size="sm" :disabled="connection.phase !== 'connected'" @click="create"><Plus aria-hidden="true" />{{ t("schedules.new") }}</button>
       </div>
       <ul v-else class="schedule-list">
-        <li v-for="job in jobs" :key="job.id" class="schedule-item" :data-enabled="job.enabled">
+        <li v-for="job in jobs" :id="`schedule-${job.id}`" :key="job.id" class="schedule-item" :data-enabled="job.enabled" tabindex="-1">
           <button type="button" class="schedule-main" @click="history?.open(job)">
             <strong class="schedule-name">{{ job.name }}</strong>
             <span class="schedule-meta">
@@ -176,6 +185,7 @@ onBeforeUnmount(() => {
 .schedules-empty p { margin: 0; }
 .schedule-list { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 .schedule-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+.schedule-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .schedule-item[data-enabled="false"] .schedule-main { opacity: .6; }
 .schedule-main { display: grid; min-width: 0; flex: 1; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .schedule-name { overflow: hidden; font-size: var(--text-sm); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }

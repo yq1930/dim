@@ -49,7 +49,7 @@
 .timeline-row { position: relative; overflow-wrap: anywhere; }
 /* One spec for both user bubble variants: the optimistic row (TimelineRowItem) and
    the finalized bubble (TimelineUserMessage .user-bubble). */
-.timeline-row[data-role="user"], .user-bubble { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; /* spec v1 bubble inset, off-grid by design */ border-radius: var(--radius-xl) var(--radius-xl) var(--control-xs-radius) var(--radius-xl); background: var(--muted); color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
+.timeline-row[data-role="user"], .user-bubble { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; /* spec v1 bubble inset, off-grid by design */ border-radius: var(--radius-lg); background: var(--muted); color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
 .timeline-row[data-role="assistant"] { padding-inline: 2px; }
 /* A reply's turn footer reveals while its row is hovered, as in Desktop. */
 .turn-actions { display: flex; height: var(--control-sm); align-items: center; gap: var(--space-1); color: var(--muted-foreground); opacity: 0; transition: opacity var(--duration-hover) ease; }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, type Component } from "vue"
+import { computed, watch, type Component } from "vue"
 import { useI18n } from "vue-i18n"
 import { Activity, AppWindow, FileDiff, Files, GitBranch, GitPullRequest, List, ListChecks, SquareTerminal, Users } from "lucide-vue-next"
+import { shortcutText, type ShortcutCommand } from "../../../app/shortcuts"
 import { MAIN_BRANCH } from "../../../rpc/protocol"
 import { useChatStore } from "../../../stores/chat"
 import { useConnectionStore } from "../../../stores/connection"
@@ -12,7 +13,7 @@ import { useSessionsStore } from "../../../stores/sessions"
 import { useUiStore } from "../../../stores/ui"
 import { changedFileCount } from "../../panes/changes/session-changes"
 
-type PaneItem = { view: DetailView; icon: Component; label: string; count?: number; tone?: "primary" | "warning" }
+type PaneItem = { view: DetailView; icon: Component; label: string; command?: ShortcutCommand; count?: number; tone?: "primary" | "warning" }
 
 /**
  * The right panel's views as items of the session header's menu, as Claude Code's: an icon and a
@@ -31,10 +32,11 @@ const ui = useUiStore()
 const view = computed(() => chat.views[props.sessionId])
 const layout = computed(() => panes.of(props.sessionId))
 const shown = (detail: DetailView) => layout.value.open && layout.value.view === detail
+const cwd = computed(() => sessions.byId.get(props.sessionId)?.cwd)
+watch(cwd, (path) => { if (path !== undefined) void git.inspect([path]) }, { immediate: true })
 
 const items = computed<PaneItem[]>(() => {
-  const cwd = sessions.byId.get(props.sessionId)?.cwd
-  const changed = changedFileCount(view.value?.rows ?? [], cwd)
+  const changed = changedFileCount(view.value?.rows ?? [], cwd.value)
   const hasPlan = view.value?.planning === true || (view.value?.todos.length ?? 0) > 0 || view.value?.rows.some((row) => row.kind === "tool" && row.name === "exit_plan_mode") === true
   const tasks = view.value?.backgroundTasks.filter((task) => !task.finish).length ?? 0
   const members = view.value?.members ?? []
@@ -43,14 +45,14 @@ const items = computed<PaneItem[]>(() => {
   const linesBusy = lines.some((line) => line.state.kind === "working" || view.value?.approvals.some((request) => request.branchId === line.id))
   return [
     { view: "details", icon: List, label: t("details.title") },
-    ...(changed > 0 || view.value?.hasOlder || shown("changes") ? [{ view: "changes" as const, icon: FileDiff, label: t("sessionChanges.title"), ...(changed > 0 ? { count: changed } : {}) }] : []),
-    ...(files.readable(props.sessionId) ? [{ view: "files" as const, icon: Files, label: t("files.title") }] : []),
-    { view: "preview", icon: AppWindow, label: t("preview.title") },
-    ...(connection.supports("terminal.open") ? [{ view: "terminal" as const, icon: SquareTerminal, label: t("terminal.title") }] : []),
+    ...(changed > 0 || view.value?.hasOlder || shown("changes") ? [{ view: "changes" as const, icon: FileDiff, label: t("sessionChanges.title"), command: "toggleDiff" as const, ...(changed > 0 ? { count: changed } : {}) }] : []),
+    ...(files.readable(props.sessionId) ? [{ view: "files" as const, icon: Files, label: t("files.title"), command: "toggleFiles" as const }] : []),
+    { view: "preview", icon: AppWindow, label: t("preview.title"), command: "togglePreview" as const },
+    ...(connection.supports("terminal.open") ? [{ view: "terminal" as const, icon: SquareTerminal, label: t("terminal.title"), command: "toggleTerminal" as const }] : []),
     ...(hasPlan || shown("plan") ? [{ view: "plan" as const, icon: ListChecks, label: t("plan.panel") }] : []),
     { view: "tasks", icon: Activity, label: t("tasks.title"), ...(tasks > 0 ? { count: tasks, tone: "primary" as const } : {}) },
     ...(members.length > 0 || ui.coordinatorSessions.includes(props.sessionId) || shown("members") ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { count: working, tone: "primary" as const } : {}) }] : []),
-    ...(cwd !== undefined && git.places[cwd]?.root !== undefined ? [{ view: "git" as const, icon: GitPullRequest, label: t("git.tab") }] : []),
+    ...(git.available && cwd.value !== undefined && git.places[cwd.value]?.root !== undefined ? [{ view: "git" as const, icon: GitPullRequest, label: t("git.tab") }] : []),
     ...(connection.supports("session.branch_end") ? [{ view: "lines" as const, icon: GitBranch, label: t("lines.title"), ...(lines.length > 0 ? { count: lines.length, ...(linesBusy ? { tone: "warning" as const } : {}) } : {}) }] : []),
   ]
 })
@@ -76,6 +78,7 @@ function toggle(item: PaneItem): void {
     <component :is="item.icon" aria-hidden="true" />
     <span>{{ item.label }}</span>
     <span v-if="item.count !== undefined" class="ui-menu-meta pane-count" :data-tone="item.tone">{{ item.count }}</span>
+    <kbd v-if="item.command && shortcutText(item.command)" class="ui-menu-meta">{{ shortcutText(item.command) }}</kbd>
   </button>
 </template>
 

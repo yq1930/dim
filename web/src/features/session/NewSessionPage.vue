@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Check, ChevronDown, Folder, GitFork, Network, Search } from "lucide-vue-next"
+import { Check, ChevronDown, Laptop, Network, Search } from "lucide-vue-next"
 import { canChooseWorkspace, chooseWorkspace } from "../../desktop"
 import BrandMark from "../../components/BrandMark.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
+import { useSessionState } from "../sidebar/session-state"
 import { COORDINATOR_PROMPT, COORDINATOR_TOOLS } from "./coordinator"
 import { readSkills } from "../../rpc/general-settings"
 import { MAIN_BRANCH, type DraftAttachments, type ModelId, type PermissionPreset } from "../../rpc/protocol"
@@ -39,9 +40,11 @@ const permissionControl = computed(() => connection.supports("session.permission
   ? { policy: { preset: preset.value, allowedTools: [], disallowedTools: [] }, select: async (next: PermissionPreset) => { choosePreset(next) } }
   : undefined)
 const menu = ref<HTMLDetailsElement>()
+const chooseTrigger = ref<HTMLElement>()
 const search = ref<HTMLInputElement>()
 const composer = ref<InstanceType<typeof ComposerPanel>>()
 const ui = useUiStore()
+const stateOf = useSessionState()
 // A shortcut opens a menu of the composer.
 watch(() => ui.composerMenu, (request) => {
   if (request?.pane !== "main") return
@@ -79,6 +82,13 @@ watch(() => sessions.workspaces, (workspaces) => {
   seeded = true
   cwd.value = workspaces[0].cwd
 }, { immediate: true })
+const recentWorkspaces = computed(() => sessions.workspaces.slice(0, 3))
+const recentSessions = computed(() => sessions.workspaces
+  .flatMap((workspace) => workspace.sessions)
+  .sort((left, right) => right.updatedAt - left.updatedAt)
+  .slice(0, 2))
+const environmentLabel = computed(() => cwd.value !== "" || sessions.scratchRoot !== undefined
+  ? workspaceName(cwd.value) : t("newThread.selectEnvironment"))
 /** Where no native picker exists, typing the directory is the way to a new folder. */
 const searchLabel = computed(() => t(canChooseWorkspace ? "newThread.searchFolders" : "newThread.searchOrPath"))
 const query = computed(() => typed.value.trim().toLowerCase())
@@ -108,16 +118,27 @@ function choose(dir: string): void {
   seeded = true
   cwd.value = dir
   if (menu.value) menu.value.open = false
+  composer.value?.focus()
+}
+
+function openEnvironments(): void {
+  if (menu.value) menu.value.open = true
+  void nextTick(() => search.value?.focus())
+}
+
+function dismissEnvironments(): void {
+  if (menu.value) menu.value.open = false
+  chooseTrigger.value?.focus()
 }
 
 /** Enter in the search field takes the typed directory, else the first match. */
 function chooseTyped(): void {
-  const dir = typedPath.value || folders.value[0]?.cwd
+  const dir = typedPath.value || folders.value[0]?.cwd || (offersNone.value ? "" : undefined)
   if (dir !== undefined) choose(dir)
 }
 
 async function onMenuToggle(): Promise<void> {
-  if (!menu.value?.open) { typed.value = ""; return }
+  if (!menu.value?.open) { typed.value = ""; pickerError.value = ""; return }
   await nextTick()
   search.value?.focus()
 }
@@ -168,61 +189,85 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
 
 <template>
   <section class="new-session-page">
-    <div class="new-session-hero">
-      <BrandMark class="new-session-mark" />
-      <h1 data-route-heading tabindex="-1">{{ t("newThread.title") }}</h1>
-    </div>
-    <ComposerPanel ref="composer" class="is-new-thread" :placeholder="t('composer.describeTask')" :draft-key="`new:${cwd}`" :running="false" :model="model" :model-selectable="true" :send="send" :stores-pastes="true" :select-model="(next) => { picked = next }" :reasoning-effort="reasoningEffort" :select-effort="(value) => { reasoningEffort = value }" :list-skills="listSkills" :permission="permissionControl" :plan-mode="{ active: planning, toggle: () => { planning = !planning } }">
-      <template #status>
-        <details ref="menu" class="composer-popover workspace-menu" @toggle="onMenuToggle">
-          <summary class="ui-button" data-variant="ghost" data-size="xs" data-trailing v-tooltip="cwd || undefined">
-            <Folder aria-hidden="true" />
-            <span class="workspace-trigger-label">{{ cwd ? workspaceName(cwd) : t("newThread.selectWorkspace") }}</span>
-            <ChevronDown class="workspace-chevron" aria-hidden="true" />
-          </summary>
-          <div class="composer-popover-content workspace-menu-content ui-popover" data-width="lg">
-            <label class="ui-menu-search">
-              <Search aria-hidden="true" />
-              <input ref="search" v-model="typed" type="text" spellcheck="false" autocapitalize="off" :placeholder="searchLabel" :aria-label="searchLabel" @keydown.enter.prevent="chooseTyped">
-            </label>
-            <p v-if="pickerError" class="ui-banner" data-tone="danger" role="alert">{{ pickerError }}</p>
-            <div class="workspace-list" role="listbox" :aria-label="t('sidebar.workspaces')">
-              <button v-if="typedPath" type="button" role="option" class="ui-menu-item" aria-selected="false" @click="choose(typedPath)">
-                <span>{{ t("newThread.usePath", { path: typedPath }) }}</span>
-              </button>
-              <button v-if="offersNone" type="button" role="option" class="ui-menu-item" :aria-selected="cwd === ''" @click="choose('')">
-                <span>{{ t("workspace.none") }}</span>
-                <Check v-if="cwd === ''" class="ui-menu-check" aria-hidden="true" />
-              </button>
-              <p v-if="folders.length" class="ui-menu-label">{{ t("newThread.recent") }}</p>
-              <button
-                v-for="workspace in folders"
-                :key="workspace.cwd"
-                type="button"
-                role="option"
-                class="ui-menu-item"
-                :title="workspace.cwd"
-                :aria-selected="workspace.cwd === cwd"
-                @click="choose(workspace.cwd)"
-              >
-                <span>{{ workspace.name }}</span>
-                <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
-              </button>
-              <p v-if="!typedPath && !offersNone && !folders.length" class="menu-empty">{{ t("newThread.noMatch") }}</p>
-            </div>
-            <template v-if="canChooseWorkspace">
-              <hr class="ui-menu-separator">
-              <button type="button" class="ui-menu-item" :disabled="choosing" @click="browse">{{ t("newThread.browseWorkspace") }}</button>
-            </template>
+    <header class="session-header new-session-header" data-tauri-drag-region="deep">
+      <h1 data-route-heading tabindex="-1">{{ t("route.newSession") }}</h1>
+    </header>
+    <div class="new-session-body app-scroll-viewport">
+      <div class="new-session-overview">
+        <BrandMark class="new-session-mark" />
+        <div class="new-session-card">
+          <div v-if="recentWorkspaces.length" class="new-session-list" role="group" :aria-label="t('sidebar.workspaces')">
+            <button v-for="workspace in recentWorkspaces" :key="workspace.cwd" type="button" class="ui-menu-item" :aria-pressed="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
+              <Laptop aria-hidden="true" />
+              <span>{{ workspace.name }}</span>
+              <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+            </button>
           </div>
-        </details>
+          <details ref="menu" class="composer-popover workspace-menu" @toggle="onMenuToggle" @keydown.esc.prevent.stop="dismissEnvironments">
+            <summary ref="chooseTrigger" class="ui-menu-item workspace-choose">
+              <span>{{ t("newThread.selectEnvironment") }}</span>
+              <ChevronDown class="workspace-chevron" aria-hidden="true" />
+            </summary>
+            <div class="workspace-menu-content">
+              <label class="ui-menu-search">
+                <Search aria-hidden="true" />
+                <input ref="search" v-model="typed" type="text" spellcheck="false" autocapitalize="off" :placeholder="searchLabel" :aria-label="searchLabel" @keydown.enter.prevent="chooseTyped">
+              </label>
+              <p v-if="pickerError" class="ui-banner" data-tone="danger" role="alert">{{ pickerError }}</p>
+              <div class="workspace-list" role="listbox" :aria-label="t('sidebar.workspaces')">
+                <button v-if="typedPath" type="button" role="option" class="ui-menu-item" aria-selected="false" @click="choose(typedPath)">
+                  <span>{{ t("newThread.usePath", { path: typedPath }) }}</span>
+                </button>
+                <button v-if="offersNone" type="button" role="option" class="ui-menu-item" :aria-selected="cwd === ''" @click="choose('')">
+                  <span>{{ t("workspace.none") }}</span>
+                  <Check v-if="cwd === ''" class="ui-menu-check" aria-hidden="true" />
+                </button>
+                <p v-if="folders.length" class="ui-menu-label">{{ t("newThread.recent") }}</p>
+                <button
+                  v-for="workspace in folders"
+                  :key="workspace.cwd"
+                  type="button"
+                  role="option"
+                  class="ui-menu-item"
+                  :title="workspace.cwd"
+                  :aria-selected="workspace.cwd === cwd"
+                  @click="choose(workspace.cwd)"
+                >
+                  <span>{{ workspace.name }}</span>
+                  <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+                </button>
+                <p v-if="!typedPath && !offersNone && !folders.length" class="menu-empty">{{ t("newThread.noMatch") }}</p>
+              </div>
+              <template v-if="canChooseWorkspace">
+                <hr class="ui-menu-separator">
+                <button type="button" class="ui-menu-item" :disabled="choosing" @click="browse">{{ t("newThread.browseWorkspace") }}</button>
+              </template>
+            </div>
+          </details>
+        </div>
+        <div v-if="recentSessions.length" class="new-session-card new-session-list" role="group" :aria-label="t('newThread.recentSessions')">
+          <RouterLink v-for="session in recentSessions" :key="session.sessionId" class="ui-menu-item" :to="{ name: 'chat-session', params: { sessionId: session.sessionId } }">
+            <i v-if="stateOf(session) !== 'idle'" class="status-dot" :data-state="stateOf(session)" aria-hidden="true" />
+            <span>{{ session.title ?? session.preview ?? t("sidebar.untitled") }}</span>
+          </RouterLink>
+        </div>
+      </div>
+    </div>
+    <ComposerPanel ref="composer" :placeholder="t('composer.describeTask')" :draft-key="`new:${cwd}`" :running="false" :model="model" :model-selectable="true" :send="send" :stores-pastes="true" :select-model="(next) => { picked = next }" :reasoning-effort="reasoningEffort" :select-effort="(value) => { reasoningEffort = value }" :list-skills="listSkills" :permission="permissionControl" :plan-mode="{ active: planning, toggle: () => { planning = !planning } }">
+      <template #status>
+        <button type="button" class="ui-button workspace-trigger" data-variant="ghost" data-size="sm" :title="cwd || undefined" @click="openEnvironments">
+          <Laptop aria-hidden="true" />
+          <span class="workspace-trigger-label">{{ environmentLabel }}</span>
+          <ChevronDown class="workspace-chevron" aria-hidden="true" />
+        </button>
         <button type="button" class="ui-button" data-variant="ghost" data-size="xs" :aria-pressed="coordinator" v-tooltip="t('coordinator.hint')" @click="coordinator = !coordinator">
           <Network aria-hidden="true" /><span>{{ t("coordinator.label") }}</span>
         </button>
         <template v-if="inRepository">
-          <button type="button" class="ui-button" data-variant="ghost" data-size="xs" :aria-pressed="worktree" v-tooltip="t('git.newWorktreeHint')" @click="worktree = !worktree">
-            <GitFork aria-hidden="true" /><span>{{ t("git.newWorktree") }}</span>
-          </button>
+          <label class="worktree-toggle" v-tooltip="t('git.newWorktreeHint')">
+            <input v-model="worktree" type="checkbox">
+            <span>{{ t("newThread.worktree") }}</span>
+          </label>
           <input v-if="worktree" v-model="branch" class="ui-field worktree-branch" data-size="xs" type="text" spellcheck="false" autocapitalize="off" :placeholder="suggestedBranch" :aria-label="t('git.branchName')">
         </template>
       </template>
@@ -231,11 +276,18 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
 </template>
 
 <style scoped>
-.workspace-trigger-label { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-trigger-label { max-width: clamp(70px, 16vw, 200px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-chevron { transition: transform var(--duration-press) var(--ease-out); }
 .workspace-menu[open] .workspace-chevron { transform: rotate(180deg); }
-.workspace-menu-content { display: flex; flex-direction: column; }
-.workspace-list { min-height: 0; max-height: 240px; overflow-x: hidden; overflow-y: auto; }
+.workspace-menu { display: block; padding: var(--space-1); }
+.new-session-list + .workspace-menu { border-top: 1px solid var(--border); }
+.workspace-choose { min-height: 36px; font-size: var(--text-base); font-weight: var(--weight-regular); list-style: none; }
+.workspace-choose::-webkit-details-marker { display: none; }
+.workspace-choose > span { flex: 0 1 auto; }
+.workspace-menu-content { padding: var(--space-1); }
+.workspace-list { min-height: 0; max-height: min(192px, 32dvh); overflow: auto; }
 .ui-button[aria-pressed="true"] { background: var(--hover); color: var(--foreground); }
-.worktree-branch { width: 180px; font-family: var(--font-mono); }
+.worktree-toggle { display: inline-flex; min-height: var(--control-sm); align-items: center; gap: var(--space-1); padding-inline: var(--space-1); white-space: nowrap; cursor: pointer; }
+.worktree-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.worktree-branch { width: 170px; max-width: 100%; font-family: var(--font-mono); }
 </style>

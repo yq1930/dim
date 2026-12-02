@@ -14,7 +14,7 @@
 .skip-link { position: fixed; z-index: 100; top: var(--space-2); left: var(--space-2); transform: translateY(-160%); padding: var(--space-3) var(--space-4); border-radius: var(--control-lg-radius); background: var(--foreground); color: var(--background); transition: transform var(--duration-press) var(--ease-out); }
 .skip-link:focus { transform: none; }
 
-.app-shell { --sidebar-width: 313px; --detail-width: 360px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
+.app-shell { --sidebar-width: clamp(248px, 18.6vw, 313px); --detail-width: 320px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
 .app-shell[data-detail-width="280"] { --detail-width: 280px; }
 .app-shell[data-detail-width="296"] { --detail-width: 296px; }
 .app-shell[data-detail-width="312"] { --detail-width: 312px; }
@@ -48,20 +48,21 @@
 .compact-header { display: none; min-width: 0; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); background: var(--background); }
 .compact-title { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 
-/* The sidebar, as Claude Code desktop's: 313 wide, a sky-blue glow over a blue-gray fade (global.css),
-   and no rule against the white page. */
-.app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; background: var(--sidebar-glow), var(--sidebar-fade); color: var(--sidebar-foreground); }
-.inline-sidebar { grid-column: 1; min-height: 0; }
+.app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; background: var(--sidebar); color: var(--sidebar-foreground); }
+:root:not(.dark) .app-sidebar { background: var(--sidebar-glow), var(--sidebar-fade); }
+.app-shell > .app-sidebar { grid-column: 1; min-height: 0; }
 /* Title row: the window controls' 52px band, holding the collapse button and the open-in chooser. */
 .sidebar-titlebar { display: flex; height: 52px; flex: none; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); }
-/* Nav rows: "New" on the md rung with a tinted fill, the rest on sm (28 · r8); a 16px icon, then the label. */
 .sidebar-nav { display: grid; gap: 2px; padding: 0 var(--space-2) var(--space-3); }
 .sidebar-new, .sidebar-item { display: flex; width: 100%; min-width: 0; height: var(--control-sm); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 0; border-radius: var(--control-md-radius); background: transparent; color: inherit; font: inherit; font-size: var(--text-base); font-weight: var(--weight-regular); text-align: left; text-decoration: none; cursor: pointer; }
-.sidebar-new { height: var(--control-md); margin-bottom: 4px; background: rgb(137 115 109 / 20%); font-weight: var(--weight-medium); }
-.sidebar-new:hover { background: rgb(137 115 109 / 28%); }
+.sidebar-new { height: var(--control-md); margin-bottom: 4px; font-weight: var(--weight-medium); }
+.sidebar-new:hover { background: var(--hover); }
+.sidebar-new[data-active="true"] { background: var(--press); }
 .sidebar-item:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
 .sidebar-new > svg, .sidebar-item > svg { width: 16px; height: 16px; flex: none; }
 .sidebar-new > span, .sidebar-item > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-search { margin: var(--space-1) var(--space-2) var(--space-2); }
+.sidebar-search > .ui-field:not(:hover, :focus) { border-color: transparent; background: var(--hover); box-shadow: none; }
 .workspace-scroll { min-height: 0; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--space-1) var(--space-2) var(--space-3); }
 .section-label { margin: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-2xs); font-weight: var(--weight-medium); letter-spacing: .08em; text-transform: uppercase; }
 /* Desktop ProjectItem: a rule under the builtin workspace, above the project groups. */
@@ -73,7 +74,7 @@
 .workspace-toggle { display: flex; min-width: 0; height: var(--control-sm); flex: 1; align-items: center; gap: 6px; padding: 0 var(--space-2) 0 14px; border: 0; border-radius: var(--control-sm-radius); background: transparent; text-align: left; cursor: pointer; }
 .workspace-toggle:hover { background: var(--hover); }
 .workspace-toggle:active { background: var(--press); }
-.workspace-toggle strong { min-width: 0; overflow: hidden; font-size: var(--text-base); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.workspace-toggle strong { min-width: 0; overflow: hidden; color: var(--fg-2); font-size: var(--text-base); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; }
 /* A project's sessions sit 14px further in, the title at 28; pinned and flat lists keep the project's line. */
 .session-list { margin: 0; padding: 0 0 var(--space-1) 14px; list-style: none; }
 .session-list:is(.pinned-sessions, .flat-sessions) { padding-left: 0; }

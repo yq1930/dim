@@ -42,7 +42,7 @@ const settingsRoute = computed(() => route.path === "/settings" || route.path.st
 /** Pages that draw their own header in place of the generic one. */
 const chatRoute = computed(() => route.name === "chat-new" || route.name === "chat-session" || route.name === "schedules")
 /** Pages without a top bar of their own get an empty one to drag the window by. */
-const titleBarStrip = computed(() => overlayTitleBar && (settingsRoute.value || route.name === "chat-new"))
+const titleBarStrip = computed(() => overlayTitleBar && settingsRoute.value)
 const sessionId = computed(() => typeof route.params.sessionId === "string" ? route.params.sessionId : undefined)
 /** The routed Session's panes; the right panel shows only them. */
 const layout = computed(() => route.name === "chat-session" && sessionId.value !== undefined ? panes.of(sessionId.value) : undefined)
@@ -265,7 +265,6 @@ function focusMain(): void {
     :data-sidebar-collapsed="ui.sidebarCollapsed"
     :data-chat-route="chatRoute"
     :data-settings-route="settingsRoute"
-    style="--sidebar-width: 280px"
   >
     <ToastRegion />
 
@@ -284,7 +283,7 @@ function focusMain(): void {
       <AppSidebar @navigate="ui.drawerOpen = false" />
     </dialog>
 
-    <AppSidebar v-if="ui.shellMode !== 'compact' && !ui.sidebarCollapsed && !settingsRoute" class="inline-sidebar" />
+    <AppSidebar v-if="ui.shellMode !== 'compact' && !ui.sidebarCollapsed && !settingsRoute" />
 
     <div
       class="content-region"

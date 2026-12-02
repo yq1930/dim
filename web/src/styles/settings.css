@@ -15,7 +15,7 @@
 .settings-nav nav a { display: flex; min-height: var(--control-md); align-items: center; gap: var(--space-2); padding: 5px var(--space-2); border-radius: var(--control-md-radius); color: var(--fg-2); font-size: var(--text-md); text-decoration: none; }
 .settings-nav nav a:hover { background: var(--hover); }
 .settings-nav nav a:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.settings-nav nav a.is-active { background: var(--primary-soft); box-shadow: inset 3px 0 var(--primary); color: var(--primary-ink); font-weight: var(--weight-medium); }
+.settings-nav nav a.is-active { background: var(--primary-soft); color: var(--primary-ink); font-weight: var(--weight-medium); }
 .settings-nav svg { flex: none; }
 .settings-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
 .settings-content { min-width: 0; margin: 0; padding: 0; border: 0; container: settings-content / inline-size; }

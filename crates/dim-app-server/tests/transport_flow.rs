@@ -104,6 +104,9 @@ mod execution_settings;
 #[path = "transport_flow/session_methods.rs"]
 mod session_methods;
 
+#[path = "transport_flow/usage_report.rs"]
+mod usage_report;
+
 #[path = "transport_flow/submit_checks.rs"]
 mod submit_checks;
 

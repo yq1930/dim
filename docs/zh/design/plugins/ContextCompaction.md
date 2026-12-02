@@ -114,6 +114,14 @@ Session 值不持有状态。解析出的连接只存在于一次策略调用内
 
 `parts` 把 `estimatedInputTokens` 按估算请求里的内容拆开，供客户端展示上下文构成：`systemPrompt`、`tools`（内置工具定义）、`mcpTools`（MCP 服务器提供的定义，`source: "dynamic"`）、`instructions`（来自 `dim/instructions/*` 的 `<dim-rule>` 块）、`skills`（来自 `dim/skills/*` 的块）、`state`（其余 `<dim-state>` 与 `<dim-rule>` 块）和 `messages`。除 `messages` 外，每一项都是对请求中对应部分的 `count_tokens`（`provider_baseline` 时用最近一次实测调用的请求，否则用配置请求）；`messages` 取余数，因此各项之和等于估算值，计出的各项合计超过估算值时按比例一起缩小。为零的项不列出。
 
+命名空间 `session.usage`，由同一个部件注册：
+
+| 方法 | 变更 | 请求 | 回复 |
+| --- | --- | --- | --- |
+| `session.usage.report` | 否 | `{sessionId}` | `{calls, promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, branches: [{branchId, calls, …}]}` |
+
+它把每条线提交的 `model/usage` 事实相加，每条线读到自己的已发布头部，客户端不必自己折叠历史就能显示这个 Session 的模型调用开销。没有任何一次调用报告缓存计数时省略缓存字段，`branches` 只列出记录过调用的线。
+
 `session.context.compact`：
 
 - 调用 `AgentLoop::compact`，它返回指令序号 `c`：新写入的 `context/compact`，或该分支上已经未完成的那条指令（§5.4）。因此并发或重复的调用会加入同一个进行中的压缩。

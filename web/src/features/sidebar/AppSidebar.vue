@@ -6,7 +6,6 @@ import { Archive, CalendarClock, FolderOpen, Keyboard, PanelLeftClose, Plus, Sea
 import { useConnectionStore } from "../../stores/connection"
 import { settingsMessages } from "../../i18n/settings"
 import BrandMark from "../../components/BrandMark.vue"
-import ConnectionBadge from "./ConnectionBadge.vue"
 import SidebarWorkspaceGroup from "./SidebarWorkspaceGroup.vue"
 import SidebarSessionRow from "./SidebarSessionRow.vue"
 import { useSessionsStore } from "../../stores/sessions"
@@ -305,7 +304,6 @@ onBeforeUnmount(clearDrag)
     </div>
 
     <footer class="sidebar-footer">
-      <ConnectionBadge />
       <RouterLink v-if="connection.supports('session.archive')" class="ui-icon-button" data-variant="ghost" data-size="sm" to="/settings/archived" :aria-label="settingsText('archived')" v-tooltip="settingsText('archived')" @click="$emit('navigate')">
         <Archive aria-hidden="true" />
       </RouterLink>
@@ -327,8 +325,7 @@ onBeforeUnmount(clearDrag)
 .sidebar-new-label { flex: 1; text-align: left; }
 .section-head { display: flex; align-items: center; justify-content: space-between; padding-right: var(--space-1); }
 .section-head .section-label { margin-block: var(--space-1); }
-.sidebar-footer { display: flex; align-items: center; gap: 2px; }
-.sidebar-footer > .connection-badge { min-width: 0; flex: 1; }
+.sidebar-footer { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .workspace-scroll[data-reordering],
 .workspace-scroll[data-reordering] :deep(*) { cursor: grabbing; }
 </style>

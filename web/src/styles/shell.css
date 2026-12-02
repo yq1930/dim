@@ -97,11 +97,6 @@
 .reveal-more > svg { transition: transform var(--duration-press) var(--ease-out); }
 .reveal-more > svg[data-open="true"] { transform: rotate(90deg); }
 .sidebar-footer { padding: var(--space-2); border-top: 1px solid var(--border); }
-.connection-badge { display: flex; min-height: 32px; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--muted-foreground); }
-.connection-badge strong, .connection-badge small { display: block; }
-.connection-badge strong { color: var(--foreground); font-size: var(--text-xs); font-weight: var(--weight-medium); }
-.connection-badge small { display: none; }
-.connection-badge[data-state="connected"] svg { color: var(--primary); }
 
 .content-region { display: grid; min-width: 0; min-height: 0; grid-column: 2; overflow: hidden; }
 .main-region { position: relative; display: grid; min-width: 0; min-height: 0; grid-column: 1; grid-row: 1; grid-template-rows: 56px auto minmax(0, 1fr); overflow: hidden; }

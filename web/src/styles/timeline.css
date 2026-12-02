@@ -6,59 +6,28 @@
 .app-shell[data-chat-route="true"] .main-region > :is(.chat-page, .new-session-page, .chat-loading, .removed-state, .schedules-page) { grid-row: 2; }
 /* Explicit minmax(0, 1fr) column: the implicit auto track grows to the nowrap title's max-content and clips the page on narrow shells. */
 .chat-page { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; }
-/* Session header (spec v1): 48 tall, 0 16 0 24 padding, a hairline under it. */
-.session-header { display: flex; min-width: 0; min-height: 48px; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-4) 0 var(--space-6); border-bottom: 1px solid var(--border); background: var(--background); }
+/* Session header, as Claude Code desktop's: a 52px band with no rule under it, the title 16px in. */
+.session-header { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-4); background: var(--background); }
 .session-heading { display: flex; min-width: 0; flex: 1; align-items: center; gap: var(--space-2); }
-.session-header h1 { min-width: 0; overflow: hidden; margin: 0; color: var(--foreground); font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; outline: none; }
-/* The title keeps its room longest: the workspace and branch give way first, and leave a narrow
-   header (the right panel open beside the transcript) to the title; the sidebar still names them. */
-.session-header { container: session-header / inline-size; }
-.session-header .session-heading > :is(.workspace-crumb, .branch-chip) { flex-shrink: 8; }
-@container session-header (max-width: 560px) {
-  .app-shell:not([data-mode="compact"]) .session-heading > :is(.workspace-crumb, .workspace-crumb-separator, .branch-chip) { display: none; }
-}
-.workspace-crumb { max-width: 12rem; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.workspace-crumb-separator { flex: none; color: color-mix(in oklab, var(--foreground) 30%, transparent); }
-.session-title-menu { flex: none; }
-/* Anchored dropdowns (sidebar row / list options / workspace group, session title,
-   panel add): <details class="session-menu"> with a .ui-icon-button summary and a
-   .ui-popover panel. These rules only place the panel under the trigger. */
-.session-menu { position: relative; }
-.session-menu > .ui-popover { position: absolute; top: calc(100% + var(--space-1)); right: 0; transform-origin: top right; }
-.session-title-menu > .ui-popover { right: auto; left: 0; transform-origin: top left; }
-/* Compact: the title menu sits near the right edge, so a left-anchored panel ran off-screen; pin it to the header's end. */
-.app-shell[data-mode="compact"] .session-title-menu { position: static; }
-.app-shell[data-mode="compact"] .session-title-menu > .ui-popover { right: var(--space-2); left: auto; transform-origin: top right; }
+.session-header h1 { min-width: 0; overflow: hidden; margin: 0; color: var(--foreground); font-size: var(--text-base); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; outline: none; }
 /* Compact session page: one bar, not two. This header carries the drawer button, so the shell's
    compact header (menu + the same session title) steps aside whenever this one is showing (not while the right panel replaces the chat),
    and on every Settings route, where Settings owns the whole window (its own back bar is the header).
-   Two lines, title over workspace, so neither squeezes the other; the box grows with the text size (min-height, never height).
-   Columns: nav | title/crumb | running badge | more | panel. No gap at all: an empty auto track must take no width,
+   The box grows with the text size (min-height, never height).
+   Columns: nav | title | running badge | tools. No gap at all: an empty auto track must take no width,
    so spacing is margins on the items that exist. */
 .app-shell[data-mode="compact"]:has(:is(.chat-page, .schedules-page) .session-header) { grid-template-rows: 0 minmax(0, 1fr); } /* the 52px row was the shell header's */
 .app-shell[data-mode="compact"]:has(:is(.chat-page, .schedules-page) .session-header) .compact-header { display: none; }
 .app-shell[data-mode="compact"] .session-header {
   position: relative; display: grid; min-height: 52px; align-items: center; gap: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "nav title title more panel" "nav crumb badge more panel";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "nav title badge panel";
 }
 .app-shell[data-mode="compact"] .session-heading { display: contents; }
-.app-shell[data-mode="compact"] :is(.session-header h1, .workspace-crumb) { line-height: var(--leading-snug); }
+.app-shell[data-mode="compact"] .session-header h1 { grid-area: title; line-height: var(--leading-snug); }
 .app-shell[data-mode="compact"] .session-nav { grid-area: nav; margin-right: var(--space-2); }
-.app-shell[data-mode="compact"] .session-header h1 { grid-area: title; }
-.app-shell[data-mode="compact"] .workspace-crumb { grid-area: crumb; max-width: none; }
-.app-shell[data-mode="compact"] .workspace-crumb-separator { display: none; }
 .app-shell[data-mode="compact"] .session-running { grid-area: badge; margin-left: var(--space-2); }
-/* A Session's header: the branch beside the workspace under the title, the tools in one row of icons at the end. */
-.app-shell[data-mode="compact"] .chat-page .session-header {
-  grid-template-columns: auto minmax(0, max-content) auto minmax(0, 1fr) auto;
-  grid-template-areas: "nav title title title panel" "nav crumb chip badge panel";
-}
-.app-shell[data-mode="compact"] .chat-page .branch-chip { grid-area: chip; justify-self: start; }
-.app-shell[data-mode="compact"] .chat-page .session-running { justify-self: start; }
-.app-shell[data-mode="compact"] .chat-page .session-tools { grid-area: panel; gap: var(--space-1); margin-left: var(--space-2); }
-/* 32px buttons 12px apart: their 44px touch areas meet without overlapping. */
-.app-shell[data-mode="compact"] .session-title-menu { grid-area: more; margin-left: var(--space-3); }
+.app-shell[data-mode="compact"] .session-tools { grid-area: panel; gap: var(--space-1); margin-left: var(--space-2); }
 /* Flipped above the trigger when the list below would clip it (menu-placement.ts). */
 .session-menu[data-placement="top"] > .ui-popover { top: auto; bottom: calc(100% + var(--space-1)); transform-origin: bottom right; --popover-enter-y: 4px; }
 /* No smooth scrolling: rows are measured while an animated scroll is still

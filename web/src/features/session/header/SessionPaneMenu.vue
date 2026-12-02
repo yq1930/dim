@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed, type Component } from "vue"
+import { useI18n } from "vue-i18n"
+import { Activity, AppWindow, FileDiff, Files, GitBranch, GitPullRequest, List, ListChecks, SquareTerminal, Users } from "lucide-vue-next"
+import { MAIN_BRANCH } from "../../../rpc/protocol"
+import { useChatStore } from "../../../stores/chat"
+import { useConnectionStore } from "../../../stores/connection"
+import { useFilesStore } from "../../../stores/files"
+import { useGitStore } from "../../../stores/git"
+import { usePanesStore, type DetailView } from "../../../stores/panes"
+import { useSessionsStore } from "../../../stores/sessions"
+import { useUiStore } from "../../../stores/ui"
+import { changedFileCount } from "../../panes/changes/session-changes"
+
+type PaneItem = { view: DetailView; icon: Component; label: string; count?: number; tone?: "primary" | "warning" }
+
+/**
+ * The right panel's views as items of the session header's menu, as Claude Code's: an icon and a
+ * name each, a count where the view has one; checked while it shows.
+ */
+const props = defineProps<{ sessionId: string }>()
+const { t } = useI18n()
+const chat = useChatStore()
+const connection = useConnectionStore()
+const files = useFilesStore()
+const git = useGitStore()
+const panes = usePanesStore()
+const sessions = useSessionsStore()
+const ui = useUiStore()
+
+const view = computed(() => chat.views[props.sessionId])
+const layout = computed(() => panes.of(props.sessionId))
+const shown = (detail: DetailView) => layout.value.open && layout.value.view === detail
+
+const items = computed<PaneItem[]>(() => {
+  const cwd = sessions.byId.get(props.sessionId)?.cwd
+  const changed = changedFileCount(view.value?.rows ?? [], cwd)
+  const hasPlan = view.value?.planning === true || (view.value?.todos.length ?? 0) > 0 || view.value?.rows.some((row) => row.kind === "tool" && row.name === "exit_plan_mode") === true
+  const tasks = view.value?.backgroundTasks.filter((task) => !task.finish).length ?? 0
+  const members = view.value?.members ?? []
+  const working = members.filter((member) => !member.finish).length
+  const lines = view.value?.lines.filter((line) => line.id !== MAIN_BRANCH) ?? []
+  const linesBusy = lines.some((line) => line.state.kind === "working" || view.value?.approvals.some((request) => request.branchId === line.id))
+  return [
+    { view: "details", icon: List, label: t("details.title") },
+    ...(changed > 0 || view.value?.hasOlder || shown("changes") ? [{ view: "changes" as const, icon: FileDiff, label: t("sessionChanges.title"), ...(changed > 0 ? { count: changed } : {}) }] : []),
+    ...(files.readable(props.sessionId) ? [{ view: "files" as const, icon: Files, label: t("files.title") }] : []),
+    { view: "preview", icon: AppWindow, label: t("preview.title") },
+    ...(connection.supports("terminal.open") ? [{ view: "terminal" as const, icon: SquareTerminal, label: t("terminal.title") }] : []),
+    ...(hasPlan || shown("plan") ? [{ view: "plan" as const, icon: ListChecks, label: t("plan.panel") }] : []),
+    { view: "tasks", icon: Activity, label: t("tasks.title"), ...(tasks > 0 ? { count: tasks, tone: "primary" as const } : {}) },
+    ...(members.length > 0 || ui.coordinatorSessions.includes(props.sessionId) || shown("members") ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { count: working, tone: "primary" as const } : {}) }] : []),
+    ...(cwd !== undefined && git.places[cwd]?.root !== undefined ? [{ view: "git" as const, icon: GitPullRequest, label: t("git.tab") }] : []),
+    ...(connection.supports("session.branch_end") ? [{ view: "lines" as const, icon: GitBranch, label: t("lines.title"), ...(lines.length > 0 ? { count: lines.length, ...(linesBusy ? { tone: "warning" as const } : {}) } : {}) }] : []),
+  ]
+})
+
+function toggle(item: PaneItem): void {
+  if (item.view === "lines") panes.toggleLines(props.sessionId)
+  else if (item.view === "members" && !shown("members")) panes.openMember(props.sessionId, undefined)
+  else panes.toggle(props.sessionId, item.view)
+}
+</script>
+
+<template>
+  <p class="ui-menu-label">{{ t("detail.views") }}</p>
+  <button
+    v-for="item in items"
+    :key="item.view"
+    type="button"
+    role="menuitemcheckbox"
+    class="ui-menu-item"
+    :aria-checked="shown(item.view)"
+    @click="toggle(item)"
+  >
+    <component :is="item.icon" aria-hidden="true" />
+    <span>{{ item.label }}</span>
+    <span v-if="item.count !== undefined" class="ui-menu-meta pane-count" :data-tone="item.tone">{{ item.count }}</span>
+  </button>
+</template>
+
+<style scoped>
+.pane-count[data-tone="primary"] { color: var(--primary-ink); }
+.pane-count[data-tone="warning"] { color: var(--warning); }
+</style>

@@ -2,21 +2,20 @@
 import { computed, nextTick, provide, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ArrowLeftRight, Menu, X } from "lucide-vue-next"
+import { ArrowLeftRight, Menu, PanelRight, X } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
+import RowActionMenu from "../../components/RowActionMenu.vue"
 import ApprovalPrompt from "./composer/ApprovalPrompt.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
-import OpenInMenu from "./header/OpenInMenu.vue"
 import QueuedInputs from "./composer/QueuedInputs.vue"
 import PlanReview from "./composer/PlanReview.vue"
 import QuestionPrompt from "./composer/QuestionPrompt.vue"
-import SessionPaneButtons from "./header/SessionPaneButtons.vue"
+import SessionPaneMenu from "./header/SessionPaneMenu.vue"
 import SessionRenameDialog from "../sidebar/SessionRenameDialog.vue"
 import SessionTitleMenu from "./header/SessionTitleMenu.vue"
 import TimelineView from "./transcript/TimelineView.vue"
 import TranscriptViewMenu from "./header/TranscriptViewMenu.vue"
-import SessionCrumb from "./header/SessionCrumb.vue"
 import TodoPanel from "../panes/plan/TodoPanel.vue"
 import TurnChangesDialog from "./transcript/TurnChangesDialog.vue"
 import { useComposerDrafts } from "./composer/composer-drafts"
@@ -125,6 +124,12 @@ async function commit(): Promise<void> {
   }
 }
 const sessionCommands = computed(() => commands.value ? { ...commands.value, tasks: () => panes.show(props.sessionId, "tasks") } : undefined)
+/** The header's panel button shows the right panel again on the view it last had, or hides it. */
+const detailOpen = computed(() => panes.of(props.sessionId).open)
+function toggleDetail(): void {
+  if (detailOpen.value) panes.close(props.sessionId)
+  else panes.show(props.sessionId, panes.of(props.sessionId).view)
+}
 
 // Text a panel puts into this Session's composer (the review comments of the changes panel, a file
 // of the tree). A file link written `[@path](…)` goes in as the `@path` mention the picker inserts.
@@ -250,14 +255,16 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       <header class="session-header" data-tauri-drag-region="deep">
         <button v-if="ui.shellMode === 'compact'" class="ui-icon-button session-nav" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" @click="ui.drawerOpen = true"><Menu aria-hidden="true" /></button>
         <div class="session-heading">
-          <SessionCrumb v-if="summary" :session-id="sessionId" :cwd="summary.cwd" :interactive="!split" />
           <SessionTitleMenu v-if="!split && summary" :session-id="sessionId" :title="title" />
           <h1 v-else data-route-heading tabindex="-1" :title="title">{{ title }}</h1>
         </div>
         <div class="session-tools">
-          <SessionPaneButtons v-if="!split" :session-id="sessionId" />
-          <OpenInMenu v-if="!split && summary" :path="summary.cwd" />
-          <TranscriptViewMenu v-if="!split" :session-id="sessionId" />
+          <RowActionMenu v-if="!split && summary" :label="t('session.menu')">
+            <TranscriptViewMenu :session-id="sessionId" />
+            <hr class="ui-menu-separator">
+            <SessionPaneMenu :session-id="sessionId" />
+          </RowActionMenu>
+          <button v-if="!split && summary" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" :aria-pressed="detailOpen" :aria-label="t('detail.toggle')" v-tooltip="t('detail.toggle')" @click="toggleDetail"><PanelRight aria-hidden="true" /></button>
           <template v-if="split">
             <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('split.swap')" v-tooltip="t('split.swap')" @click="swapPanes"><ArrowLeftRight aria-hidden="true" /></button>
             <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('split.close')" v-tooltip="t('split.close')" @click="ui.closeSplit"><X aria-hidden="true" /></button>

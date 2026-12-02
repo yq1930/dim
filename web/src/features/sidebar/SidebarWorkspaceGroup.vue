@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from "vue"
 import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ChevronRight, Copy, Folder, FolderOpen, GripVertical, Loader2, Plus, X } from "lucide-vue-next"
+import { ChevronRight, Copy, GripVertical, Loader2, Plus, TriangleAlert, X } from "lucide-vue-next"
 import { useSessionsStore, type Workspace } from "../../stores/sessions"
 import type { SessionSummary } from "../../rpc/protocol"
 import RowActionMenu from "../../components/RowActionMenu.vue"
@@ -10,7 +10,7 @@ import SidebarSessionRow from "./SidebarSessionRow.vue"
 import { useSessionState } from "./session-state"
 
 /** One workspace (a working directory, or none: an empty `cwd`) and its sessions, most recent first; `hasPinned` marks one whose other sessions sit pinned above. */
-const props = defineProps<{ workspace: Workspace; expanded: boolean; activeSessionId?: string; nowMs: number; busy?: boolean; hasPinned?: boolean; reorderable: boolean; dragging?: boolean; dropSide?: "before" | "after" }>()
+const props = defineProps<{ workspace: Workspace; expanded: boolean; activeSessionId?: string; busy?: boolean; hasPinned?: boolean; reorderable: boolean; dragging?: boolean; dropSide?: "before" | "after" }>()
 const emit = defineEmits<{ toggle: []; navigate: []; action: [kind: "rename" | "archive" | "delete", session: SessionSummary]; copy: [path: string]; reorderStart: [event: PointerEvent]; move: [offset: -1 | 1] }>()
 const { t } = useI18n()
 const sessions = useSessionsStore()
@@ -55,17 +55,11 @@ function toggleReveal(): void {
         :aria-label="t(expanded ? 'sidebar.collapseWorkspace' : 'sidebar.expandWorkspace', { name: workspace.name })"
         @click.stop="emit('toggle')"
       >
-        <span class="workspace-disclosure" aria-hidden="true">
-          <span class="workspace-disclosure-chevron" :data-open="expanded ? 'true' : undefined"><ChevronRight :size="14" /></span>
-          <span class="workspace-disclosure-icon">
-            <FolderOpen v-if="expanded" :size="14" />
-            <Folder v-else :size="14" />
-          </span>
-        </span>
         <strong :title="workspace.cwd || undefined">{{ workspace.name }}</strong>
+        <ChevronRight class="workspace-chevron" :data-open="expanded ? 'true' : undefined" aria-hidden="true" />
       </button>
       <!-- A collapsed group with a run in flight shows a spinner where the actions fade in. -->
-      <span v-if="waiting" class="workspace-running" aria-hidden="true"><span class="status-dot" data-state="waiting" /></span>
+      <span v-if="waiting" class="workspace-running" data-state="waiting" aria-hidden="true"><TriangleAlert :size="13" /></span>
       <span v-else-if="running" class="workspace-running" aria-hidden="true"><Loader2 :size="14" class="is-spinning" /></span>
       <div class="workspace-row-actions" @click.stop>
         <button
@@ -95,7 +89,6 @@ function toggleReveal(): void {
         :key="session.sessionId"
         :session="session"
         :active-session-id="activeSessionId"
-        :now-ms="nowMs"
         :busy="busy"
         @navigate="emit('navigate')"
         @action="(kind, target) => emit('action', kind, target)"
@@ -120,18 +113,12 @@ function toggleReveal(): void {
 .workspace-group[data-drop-side="after"]::after { bottom: -2px; }
 .workspace-grip { cursor: grab; touch-action: none; }
 .workspace-row { position: relative; cursor: pointer; user-select: none; }
-/* The disclosure is a fixed 14px slot where the folder icon cross-fades into a chevron. */
-.workspace-disclosure { position: relative; display: block; width: 14px; height: 14px; flex: none; }
-.workspace-disclosure-chevron,
-.workspace-disclosure-icon { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted-foreground); transition: opacity var(--duration-hover) ease; }
-.workspace-disclosure-chevron { opacity: 0; }
-.workspace-disclosure-chevron > svg { transition: transform var(--duration-press) var(--ease-out); }
-.workspace-disclosure-chevron[data-open="true"] > svg { transform: rotate(90deg); }
-.workspace-row:is(:hover, :focus-within) .workspace-disclosure-chevron { opacity: 1; }
-.workspace-row:is(:hover, :focus-within) .workspace-disclosure-icon { opacity: 0; }
+.workspace-chevron { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); transition: transform var(--duration-press) var(--ease-out); }
+.workspace-chevron[data-open="true"] { transform: rotate(90deg); }
 .workspace-row-actions { display: flex; align-items: center; gap: 1px; opacity: 0; transition: opacity var(--duration-hover) ease; }
 .workspace-row:is(:hover, :focus-within) .workspace-row-actions { opacity: 1; }
 .workspace-running { position: absolute; top: 0; right: 0; bottom: 0; display: grid; width: var(--control-sm); place-items: center; color: var(--muted-foreground); pointer-events: none; }
+.workspace-running[data-state="waiting"] { color: var(--warning); }
 .workspace-row:is(:hover, :focus-within) .workspace-running { opacity: 0; }
 @media (hover: none) {
   .workspace-row-actions { opacity: 1; }

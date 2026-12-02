@@ -122,27 +122,30 @@
   --hit-target: 44px; /* coarse pointers only (touch hit area); not a visual height */
   /* Content columns — one width per context, shared by every layer of that page */
   --content-page: 760px;  /* settings and generic route pages */
-  --content-chat: 760px;  /* chat stack: timeline, runtime stack, composer column */
-  /* Claude Code's warm grays (its design system's gray scale and surfaces): the sidebar on
-     surface 0, the transcript on surface 1, cards and popovers white; borders and hovers are the
-     ink at 10% and 5%. The Lacus green stays the accent. */
-  --background: #fcfcfb;
-  --foreground: #0b0b0b;
+  --content-chat: 768px;  /* chat stack: timeline, runtime stack, composer column */
+  /* Claude Code desktop's neutral scale: a white transcript, cards and popovers white,
+     #181818 ink, #e5e5e5 borders and hovers at 5% ink. The sidebar is not a flat surface but a
+     gradient (a sky-blue glow at its top-left fading to light gray); the Lacus green stays the accent. */
+  --background: #fff;
+  --foreground: #181818;
   --card: #fff;
-  --card-foreground: #0b0b0b;
+  --card-foreground: #181818;
   --primary: oklch(0.6 0.138 150);
   --primary-foreground: oklch(1 0 0);
-  --muted: #f3f3f0;
-  --muted-foreground: #6d6b67; /* a step darker than Claude Code's muted, so small text passes AA */
-  --fg-2: #52514e; /* secondary text: ghost/chip labels, descriptions, neutral banners */
-  --accent: #f0efec;
-  --accent-foreground: #0b0b0b;
-  --border: rgb(11 11 11 / 10%);
+  --muted: #f3f3f3;
+  --muted-foreground: #666; /* a step darker than Claude Code's muted, so small text passes AA */
+  --fg-2: #525252; /* secondary text: ghost/chip labels, descriptions, neutral banners */
+  --accent: #ececec;
+  --accent-foreground: #181818;
+  --border: #e5e5e5;
   --ring: var(--primary);
   --accent-strong: var(--primary);
   --surface: transparent;
-  --sidebar: #f9f9f7;
-  --sidebar-foreground: rgb(11 11 11 / 92%);
+  --sidebar: #e9ecef;
+  --sidebar-foreground: rgb(24 24 24 / 92%);
+  /* The sidebar's two layers: the glow at its top-left corner, over a left-to-right blue-gray fade. */
+  --sidebar-glow: radial-gradient(90% 55% at 0% 0%, #b9e0f8 0%, rgb(201 226 245 / 75%) 28%, rgb(228 238 246 / 35%) 55%, rgb(235 236 237 / 0%) 100%);
+  --sidebar-fade: linear-gradient(100deg, #dbe7f2 0%, #e6ebee 38%, #e9ebed 62%, #ebeced 100%);
   --danger: #dc3c3d;
   --danger-foreground: oklch(0.99 0 0);
   --warning: oklch(0.577 0.179 58.318);
@@ -160,10 +163,10 @@
   --primary-ink: oklch(0.45 0.11 150); /* green text on --background */
   --danger-hover: oklch(0.61 0.235 27.3); /* solid danger button states */
   --danger-press: oklch(0.52 0.22 27.3);
-  --border-strong: rgb(11 11 11 / 20%);   /* hovered fields, unchecked boxes, off switch track */
-  --hover: rgb(11 11 11 / 5%);     /* every transparent control on hover / keyboard highlight */
-  --press: rgb(11 11 11 / 10%);
-  --muted-press: #edece8; /* pressed fill of bordered controls (secondary button) */
+  --border-strong: #cfcfcf;       /* hovered fields, unchecked boxes, off switch track */
+  --hover: rgb(0 0 0 / 5%);       /* every transparent control on hover / keyboard highlight */
+  --press: rgb(0 0 0 / 10%);
+  --muted-press: #e8e8e8; /* pressed fill of bordered controls (secondary button) */
   --control-bg: var(--background); /* fill of bordered controls: secondary buttons, fields, chips, checkboxes */
   /* Tone tints — badge, banner and selected-card backgrounds; text keeps the solid tone.
      Declared on :root = <html>, which also carries .dark, so they follow the theme. */

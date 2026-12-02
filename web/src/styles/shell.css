@@ -14,7 +14,7 @@
 .skip-link { position: fixed; z-index: 100; top: var(--space-2); left: var(--space-2); transform: translateY(-160%); padding: var(--space-3) var(--space-4); border-radius: var(--control-lg-radius); background: var(--foreground); color: var(--background); transition: transform var(--duration-press) var(--ease-out); }
 .skip-link:focus { transform: none; }
 
-.app-shell { --sidebar-width: 280px; --detail-width: 360px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
+.app-shell { --sidebar-width: 313px; --detail-width: 360px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
 .app-shell[data-detail-width="280"] { --detail-width: 280px; }
 .app-shell[data-detail-width="296"] { --detail-width: 296px; }
 .app-shell[data-detail-width="312"] { --detail-width: 312px; }
@@ -38,9 +38,9 @@
 .app-shell[data-sidebar-collapsed="true"]:not([data-mode="compact"]) .main-header,
 .app-shell[data-sidebar-collapsed="true"]:not([data-mode="compact"]) .main-region .session-header { padding-left: 52px; }
 /* macOS desktop: the window draws no title bar, so the page runs under the window controls.
-   The sidebar's top row and a collapsed sidebar's reopen button leave the controls 92px;
+   The sidebar's title row and a collapsed sidebar's reopen button leave the controls 92px;
    pages without a top bar of their own keep an empty 48px one to drag the window by. */
-:root[data-titlebar="overlay"] .brand-row { height: 48px; padding: 0 var(--space-3) 0 92px; }
+:root[data-titlebar="overlay"] .sidebar-titlebar { padding-left: 92px; }
 :root[data-titlebar="overlay"] .sidebar-reopen { top: var(--space-2); left: 92px; }
 :root[data-titlebar="overlay"] .app-shell[data-sidebar-collapsed="true"]:not([data-mode="compact"]) .main-region :is(.main-header, .session-header) { padding-left: 136px; }
 .window-titlebar { grid-row: 1; grid-column: 1; height: 48px; }
@@ -48,20 +48,20 @@
 .compact-header { display: none; min-width: 0; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); background: var(--background); }
 .compact-title { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 
-.app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); background: var(--sidebar); color: var(--sidebar-foreground); }
+/* The sidebar, as Claude Code desktop's: 313 wide, a sky-blue glow over a blue-gray fade (global.css),
+   and no rule against the white page. */
+.app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; background: var(--sidebar-glow), var(--sidebar-fade); color: var(--sidebar-foreground); }
 .inline-sidebar { grid-column: 1; min-height: 0; }
-/* Brand row: a 36px (--control-lg) row under the sidebar's 12px top inset; the collapse button is ghost sm. */
-.brand-row { display: flex; height: calc(var(--space-3) + var(--control-lg)); flex: none; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; }
-/* Desktop's SidebarHeader: a 16px mark, then the wordmark. */
-.brand-logo { width: 20px; height: 20px; flex: none; }
-.brand-copy { min-width: 0; flex: 1; }
-.brand-row strong { font-size: var(--text-sm); font-weight: var(--weight-medium); letter-spacing: -.01em; }
-.primary-actions { display: grid; gap: 1px; padding: var(--space-3) var(--space-3) 0; }
-/* Footer Settings link: a sidebar nav row on the md rung (32 · r8). */
-.sidebar-search { margin: var(--space-3) var(--space-3) var(--space-1); }
-/* Sidebar search: a .ui-field md (32 · r8) that rests borderless on the sidebar
-   tint; hover and focus take the kit's field states. */
-.sidebar-search > .ui-field:not(:hover, :focus) { border-color: transparent; background: var(--hover); box-shadow: none; }
+/* Title row: the window controls' 52px band, holding the collapse button and the open-in chooser. */
+.sidebar-titlebar { display: flex; height: 52px; flex: none; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); }
+/* Nav rows: "New" on the md rung with a tinted fill, the rest on sm (28 · r8); a 16px icon, then the label. */
+.sidebar-nav { display: grid; gap: 2px; padding: 0 var(--space-2) var(--space-3); }
+.sidebar-new, .sidebar-item { display: flex; width: 100%; min-width: 0; height: var(--control-sm); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 0; border-radius: var(--control-md-radius); background: transparent; color: inherit; font: inherit; font-size: var(--text-base); font-weight: var(--weight-regular); text-align: left; text-decoration: none; cursor: pointer; }
+.sidebar-new { height: var(--control-md); margin-bottom: 4px; background: rgb(137 115 109 / 20%); font-weight: var(--weight-medium); }
+.sidebar-new:hover { background: rgb(137 115 109 / 28%); }
+.sidebar-item:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
+.sidebar-new > svg, .sidebar-item > svg { width: 16px; height: 16px; flex: none; }
+.sidebar-new > span, .sidebar-item > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-scroll { min-height: 0; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--space-1) var(--space-2) var(--space-3); }
 .section-label { margin: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-2xs); font-weight: var(--weight-medium); letter-spacing: .08em; text-transform: uppercase; }
 /* Desktop ProjectItem: a rule under the builtin workspace, above the project groups. */
@@ -69,20 +69,20 @@
 .sidebar-empty, .session-empty { margin: var(--space-3) var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); line-height: var(--leading-snug); }
 .workspace-group { margin-bottom: var(--space-1); }
 .workspace-row { display: flex; align-items: center; }
-/* Workspace group row: a sidebar nav row on the md rung (32 · r8). */
-.workspace-toggle { display: flex; min-width: 0; height: var(--control-md); flex: 1; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) 0 var(--space-2); border: 0; border-radius: var(--control-md-radius); background: transparent; text-align: left; cursor: pointer; }
+/* Project row (sm 28 · r8): its name at 14px in, then a chevron that turns when the group opens. */
+.workspace-toggle { display: flex; min-width: 0; height: var(--control-sm); flex: 1; align-items: center; gap: 6px; padding: 0 var(--space-2) 0 14px; border: 0; border-radius: var(--control-sm-radius); background: transparent; text-align: left; cursor: pointer; }
 .workspace-toggle:hover { background: var(--hover); }
 .workspace-toggle:active { background: var(--press); }
-.workspace-toggle strong { min-width: 0; overflow: hidden; font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-.session-list { margin: 0; padding: 0 0 var(--space-1) var(--space-5); list-style: none; }
-.session-list.pinned-sessions { padding-left: 0; }
-/* Sidebar session rows (sm 28 · r8): the row surface lives on
-   SidebarSessionRow; the button inside is transparent. Title sans 12, time mono 11. */
-.session-list .session-open { display: grid; width: 100%; min-height: var(--control-sm); grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border: 0; border-radius: var(--control-sm-radius); background: transparent; font: inherit; font-family: var(--font-mono); font-size: var(--text-xs); text-align: left; }
-.session-list strong, .session-list small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session-list strong { font-family: var(--font-sans); font-size: var(--text-md); font-weight: var(--weight-ui); }
+.workspace-toggle strong { min-width: 0; overflow: hidden; font-size: var(--text-base); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+/* A project's sessions sit 14px further in, the title at 28; pinned and flat lists keep the project's line. */
+.session-list { margin: 0; padding: 0 0 var(--space-1) 14px; list-style: none; }
+.session-list:is(.pinned-sessions, .flat-sessions) { padding-left: 0; }
+/* Sidebar session rows (sm 28 · r8): the title gives its room first, then the state mark and the row's actions. */
+.session-list .session-open { display: flex; width: 100%; min-height: var(--control-sm); align-items: center; gap: var(--space-1); padding: 0 var(--space-2) 0 14px; border: 0; border-radius: var(--control-sm-radius); background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.session-list strong { min-width: 0; flex: 1; overflow: hidden; font-size: var(--text-base); font-weight: var(--weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.session-list .session-open[data-open="true"] { background: color-mix(in oklab, var(--sidebar-foreground) 8%, transparent); }
 .session-list .session-open[data-open="true"] strong { font-weight: var(--weight-medium); }
-.session-list small { color: var(--muted-foreground); font-size: var(--text-sm); }
+.session-list .session-open:hover { background: var(--hover); }
 .status-dot { width: 6px; height: 6px; flex: 0 0 6px; border: 1px solid var(--muted-foreground); border-radius: 50%; }
 .status-dot[data-state="running"], .status-dot[data-state="stopping"] { border-color: var(--primary); background: var(--primary); animation: status-pulse 1.8s ease-in-out infinite; }
 .status-dot[data-state="waiting"], .status-dot[data-state="waiting_permission"], .status-dot[data-state="waiting_user"] { border-color: var(--warning); background: var(--warning); }
@@ -96,7 +96,7 @@
    shared by the grouped and flat sidebars. */
 .reveal-more > svg { transition: transform var(--duration-press) var(--ease-out); }
 .reveal-more > svg[data-open="true"] { transform: rotate(90deg); }
-.sidebar-footer { padding: var(--space-2); border-top: 1px solid var(--border); }
+.sidebar-footer { padding: var(--space-2); }
 
 .content-region { display: grid; min-width: 0; min-height: 0; grid-column: 2; overflow: hidden; }
 .main-region { position: relative; display: grid; min-width: 0; min-height: 0; grid-column: 1; grid-row: 1; grid-template-rows: 56px auto minmax(0, 1fr); overflow: hidden; }
@@ -162,6 +162,8 @@
 /* Precedes the (positioned) sidebar in DOM order for focus order, so it needs a layer above it. */
 .drawer-close { position: absolute; z-index: var(--z-sticky); top: var(--space-2); right: var(--space-2); }
 .drawer-content .sidebar-collapse { display: none; }
+/* The drawer's own close button sits where the open-in chooser would. */
+.drawer-content .open-in { display: none; }
 
 .app-scroll-viewport { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .app-scroll-viewport:hover, .app-scroll-viewport:focus-within { scrollbar-color: var(--border) transparent; }
@@ -209,7 +211,7 @@
   /* Switch thumbs and disclosure chevrons are movement too: the thumb snaps,
      chevrons rotate instantly (background/color fades stay). !important so the
      rule also overrides the scoped component styles that declare them. */
-  :is(.reveal-more > svg, .timeline-work-group-toggle svg, .timeline-work-item-toggle svg, .ask-toggle svg, .workspace-disclosure-chevron > svg, .workspace-chevron, .user-bubble-expand svg) { transition: none !important; }
+  :is(.reveal-more > svg, .timeline-work-group-toggle svg, .timeline-work-item-toggle svg, .ask-toggle svg, .workspace-chevron, .user-bubble-expand svg) { transition: none !important; }
   /* The timeline chevrons also fade color; keep that, drop the rotation. */
   .timeline-work-group-toggle svg, .timeline-work-item-toggle svg { transition: color var(--duration-press) ease !important; }
   /* The skip link appears instantly instead of sliding in. */

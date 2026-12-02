@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readDefaultSelection, readExecShell, readModelPolicy, readRevision, readSelectedModel, type DefaultSelection, type ExecShellView, type ModelPolicyView } from "../../rpc/general-settings"
 import { useConnectionStore } from "../../stores/connection"
@@ -10,6 +11,7 @@ import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./con
 const s = useSettingsText()
 const connection = useConnectionStore()
 const models = useModelsStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const snapshot = ref<DefaultSelection>()
 const policy = ref<ModelPolicyView>()
 const memberModel = ref("agent")
@@ -29,7 +31,7 @@ const dirty = computed(() => loaded.value && (selected.value !== current.value |
 bindSettingsDirty(dirty)
 async function load(): Promise<void> {
   if (busy.value) return
-  if (dirty.value && !window.confirm(s('Discard unsaved defaults?', '放弃未保存的默认设置？'))) return
+  if (dirty.value && !await confirm.value?.open(s('Discard unsaved defaults?', '放弃未保存的默认设置？'), { confirmLabel: s('Discard', '放弃') })) return
   busy.value = true
   error.value = ""
   saved.value = false
@@ -81,6 +83,7 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
+    <ConfirmDialog ref="confirm" />
     <header>
       <h2 data-route-heading tabindex="-1">{{ s('Agent defaults', 'Agent 默认设置') }}</h2>
       <p>{{ s('Choose the default model for new sessions.', '为新会话选择默认模型。') }}</p>

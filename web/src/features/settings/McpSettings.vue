@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Search, Server } from "lucide-vue-next"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readMcp, readMcpAuthStart, readMcpEditableEntry, readMcpInspection, readMcpTest, type McpConfigurationPatch, type McpEntry, type McpInspection, type McpInvalidEntry, type McpProbe, type McpServerInput, type McpView } from "../../rpc/general-settings"
 import { configuration, patch, type Draft } from "./mcp-form"
@@ -11,6 +12,7 @@ import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./con
 
 const s = useSettingsText()
 const connection = useConnectionStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const catalog = ref<McpView>()
 const cwd = ref("")
 const loadedCwd = ref("")
@@ -37,6 +39,18 @@ const invalidEntries = computed(() => catalog.value?.invalid.filter((entry) => e
 bindSettingsDirty(computed(() => dirty.value || !!clientSecret.value || !!callback.value))
 watch(draft, () => { testResult.value = undefined }, { deep: true })
 
+async function ask(text: string, confirmLabel: string, detail?: string): Promise<boolean> {
+  return await confirm.value?.open(text, { confirmLabel, ...(detail ? { detail } : {}) }) === true
+}
+function discard(): Promise<boolean> {
+  return ask(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'), s('Discard', '放弃'))
+}
+function turnOn(): Promise<boolean> {
+  return ask(s('Turn on this server?', '启用这个服务器？'), s('Turn on', '启用'), s('Its configured command or network connection will be allowed to run.', '将允许运行它配置的命令或网络连接。'))
+}
+function removal(): Promise<boolean> {
+  return ask(s('Remove this server configuration?', '移除这个服务器配置？'), s('Remove', '移除'))
+}
 function reasonText(reason: string | undefined): string {
   switch (reason) {
     case "timeout": return s('The server did not answer before the deadline.', '服务器在时限内未响应。')
@@ -61,7 +75,7 @@ async function refreshDetail(): Promise<void> {
 }
 async function inspect(server: McpEntry): Promise<void> {
   if (busy.value) return
-  if (clientSecret.value && !window.confirm(s('Discard the entered OAuth client secret?', '放弃已输入的 OAuth 客户端密钥？'))) return
+  if (clientSecret.value && !await ask(s('Discard the entered OAuth client secret?', '放弃已输入的 OAuth 客户端密钥？'), s('Discard', '放弃'))) return
   busy.value = true
   error.value = ""
   try {
@@ -72,7 +86,7 @@ async function inspect(server: McpEntry): Promise<void> {
 }
 async function load(): Promise<void> {
   if (busy.value) return
-  if (dirty.value && !window.confirm(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'))) return
+  if (dirty.value && !await discard()) return
   busy.value = true
   error.value = ""
   try {
@@ -88,8 +102,8 @@ async function load(): Promise<void> {
   } catch (cause) { error.value = messageFrom(cause) }
   finally { busy.value = false }
 }
-function create(): void {
-  if (dirty.value && !window.confirm(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'))) return
+async function create(): Promise<void> {
+  if (dirty.value && !await discard()) return
   draft.value = { id: "", source: "user", type: "stdio", command: "", args: [], argsAction: "replace", storedArgsCount: 0, cwd: "", url: "", secrets: [], enabled: false, oauth: false, clientId: "", token: "", bearerAction: "keep", authConfigured: false, oauthAction: "keep", callbackPort: "", scopes: "", metadataUrl: "", metadataConfigured: false, metadataAction: "keep", secretsInUserScope: false, timeout: "" }
   baseline.value = JSON.stringify(draft.value)
   editing.value = false
@@ -97,7 +111,7 @@ function create(): void {
 }
 async function edit(server: McpEntry): Promise<void> {
   if (server.source === "plugin" || busy.value) return
-  if (dirty.value && !window.confirm(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'))) return
+  if (dirty.value && !await discard()) return
   busy.value = true
   error.value = ""
   try {
@@ -125,8 +139,8 @@ async function edit(server: McpEntry): Promise<void> {
   } catch (cause) { error.value = messageFrom(cause) }
   finally { busy.value = false }
 }
-function closeEditor(): void {
-  if (dirty.value && !window.confirm(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'))) return
+async function closeEditor(): Promise<void> {
+  if (dirty.value && !await discard()) return
   draft.value = undefined
 }
 function validDraft(form: Draft): boolean {
@@ -152,7 +166,7 @@ async function save(): Promise<void> {
   error.value = ""
   if (!validDraft(form)) return
   if (!editing.value && catalog.value?.servers.some((server) => server.id === form.id.trim())) { error.value = s('This ID already exists in the effective catalog. Edit the existing entry instead.', '此 ID 已存在于有效目录中。请编辑现有条目。'); return }
-  if (!editing.value && form.source === "user" && form.enabled && !window.confirm(s('Enabling this server permits its configured command or network connection to run. Continue?', '启用此服务器将允许运行其配置命令或网络连接。是否继续？'))) return
+  if (!editing.value && form.source === "user" && form.enabled && !await turnOn()) return
   busy.value = true
   try {
     if (editing.value) {
@@ -180,7 +194,7 @@ async function testServer(server?: McpEntry): Promise<void> {
     params = { ...scope(), id: form.id.trim(), source: form.source, ...(editing.value ? { patch: patch(form) } : { configuration: configuration(form) }) }
     id = form.id
   }
-  if (!window.confirm(s('Open a temporary connection and list tools? This executes the configured command or contacts its endpoint. No configuration is saved and the connection is closed after the test.', '打开临时连接并列出工具？这会执行配置的命令或连接端点。测试不会保存设置，且会在结束后关闭连接。'))) return
+  if (!await ask(s('Test this server?', '测试这个服务器？'), s('Test', '测试'), s('This opens a temporary connection and lists its tools: it runs the configured command or contacts the endpoint. Nothing is saved, and the connection closes after the test.', '会打开临时连接并列出工具：执行配置的命令或连接端点。测试不保存设置，结束后关闭连接。'))) return
   busy.value = true
   testResult.value = undefined
   try {
@@ -193,8 +207,8 @@ async function testServer(server?: McpEntry): Promise<void> {
 }
 async function action(method: string, server: McpEntry): Promise<void> {
   if (busy.value) return
-  if (method === "mcp.remove" && !window.confirm(s('Remove this server configuration?', '移除此服务器配置？'))) return
-  if (method === "mcp.set_enabled" && !server.enabled && !window.confirm(s('Enabling this server permits its configured command or network connection to run. Continue?', '启用此服务器将允许运行其配置命令或网络连接。是否继续？'))) return
+  if (method === "mcp.remove" && !await removal()) return
+  if (method === "mcp.set_enabled" && !server.enabled && !await turnOn()) return
   busy.value = true
   error.value = ""
   try {
@@ -222,7 +236,7 @@ async function action(method: string, server: McpEntry): Promise<void> {
 }
 async function removeInvalid(entry: McpInvalidEntry): Promise<void> {
   if (busy.value || !!draft.value || entry.source === "plugin") return
-  if (!window.confirm(s('Remove this server configuration?', '移除此服务器配置？'))) return
+  if (!await removal()) return
   busy.value = true
   error.value = ""
   try {
@@ -236,11 +250,11 @@ async function move(server: McpEntry): Promise<void> {
   const from = server.source === "user" ? "user" as const : "project" as const
   const to = from === "user" ? "project" as const : "user" as const
   if (to === "project" && !loadedCwd.value) { error.value = s('Load a project directory before moving a server into it.', '移入项目前请先加载项目目录。'); return }
-  if (dirty.value && !window.confirm(s('Discard unsaved MCP configuration?', '放弃未保存的 MCP 配置？'))) return
-  const message = to === "project"
-    ? s('Move this server to the project? Withheld values stay in your local Dim configuration, the workspace file gets only the public configuration, and the entry starts disabled.', '将此服务器移入项目？隐藏值保留在本地 Dim 配置中，工作区文件只包含公开配置，且条目默认禁用。')
-    : s('Move this server to user scope? It keeps its current enabled state and its withheld values move to your local configuration.', '将此服务器移入用户范围？它会保留当前启用状态，隐藏值会移至本地配置。')
-  if (!window.confirm(message)) return
+  if (dirty.value && !await discard()) return
+  const moved = to === "project"
+    ? await ask(s('Move this server to the project?', '把这个服务器移入项目？'), s('Move', '移动'), s('Withheld values stay in your local Dim configuration, the workspace file gets only the public configuration, and the entry starts disabled.', '隐藏值保留在本地 Dim 配置中，工作区文件只写入公开配置，且条目默认禁用。'))
+    : await ask(s('Move this server to user scope?', '把这个服务器移到用户范围？'), s('Move', '移动'), s('It keeps its current enabled state, and its withheld values move to your local configuration.', '它保留当前的启用状态，隐藏值会移到本地配置。'))
+  if (!moved) return
   const user = catalog.value?.userRevision
   const project = catalog.value?.projectRevision
   const expectedFromVersion = from === "user" ? user : project
@@ -286,6 +300,7 @@ onBeforeUnmount(() => {
 
 <template>
   <article class="settings-page">
+    <ConfirmDialog ref="confirm" />
     <header>
       <h2 data-route-heading tabindex="-1">MCP</h2>
       <p>{{ s('Manage local commands and remote MCP servers. Project servers stay disabled until you enable them locally.', '管理本地命令和远程 MCP 服务器。项目服务器须在本地明确启用。') }}</p>

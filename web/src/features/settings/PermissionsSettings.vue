@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readExecutionSettings, readRevision, readRules, readSandboxBackend, type CommandRule, type ExecutionSettings, type RulesView, type SandboxBackend } from "../../rpc/general-settings"
 import { useConnectionStore } from "../../stores/connection"
@@ -8,6 +9,7 @@ import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./con
 
 const s = useSettingsText()
 const connection = useConnectionStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const snapshot = ref<RulesView>()
 const rules = ref<CommandRule[]>([])
 const busy = ref(false)
@@ -25,7 +27,7 @@ bindSettingsDirty(dirty)
 
 async function load(): Promise<void> {
   if (busy.value) return
-  if (dirty.value && !window.confirm(s('Discard unsaved command rules?', '放弃未保存的命令规则？'))) return
+  if (dirty.value && !await confirm.value?.open(s('Discard unsaved command rules?', '放弃未保存的命令规则？'), { confirmLabel: s('Discard', '放弃') })) return
   busy.value = true
   error.value = ""
   saved.value = false
@@ -54,7 +56,7 @@ async function save(): Promise<void> {
     error.value = s('Enter a simple command without shell separators, substitutions or redirection.', '请输入不含 Shell 分隔符、替换或重定向的简单命令。')
     return
   }
-  if (rules.value.some((rule) => rule.decision === "allow") && !window.confirm(s('Save command rules that allow execution without asking? Deny presets still take precedence.', '保存允许免询问执行的命令规则？拒绝预设仍然优先。'))) return
+  if (rules.value.some((rule) => rule.decision === "allow") && !await confirm.value?.open(s('Save rules that allow commands without asking?', '保存允许免询问执行命令的规则？'), { confirmLabel: s('Save', '保存'), detail: s('Deny presets still take precedence.', '拒绝预设仍然优先。') })) return
   busy.value = true
   error.value = ""
   saved.value = false
@@ -68,7 +70,7 @@ async function save(): Promise<void> {
 async function saveExecution(): Promise<void> {
   if (!execution.value || busy.value || !executionDirty.value) return
   const widens = (execution.value.sandbox && !sandbox.value) || (!execution.value.network && network.value)
-  if (widens && !window.confirm(s('New commands will run with less isolation than now. Running processes keep their boundary.', '新命令将以比现在更少的隔离运行。已运行的进程保留原边界。'))) return
+  if (widens && !await confirm.value?.open(s('Run new commands with less isolation?', '让新命令以更少的隔离运行？'), { confirmLabel: s('Save', '保存'), detail: s('New commands will run with less isolation than now. Running processes keep their boundary.', '新命令将以比现在更少的隔离运行，已运行的进程保留原边界。') })) return
   busy.value = true
   executionError.value = ""
   try {
@@ -87,6 +89,7 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
+    <ConfirmDialog ref="confirm" />
     <header><h2 data-route-heading tabindex="-1">{{ s('Permissions', '权限') }}</h2><p>{{ s('User-level command rules apply to process-starting agent tools in every session. Deny wins; Allow never overrides a denied permission preset.', '用户命令规则适用于所有会话中启动进程的代理工具。拒绝优先；允许规则不会越过权限预设的拒绝。') }}</p></header>
     <GeneralSettingsStatus :busy="busy" :error="error" :saved="saved && !dirty" @reload="load" />
     <p v-if="executionError" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ executionError }} <button class="ui-button" data-variant="ghost" :disabled="busy" @click="load">{{ s('Reload', '重新加载') }}</button></p>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readModalitySnapshot, type ModalityOperation, type ModalitySnapshot } from "../../rpc/general-settings"
 import type { ModelId } from "../../rpc/protocol"
@@ -12,6 +13,7 @@ import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./con
 const s = useSettingsText()
 const connection = useConnectionStore()
 const models = useModelsStore()
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const snapshot = ref<ModalitySnapshot>()
 const drafts = ref<Record<string, string>>({})
 const busy = ref(false)
@@ -66,7 +68,7 @@ function fill(next: ModalitySnapshot): void {
 }
 async function load(): Promise<void> {
   if (busy.value) return
-  if (dirty.value && !window.confirm(s('Discard unsaved defaults?', '放弃未保存的默认设置？'))) return
+  if (dirty.value && !await confirm.value?.open(s('Discard unsaved defaults?', '放弃未保存的默认设置？'), { confirmLabel: s('Discard', '放弃') })) return
   busy.value = true
   error.value = ""
   conflict.value = false
@@ -103,6 +105,7 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
+    <ConfirmDialog ref="confirm" />
     <header>
       <h2 data-route-heading tabindex="-1">{{ s('Modality', '多模态') }}</h2>
       <p>{{ s('Set a default model for each image operation. Choose Automatic to let Lacus select a model.', '为每种图像操作选择默认模型。选择「自动」后由 Lacus 选用模型。') }}</p>

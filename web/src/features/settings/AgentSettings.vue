@@ -81,14 +81,61 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">{{ s('Agent', '代理') }}</h2><p>{{ s('Choose the default model for new sessions. Existing sessions keep their selected model.', '为新会话选择默认模型。现有会话保留其已选模型。') }}</p></header>
-    <form class="settings-card settings-form" @submit.prevent="load"><label><span>{{ s('Project directory (blank for the global default)', '项目目录（留空表示全局默认）') }}</span><input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" /></label><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load defaults', '加载默认设置') }}</button></form>
+    <header>
+      <h2 data-route-heading tabindex="-1">{{ s('Agent defaults', 'Agent 默认设置') }}</h2>
+      <p>{{ s('Choose the default model for new sessions.', '为新会话选择默认模型。') }}</p>
+    </header>
+    <form class="settings-panel settings-scope" @submit.prevent="load">
+      <label>
+        <span>{{ s('Project directory', '项目目录') }}</span>
+        <input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" aria-describedby="agent-scope-note">
+      </label>
+      <button class="ui-button" type="submit" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load defaults', '加载默认设置') }}</button>
+      <p id="agent-scope-note" class="ui-field-hint">{{ s('Leave blank to load the global default model.', '留空可加载全局默认模型。') }}</p>
+    </form>
     <GeneralSettingsStatus :busy="busy" :error="error" :saved="saved && !dirty" @reload="load" />
     <form v-if="loaded" class="settings-form" @submit.prevent="save">
-      <section class="settings-card"><h3>{{ s('Default model', '默认模型') }}</h3><p>{{ loadedCwd || s('Global default', '全局默认') }}</p><label><span>{{ s('Model', '模型') }}</span><select v-model="selected" class="ui-field" data-size="md" :disabled="busy || !connection.supports('provider.select')"><option value="" disabled>{{ s('Automatic fallback — choose a model to pin a default', '自动回退 — 选择模型以固定默认值') }}</option><option v-if="current && !options.some((option) => option.key === current)" :value="current" disabled>{{ snapshot?.providerId }} / {{ snapshot?.modelId }} ({{ s('unavailable', '不可用') }})</option><option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option></select></label><p v-if="!options.length">{{ s('No selectable models. Configure a provider and its model limits first.', '没有可选模型。请先配置提供商和模型限制。') }}</p></section>
-      <section v-if="policy" class="settings-card"><h3>{{ s('Subagent models', '子代理模型') }}</h3><p>{{ s('Applies to every newly created native Collaboration member, including named agents. Existing members and external agents are unchanged.', '适用于每个新建的原生协作成员，包括命名代理。现有成员和外部代理不受影响。') }}</p><label><span>{{ s('Model policy', '模型策略') }}</span><select v-model="memberModel" class="ui-field" data-size="md" :disabled="busy || !connection.supports('collaboration.set_model_policy')"><option value="agent">{{ s('Agent decides (profile / workspace defaults)', '由代理决定（配置 / 工作区默认值）') }}</option><option value="inherit">{{ s('Inherit requesting branch model', '继承请求分支的模型') }}</option><option v-if="currentPolicy !== 'agent' && currentPolicy !== 'inherit' && !options.some((option) => option.key === currentPolicy)" :value="currentPolicy" disabled>{{ s('Configured model unavailable', '已配置模型不可用') }}</option><option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option></select></label></section>
-      <section v-if="shell" class="settings-card"><h3>{{ s('Command shell', '命令 Shell') }}</h3><p>{{ s('Used for new command invocations. Already running processes keep their shell.', '用于新启动的命令。已运行的进程保留其原 Shell。') }}</p><label><span>{{ s('Executable', '可执行程序') }}</span><select v-model="shellPath" class="ui-field" data-size="md" :disabled="busy || !connection.supports('host.exec_shell.update')"><option value="">{{ s('Automatic detection', '自动检测') }}</option><option v-if="shellPath && !shell.shells.some((choice) => choice.executablePath === shellPath)" :value="shellPath" disabled>{{ shellPath }} ({{ s('unavailable', '不可用') }})</option><option v-for="choice in shell.shells" :key="choice.executablePath" :value="choice.executablePath">{{ choice.name }} — {{ choice.executablePath }}</option></select></label><p v-if="shell.configError" class="ui-banner" data-tone="danger">{{ shell.configError }}</p></section>
-      <footer class="settings-actions"><button class="ui-button" data-size="md" data-variant="primary" :disabled="busy || !dirty">{{ s('Save defaults', '保存默认设置') }}</button></footer>
+      <div class="settings-panel">
+        <section class="settings-control-line" aria-labelledby="agent-default-model">
+          <div class="settings-control-label">
+            <h3 id="agent-default-model">{{ s('Default model', '默认模型') }}</h3>
+            <p id="agent-model-scope">{{ loadedCwd ? s('Project', '项目') : s('Global', '全局') }}<span v-if="loadedCwd"> · {{ loadedCwd }}</span></p>
+            <p v-if="!options.length">{{ s('No selectable models. Configure a provider and its model limits first.', '没有可选模型。请先配置提供商和模型限制。') }}</p>
+          </div>
+          <select v-model="selected" class="ui-field" data-size="md" aria-labelledby="agent-default-model" aria-describedby="agent-model-scope" :disabled="busy || !connection.supports('provider.select')">
+            <option value="" disabled>{{ s('Automatic fallback', '自动回退') }}</option>
+            <option v-if="current && !options.some((option) => option.key === current)" :value="current" disabled>{{ snapshot?.providerId }} / {{ snapshot?.modelId }} ({{ s('unavailable', '不可用') }})</option>
+            <option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option>
+          </select>
+        </section>
+        <section v-if="policy" class="settings-control-line" aria-labelledby="agent-subagent-policy">
+          <div class="settings-control-label">
+            <h3 id="agent-subagent-policy">{{ s('Subagent models', '子代理模型') }}</h3>
+            <p id="agent-subagent-note">{{ s('Applies globally to new native Collaboration members, including named agents.', '全局应用于新建的原生协作成员，包括命名代理。') }}</p>
+          </div>
+          <select v-model="memberModel" class="ui-field" data-size="md" aria-labelledby="agent-subagent-policy" aria-describedby="agent-subagent-note" :disabled="busy || !connection.supports('collaboration.set_model_policy')">
+            <option value="agent">{{ s('Agent decides (profile / workspace defaults)', '由代理决定（配置 / 工作区默认值）') }}</option>
+            <option value="inherit">{{ s('Inherit requesting branch model', '继承请求分支的模型') }}</option>
+            <option v-if="currentPolicy !== 'agent' && currentPolicy !== 'inherit' && !options.some((option) => option.key === currentPolicy)" :value="currentPolicy" disabled>{{ s('Configured model unavailable', '已配置模型不可用') }}</option>
+            <option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option>
+          </select>
+        </section>
+        <section v-if="shell" class="settings-control-line" aria-labelledby="agent-command-shell">
+          <div class="settings-control-label">
+            <h3 id="agent-command-shell">{{ s('Command shell', '命令 Shell') }}</h3>
+            <p id="agent-shell-note">{{ s('Applies globally to newly launched commands.', '全局应用于此后启动的命令。') }}</p>
+            <p v-if="shell.configError" class="ui-field-hint" data-tone="danger" role="alert">{{ shell.configError }}</p>
+          </div>
+          <select v-model="shellPath" class="ui-field" data-size="md" aria-labelledby="agent-command-shell" aria-describedby="agent-shell-note" :disabled="busy || !connection.supports('host.exec_shell.update')">
+            <option value="">{{ s('Automatic detection', '自动检测') }}</option>
+            <option v-if="shellPath && !shell.shells.some((choice) => choice.executablePath === shellPath)" :value="shellPath" disabled>{{ shellPath }} ({{ s('unavailable', '不可用') }})</option>
+            <option v-for="choice in shell.shells" :key="choice.executablePath" :value="choice.executablePath">{{ choice.name }} — {{ choice.executablePath }}</option>
+          </select>
+        </section>
+      </div>
+      <footer class="settings-actions settings-savebar">
+        <button class="ui-button" type="submit" data-size="md" data-variant="primary" :disabled="busy || !dirty">{{ s('Save defaults', '保存默认设置') }}</button>
+      </footer>
     </form>
   </article>
 </template>

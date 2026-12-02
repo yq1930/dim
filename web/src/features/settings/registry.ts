@@ -17,23 +17,25 @@ export type Bilingual = readonly [english: string, chinese: string]
 
 export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "permissions" | "archived" | "diagnostics"
 
+export const SETTINGS_GROUPS = ["groupApp", "groupAgent", "groupExtensions", "groupHistory"] as const
+
 /** A settings page; `offline` ones work without the service, `keywords` help the search find it. */
-export type SettingsPage = { id: SettingsPageId; icon: Component; keywords: Bilingual; offline?: boolean }
+export type SettingsPage = { id: SettingsPageId; group: typeof SETTINGS_GROUPS[number]; icon: Component; keywords: Bilingual; offline?: boolean }
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
-  { id: "account", icon: UserCircle, offline: true, keywords: ["sign in sign out plan usage credits", "登录 退出 套餐 用量 额度"] },
-  { id: "appearance", icon: Palette, offline: true, keywords: ["theme dark light font size language transcript", "主题 深色 浅色 字号 语言 对话视图"] },
-  { id: "general", icon: Cog, offline: true, keywords: ["keep awake sleep archive pull request", "休眠 归档 PR"] },
-  { id: "agent", icon: Settings2, keywords: ["default model subagent member", "默认模型 子代理 成员"] },
-  { id: "providers", icon: Brain, offline: true, keywords: ["model API key endpoint OpenAI Anthropic", "模型 密钥 接口"] },
-  { id: "modality", icon: SlidersHorizontal, keywords: ["image audio vision speech", "图片 语音 视觉"] },
-  { id: "mcp", icon: Wrench, keywords: ["server tools", "服务器 工具"] },
-  { id: "plugins", icon: Plug, keywords: ["extension install", "扩展 安装"] },
-  { id: "skills", icon: Box, keywords: ["skill instructions", "技能 指令"] },
-  { id: "web", icon: Globe, keywords: ["search fetch browse", "搜索 抓取 联网"] },
-  { id: "permissions", icon: ShieldCheck, keywords: ["allow deny rules tools sandbox", "允许 拒绝 规则 工具 沙箱"] },
-  { id: "archived", icon: Archive, keywords: ["archive restore sessions", "归档 恢复 会话"] },
-  { id: "diagnostics", icon: Activity, keywords: ["logs logging debug", "日志 调试"] },
+  { id: "account", group: "groupApp", icon: UserCircle, offline: true, keywords: ["sign in sign out plan usage credits", "登录 退出 套餐 用量 额度"] },
+  { id: "appearance", group: "groupApp", icon: Palette, offline: true, keywords: ["theme dark light font size language transcript", "主题 深色 浅色 字号 语言 对话视图"] },
+  { id: "general", group: "groupApp", icon: Cog, offline: true, keywords: ["keep awake sleep archive pull request", "休眠 归档 PR"] },
+  { id: "agent", group: "groupAgent", icon: Settings2, keywords: ["default model subagent member", "默认模型 子代理 成员"] },
+  { id: "providers", group: "groupAgent", icon: Brain, offline: true, keywords: ["model API key endpoint OpenAI Anthropic", "模型 密钥 接口"] },
+  { id: "modality", group: "groupAgent", icon: SlidersHorizontal, keywords: ["image audio vision speech", "图片 语音 视觉"] },
+  { id: "permissions", group: "groupAgent", icon: ShieldCheck, keywords: ["allow deny rules tools sandbox", "允许 拒绝 规则 工具 沙箱"] },
+  { id: "mcp", group: "groupExtensions", icon: Wrench, keywords: ["server tools", "服务器 工具"] },
+  { id: "plugins", group: "groupExtensions", icon: Plug, keywords: ["extension install", "扩展 安装"] },
+  { id: "skills", group: "groupExtensions", icon: Box, keywords: ["skill instructions", "技能 指令"] },
+  { id: "web", group: "groupExtensions", icon: Globe, keywords: ["search fetch browse", "搜索 抓取 联网"] },
+  { id: "archived", group: "groupHistory", icon: Archive, keywords: ["archive restore sessions", "归档 恢复 会话"] },
+  { id: "diagnostics", group: "groupHistory", icon: Activity, keywords: ["logs logging debug", "日志 调试"] },
 ]
 
 export type SettingOption = { value: string | number; label: Bilingual | TranslationKey; icon?: Component }
@@ -49,18 +51,18 @@ type Base = {
 }
 
 /**
- * A preference row: a switch, a set of buttons (`cards` draws them large, with
- * their icons) or a drop-down, read and written through the store that keeps it.
+ * A preference row: a switch, segmented buttons or a drop-down, read and
+ * written through the store that keeps it.
  */
 export type Setting =
   | Base & { control: "switch"; get: () => boolean; set: (value: boolean) => void }
-  | Base & { control: "buttons" | "cards" | "select"; options: readonly SettingOption[]; get: () => string | number; set: (value: string | number) => void }
+  | Base & { control: "buttons" | "select"; options: readonly SettingOption[]; get: () => string | number; set: (value: string | number) => void }
 
 const FONT_SIZES = [12, 13, 14, 15, 16, 18] as const
 
 export const SETTINGS: readonly Setting[] = [
   {
-    id: "theme", page: "appearance", control: "cards", label: ["Theme", "主题"], keywords: ["dark light mode color", "深色 浅色 模式 配色"],
+    id: "theme", page: "appearance", control: "buttons", label: ["Theme", "主题"], keywords: ["dark light mode color", "深色 浅色 模式 配色"],
     options: [{ value: "light", label: ["Light", "浅色"], icon: Sun }, { value: "dark", label: ["Dark", "深色"], icon: Moon }, { value: "system", label: ["System", "跟随系统"], icon: Monitor }],
     get: () => useAppearanceStore().theme,
     set: (value) => { if (value === "light" || value === "dark" || value === "system") useAppearanceStore().theme = value },

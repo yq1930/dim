@@ -8,7 +8,7 @@ import { settingsMessages } from "../../i18n/settings"
 import { useConnectionStore } from "../../stores/connection"
 import { useUiStore } from "../../stores/ui"
 import { settingsDirtyKey } from "./context"
-import { SETTINGS_PAGES } from "./registry"
+import { SETTINGS_GROUPS, SETTINGS_PAGES } from "./registry"
 import SettingsSearch from "./SettingsSearch.vue"
 
 const { t } = useI18n({ messages: settingsMessages })
@@ -20,6 +20,10 @@ const dirty = ref(false)
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 provide(settingsDirtyKey, dirty)
 const search = ref("")
+const groups = SETTINGS_GROUPS.map((label) => ({
+  label,
+  pages: SETTINGS_PAGES.filter((page) => page.group === label),
+}))
 const compact = computed(() => ui.shellMode === "compact")
 const index = computed(() => route.name === "settings-index")
 const category = computed(() => route.path.split("/")[2])
@@ -44,13 +48,19 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload))
 <template>
   <section class="settings-shell">
     <ConfirmDialog ref="confirm" />
-    <aside v-if="!compact || index" class="settings-nav">
-      <RouterLink class="settings-back" :to="{ name: 'root' }"><ArrowLeft :size="16" aria-hidden="true" />{{ t("back") }}</RouterLink>
+    <aside v-if="!compact || index" class="settings-nav app-scroll-viewport">
+      <header class="settings-nav-heading">
+        <RouterLink class="ui-icon-button settings-back" data-variant="ghost" data-size="sm" :to="{ name: 'root' }" :aria-label="t('back')" v-tooltip="t('back')"><ArrowLeft :size="16" aria-hidden="true" /></RouterLink>
+        <strong>{{ t("settings") }}</strong>
+      </header>
       <SettingsSearch v-model="search" />
-      <nav v-show="search === ''" :aria-label="t('settings')">
-        <RouterLink v-for="item in SETTINGS_PAGES" :key="item.id" :to="`/settings/${item.id}`" :class="{ 'is-active': category === item.id }" :aria-current="category === item.id ? 'page' : undefined">
-          <component :is="item.icon" :size="16" aria-hidden="true" /><span>{{ t(item.id) }}</span>
-        </RouterLink>
+      <nav v-show="search.trim() === ''" :aria-label="t('settings')">
+        <section v-for="group in groups" :key="group.label" class="settings-nav-group">
+          <h2>{{ t(group.label) }}</h2>
+          <RouterLink v-for="item in group.pages" :key="item.id" :to="`/settings/${item.id}`" :class="{ 'is-active': category === item.id }" :aria-current="category === item.id ? 'page' : undefined">
+            <component :is="item.icon" :size="16" aria-hidden="true" /><span>{{ t(item.id) }}</span>
+          </RouterLink>
+        </section>
       </nav>
     </aside>
     <div v-if="!compact || !index" class="settings-body app-scroll-viewport">

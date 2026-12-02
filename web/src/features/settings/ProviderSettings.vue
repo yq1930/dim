@@ -150,15 +150,15 @@ onMounted(async () => { await syncDialog(); await load() })
     <p v-if="error" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ error }} <button class="ui-button" data-variant="ghost" :disabled="loading || connection.phase !== 'connected'" @click="load">{{ t("retry") }}</button></p>
     <p v-for="failure in view?.errors" :key="failure.providerId" class="ui-banner settings-banner" data-tone="warning">{{ failure.providerId }}: {{ failure.message }}</p>
     <div class="settings-list-toolbar">
-      <label class="ui-field-wrap"><Search aria-hidden="true" /><input v-model="search" class="ui-field" type="search" :placeholder="t('search')" /></label>
+      <label class="ui-field-wrap"><Search aria-hidden="true" /><input v-model="search" class="ui-field" type="search" :placeholder="t('search')" :aria-label="t('search')" /></label>
       <button class="ui-button" data-variant="primary" :disabled="loading || connection.phase !== 'connected'" @click="router.push({ name: 'settings-provider-new' })"><Plus aria-hidden="true" />{{ t("add") }}</button>
     </div>
     <p v-if="loading && !view" class="ui-banner" role="status">{{ t("loading") }}</p>
-    <div class="settings-list">
+    <div v-if="view" class="settings-panel settings-list">
       <button v-for="provider in configuredProviders" :key="provider.providerId" type="button" class="settings-row" @click="open(provider.providerId)">
         <span class="settings-status" :data-connected="provider.enabled !== false" aria-hidden="true" /><span class="settings-row-main"><strong>{{ provider.displayName }} <span v-if="provider.account" class="ui-badge">OAuth</span></strong><small>{{ provider.connection?.driverKind ?? provider.providerId }}</small></span><span class="settings-meta">{{ provider.enabled === false ? t("disabled") : t("connected") }} · {{ provider.models?.length ?? 0 }} {{ t("models") }}</span><ChevronRight :size="16" aria-hidden="true" />
       </button>
-      <p v-if="view && !configuredProviders.length" class="settings-empty">{{ t(search ? 'noResults' : 'noProviders') }}</p>
+      <p v-if="!configuredProviders.length" class="settings-empty" role="status">{{ t(search ? 'noResults' : 'noProviders') }}</p>
     </div>
     <dialog ref="dialog" class="ui-dialog provider-dialog" data-size="lg" :aria-label="isNew ? t('add') : detail?.displayName" @cancel.prevent="close">
       <header class="ui-dialog-header"><div><h2 class="ui-dialog-title">{{ isNew ? t("add") : detail?.displayName ?? providerId }}</h2><p v-if="detail && !isNew" class="ui-dialog-description">{{ detail.providerId }}</p></div><button class="ui-icon-button ui-dialog-close" data-size="sm" data-variant="close" type="button" :aria-label="t('close')" @click="close"><X aria-hidden="true" /></button></header>
@@ -172,13 +172,13 @@ onMounted(async () => { await syncDialog(); await load() })
           <ProviderConnectionForm :key="`new-${formKey}`" v-model:dirty="connectionDirty" :drivers="view.drivers" @saved="saved" />
         </template>
         <template v-else-if="view">
-          <label class="ui-field-wrap" style="margin-bottom: 16px"><Search aria-hidden="true" /><input v-model="pickerSearch" class="ui-field" type="search" :placeholder="t('search')" /></label>
-          <div class="settings-list"><button v-for="provider in availableProviders" :key="provider.providerId" class="settings-row" @click="open(provider.providerId)"><span class="settings-row-main"><strong>{{ provider.displayName }}</strong><small>{{ provider.connection?.driverKind ?? 'OAuth' }}</small></span><ChevronRight :size="16" aria-hidden="true" /></button><p v-if="!availableProviders.length" class="settings-empty">{{ t("noResults") }}</p></div>
+          <label class="ui-field-wrap provider-picker-search"><Search aria-hidden="true" /><input v-model="pickerSearch" class="ui-field" type="search" :placeholder="t('search')" :aria-label="t('search')" /></label>
+          <div class="settings-panel settings-list"><button v-for="provider in availableProviders" :key="provider.providerId" class="settings-row" @click="open(provider.providerId)"><span class="settings-row-main"><strong>{{ provider.displayName }}</strong><small>{{ provider.connection?.driverKind ?? 'OAuth' }}</small></span><ChevronRight :size="16" aria-hidden="true" /></button><p v-if="!availableProviders.length" class="settings-empty">{{ t("noResults") }}</p></div>
           <footer class="ui-dialog-footer"><button class="ui-button" data-variant="primary" @click="custom = true">{{ t("custom") }}</button></footer>
         </template>
       </template>
       <template v-else-if="detail">
-        <nav class="provider-tabs" :aria-label="t('providers')"><button class="ui-button" data-variant="ghost" :aria-pressed="tab === 'connection'" @click="changeTab('connection')">{{ t("connection") }}</button><button class="ui-button" data-variant="ghost" :aria-pressed="tab === 'models'" @click="changeTab('models')">{{ t("models") }} ({{ detail.models?.length ?? 0 }})</button></nav>
+        <nav class="provider-tabs ui-segmented" :aria-label="t('providers')"><button type="button" :aria-pressed="tab === 'connection'" @click="changeTab('connection')">{{ t("connection") }}</button><button type="button" :aria-pressed="tab === 'models'" @click="changeTab('models')">{{ t("models") }} ({{ detail.models?.length ?? 0 }})</button></nav>
         <template v-if="tab === 'connection'">
           <section v-if="detail.account" class="settings-card">
             <div v-if="detail.account.state.authenticated" class="settings-list-toolbar"><span>{{ detail.account.state.identity?.email ?? detail.account.state.preview ?? t("connected") }}</span><button class="ui-button" data-variant="secondary" :disabled="busy || dirty || connection.phase !== 'connected'" @click="remove(true)">{{ t("signOut") }}</button></div>
@@ -195,6 +195,7 @@ onMounted(async () => { await syncDialog(); await load() })
 </template>
 
 <style scoped>
-.provider-tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-5); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+.provider-tabs { margin-bottom: var(--space-4); }
+.provider-picker-search { margin-bottom: var(--space-3); }
 .provider-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 </style>

@@ -71,15 +71,15 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onFind))
         type="search"
         role="combobox"
         aria-autocomplete="list"
-        :aria-expanded="query !== ''"
+        :aria-expanded="query.trim() !== ''"
         :aria-controls="`${id}-results`"
-        :aria-activedescendant="query !== '' && hits.length > 0 ? `${id}-${active}` : undefined"
+        :aria-activedescendant="query.trim() !== '' && hits.length > 0 ? `${id}-${active}` : undefined"
         :placeholder="t('findSetting')"
         :aria-label="t('findSetting')"
         @keydown="onKey"
       >
     </div>
-    <ul v-if="query !== ''" :id="`${id}-results`" class="settings-results" role="listbox" :aria-label="t('findSetting')">
+    <ul v-if="query.trim() !== ''" :id="`${id}-results`" class="settings-results" role="listbox" :aria-label="t('findSetting')">
       <li
         v-for="(hit, index) in hits"
         :id="`${id}-${index}`"
@@ -103,6 +103,6 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onFind))
 .settings-results [role="option"] { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--radius-lg); color: var(--fg-2); font-size: var(--text-md); cursor: pointer; }
 .settings-results [role="option"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-results [role="option"] > small { color: var(--muted-foreground); font-size: var(--text-xs); }
-.settings-results [aria-selected="true"] { background: var(--accent); color: var(--foreground); }
+.settings-results [aria-selected="true"] { background: var(--primary-soft); color: var(--primary-ink); }
 .settings-results-empty { padding: var(--space-4) 12px; color: var(--muted-foreground); font-size: var(--text-md); }
 </style>

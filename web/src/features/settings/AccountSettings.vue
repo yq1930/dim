@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue"
+import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ExternalLink, RefreshCw } from "lucide-vue-next"
+import { ChevronRight, ExternalLink, RefreshCw, UserRound } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { copyText } from "../../clipboard"
@@ -132,7 +133,16 @@ onMounted(load)
     <p v-if="error" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ error }} <button class="ui-button" data-variant="ghost" :disabled="loading || connection.phase !== 'connected'" @click="load">{{ t("retry") }}</button></p>
     <button v-if="recoveryProvider && connection.supports('account.recover')" class="ui-button" data-variant="secondary" :disabled="saving || loading || connection.phase !== 'connected'" @click="recover">{{ text("Recover stored sign-in", "恢复已保存的登录") }}</button>
     <p v-if="loading" class="ui-banner settings-banner" role="status">{{ t("loading") }}</p>
-    <section v-else-if="!provider && !error" class="settings-card"><p class="settings-help">{{ t("accountUnavailable") }}</p></section>
+    <section v-else-if="!provider && !error" class="settings-panel settings-status-panel" aria-labelledby="account-build-status">
+      <span class="settings-panel-icon"><UserRound aria-hidden="true" /></span>
+      <div class="settings-control-label">
+        <h3 id="account-build-status">{{ text("Dim sign-in unavailable", "Dim 账户登录不可用") }}</h3>
+        <p>{{ t("accountUnavailable") }}</p>
+      </div>
+      <RouterLink class="ui-button" data-size="sm" data-variant="secondary" :to="{ name: 'settings-providers' }">
+        {{ t("providers") }}<ChevronRight aria-hidden="true" />
+      </RouterLink>
+    </section>
     <template v-if="provider">
       <section class="settings-card">
         <div v-if="signedIn" class="settings-identity">

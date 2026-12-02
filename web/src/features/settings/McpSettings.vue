@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { Search, Server } from "lucide-vue-next"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readMcp, readMcpAuthStart, readMcpEditableEntry, readMcpInspection, readMcpTest, type McpConfigurationPatch, type McpEntry, type McpInspection, type McpInvalidEntry, type McpProbe, type McpServerInput, type McpView } from "../../rpc/general-settings"
 import { configuration, patch, type Draft } from "./mcp-form"
@@ -285,9 +286,28 @@ onBeforeUnmount(() => {
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">MCP</h2><p>{{ s('Manage command and remote MCP servers. Project servers stay disabled until you explicitly enable them locally.', '管理命令和远程 MCP 服务器。项目服务器默认禁用，只有您在本地明确启用后才会运行。') }}</p></header>
-    <form class="settings-card settings-form" @submit.prevent="load"><label><span>{{ s('Project directory (optional, absolute path)', '项目目录（可选，绝对路径）') }}</span><input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" /></label><div class="settings-actions"><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load / refresh', '加载 / 刷新') }}</button><button class="ui-button" data-size="md" data-variant="primary" type="button" :disabled="busy || !catalog || !connection.supports('mcp.save')" @click="create">{{ s('Add server', '添加服务器') }}</button></div></form>
+    <header>
+      <h2 data-route-heading tabindex="-1">MCP</h2>
+      <p>{{ s('Manage local commands and remote MCP servers. Project servers stay disabled until you enable them locally.', '管理本地命令和远程 MCP 服务器。项目服务器须在本地明确启用。') }}</p>
+    </header>
+    <form class="settings-panel settings-scope" @submit.prevent="load">
+      <label>
+        <span>{{ s('Project directory (optional)', '项目目录（可选）') }}</span>
+        <input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" :aria-describedby="catalog ? 'mcp-loaded-scope' : undefined">
+      </label>
+      <button class="ui-button" type="submit" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load / refresh', '加载 / 刷新') }}</button>
+      <p v-if="catalog" id="mcp-loaded-scope" class="ui-field-hint">
+        {{ loadedCwd ? s('Project scope', '项目范围') : s('User scope', '用户范围') }}<span v-if="loadedCwd"> · {{ loadedCwd }}</span>
+      </p>
+    </form>
     <GeneralSettingsStatus :busy="busy" :error="error" @reload="load" />
+    <div class="settings-list-toolbar">
+      <label class="ui-field-wrap">
+        <Search aria-hidden="true" />
+        <input v-model="search" class="ui-field" type="search" data-size="md" :placeholder="s('Search servers', '搜索服务器')" :aria-label="s('Search servers', '搜索服务器')">
+      </label>
+      <button class="ui-button" data-size="md" data-variant="primary" type="button" :disabled="busy || !catalog || !connection.supports('mcp.save')" @click="create">{{ s('Add server', '添加服务器') }}</button>
+    </div>
     <p v-for="issue in catalog?.errors" :key="issue" class="ui-banner settings-banner" data-tone="warning">{{ issue }}</p>
     <section v-if="invalidEntries.length" class="settings-card">
       <h3>{{ s('Entries that did not decode', '无法解码的条目') }}</h3>
@@ -350,9 +370,37 @@ onBeforeUnmount(() => {
       <p v-if="testResult.probe.status === 'connected' && !testResult.probe.tools?.length">{{ s('The server exposes no tools.', '服务器没有提供工具。') }}</p>
     </section>
     <section v-if="authorization" class="settings-card"><h3>{{ s('Authorize MCP', '授权 MCP') }}: {{ authorizingId }}</h3><p>{{ s('Callback', '回调') }}: <code>{{ authorization.redirectUri }}</code> · {{ s('Expires', '过期时间') }}: {{ new Date(authorization.expiresAt).toLocaleString() }}</p><a class="ui-button" data-size="md" data-variant="primary" :href="authorization.authorizationUrl" target="_blank" rel="noopener noreferrer">{{ s('Open authorization page', '打开授权页面') }}</a><form class="settings-form" autocomplete="off" @submit.prevent="finishAuth()"><label><span>{{ s('Paste the full callback URL after authorization', '授权后粘贴完整回调 URL') }}</span><input v-model="callback" class="ui-field" data-size="md" type="password" autocomplete="new-password" :disabled="busy" required /></label><div class="settings-actions"><button class="ui-button" data-size="md" data-variant="primary" :disabled="busy || !connection.supports('mcp.auth.complete')">{{ s('Complete sign-in', '完成登录') }}</button><button class="ui-button" data-size="md" data-variant="secondary" type="button" :disabled="busy || !connection.supports('mcp.auth.cancel')" @click="finishAuth(true)">{{ s('Cancel sign-in', '取消登录') }}</button></div></form></section>
-    <label class="search-label"><span>{{ s('Search servers', '搜索服务器') }}</span><input v-model="search" class="ui-field" data-size="md" type="search" /></label>
-    <section v-for="server in entries" :key="`${server.source}:${server.id}`" class="settings-card"><h3>{{ server.id }}</h3><p>{{ server.source }} · {{ server.transport }} · {{ server.enabled ? s('Enabled', '已启用') : s('Disabled', '已禁用') }}<template v-if="server.auth"> · OAuth: {{ server.auth }}</template></p><div class="settings-actions"><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !connection.supports('mcp.inspect')" @click="inspect(server)">{{ s('Details / tools', '详情 / 工具') }}</button><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.test') || (server.source !== 'user' && !server.enabled)" @click="testServer(server)">{{ s('Test connection', '测试连接') }}</button><template v-if="server.source !== 'plugin'"><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.configuration') || !connection.supports('mcp.update')" @click="edit(server)">{{ s('Edit', '编辑') }}</button><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.move') || (server.source === 'user' && !loadedCwd)" @click="move(server)">{{ server.source === 'user' ? s('Move to project…', '移入项目…') : s('Move to user…', '移到用户…') }}</button><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.set_enabled')" @click="action('mcp.set_enabled', server)">{{ server.enabled ? s('Disable', '禁用') : s('Enable', '启用') }}</button><button class="ui-button" data-size="md" data-variant="danger-ghost" :disabled="busy || !!draft || !connection.supports('mcp.remove')" @click="action('mcp.remove', server)">{{ s('Remove', '移除') }}</button></template><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !server.enabled || !connection.supports('mcp.disconnect')" @click="action('mcp.disconnect', server)">{{ s('Disconnect', '断开连接') }}</button><template v-if="server.transport !== 'stdio'"><button class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !!authorization || !server.enabled || !connection.supports('mcp.auth.start')" @click="action('mcp.auth.start', server)">{{ s('Sign in', '登录') }}</button><button v-if="server.auth" class="ui-button" data-size="md" data-variant="secondary" :disabled="busy || !connection.supports('mcp.auth.logout')" @click="action('mcp.auth.logout', server)">{{ s('Sign out', '退出登录') }}</button></template></div><p v-if="server.source === 'plugin'">{{ s('This entry is owned by its plugin. Change it through Plugins.', '此条目归其插件所有。请通过插件页面更改。') }}</p></section>
-    <p v-if="catalog && !entries.length && !invalidEntries.length" role="status">{{ s('No matching MCP servers. Add a server to get started.', '没有匹配的 MCP 服务器。请添加服务器以开始使用。') }}</p>
+    <div v-if="entries.length" class="settings-panel">
+      <section v-for="server in entries" :key="`${server.source}:${server.id}`" class="mcp-server-row">
+        <div class="mcp-server-heading">
+          <span class="settings-panel-icon"><Server aria-hidden="true" /></span>
+          <div class="settings-control-label">
+            <h3>{{ server.id }}</h3>
+            <p>{{ server.source }} · {{ server.transport }}<template v-if="server.auth"> · OAuth: {{ server.auth }}</template></p>
+          </div>
+          <span class="ui-badge" :data-tone="server.enabled ? 'success' : undefined">{{ server.enabled ? s('Enabled', '已启用') : s('Disabled', '已禁用') }}</span>
+        </div>
+        <div class="settings-actions">
+          <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !connection.supports('mcp.inspect')" @click="inspect(server)">{{ s('Details / tools', '详情 / 工具') }}</button>
+          <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.test') || (server.source !== 'user' && !server.enabled)" @click="testServer(server)">{{ s('Test connection', '测试连接') }}</button>
+          <template v-if="server.source !== 'plugin'">
+            <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.configuration') || !connection.supports('mcp.update')" @click="edit(server)">{{ s('Edit', '编辑') }}</button>
+            <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.move') || (server.source === 'user' && !loadedCwd)" @click="move(server)">{{ server.source === 'user' ? s('Move to project…', '移入项目…') : s('Move to user…', '移到用户…') }}</button>
+            <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !!draft || !connection.supports('mcp.set_enabled')" @click="action('mcp.set_enabled', server)">{{ server.enabled ? s('Disable', '禁用') : s('Enable', '启用') }}</button>
+            <button class="ui-button" data-size="sm" data-variant="danger-ghost" :disabled="busy || !!draft || !connection.supports('mcp.remove')" @click="action('mcp.remove', server)">{{ s('Remove', '移除') }}</button>
+          </template>
+          <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !server.enabled || !connection.supports('mcp.disconnect')" @click="action('mcp.disconnect', server)">{{ s('Disconnect', '断开连接') }}</button>
+          <template v-if="server.transport !== 'stdio'">
+            <button class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !!authorization || !server.enabled || !connection.supports('mcp.auth.start')" @click="action('mcp.auth.start', server)">{{ s('Sign in', '登录') }}</button>
+            <button v-if="server.auth" class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy || !connection.supports('mcp.auth.logout')" @click="action('mcp.auth.logout', server)">{{ s('Sign out', '退出登录') }}</button>
+          </template>
+        </div>
+        <p v-if="server.source === 'plugin'" class="ui-field-hint">{{ s('This entry is owned by its plugin. Change it through Plugins.', '此条目归其插件所有。请通过插件页面更改。') }}</p>
+      </section>
+    </div>
+    <p v-else-if="catalog && !invalidEntries.length && !draft" class="settings-panel settings-empty" role="status">
+      {{ search.trim() ? s('No matching MCP servers.', '没有匹配的 MCP 服务器。') : s('Add an MCP server to get started.', '添加 MCP 服务器后即可开始使用。') }}
+    </p>
   </article>
 </template>
 
@@ -363,7 +411,11 @@ label { display: grid; gap: var(--space-2); }
 .argument-row { margin-block: var(--space-2); }
 .argument-row input { flex: 1; min-width: 0; }
 .secret-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: var(--space-2); margin-block: var(--space-3); }
-.search-label { margin-block: var(--space-4); }
+.mcp-server-row { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
+.mcp-server-row + .mcp-server-row { border-top: 1px solid var(--border); }
+.mcp-server-heading { display: flex; min-width: 0; align-items: center; gap: var(--space-3); }
+.mcp-server-heading > .settings-control-label { flex: 1; }
+.mcp-server-row > p { margin: 0; }
 .runtime-detail { border-top: 1px solid var(--border); padding-top: var(--space-3); }
 code, li p { overflow-wrap: anywhere; }
 @media (max-width: 700px) { .secret-row { grid-template-columns: 1fr 1fr; } }

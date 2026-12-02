@@ -103,24 +103,30 @@ onMounted(load)
 
 <template>
   <article class="settings-page">
-    <header><h2 data-route-heading tabindex="-1">{{ s('Modality', '多模态') }}</h2><p>{{ s('Choose the default model for each image operation. Clearing a default restores automatic resolution; an unavailable default is never replaced by another model.', '为每个图像操作选择默认模型。清除默认值即恢复自动解析；不可用的默认值不会被其他模型替代。') }}</p></header>
+    <header>
+      <h2 data-route-heading tabindex="-1">{{ s('Modality', '多模态') }}</h2>
+      <p>{{ s('Set a default model for each image operation. Choose Automatic to let Lacus select a model.', '为每种图像操作选择默认模型。选择「自动」后由 Lacus 选用模型。') }}</p>
+    </header>
     <GeneralSettingsStatus :busy="busy" :error="error" :saved="saved && !dirty" @reload="load" />
     <form v-if="snapshot" class="settings-form" @submit.prevent="save">
-      <section v-for="row in rows" :key="row.operation" class="settings-card">
-        <h3>{{ title(row.operation) }}</h3>
-        <p v-if="row.reasons.length" class="ui-banner settings-banner" data-tone="warning">{{ reasons(row) }}</p>
-        <label>
-          <span>{{ s('Default model', '默认模型') }}</span>
-          <select :value="drafts[row.key!] ?? ''" class="ui-field" data-size="md" :disabled="busy || conflict || !connection.supports('modality.configure')" @change="choose(row.key!, $event)">
+      <div v-if="rows.length" class="settings-panel">
+        <section v-for="row in rows" :key="row.operation" class="settings-control-line" :aria-labelledby="`modality-${row.operation}`">
+          <div class="settings-control-label">
+            <h3 :id="`modality-${row.operation}`">{{ title(row.operation) }}</h3>
+            <p :id="`modality-${row.operation}-effective`">{{ s('Currently effective', '当前生效') }}: {{ effective(row) }}</p>
+            <p v-if="row.reasons.length" class="ui-field-hint" data-tone="warning">{{ reasons(row) }}</p>
+            <p v-if="row.default && !row.default.available" class="ui-field-hint" data-tone="danger">{{ row.default.reason?.detail }}</p>
+            <p v-if="row.operation === 'understand'">{{ s('Selection only for now: the Session image-understanding path does not read this default yet, so it does not change the model a Session uses.', '此设置仅保存默认值。会话目前独立选择图像理解模型。') }}</p>
+          </div>
+          <select :value="drafts[row.key!] ?? ''" class="ui-field" data-size="md" :aria-labelledby="`modality-${row.operation}`" :aria-describedby="`modality-${row.operation}-effective`" :disabled="busy || conflict || !connection.supports('modality.configure')" @change="choose(row.key!, $event)">
             <option value="">{{ s('Automatic', '自动') }}</option>
             <option v-for="option in row.options" :key="keyOf(option)" :value="keyOf(option)" :disabled="!option.available">{{ label(option) }}{{ option.available ? '' : ` (${s('unavailable', '不可用')})` }}</option>
           </select>
-        </label>
-        <p>{{ s('Currently effective', '当前生效') }}: {{ effective(row) }}</p>
-        <p v-if="row.default && !row.default.available" class="ui-field-hint" data-tone="danger">{{ row.default.reason?.detail }}</p>
-        <p v-if="row.operation === 'understand'">{{ s('Selection only for now: the Session image-understanding path does not read this default yet, so it does not change the model a Session uses.', '目前仅用于选择：会话的图像理解路径尚未读取此默认值，因此不会改变会话使用的模型。') }}</p>
-      </section>
-      <footer class="settings-actions"><button class="ui-button" data-size="md" data-variant="primary" :disabled="busy || !dirty || conflict || !connection.supports('modality.configure')">{{ s('Save defaults', '保存默认设置') }}</button></footer>
+        </section>
+      </div>
+      <footer class="settings-actions settings-savebar">
+        <button class="ui-button" type="submit" data-size="md" data-variant="primary" :disabled="busy || !dirty || conflict || !connection.supports('modality.configure')">{{ s('Save defaults', '保存默认设置') }}</button>
+      </footer>
     </form>
   </article>
 </template>

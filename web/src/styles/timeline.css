@@ -6,8 +6,7 @@
 .app-shell[data-chat-route="true"] .main-region > :is(.chat-page, .new-session-page, .chat-loading, .removed-state, .schedules-page) { grid-row: 2; }
 /* Explicit minmax(0, 1fr) column: the implicit auto track grows to the nowrap title's max-content and clips the page on narrow shells. */
 .chat-page { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; }
-/* Session header (spec v1): 48 tall, 0 16 0 24 padding, a hairline under it. */
-.session-header { display: flex; min-width: 0; min-height: 48px; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-4) 0 var(--space-6); border-bottom: 1px solid var(--border); background: var(--background); }
+.session-header { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-4); border-bottom: 1px solid var(--border); background: var(--background); }
 .session-heading { display: flex; min-width: 0; flex: 1; align-items: center; gap: var(--space-2); }
 .session-header h1 { min-width: 0; overflow: hidden; margin: 0; color: var(--foreground); font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; outline: none; }
 /* The title keeps its room longest: the workspace and branch give way first, and leave a narrow
@@ -80,7 +79,7 @@
 .timeline-row { position: relative; overflow-wrap: anywhere; }
 /* One spec for both user bubble variants: the optimistic row (TimelineRowItem) and
    the finalized bubble (TimelineUserMessage .user-bubble). */
-.timeline-row[data-role="user"], .user-bubble { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; /* spec v1 bubble inset, off-grid by design */ border-radius: var(--radius-xl) var(--radius-xl) var(--control-xs-radius) var(--radius-xl); background: var(--muted); color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
+.timeline-row[data-role="user"], .user-bubble { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; /* spec v1 bubble inset, off-grid by design */ border-radius: var(--radius-lg); background: var(--muted); color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
 .timeline-row[data-role="assistant"] { padding-inline: 2px; }
 /* A reply's turn footer reveals while its row is hovered, as in Desktop. */
 .turn-actions { display: flex; height: var(--control-sm); align-items: center; gap: var(--space-1); color: var(--muted-foreground); opacity: 0; transition: opacity var(--duration-hover) ease; }

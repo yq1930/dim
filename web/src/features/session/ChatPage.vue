@@ -250,14 +250,14 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       <header class="session-header" data-tauri-drag-region="deep">
         <button v-if="ui.shellMode === 'compact'" class="ui-icon-button session-nav" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" @click="ui.drawerOpen = true"><Menu aria-hidden="true" /></button>
         <div class="session-heading">
-          <SessionCrumb v-if="summary" :session-id="sessionId" :cwd="summary.cwd" :interactive="!split" />
+          <SessionCrumb v-if="summary && (split || ui.shellMode === 'compact')" :session-id="sessionId" :cwd="summary.cwd" :interactive="!split" />
           <SessionTitleMenu v-if="!split && summary" :session-id="sessionId" :title="title" />
           <h1 v-else data-route-heading tabindex="-1" :title="title">{{ title }}</h1>
         </div>
         <div class="session-tools">
-          <SessionPaneButtons v-if="!split" :session-id="sessionId" />
           <OpenInMenu v-if="!split && summary" :path="summary.cwd" />
           <TranscriptViewMenu v-if="!split" :session-id="sessionId" />
+          <SessionPaneButtons v-if="!split" :session-id="sessionId" />
           <template v-if="split">
             <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('split.swap')" v-tooltip="t('split.swap')" @click="swapPanes"><ArrowLeftRight aria-hidden="true" /></button>
             <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('split.close')" v-tooltip="t('split.close')" @click="ui.closeSplit"><X aria-hidden="true" /></button>

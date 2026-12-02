@@ -1,22 +1,29 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from "vue"
-import { useRoute, useRouter } from "vue-router"
+import { computed, nextTick, ref, useId, watch, type Component } from "vue"
+import { useRoute, useRouter, type RouteLocationRaw } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { LoaderCircle, MessageSquare, Search } from "lucide-vue-next"
-import { useSessionState } from "../features/sidebar/session-state"
-import { formatRelativeTimeShort } from "../features/session/transcript/timeline-time"
+import { CalendarClock, CodeXml, CornerDownLeft, Folder, LoaderCircle, MessageSquare, MessageSquarePlus, X } from "lucide-vue-next"
+import { useSessionState, type SessionState } from "../features/sidebar/session-state"
 import { useSessionsStore } from "../stores/sessions"
 import { useConnectionStore } from "../stores/connection"
 import { useUiStore } from "../stores/ui"
 import type { SessionSearchHit, SessionSummary } from "../rpc/protocol"
 import { readSessionSearch } from "../rpc/read"
+import { readScheduleJobs, type ScheduleJob } from "../rpc/schedule"
 
-/**
- * Jumps to a Session, as Claude Code's ⌘K: the latest first, narrowed by what is typed of a title
- * or a workspace. The highlight starts on the first Session that is not the one on screen, so the
- * shortcut and Enter go back to the one before.
- */
+type Category = "all" | "sessions" | "messages" | "workspaces" | "schedules"
+type Row = {
+  key: string
+  icon: Component
+  label: string
+  to: RouteLocationRaw
+  secondary?: string
+  snippet?: string
+  state?: SessionState
+}
+
 const LIMIT = 50
+const RECENT_LIMIT = 8
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -27,46 +34,115 @@ const stateOf = useSessionState()
 const id = useId()
 const dialog = ref<HTMLDialogElement>()
 const field = ref<HTMLInputElement>()
-const list = ref<HTMLElement>()
 const query = ref("")
-const active = ref(0)
-const nowMs = ref(Date.now())
+const category = ref<Category>("all")
+const activeKey = ref<string>()
 const matches = ref<SessionSearchHit[]>([])
+const jobs = ref<ScheduleJob[]>([])
 const searching = ref(false)
 const searchError = ref(false)
+const loadingJobs = ref(false)
+const jobsError = ref(false)
 let inFlight: Promise<SessionSearchHit[]> | undefined
 const bodySearch = computed(() => connection.supports("session.search"))
+const scheduleSearch = computed(() => connection.supports("schedule.list"))
+const queryText = computed(() => query.value.trim())
+const words = computed(() => queryText.value.toLocaleLowerCase().split(/\s+/).filter(Boolean))
 
+const categories = computed<{ value: Category; label: string }[]>(() => [
+  { value: "all", label: t("switcher.all") },
+  { value: "sessions", label: t("switcher.sessions") },
+  ...(bodySearch.value ? [{ value: "messages" as const, label: t("switcher.messages") }] : []),
+  { value: "workspaces", label: t("switcher.workspaces") },
+  ...(scheduleSearch.value ? [{ value: "schedules" as const, label: t("schedules.title") }] : []),
+])
+const searchesMessages = computed(() => bodySearch.value && (category.value === "all" || category.value === "messages"))
+const searchesSchedules = computed(() => scheduleSearch.value && (category.value === "schedules" || category.value === "all" && queryText.value !== ""))
 const current = computed(() => typeof route.params.sessionId === "string" ? route.params.sessionId : undefined)
 const sessionsByRecency = computed(() => sessions.workspaces
-  .flatMap((workspace) => workspace.sessions.map((session) => ({ session, workspace: workspace.name, search: `${session.title ?? ""} ${session.preview ?? ""} ${workspace.name} ${session.cwd}`.toLocaleLowerCase() })))
+  .flatMap((workspace) => workspace.sessions.map((session) => ({ session, workspace: workspace.name })))
   .sort((left, right) => right.session.updatedAt - left.session.updatedAt))
 const sessionsById = computed(() => new Map(sessionsByRecency.value.map((item) => [item.session.sessionId, item])))
-type Row = { key: string; session: SessionSummary; workspace: string; hit?: SessionSearchHit }
-const rows = computed<Row[]>(() => {
-  const words = query.value.trim().toLocaleLowerCase().split(/\s+/).filter((word) => word !== "")
-  const local = sessionsByRecency.value
-    .filter((row) => words.every((word) => row.search.includes(word)))
-    .slice(0, LIMIT)
-    .map(({ session, workspace }) => ({ key: session.sessionId, session, workspace }))
-  const matching = matches.value.flatMap((hit) => {
-    const known = sessionsById.value.get(hit.sessionId)
-    return known ? [{ key: `${hit.sessionId}-${hit.sequence}`, session: known.session, workspace: known.workspace, hit }] : []
-  })
-  return [...local, ...matching]
-})
-const picked = computed(() => rows.value[Math.min(active.value, rows.value.length - 1)])
 
-function reset(): void {
-  active.value = Math.max(0, rows.value.findIndex((row) => row.session.sessionId !== current.value))
+function matched(...fields: (string | undefined)[]): boolean {
+  const text = fields.join(" ").toLocaleLowerCase()
+  return words.value.every((word) => text.includes(word))
 }
-watch(query, reset)
 
-watch([query, () => ui.switcherOpen, bodySearch, () => connection.phase], ([text, open, available, phase], _, onCleanup) => {
+function sessionRow({ session, workspace }: { session: SessionSummary; workspace: string }, hit?: SessionSearchHit): Row {
+  return {
+    key: hit === undefined ? session.sessionId : `message:${session.sessionId}:${hit.sequence}`,
+    icon: hit === undefined ? CodeXml : MessageSquare,
+    label: session.title ?? session.preview ?? t("sidebar.untitled"),
+    secondary: workspace,
+    snippet: hit?.snippet,
+    state: stateOf(session),
+    to: { name: "chat-session", params: { sessionId: session.sessionId }, query: hit && { message: String(hit.sequence) } },
+  }
+}
+
+const groups = computed(() => {
+  const result: { id: string; label: string; rows: Row[] }[] = []
+  const add = (id: string, label: string, rows: Row[]): void => {
+    if (rows.length) result.push({ id, label, rows })
+  }
+  if (category.value === "all" || category.value === "sessions") {
+    const recent = category.value === "all" && queryText.value === ""
+    add("sessions", t(recent ? "switcher.recent" : "switcher.sessions"), sessionsByRecency.value
+      .filter(({ session, workspace }) => matched(session.title, session.preview, workspace, session.cwd))
+      .slice(0, recent ? RECENT_LIMIT : LIMIT)
+      .map((item) => sessionRow(item)))
+  }
+  if (searchesMessages.value) {
+    add("messages", t("switcher.messages"), matches.value.flatMap((hit) => {
+      const known = sessionsById.value.get(hit.sessionId)
+      return known === undefined ? [] : [sessionRow(known, hit)]
+    }))
+  }
+  if (category.value === "workspaces" || category.value === "all" && queryText.value !== "") {
+    add("workspaces", t("switcher.workspaces"), sessions.workspaces
+      .filter((workspace) => matched(workspace.name, workspace.cwd))
+      .slice(0, LIMIT)
+      .map((workspace) => ({
+        key: `workspace:${workspace.cwd}`,
+        icon: Folder,
+        label: workspace.name,
+        secondary: workspace.cwd,
+        to: { name: "chat-new", query: { cwd: workspace.cwd } },
+      })))
+  }
+  if (searchesSchedules.value) {
+    add("schedules", t("schedules.title"), jobs.value.filter((job) => matched(job.name, job.cwd)).slice(0, LIMIT)
+      .map((job) => ({
+        key: `schedule:${job.id}`,
+        icon: CalendarClock,
+        label: job.name,
+        secondary: job.enabled ? undefined : t("schedules.paused"),
+        to: { name: "schedules", query: { job: job.id } },
+      })))
+  }
+  if (category.value === "all" && queryText.value === "") {
+    const cwd = current.value === undefined ? route.query.cwd : sessions.byId.get(current.value)?.cwd
+    add("actions", t("switcher.actions"), [{
+      key: "action:new",
+      icon: MessageSquarePlus,
+      label: t("sidebar.newSession"),
+      to: { name: "chat-new", query: typeof cwd === "string" ? { cwd } : undefined },
+    }])
+  }
+  return result
+})
+const rows = computed(() => groups.value.flatMap((group) => group.rows))
+const picked = computed(() => rows.value.find((row) => row.key === activeKey.value)
+  ?? (queryText.value === "" ? rows.value.find((row) => row.key !== current.value) : undefined)
+  ?? rows.value[0])
+const rowId = (row: Row) => `${id}-${encodeURIComponent(row.key)}`
+watch(query, () => { activeKey.value = undefined })
+
+watch([queryText, () => ui.switcherOpen, searchesMessages, () => connection.phase], ([value, open, available, phase], _, onCleanup) => {
   matches.value = []
   searchError.value = false
   searching.value = false
-  const value = text.trim()
   if (!open || !available || phase !== "connected" || value === "") return
   searching.value = true
   let stale = false
@@ -88,49 +164,79 @@ watch([query, () => ui.switcherOpen, bodySearch, () => connection.phase], ([text
   onCleanup(() => { stale = true; clearTimeout(timer) })
 })
 
+watch([() => ui.switcherOpen, searchesSchedules, () => connection.phase], async ([open, available, phase], _, onCleanup) => {
+  jobs.value = []
+  jobsError.value = false
+  loadingJobs.value = false
+  if (!open || !available || phase !== "connected") return
+  let stale = false
+  onCleanup(() => { stale = true })
+  loadingJobs.value = true
+  try {
+    const result = await connection.client.call("schedule.list", {}, readScheduleJobs)
+    if (!stale) jobs.value = result
+  } catch {
+    if (!stale) jobsError.value = true
+  } finally {
+    if (!stale) loadingJobs.value = false
+  }
+})
+
 watch(() => ui.switcherOpen, async (open) => {
   await nextTick()
   const element = dialog.value
   if (element === undefined) return
   if (open && !element.open) {
     query.value = ""
-    nowMs.value = Date.now()
-    reset()
+    category.value = "all"
+    activeKey.value = undefined
     element.showModal()
     field.value?.focus()
   } else if (!open && element.open) element.close()
 }, { immediate: true })
 
+function selectCategory(value: Category): void {
+  category.value = value
+  activeKey.value = undefined
+  field.value?.focus()
+}
+
 function move(step: 1 | -1): void {
-  const count = rows.value.length
-  if (count === 0) return
-  active.value = (Math.min(active.value, count - 1) + step + count) % count
-  void nextTick(() => list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }))
+  const selected = picked.value
+  if (selected === undefined) return
+  const next = (rows.value.indexOf(selected) + step + rows.value.length) % rows.value.length
+  activeKey.value = rows.value[next]?.key
+  void nextTick(() => {
+    if (picked.value) document.getElementById(rowId(picked.value))?.scrollIntoView({ block: "nearest" })
+  })
 }
 
 function go(row: Row): void {
   dialog.value?.close()
   ui.drawerOpen = false
-  const sessionId = row.session.sessionId
-  if (row.hit !== undefined) {
-    void router.push({ name: "chat-session", params: { sessionId }, query: { message: String(row.hit.sequence) } })
-  } else if (sessionId !== current.value) {
-    void router.push({ name: "chat-session", params: { sessionId } })
-  }
+  void router.push(row.to)
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing || event.keyCode === 229) return
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.key === "Escape") {
+    event.preventDefault()
+    dialog.value?.close()
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault()
     move(event.key === "ArrowDown" ? 1 : -1)
-  } else if (event.key === "Enter") {
+  } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && query.value === "" && !event.shiftKey) {
     event.preventDefault()
-    if (picked.value !== undefined) go(picked.value)
+    const index = categories.value.findIndex(({ value }) => value === category.value)
+    const next = (index + (event.key === "ArrowRight" ? 1 : -1) + categories.value.length) % categories.value.length
+    const selected = categories.value[next]
+    if (selected !== undefined) selectCategory(selected.value)
+  } else if (event.key === "Enter" && picked.value !== undefined) {
+    event.preventDefault()
+    go(picked.value)
   }
 }
 
-/** A press on the backdrop, outside the dialog's box, closes it. */
 function onClick(event: MouseEvent): void {
   const element = dialog.value
   if (element === undefined || event.target !== element) return
@@ -140,73 +246,102 @@ function onClick(event: MouseEvent): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="ui-dialog palette session-switcher" data-size="md" :aria-label="t('switcher.title')" @close="ui.switcherOpen = false" @click="onClick">
-    <div class="ui-field-wrap">
-      <Search aria-hidden="true" />
-      <input
-        ref="field"
-        v-model="query"
-        class="ui-field"
-        data-size="md"
-        type="search"
-        maxlength="128"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded="true"
-        :aria-controls="id"
-        :aria-activedescendant="picked ? `${id}-${picked.key}` : undefined"
-        :placeholder="t(bodySearch ? 'switcher.search' : 'switcher.title')"
-        :aria-label="t('switcher.title')"
-        @keydown="onKeydown"
-      >
+  <dialog ref="dialog" class="ui-dialog palette session-switcher" :aria-label="t('switcher.title')" @close="ui.switcherOpen = false" @click="onClick">
+    <header class="switcher-header">
+      <div class="switcher-field">
+        <input
+          ref="field"
+          v-model="query"
+          class="ui-field"
+          type="search"
+          maxlength="128"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          :aria-controls="id"
+          :aria-activedescendant="picked ? rowId(picked) : undefined"
+          :placeholder="t('common.search')"
+          :aria-label="t('switcher.title')"
+          @keydown="onKeydown"
+        >
+        <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('common.close')" @click="dialog?.close()"><X aria-hidden="true" /></button>
+      </div>
+      <div class="switcher-categories" role="group" :aria-label="t('switcher.categories')">
+        <button v-for="item in categories" :key="item.value" type="button" class="ui-button" data-variant="ghost" data-size="sm" :aria-pressed="category === item.value" @click="selectCategory(item.value)">
+          {{ item.label }}
+        </button>
+      </div>
+    </header>
+    <div :id="id" class="switcher-list" role="listbox" :aria-label="t('switcher.title')">
+      <div v-for="group in groups" :key="group.id" class="switcher-group" role="group" :aria-label="group.label">
+        <p class="ui-menu-label" aria-hidden="true">{{ group.label }}</p>
+        <button
+          v-for="row in group.rows"
+          :id="rowId(row)"
+          :key="row.key"
+          type="button"
+          role="option"
+          class="ui-menu-item"
+          :class="{ 'message-match': row.snippet !== undefined }"
+          tabindex="-1"
+          :aria-selected="row === picked"
+          :data-highlighted="row === picked ? '' : undefined"
+          @pointermove="activeKey = row.key"
+          @click="go(row)"
+        >
+          <span class="switcher-icon">
+            <LoaderCircle v-if="row.state === 'running'" class="is-spinning" aria-hidden="true" />
+            <component :is="row.icon" v-else aria-hidden="true" />
+            <span v-if="row.state === 'waiting' || row.state === 'unread'" class="status-dot" :data-state="row.state" :title="t(`sidebar.state.${row.state}`)" />
+          </span>
+          <span class="switcher-label">
+            <span class="switcher-title">{{ row.label }}<small v-if="row.secondary" class="switcher-secondary"> · {{ row.secondary }}</small></span>
+            <small v-if="row.snippet !== undefined" class="switcher-snippet">{{ row.snippet }}</small>
+          </span>
+          <CornerDownLeft v-if="row === picked" aria-hidden="true" />
+        </button>
+      </div>
+      <p v-if="searching || loadingJobs" class="menu-empty" role="status">{{ t("switcher.searching") }}</p>
+      <p v-else-if="searchError || jobsError" class="menu-empty" role="status">{{ t("switcher.searchFailed") }}</p>
+      <p v-else-if="rows.length === 0" class="menu-empty" role="status">{{ t(category === "messages" && queryText === "" ? "switcher.messagePrompt" : "switcher.none") }}</p>
     </div>
-    <div :id="id" ref="list" class="switcher-list" role="listbox" :aria-label="t('switcher.title')">
-      <button
-        v-for="(row, index) in rows"
-        :id="`${id}-${row.key}`"
-        :key="row.key"
-        type="button"
-        role="option"
-        class="ui-menu-item"
-        :class="{ 'message-match': row.hit }"
-        tabindex="-1"
-        :aria-selected="row === picked"
-        :data-highlighted="row === picked ? '' : undefined"
-        @pointermove="active = index"
-        @click="go(row)"
-      >
-        <MessageSquare v-if="row.hit" class="match-icon" aria-hidden="true" />
-        <LoaderCircle v-else-if="stateOf(row.session) === 'running'" class="is-spinning" aria-hidden="true" />
-        <span v-else class="status-dot" :data-state="stateOf(row.session)" aria-hidden="true" />
-        <span class="switcher-label">
-          <span>{{ row.session.title ?? row.session.preview ?? t("sidebar.untitled") }}</span>
-          <small v-if="row.hit" class="switcher-snippet">{{ row.hit.snippet }}</small>
-        </span>
-        <small class="switcher-workspace">{{ row.workspace }}</small>
-        <small class="timestamp">{{ formatRelativeTimeShort(new Date(row.session.updatedAt), nowMs) }}</small>
-      </button>
-      <p v-if="searching" class="menu-empty" role="status">{{ t("switcher.searching") }}</p>
-      <p v-else-if="searchError" class="menu-empty" role="status">{{ t("switcher.searchFailed") }}</p>
-      <p v-else-if="rows.length === 0" class="menu-empty" role="status">{{ t("switcher.none") }}</p>
-    </div>
+    <footer class="switcher-keys" aria-hidden="true">
+      <span>{{ t("common.close") }} <kbd>Esc</kbd></span>
+      <span v-if="query === ''">{{ t("switcher.switchCategory") }} <kbd>←</kbd><kbd>→</kbd></span>
+      <span>{{ t("switcher.move") }} <kbd>↑</kbd><kbd>↓</kbd></span>
+      <span>{{ t("switcher.open") }} <kbd>↵</kbd></span>
+    </footer>
   </dialog>
 </template>
 
 <style scoped>
-/* A top panel: the field stays where it opened while the list under it filters. */
-.session-switcher { margin-top: 12dvh; padding: var(--space-3); }
-.session-switcher[open] { display: flex; max-height: min(520px, 76dvh); flex-direction: column; }
-.switcher-list { min-height: 0; flex: 1; overflow-y: auto; margin-top: var(--space-2); }
-/* The highlight moves with the pointer and the arrows; a row keeps its weight under it. */
-.switcher-list .ui-menu-item { font-weight: var(--weight-ui); }
-.switcher-list .status-dot { margin: 0 4px; }
-/* As in the sidebar, a Session at rest shows no dot. */
-.switcher-list .status-dot[data-state="idle"] { visibility: hidden; }
-.switcher-list small { flex: none; color: var(--muted-foreground); font-size: var(--text-xs); font-weight: var(--weight-ui); }
-.switcher-workspace { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-switcher { width: min(672px, calc(100vw - var(--space-8))); margin: auto; padding: 0; border-radius: var(--radius-2xl); }
+.session-switcher[open] { display: flex; height: min(576px, 84dvh); flex-direction: column; }
+.session-switcher::backdrop { background: rgb(0 0 0 / 38%); }
+.switcher-header { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
+.switcher-field { display: flex; align-items: center; gap: var(--space-2); }
+.switcher-field .ui-field { min-width: 0; height: 36px; flex: 1; padding-inline: var(--space-1); border-color: transparent; background: transparent; font-size: var(--text-base); box-shadow: none; }
+.switcher-field .ui-field:focus-visible { border-color: var(--border); }
+.switcher-field input::-webkit-search-cancel-button { display: none; }
+.switcher-categories { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.switcher-categories .ui-button { padding-inline: var(--space-3); font-weight: var(--weight-ui); }
+.switcher-categories .ui-button[aria-pressed="true"] { background: var(--press); }
+.switcher-list { min-height: 0; flex: 1; overflow-y: auto; padding: var(--space-3) var(--space-2); }
+.switcher-group + .switcher-group { margin-top: var(--space-2); }
+.switcher-group .ui-menu-label { padding-inline: var(--space-3); }
+.switcher-list .ui-menu-item { min-height: 36px; padding-inline: var(--space-3); color: var(--muted-foreground); font-size: var(--text-base); font-weight: var(--weight-ui); }
+.switcher-list .ui-menu-item[data-highlighted] { background: var(--press); color: var(--foreground); }
+.switcher-icon { position: relative; display: grid; width: 18px; height: 18px; flex: none; place-items: center; }
+.switcher-icon svg { width: 16px; height: 16px; }
+.switcher-icon .status-dot { position: absolute; top: 0; right: -2px; }
 .switcher-label { display: grid; min-width: 0; flex: 1; }
-.switcher-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher-title, .switcher-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher-secondary, .switcher-snippet { color: var(--muted-foreground); font-size: var(--text-sm); }
 .switcher-list .message-match { height: auto; min-height: var(--space-12); padding-block: var(--space-2); }
-.match-icon { flex: none; color: var(--muted-foreground); }
-.switcher-list .switcher-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher-keys { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-xs); }
+.switcher-keys kbd { margin-left: var(--space-1); padding: 1px 4px; border: 1px solid var(--border); border-radius: var(--control-xs-radius); font: inherit; }
+
+@media (max-width: 520px) {
+  .switcher-header, .switcher-keys { padding-inline: var(--space-3); }
+}
 </style>

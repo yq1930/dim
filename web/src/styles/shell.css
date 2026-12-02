@@ -14,7 +14,7 @@
 .skip-link { position: fixed; z-index: 100; top: var(--space-2); left: var(--space-2); transform: translateY(-160%); padding: var(--space-3) var(--space-4); border-radius: var(--control-lg-radius); background: var(--foreground); color: var(--background); transition: transform var(--duration-press) var(--ease-out); }
 .skip-link:focus { transform: none; }
 
-.app-shell { --sidebar-width: 280px; --detail-width: 360px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
+.app-shell { --sidebar-width: clamp(248px, 18.6vw, 312px); --detail-width: 320px; display: grid; width: 100%; height: 100dvh; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); overflow: hidden; background: var(--background); }
 .app-shell[data-detail-width="280"] { --detail-width: 280px; }
 .app-shell[data-detail-width="296"] { --detail-width: 296px; }
 .app-shell[data-detail-width="312"] { --detail-width: 312px; }
@@ -49,16 +49,20 @@
 .compact-title { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 
 .app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); background: var(--sidebar); color: var(--sidebar-foreground); }
-.inline-sidebar { grid-column: 1; min-height: 0; }
+:root:not(.dark) .app-shell[data-chat-route="true"] { --background: #fdfdfd; --muted: #f2f2f2; }
+:root:not(.dark) .app-shell > .app-sidebar {
+  background: radial-gradient(ellipse at -20% 0%, #b9e4fa 0%, transparent 50%), linear-gradient(155deg, #d6eaf4 0%, #e9ebed 55%);
+}
+.app-shell > .app-sidebar { grid-column: 1; min-height: 0; }
 /* Brand row: a 36px (--control-lg) row under the sidebar's 12px top inset; the collapse button is ghost sm. */
 .brand-row { display: flex; height: calc(var(--space-3) + var(--control-lg)); flex: none; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; }
 /* Desktop's SidebarHeader: a 16px mark, then the wordmark. */
 .brand-logo { width: 20px; height: 20px; flex: none; }
 .brand-copy { min-width: 0; flex: 1; }
 .brand-row strong { font-size: var(--text-sm); font-weight: var(--weight-medium); letter-spacing: -.01em; }
-.primary-actions { display: grid; gap: 1px; padding: var(--space-3) var(--space-3) 0; }
+.primary-actions { display: grid; gap: 2px; padding: var(--space-2) var(--space-2) var(--space-5); }
 /* Footer Settings link: a sidebar nav row on the md rung (32 · r8). */
-.sidebar-search { margin: var(--space-3) var(--space-3) var(--space-1); }
+.sidebar-search { margin: var(--space-1) var(--space-2) var(--space-2); }
 /* Sidebar search: a .ui-field md (32 · r8) that rests borderless on the sidebar
    tint; hover and focus take the kit's field states. */
 .sidebar-search > .ui-field:not(:hover, :focus) { border-color: transparent; background: var(--hover); box-shadow: none; }
@@ -73,7 +77,7 @@
 .workspace-toggle { display: flex; min-width: 0; height: var(--control-md); flex: 1; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) 0 var(--space-2); border: 0; border-radius: var(--control-md-radius); background: transparent; text-align: left; cursor: pointer; }
 .workspace-toggle:hover { background: var(--hover); }
 .workspace-toggle:active { background: var(--press); }
-.workspace-toggle strong { min-width: 0; overflow: hidden; font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.workspace-toggle strong { min-width: 0; overflow: hidden; color: var(--fg-2); font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .session-list { margin: 0; padding: 0 0 var(--space-1) var(--space-5); list-style: none; }
 .session-list.pinned-sessions { padding-left: 0; }
 /* Sidebar session rows (sm 28 · r8): the row surface lives on

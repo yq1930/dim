@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Archive, CalendarClock, FolderOpen, Keyboard, PanelLeftClose, Plus, Search, Settings } from "lucide-vue-next"
+import { Archive, CalendarClock, FolderOpen, Keyboard, ListFilter, PanelLeftClose, Plus, Search, Settings } from "lucide-vue-next"
 import { useConnectionStore } from "../../stores/connection"
 import { settingsMessages } from "../../i18n/settings"
 import BrandMark from "../../components/BrandMark.vue"
@@ -30,6 +30,17 @@ const sessions = useSessionsStore()
 const connection = useConnectionStore()
 const ui = useUiStore()
 const search = ref("")
+const filterOpen = ref(false)
+const filterInput = ref<HTMLInputElement>()
+function toggleSidebarFilter(): void {
+  filterOpen.value = !filterOpen.value
+  if (filterOpen.value) void nextTick(() => filterInput.value?.focus())
+  else search.value = ""
+}
+function openSearch(): void {
+  emit("navigate")
+  ui.switcherOpen = true
+}
 const workspaceScroll = ref<HTMLDivElement>()
 const workspaceDialog = ref<InstanceType<typeof WorkspaceOpenDialog>>()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
@@ -233,17 +244,15 @@ onBeforeUnmount(clearDrag)
     </header>
 
     <nav class="primary-actions" :aria-label="t('a11y.primaryNavigation')">
-      <RouterLink class="ui-button sidebar-new" data-variant="secondary" data-size="md" :to="newSessionTo" @click="$emit('navigate')">
+      <RouterLink class="ui-button sidebar-new" data-variant="ghost" data-size="md" :data-active="route.name === 'chat-new'" :to="newSessionTo" @click="$emit('navigate')">
         <Plus aria-hidden="true" /><span class="sidebar-new-label">{{ t("sidebar.newSession") }}</span>
       </RouterLink>
+      <button type="button" class="ui-button sidebar-new" data-variant="ghost" data-size="md" aria-haspopup="dialog" v-tooltip="withKeys(t('common.search'), 'searchSessions')" @click="openSearch">
+        <Search aria-hidden="true" /><span class="sidebar-new-label">{{ t("common.search") }}</span>
+      </button>
       <button type="button" class="ui-button sidebar-new" data-variant="ghost" data-size="md" @click="workspaceDialog?.open(activeCwd ?? '')"><FolderOpen aria-hidden="true" /><span class="sidebar-new-label">{{ t("workspace.open") }}</span></button>
       <RouterLink v-if="connection.supports('schedule.list')" class="ui-button sidebar-new" data-variant="ghost" data-size="md" to="/schedules" @click="$emit('navigate')"><CalendarClock aria-hidden="true" /><span class="sidebar-new-label">{{ t("schedules.title") }}</span></RouterLink>
     </nav>
-
-    <div class="ui-field-wrap sidebar-search">
-      <Search aria-hidden="true" />
-      <input v-model="search" class="ui-field" data-size="md" type="search" :placeholder="t('sidebar.searchPlaceholder')" :aria-label="t('common.search')">
-    </div>
 
     <div ref="workspaceScroll" class="workspace-scroll app-scroll-viewport" :data-reordering="dragging === undefined ? undefined : ''">
       <template v-if="pinned.length">
@@ -264,8 +273,16 @@ onBeforeUnmount(clearDrag)
       </template>
       <div class="section-head">
         <p class="section-label">{{ t("sidebar.sessions") }}</p>
-        <SidebarViewMenu />
+        <div class="section-head-actions">
+          <button type="button" class="ui-icon-button" data-variant="ghost" data-size="xs" :aria-pressed="filterOpen" :aria-label="t('sidebar.searchPlaceholder')" v-tooltip="t('sidebar.searchPlaceholder')" @click="toggleSidebarFilter"><ListFilter aria-hidden="true" /></button>
+          <SidebarViewMenu />
+        </div>
       </div>
+      <div v-if="filterOpen" class="ui-field-wrap sidebar-search">
+        <Search aria-hidden="true" />
+        <input ref="filterInput" v-model="search" class="ui-field" data-size="md" type="search" :placeholder="t('sidebar.searchPlaceholder')" :aria-label="t('sidebar.searchPlaceholder')">
+      </div>
+
       <p v-if="sessions.error && !sessions.loaded" class="sidebar-empty" role="alert">{{ sessions.error }}</p>
       <p v-else-if="sessions.loaded && visible.length === 0" class="sidebar-empty">{{ t(query ? "sidebar.noMatches" : "sidebar.noWorkspaces") }}</p>
       <template v-if="ui.sidebarGroupBy !== 'project'">
@@ -321,9 +338,12 @@ onBeforeUnmount(clearDrag)
 </template>
 
 <style scoped>
-.sidebar-new { width: 100%; justify-content: flex-start; }
+.sidebar-new { width: 100%; justify-content: flex-start; font-size: var(--text-base); font-weight: var(--weight-regular); }
+.sidebar-new[data-active="true"] { background: var(--press); }
 .sidebar-new-label { flex: 1; text-align: left; }
 .section-head { display: flex; align-items: center; justify-content: space-between; padding-right: var(--space-1); }
+.section-head-actions { display: flex; align-items: center; gap: 2px; }
+.section-head-actions button[aria-pressed="true"] { background: var(--press); }
 .section-head .section-label { margin-block: var(--space-1); }
 .sidebar-footer { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .workspace-scroll[data-reordering],

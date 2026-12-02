@@ -1,16 +1,19 @@
 /* The new-Session page. */
 
-.new-session-page { display: flex; min-height: 0; flex-direction: column; align-items: center; gap: var(--space-8); overflow-y: auto; padding: var(--space-8) clamp(var(--space-3), 5vw, var(--space-16)); }
-.new-session-hero { display: flex; margin-top: auto; flex-direction: column; align-items: center; gap: var(--space-4); }
-.new-session-mark { width: 56px; height: 56px; }
-.new-session-page h1 { margin: 0; font-size: var(--text-title); font-weight: var(--weight-semibold); text-align: center; }
-/* Desktop NewThread: the controls row is a drawer tucked under the input, one continuous panel. */
-.new-session-page > .composer-panel { width: min(100%, 42rem); margin-bottom: auto; padding: 0; border-radius: var(--radius-2xl); background: transparent; box-shadow: var(--shadow-sm); }
-.composer-panel.is-new-thread > * { width: 100%; }
-/* z-index: the drawer below tucks under the surface; on narrow composers the
-   status bar is positioned (popover anchor) and would otherwise paint over it. */
-.composer-panel.is-new-thread .composer-surface { z-index: 1; }
-.composer-panel.is-new-thread .composer-statusbar { height: auto; justify-content: flex-start; margin-top: calc(-1 * var(--space-3)); padding: var(--space-5) var(--space-2) var(--space-2); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); background: color-mix(in oklab, var(--muted) 80%, transparent); }
+.new-session-page { display: grid; min-width: 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.new-session-page .new-session-header { border-bottom: 0; }
+.new-session-header h1 { color: var(--muted-foreground); font-weight: var(--weight-ui); }
+.new-session-body { display: flex; min-height: 0; flex-direction: column; align-items: center; overflow-y: auto; padding: var(--space-5) var(--space-4); }
+.new-session-overview { position: relative; display: grid; width: min(100%, 322px); flex: none; gap: var(--space-2); margin-block: auto; padding-top: var(--space-7); }
+.new-session-mark { position: absolute; top: 0; right: var(--space-4); width: 30px; height: 30px; }
+.new-session-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
+.new-session-list { display: grid; padding: var(--space-1); }
+.new-session-list .ui-menu-item { min-height: 34px; font-size: var(--text-base); font-weight: var(--weight-regular); text-decoration: none; }
+.new-session-list .ui-menu-item > svg { width: 16px; height: 16px; }
+.new-session-list .ui-menu-item > .ui-menu-check { color: var(--foreground); }
+.app-shell[data-mode="compact"] .new-session-page { grid-template-rows: minmax(0, 1fr) auto; }
+.app-shell[data-mode="compact"] .new-session-header { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; padding: 0; clip-path: inset(50%); }
+
 .chat-loading { display: flex; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); color: var(--muted-foreground); font-size: var(--text-sm); }
 .chat-loading p { margin: 0; }
 .removed-state a { display: inline-flex; min-height: var(--control-lg); margin-top: var(--space-4); align-items: center; color: var(--primary); }

@@ -493,62 +493,60 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
         </button>
         <p class="command-keys">{{ t("composer.mentionKeys") }}</p>
       </div>
-      <textarea
-        ref="field"
-        v-model="text"
-        class="composer-input"
-        rows="2"
-        :placeholder="placeholder ?? t('composer.sendMessage')"
-        :aria-label="placeholder ?? t('composer.sendMessage')"
-        :aria-controls="menuOpen ? menuId : mentionShown ? mentionMenuId : undefined"
-        :aria-expanded="menuOpen || mentionShown"
-        :aria-activedescendant="menuOpen ? `${menuId}-${activeIndex}` : undefined"
-        @input="resize(); updateMention()"
-        @keydown="onKeydown"
-        @keyup="updateMention"
-        @click="updateMention"
-        @paste="onPaste"
-        @focus="focused = true"
-        @blur="focused = false"
-        @compositionstart="composing = true"
-        @compositionend="composing = false"
-      />
-      <footer class="composer-toolbar">
-        <div class="composer-tool-group">
-          <input v-if="attachments" ref="upload" type="file" class="sr-only" tabindex="-1" :aria-label="t('composer.attachFiles')" :accept="FILE_ACCEPT" multiple @change="chooseFiles" />
-          <RowActionMenu v-if="attachments || searchFiles" :label="t('composer.add')" :icon="Plus">
-            <template #trigger="{ open, expanded }">
-              <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('composer.add')" aria-haspopup="dialog" :aria-expanded="expanded" v-tooltip="t('composer.add')" @click.stop="open($event.currentTarget as HTMLElement)"><Plus aria-hidden="true" /></button>
-            </template>
-            <button v-if="attachments" type="button" class="ui-menu-item" :disabled="sending || !!draft.reading" @click="upload?.click()"><Paperclip aria-hidden="true" />{{ t("composer.attachFiles") }}</button>
-            <button v-if="searchFiles" type="button" class="ui-menu-item" @click="fileDialog?.open()"><FileSearch aria-hidden="true" />{{ t("composer.workspaceFiles") }}</button>
-          </RowActionMenu>
-          <ComposerModeMenu v-if="workModes.length && variant !== 'panel'" ref="modeMenu" :modes="workModes" :current="workMode" :policy="permission?.policy" :disabled="changingMode" @select="onMode" />
-        </div>
-        <div class="composer-run-group">
-          <button v-if="contextMeter" type="button" class="ui-icon-button composer-context" data-variant="ghost" data-size="sm" :data-near="contextNearLimit ? '' : undefined" :aria-label="contextMeter.label" v-tooltip="contextMeter.label" :disabled="showContext === undefined" @click="showContext?.()">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="context-track" /><circle cx="8" cy="8" r="6" class="context-fill" :stroke-dasharray="`${contextMeter.ratio * 37.7} 37.7`" transform="rotate(-90 8 8)" /></svg>
-          </button>
-          <ComposerModelMenu v-if="variant !== 'panel'" ref="modelMenu" :model="model" :selectable="modelSelectable" :disabled="changingModel || changingEffort" :effort="reasoningEffort" :effort-selectable="selectEffort !== undefined" @select="onModel" @effort="onEffort" />
-          <button
-            class="ui-icon-button"
-            :data-variant="showStop ? 'contrast' : 'primary'"
-            data-size="sm"
-            type="button"
-            :aria-label="showStop ? t('composer.stopResponse') : t('composer.send')"
-            v-tooltip="showStop ? t('composer.stopResponse') : t('composer.send')"
-            :disabled="showStop ? stopping : !canSend"
-            @click.stop="showStop ? stop() : submit()"
-          >
-            <Square v-if="showStop" fill="currentColor" aria-hidden="true" />
-            <ArrowUp v-else :stroke-width="2.25" aria-hidden="true" />
-          </button>
-        </div>
-      </footer>
+      <div class="composer-input-row">
+        <input v-if="attachments" ref="upload" type="file" class="sr-only" tabindex="-1" :aria-label="t('composer.attachFiles')" :accept="FILE_ACCEPT" multiple @change="chooseFiles" />
+        <RowActionMenu v-if="attachments || searchFiles" :label="t('composer.add')" :icon="Plus">
+          <template #trigger="{ open, expanded }">
+            <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('composer.add')" aria-haspopup="dialog" :aria-expanded="expanded" v-tooltip="t('composer.add')" @click.stop="open($event.currentTarget as HTMLElement)"><Plus aria-hidden="true" /></button>
+          </template>
+          <button v-if="attachments" type="button" class="ui-menu-item" :disabled="sending || !!draft.reading" @click="upload?.click()"><Paperclip aria-hidden="true" />{{ t("composer.attachFiles") }}</button>
+          <button v-if="searchFiles" type="button" class="ui-menu-item" @click="fileDialog?.open()"><FileSearch aria-hidden="true" />{{ t("composer.workspaceFiles") }}</button>
+        </RowActionMenu>
+        <textarea
+          ref="field"
+          v-model="text"
+          class="composer-input"
+          rows="1"
+          :placeholder="placeholder ?? t('composer.sendMessage')"
+          :aria-label="placeholder ?? t('composer.sendMessage')"
+          :aria-controls="menuOpen ? menuId : mentionShown ? mentionMenuId : undefined"
+          :aria-expanded="menuOpen || mentionShown"
+          :aria-activedescendant="menuOpen ? `${menuId}-${activeIndex}` : undefined"
+          @input="resize(); updateMention()"
+          @keydown="onKeydown"
+          @keyup="updateMention"
+          @click="updateMention"
+          @paste="onPaste"
+          @focus="focused = true"
+          @blur="focused = false"
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
+        />
+        <button
+          class="ui-icon-button"
+          :data-variant="showStop ? 'contrast' : 'primary'"
+          data-size="sm"
+          type="button"
+          :aria-label="showStop ? t('composer.stopResponse') : t('composer.send')"
+          v-tooltip="showStop ? t('composer.stopResponse') : t('composer.send')"
+          :disabled="showStop ? stopping : !canSend"
+          @click.stop="showStop ? stop() : submit()"
+        >
+          <Square v-if="showStop" fill="currentColor" aria-hidden="true" />
+          <ArrowUp v-else :stroke-width="2.25" aria-hidden="true" />
+        </button>
+      </div>
     </div>
     <span class="sr-only" role="status" aria-live="polite">{{ announcement }}</span>
-    <div v-if="$slots.status" class="composer-statusbar">
-      <div class="composer-status-start"><slot name="status" /></div>
+    <div v-if="$slots.status || variant !== 'panel' || contextMeter" class="composer-statusbar">
+      <div v-if="$slots.status" class="composer-status-start"><slot name="status" /></div>
+      <div v-if="variant !== 'panel' || contextMeter" class="composer-status-end">
+        <ComposerModelMenu v-if="variant !== 'panel'" ref="modelMenu" :model="model" :selectable="modelSelectable" :disabled="changingModel || changingEffort" :effort="reasoningEffort" :effort-selectable="selectEffort !== undefined" @select="onModel" @effort="onEffort" />
+        <ComposerModeMenu v-if="workModes.length && variant !== 'panel'" ref="modeMenu" :modes="workModes" :current="workMode" :policy="permission?.policy" :disabled="changingMode" @select="onMode" />
+        <button v-if="contextMeter" type="button" class="ui-icon-button composer-context" data-variant="ghost" data-size="sm" :data-near="contextNearLimit ? '' : undefined" :aria-label="contextMeter.label" v-tooltip="contextMeter.label" :disabled="showContext === undefined" @click="showContext?.()">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="context-track" /><circle cx="8" cy="8" r="6" class="context-fill" :stroke-dasharray="`${contextMeter.ratio * 37.7} 37.7`" transform="rotate(-90 8 8)" /></svg>
+        </button>
+      </div>
     </div>
   </section>
   <dialog ref="imageDialog" class="ui-dialog draft-image-preview" :aria-label="t('composer.previewImage')" @click.self="imageDialog?.close()" @keydown.esc.stop @close="previewId = undefined">
@@ -563,15 +561,13 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
 <style scoped>
 .draft-file-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-status { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
-.composer-toolbar { flex-wrap: wrap; }
 .composer-context { color: var(--muted-foreground); }
 .composer-context:disabled { opacity: 1; cursor: default; }
 .composer-context svg { width: 16px; height: 16px; fill: none; stroke-width: 2; }
 .composer-context .context-track { stroke: var(--border-strong); }
-.composer-context .context-fill { stroke: currentColor; stroke-linecap: round; }
-.composer-context[data-near] { color: var(--danger); }
-.composer-run-group { margin-left: auto; max-width: 100%; flex-wrap: wrap; }
-.composer-input { display: block; width: 100%; min-height: 60px; max-height: 300px; resize: none; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); outline: none; }
+.composer-context .context-fill { stroke: var(--info); stroke-linecap: round; }
+.composer-context[data-near] .context-fill { stroke: var(--danger); }
+.composer-input { display: block; width: 100%; min-width: 0; flex: 1; min-height: 24px; max-height: 300px; resize: none; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); outline: none; }
 .composer-input::placeholder { color: var(--muted-foreground); }
 .composer-panel[data-variant="panel"] { padding: var(--space-2) var(--space-3) var(--space-3); }
 .composer-panel[data-variant="panel"] .composer-input { min-height: 48px; }

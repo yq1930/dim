@@ -42,9 +42,8 @@ defineExpose({ open })
 </script>
 
 <template>
-  <slot name="trigger" :open="open" :expanded="expanded">
-    <button ref="trigger" type="button" class="ui-icon-button" :class="triggerClass" data-variant="ghost" data-size="sm" :aria-label="label" aria-haspopup="dialog" :aria-expanded="expanded" v-tooltip="label" @click.stop="open()"><component :is="icon ?? MoreHorizontal" aria-hidden="true" /></button>
-  </slot>
+  <slot v-if="$slots.trigger" name="trigger" :open="open" :expanded="expanded" />
+  <button v-else ref="trigger" type="button" class="ui-icon-button" :class="triggerClass" data-variant="ghost" data-size="sm" :aria-label="label" aria-haspopup="dialog" :aria-expanded="expanded" v-tooltip="label" @click.stop="open()"><component :is="icon ?? MoreHorizontal" aria-hidden="true" /></button>
   <dialog ref="dialog" class="row-action-menu ui-popover" :style="{ left: `${left}px`, top: `${top}px` }" :aria-label="label" @cancel="expanded = false" @close="expanded = false" @keydown="key" @click="($event.target === dialog || ($event.target as HTMLElement).closest('button')) && close()" @contextmenu.prevent.stop="$event.target === dialog && close()">
     <slot />
   </dialog>

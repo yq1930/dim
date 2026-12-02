@@ -82,8 +82,10 @@
    the finalized bubble (TimelineUserMessage .user-bubble). */
 .timeline-row[data-role="user"], .user-bubble { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; /* spec v1 bubble inset, off-grid by design */ border-radius: var(--radius-xl) var(--radius-xl) var(--control-xs-radius) var(--radius-xl); background: var(--muted); color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
 .timeline-row[data-role="assistant"] { padding-inline: 2px; }
-/* The turn footer (TimelineAssistantActions) reveals while its row is hovered, as in Desktop. */
+/* A reply's turn footer reveals while its row is hovered, as in Desktop. */
+.turn-actions { display: flex; height: var(--control-sm); align-items: center; gap: var(--space-1); color: var(--muted-foreground); opacity: 0; transition: opacity var(--duration-hover) ease; }
 .timeline-row:hover .turn-actions, .timeline-row:focus-within .turn-actions { opacity: 1; }
+@media (hover: none) { .turn-actions { opacity: 1; } }
 /* markstream's root defaults to content-visibility:auto with a 600px intrinsic placeholder.
    The timeline already virtualizes, so overscan rows mounted just off-screen measured at 600px,
    shrank once visible, moved the scroll, and swapped in other off-screen rows — the restore

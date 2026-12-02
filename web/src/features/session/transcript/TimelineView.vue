@@ -4,8 +4,8 @@ import { useI18n } from "vue-i18n"
 import { useVirtualizer } from "@tanstack/vue-virtual"
 import { ChevronDown, ChevronUp, CircleCheck, FileDiff, GitBranch, LoaderCircle, Users } from "lucide-vue-next"
 import type { TimelineRow, TranscriptRows } from "../../../projection"
-import ChatMarkdown from "../../../components/ChatMarkdown.vue"
 import MessageContextMenu from "./MessageContextMenu.vue"
+import TimelineAssistantMessage from "./TimelineAssistantMessage.vue"
 import TimelineUserMessage from "./TimelineUserMessage.vue"
 import TimelineWorkRow from "./TimelineWorkRow.vue"
 import TurnDeliverables from "./TurnDeliverables.vue"
@@ -252,10 +252,7 @@ onMounted(() => void toEnd())
               @toggle-item="toggleItem"
             />
             <TimelineUserMessage v-else-if="entry.row.kind === 'user'" :text="entry.row.text" :skills="entry.row.skills" :at="entry.row.at" :quotable="quotable" :branchable="branchable === true" @branch="onBranch(entry.row, $event)" @quote="emit('quote', $event)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
-            <article v-else-if="entry.row.kind === 'assistant'" class="timeline-row" data-role="assistant" @contextmenu.prevent="messageMenu?.open($event, entry.row)">
-              <strong class="sr-only">{{ t("chat.assistant") }}</strong>
-              <ChatMarkdown :content="entry.row.text" :final="!entry.row.streaming" :message-id="entry.row.key" />
-            </article>
+            <TimelineAssistantMessage v-else-if="entry.row.kind === 'assistant'" :text="entry.row.text" :final="!entry.row.streaming" :message-id="entry.row.key" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
             <button
               v-else-if="entry.row.kind === 'line'"
               type="button"

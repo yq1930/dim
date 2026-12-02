@@ -1,8 +1,10 @@
 //! `sessionMethods["session.context"]`: manual compaction and the usage
-//! query, exposed from their owners (ContextCompaction §4.1).
+//! query, exposed from their owners (ContextCompaction §4.1), and
+//! `sessionMethods["session.usage"]`: the model calls every line recorded.
 use crate::{
     agent_loop::AgentLoop,
     context_preparation::{ContextOpError, ContextPreparation},
+    host::add_usage,
     methods::{Interruption, MethodDecl, RpcError, SessionMethods, params, reply},
     timeline_tree::TreeCommands,
 };
@@ -18,6 +20,9 @@ use std::{num::NonZeroU64, sync::Arc};
 use tokio_util::sync::CancellationToken;
 
 pub const NAMESPACE: &str = "session.context";
+/// The namespace of the model-usage report, served beside the context queries
+/// because both read the Session's Timeline.
+pub const USAGE_NAMESPACE: &str = "session.usage";
 
 pub struct ContextMethodsPlugin {
     tree: Key<TreeCommands>,
@@ -42,6 +47,7 @@ impl DynPlugin for ContextMethodsPlugin {
         Box::pin(async move {
             let tree = ctx.require_at(&self.tree)?;
             let methods = ctx.require_at(&self.methods)?;
+            let report_tree = tree.clone();
             methods.register(
                 ctx,
                 NAMESPACE,
@@ -64,6 +70,19 @@ impl DynPlugin for ContextMethodsPlugin {
                             _ => usage(&branch, cancel).await,
                         }
                     })
+                }),
+            )?;
+            methods.register(
+                ctx,
+                USAGE_NAMESPACE,
+                vec![MethodDecl::new(
+                    "session.usage.report",
+                    false,
+                    Interruption::Report,
+                )],
+                Arc::new(move |_, _, cancel, _| {
+                    let tree = report_tree.clone();
+                    Box::pin(async move { usage_report(&tree, &cancel).await })
                 }),
             )?;
             Ok(Effect::Done)
@@ -151,4 +170,121 @@ async fn usage(branch: &Branch, cancel: CancellationToken) -> Result<Value, RpcE
         )),
         Err(ContextOpError::Read(error)) => Err(error.into()),
     }
+}
+
+/// Sums the `model/usage` facts of every line into the Session's totals. It
+/// writes nothing and reads each line to its published head.
+async fn usage_report(tree: &TreeCommands, cancel: &CancellationToken) -> Result<Value, RpcError> {
+    const PAGE: u64 = 1000;
+    let mut session = Totals::default();
+    let mut branches = Vec::new();
+    for info in tree.list() {
+        let mut line = Totals::default();
+        let mut after = 0;
+        loop {
+            if cancel.is_cancelled() {
+                return Err(RpcError::interrupted());
+            }
+            let read = tree
+                .query(
+                    info.id.clone(),
+                    TimelineQuery {
+                        scope: TimelineQueryScope::Branch,
+                        include_publishing: false,
+                        from_event: None,
+                        from_sequence: Some(after + 1),
+                        order_by: TimelineQueryOrderBy::Sequence,
+                        direction: TimelineQueryDirection::Ascending,
+                        kinds: vec!["model/usage".into()],
+                        flags: Vec::new(),
+                        event_id: None,
+                        predicate: None,
+                        limit: NonZeroU64::new(PAGE).expect("a nonzero page"),
+                        offset: 0,
+                    },
+                )
+                .await?;
+            let page = read.events.len() as u64;
+            for event in &read.events {
+                if let EventKind::ModelUsage(data) = &event.kind {
+                    line.add(&data.usage);
+                }
+                after = event.sequence;
+            }
+            if page < PAGE {
+                break;
+            }
+        }
+        if line.calls == 0 {
+            continue;
+        }
+        session.merge(&line);
+        branches.push(BranchUsage {
+            branch_id: info.id,
+            report: line.report(),
+        });
+    }
+    reply(SessionUsage {
+        report: session.report(),
+        branches,
+    })
+}
+
+/// One line's tally of the model calls it recorded.
+#[derive(Default)]
+struct Totals {
+    calls: u64,
+    usage: Option<Usage>,
+}
+impl Totals {
+    fn add(&mut self, usage: &Usage) {
+        self.calls += 1;
+        add_usage(&mut self.usage, usage.clone());
+    }
+    fn merge(&mut self, other: &Totals) {
+        self.calls += other.calls;
+        if let Some(usage) = &other.usage {
+            add_usage(&mut self.usage, usage.clone());
+        }
+    }
+    fn report(&self) -> UsageReport {
+        let usage = self.usage.as_ref();
+        UsageReport {
+            calls: self.calls,
+            prompt_tokens: usage.map_or(0., |usage| usage.prompt_tokens),
+            completion_tokens: usage.map_or(0., |usage| usage.completion_tokens),
+            total_tokens: usage.map_or(0., |usage| usage.total_tokens),
+            cache_read_tokens: usage.and_then(|usage| usage.cache_read_tokens),
+            cache_write_tokens: usage.and_then(|usage| usage.cache_write_tokens),
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UsageReport {
+    calls: u64,
+    prompt_tokens: f64,
+    completion_tokens: f64,
+    total_tokens: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_read_tokens: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_write_tokens: Option<f64>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BranchUsage {
+    branch_id: String,
+    #[serde(flatten)]
+    report: UsageReport,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionUsage {
+    #[serde(flatten)]
+    report: UsageReport,
+    branches: Vec<BranchUsage>,
 }

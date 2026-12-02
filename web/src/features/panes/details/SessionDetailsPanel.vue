@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import { Box, FileDiff, FileText, Folder, GitBranch, RefreshCw } from "lucide-vue-next"
-import type { ContextPartKind, ContextUsage } from "../../../rpc/protocol"
+import { MAIN_BRANCH, type ContextPartKind, type ContextUsage, type UsageReport } from "../../../rpc/protocol"
 import { useChatStore } from "../../../stores/chat"
 import { useFilesStore } from "../../../stores/files"
 import { useGitStore } from "../../../stores/git"
@@ -43,6 +43,11 @@ const error = ref("")
 const loading = ref(false)
 const compacting = ref(false)
 
+const reportable = computed(() => view.value?.methods.includes("session.usage.report") === true)
+const report = ref<UsageReport>()
+const reportError = ref("")
+const reportLoading = ref(false)
+
 function message(cause: unknown): string {
   return cause instanceof Error && cause.message ? cause.message : String(cause)
 }
@@ -70,6 +75,37 @@ watch(() => [props.sessionId, readable.value] as const, () => {
 }, { immediate: true })
 // A run changes the context; read it again once the run ends.
 watch(() => view.value?.running, (running, before) => { if (before === true && running === false) void load() })
+
+async function loadReport(): Promise<void> {
+  if (!reportable.value || reportLoading.value) return
+  reportLoading.value = true
+  const sessionId = props.sessionId
+  try {
+    const reading = await chat.usageReport(sessionId)
+    if (sessionId !== props.sessionId) return
+    report.value = reading
+    reportError.value = ""
+  } catch (cause) {
+    if (sessionId === props.sessionId) reportError.value = message(cause)
+  } finally {
+    reportLoading.value = false
+  }
+}
+
+watch(() => [props.sessionId, reportable.value] as const, () => {
+  report.value = undefined
+  reportError.value = ""
+  void loadReport()
+}, { immediate: true })
+// A run adds model calls; read the totals again once it ends.
+watch(() => view.value?.running, (running, before) => { if (before === true && running === false) void loadReport() })
+
+const usageLines = computed(() => (report.value?.branches ?? []).map((branch) => {
+  const line = view.value?.lines.find((item) => item.id === branch.branchId)
+  const purpose = line?.purpose.trim() ?? ""
+  const label = branch.branchId === MAIN_BRANCH ? t("details.usageMain") : purpose === "" ? branch.branchId : purpose
+  return { branchId: branch.branchId, label, totalTokens: branch.totalTokens }
+}))
 
 const COLORS: Record<ContextPartKind, string> = {
   messages: "var(--info)",
@@ -161,6 +197,27 @@ function openFile(path: string): void {
       <p v-else-if="!loading" class="details-note">{{ t("details.noUsage") }}</p>
     </section>
 
+    <section v-if="reportable" class="details-section" :aria-labelledby="`${sessionId}-usage`">
+      <header class="details-heading">
+        <h3 :id="`${sessionId}-usage`">{{ t("details.usage") }}</h3>
+        <button type="button" class="ui-icon-button" data-variant="ghost" data-size="xs" :disabled="reportLoading" :aria-label="t('details.refresh')" v-tooltip="t('details.refresh')" @click="loadReport"><RefreshCw :class="{ 'is-spinning': reportLoading }" aria-hidden="true" /></button>
+      </header>
+      <p v-if="reportError" class="details-note" role="alert">{{ reportError }}</p>
+      <template v-else-if="report">
+        <p class="details-total"><strong>{{ t("details.usageCalls", { calls: report.calls.toLocaleString() }) }}</strong><span>{{ formatTokens(report.totalTokens) }}</span></p>
+        <ul class="usage-rows">
+          <li><span>{{ t("details.usagePrompt") }}</span><small>{{ formatTokens(report.promptTokens) }}</small></li>
+          <li><span>{{ t("details.usageCompletion") }}</span><small>{{ formatTokens(report.completionTokens) }}</small></li>
+          <li v-if="report.cacheReadTokens !== undefined"><span>{{ t("details.usageCacheRead") }}</span><small>{{ formatTokens(report.cacheReadTokens) }}</small></li>
+          <li v-if="report.cacheWriteTokens !== undefined"><span>{{ t("details.usageCacheWrite") }}</span><small>{{ formatTokens(report.cacheWriteTokens) }}</small></li>
+        </ul>
+        <ul v-if="usageLines.length > 1" class="usage-rows usage-lines">
+          <li v-for="line in usageLines" :key="line.branchId" :title="line.branchId"><span>{{ line.label }}</span><small>{{ formatTokens(line.totalTokens) }}</small></li>
+        </ul>
+      </template>
+      <p v-else-if="!reportLoading" class="details-note">{{ t("details.usageEmpty") }}</p>
+    </section>
+
     <section v-if="changed.length > 0" class="details-section" :aria-labelledby="`${sessionId}-changes`">
       <header class="details-heading">
         <h3 :id="`${sessionId}-changes`">{{ t("details.changes") }}</h3>
@@ -210,4 +267,10 @@ function openFile(path: string): void {
 .is-removed { color: var(--danger); }
 .details-more { justify-self: start; margin-top: 2px; padding: 4px var(--space-1); border: 0; background: transparent; color: var(--muted-foreground); font-size: var(--text-sm); cursor: pointer; }
 .details-more:hover { color: var(--foreground); }
+.usage-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.usage-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.usage-rows li > span { overflow: hidden; color: var(--fg-2); text-overflow: ellipsis; white-space: nowrap; }
+.usage-rows small { color: var(--muted-foreground); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.usage-lines { margin-top: var(--space-2); padding-top: 6px; border-top: 1px solid var(--border); }
+.usage-lines li > span { color: var(--muted-foreground); }
 </style>

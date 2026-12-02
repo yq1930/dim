@@ -3,7 +3,7 @@ import { RpcError } from "../rpc/client"
 import type { GoalCall } from "../goal"
 import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
 import { readRevision, readRules } from "../rpc/general-settings"
-import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readQueueEditResult, readRewindResult, readSessionMethods, readTurnChanges, readWithdrawResult } from "../rpc/read"
+import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readQueueEditResult, readRewindResult, readSessionMethods, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
 import type { PermissionOutcome, SessionView } from "./chat"
 
 /** The part of the connection's client the calls use. */
@@ -157,6 +157,11 @@ export function sessionCalls(deps: {
     return client().call("session.context.usage", { sessionId, branchId: MAIN_BRANCH }, readContextUsage)
   }
 
+  /** Reads the model calls every line of the Session recorded, summed. */
+  async function usageReport(sessionId: string) {
+    return client().call("session.usage.report", { sessionId }, readUsageReport)
+  }
+
   /** Forks the Session at `at` (a main-line cut) and returns the new Session's id. */
   async function fork(sessionId: string, at: number): Promise<string> {
     return client().call("session.fork", { sessionId, at }, readForkedSessionId)
@@ -237,5 +242,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, writeGoal, usage, fork, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
+  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, writeGoal, usage, usageReport, fork, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
 }

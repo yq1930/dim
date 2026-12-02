@@ -291,6 +291,19 @@ export type ContextUsage = {
   parts: { kind: ContextPartKind; tokens: number }[]
 }
 
+/** The model calls one line recorded, summed; absent cache counts mean no call reported them. */
+export type UsageTotals = {
+  calls: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+}
+
+/** `session.usage.report`: the Session's totals and the lines that produced them. */
+export type UsageReport = UsageTotals & { branches: Array<{ branchId: string } & UsageTotals> }
+
 export type MemberApprovalDescriptor = {
   delegationId: string
   member: { agentId: string; sessionId: string; branchId: string }

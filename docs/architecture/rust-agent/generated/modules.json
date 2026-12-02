@@ -8438,10 +8438,19 @@
     },
     {
       "from": "dim_agent_capabilities::context_methods",
+      "to": "dim_agent_capabilities::host",
+      "references": [
+        "path add_usage",
+        "use crate::host::add_usage"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::context_methods",
       "to": "dim_agent_capabilities::methods",
       "references": [
         "path RpcError",
         "path RpcError::app",
+        "path RpcError::interrupted",
         "path SessionMethods",
         "path params",
         "path reply",
@@ -8501,7 +8510,15 @@
         "path ContextCompactionResult::Completed",
         "path ContextCompactionResult::Failed",
         "path ContextCompactionResult::Skipped",
-        "path EventKind::ContextCompaction"
+        "path EventKind::ContextCompaction",
+        "path EventKind::ModelUsage"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::context_methods",
+      "to": "dim_agent_types::model",
+      "references": [
+        "path Usage"
       ]
     },
     {

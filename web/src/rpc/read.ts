@@ -4,7 +4,7 @@
  * throws a ProtocolError here; nothing past these files re-checks shapes. This
  * module reads Session replies and re-exports the Provider and event readers.
  */
-import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult } from "./protocol"
+import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult, type UsageReport, type UsageTotals } from "./protocol"
 import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy } from "./read-core"
 import { readEvent } from "./read-events"
 import type { SessionSearchHit } from "./protocol"
@@ -67,6 +67,32 @@ export function readContextUsage(value: unknown): ContextUsage {
 /** `session.fork`: the new Session's id. */
 export function readForkedSessionId(value: unknown): string {
   return str(obj(value, "session.fork"), "sessionId", "session.fork")
+}
+
+/** `session.usage.report`: the Session's model calls, and each line's share of them. */
+export function readUsageReport(value: unknown): UsageReport {
+  const at = "session.usage.report"
+  const source = obj(value, at)
+  return {
+    ...readUsageTotals(source, at),
+    branches: arr(source.branches, `${at}.branches`).map((item, index) => ({
+      branchId: str(obj(item, `${at}.branches[${index}]`), "branchId", `${at}.branches[${index}]`),
+      ...readUsageTotals(obj(item, `${at}.branches[${index}]`), `${at}.branches[${index}]`),
+    })),
+  }
+}
+
+function readUsageTotals(source: Record<string, unknown>, at: string): UsageTotals {
+  const cacheReadTokens = source.cacheReadTokens === undefined ? undefined : finite(source, "cacheReadTokens", at)
+  const cacheWriteTokens = source.cacheWriteTokens === undefined ? undefined : finite(source, "cacheWriteTokens", at)
+  return {
+    calls: num(source, "calls", at),
+    promptTokens: finite(source, "promptTokens", at),
+    completionTokens: finite(source, "completionTokens", at),
+    totalTokens: finite(source, "totalTokens", at),
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  }
 }
 
 export function readSummaries(value: unknown): SessionSummary[] {

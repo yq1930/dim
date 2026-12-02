@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use crate::management::{self, editor};
 use crate::model::session::{
-    Area, Command, CompactReply, ContextReading, DIM_OAUTH_ID, DraftPart, ManagementAction,
-    ManagementRefusal, ManagementRequest, ManagementResult, RenameReply, SessionPort, SubmitMode,
-    SuggestionSetting, SwitchKind, Update,
+    Area, Command, CompactReply, ContextReading, DIM_OAUTH_ID, DraftPart, ManagedAccount,
+    ManagementAction, ManagementRefusal, ManagementRequest, ManagementResult, RenameReply,
+    SessionPort, SubmitMode, SuggestionSetting, SwitchKind, Update,
 };
 #[cfg(test)]
 use crate::model::shell::Outcome as ShellOutcome;
@@ -273,7 +273,7 @@ fn run_terminal(
     app.fullscreen = full.is_some();
     app.terminal_clipboard =
         terminal.clipboard_protocol() && crate::clipboard::terminal::native_unreachable();
-    app.host.send(Command::LoginStatus(DIM_OAUTH_ID.into()));
+    app.host.send(Command::AccountProvider);
     app.theme_context = Some(ThemeContext {
         mode: detected.mode,
         appearance: detected.appearance,
@@ -926,8 +926,12 @@ struct App {
     history_request: Option<(usize, usize)>,
     /// The fullscreen interface is on screen.
     fullscreen: bool,
-    /// The Dim account is signed in (the host's last report).
+    /// The managed account is signed in (the host's last report).
     signed_in: bool,
+    /// The provider bound to the account namespace, once the host reports
+    /// it: `/login` opens its panel. Until then `/login` asks the host again
+    /// and opens Dim's, which the report replaces with the bound provider's.
+    account_provider: Option<ManagedAccount>,
     /// The session's model offers `/fast`'s service tiers.
     service_tiers: bool,
     /// Where the fullscreen transcript goes next: the bottom once a message
@@ -1279,6 +1283,7 @@ impl App {
             history_request: None,
             fullscreen: false,
             signed_in: false,
+            account_provider: None,
             service_tiers: false,
             jump: None,
             settings_return: None,
@@ -2203,21 +2208,29 @@ impl App {
                     self.set_notice(management_notice(&line, Some(read_error)));
                 }
             }
+            Update::AccountProvider(provider) => {
+                if let (Some(Prompt::Login(view)), Some(account)) = (&mut self.prompt, &provider)
+                    && view.provider_id() != account.provider_id
+                {
+                    **view = OauthView::managed(account, self.login_attempts);
+                }
+                self.account_provider = provider;
+            }
             Update::Login(account) => {
                 let signed_in = matches!(account, Ok(Some(_)));
                 self.signed_in = signed_in;
-                let dim = match &mut self.prompt {
+                let managed = match &mut self.prompt {
                     Some(Prompt::Login(view)) => {
                         view.set_account(account);
-                        Some(DIM_OAUTH_ID.to_owned())
+                        Some(view.provider_id().to_owned())
                     }
                     Some(Prompt::Providers(panel)) => {
                         panel.set_account(account);
-                        panel.dim_provider_id().map(str::to_owned)
+                        panel.managed_provider_id().map(str::to_owned)
                     }
                     _ => None,
                 };
-                if signed_in && let Some(provider_id) = dim {
+                if signed_in && let Some(provider_id) = managed {
                     self.host.send(Command::LoginUsage(provider_id));
                 }
             }
@@ -4209,12 +4222,18 @@ impl App {
             }
             "login" => {
                 self.login_attempts += 1_000;
-                self.open_prompt(Prompt::Login(Box::new(OauthView::dim(
-                    DIM_OAUTH_ID,
-                    "DimAgent",
-                    self.login_attempts,
-                ))));
-                self.host.send(Command::LoginStatus(DIM_OAUTH_ID.into()));
+                let (view, command) = match &self.account_provider {
+                    Some(account) => (
+                        OauthView::managed(account, self.login_attempts),
+                        Command::LoginStatus(account.provider_id.clone()),
+                    ),
+                    None => (
+                        OauthView::dim(DIM_OAUTH_ID, "DimAgent", self.login_attempts),
+                        Command::AccountProvider,
+                    ),
+                };
+                self.open_prompt(Prompt::Login(Box::new(view)));
+                self.host.send(command);
                 Outcome::Continue
             }
             "models" => {

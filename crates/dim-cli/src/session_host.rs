@@ -22,9 +22,9 @@ use crate::args::Options;
 use crate::client::{self, Client, Message};
 use crate::model::session::{
     ACCOUNT_NAMESPACE, Account, AccountDescriptor, Command, CompactReply, ContextReading,
-    DIM_OAUTH_ID, DraftPart, EmptyProvider, EmptyReason, ExecutionSnapshot, ManagementReply,
-    ModelItem, ModelList, ModelPolicyUpdate, NeedsLimitsProvider, OauthEvent, OauthStart,
-    PluginItem, PluginReply, ProviderAction, ProviderEntry, RuntimeAction, RuntimeItem,
+    DIM_OAUTH_ID, DraftPart, EmptyProvider, EmptyReason, ExecutionSnapshot, ManagedAccount,
+    ManagementReply, ModelItem, ModelList, ModelPolicyUpdate, NeedsLimitsProvider, OauthEvent,
+    OauthStart, PluginItem, PluginReply, ProviderAction, ProviderEntry, RuntimeAction, RuntimeItem,
     RuntimesError, SandboxBackend, SessionItem, SessionPort, SessionsScope, SubagentModelPolicy,
     SuggestionSetting, SwitchKind, Update, Usage, stored_title,
 };
@@ -1644,6 +1644,25 @@ impl Worker {
                 });
             }
             Command::OauthPaste(url) => self.login_complete(url, None).await,
+            Command::AccountProvider => {
+                let provider = self
+                    .managed_accounts()
+                    .await
+                    .ok()
+                    .and_then(|mut providers| {
+                        (!providers.is_empty()).then(|| providers.swap_remove(0))
+                    });
+                let provider_id = provider.as_ref().map(|p| p.provider_id.clone());
+                self.send(Update::AccountProvider(provider));
+                let account = match provider_id {
+                    Some(provider_id) => self
+                        .account(&provider_id)
+                        .await
+                        .map_err(|error| error.to_string()),
+                    None => Err(PLUGIN_MISSING.to_owned()),
+                };
+                self.send(Update::Login(account));
+            }
             Command::LoginStatus(provider_id) => {
                 let account = self
                     .account(&provider_id)
@@ -3469,23 +3488,15 @@ impl Worker {
         Ok(())
     }
 
-    /// The signed-in account of a managed provider, or none when signed out.
-    async fn account(&mut self, provider_id: &str) -> crate::Result<Option<Account>> {
+    /// The providers bound to the account namespace; a process binds at
+    /// most one.
+    async fn managed_accounts(&mut self) -> crate::Result<Vec<ManagedAccount>> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Provider {
             provider_id: String,
-        }
-        #[derive(Deserialize)]
-        struct Snapshot {
-            account: Option<Identity>,
-        }
-        #[derive(Deserialize)]
-        struct Identity {
-            issuer: String,
-            subject: String,
-            email: Option<String>,
-            name: Option<String>,
+            display_name: String,
+            login_methods: Vec<String>,
         }
         let providers: Vec<Provider> = match self.client.typed("account.providers", json!({})).await
         {
@@ -3497,7 +3508,32 @@ impl Worker {
             }
             result => result?,
         };
-        if !providers
+        Ok(providers
+            .into_iter()
+            .map(|provider| ManagedAccount {
+                provider_id: provider.provider_id,
+                name: crate::sanitize::safe(&provider.display_name),
+                login_methods: provider.login_methods,
+            })
+            .collect())
+    }
+
+    /// The signed-in account of a managed provider, or none when signed out.
+    async fn account(&mut self, provider_id: &str) -> crate::Result<Option<Account>> {
+        #[derive(Deserialize)]
+        struct Snapshot {
+            account: Option<Identity>,
+        }
+        #[derive(Deserialize)]
+        struct Identity {
+            issuer: String,
+            subject: String,
+            email: Option<String>,
+            name: Option<String>,
+        }
+        if !self
+            .managed_accounts()
+            .await?
             .iter()
             .any(|provider| provider.provider_id == provider_id)
         {

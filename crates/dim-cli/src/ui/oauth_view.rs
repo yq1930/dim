@@ -1,7 +1,10 @@
 //! Sign-in by browser or device code (port of `oauthView` / `oauthRows`):
-//! the `/login` panel for Dim, and a described account's step of `/connect`.
+//! the `/login` panel for the managed account, and a described account's
+//! step of `/connect`.
 //!
-//! Dim's panel opens on a menu that depends on the account the host reports:
+//! The managed account is the provider the account namespace binds: Dim's,
+//! or the account service another build names. Its panel opens on a menu
+//! that depends on the account the host reports; Dim's reads:
 //!
 //! ```text
 //! signed out                      signed in
@@ -27,13 +30,18 @@
 //!
 //! Each entry goes straight into its flow; the flow shows only its own
 //! rows, and `Esc` after an error or a cancel returns to the menu. Signed
-//! in, the account's usage is asked for once and again on `Ctrl+R`. A
-//! described account starts its only flow on open when it is signed out, and
-//! shows its state and a sign-out entry when it is signed in.
+//! in, the account's usage is asked for once and again on `Ctrl+R`. Another
+//! build's account offers one entry per login method; signed in, only
+//! sign-out, as it has no models or plan page here, and a completed sign-in
+//! returns to its menu to show the account. A device sign-in draws
+//! its complete verification URI as a QR code when the panel has room; a
+//! WeChat one is scanned, not typed, and its link opens the code's image.
+//! A described account starts its only flow on open when it is signed out,
+//! and shows its state and a sign-out entry when it is signed in.
 
 use crate::model::session::{
-    ACCOUNT_NAMESPACE, Account as AccountInfo, AccountDescriptor, AccountTarget, OauthEvent,
-    OauthStart, Usage,
+    ACCOUNT_NAMESPACE, Account as AccountInfo, AccountDescriptor, AccountTarget, DIM_OAUTH_ID,
+    ManagedAccount, OauthEvent, OauthStart, Usage,
 };
 use crate::ui::i18n::{t, tf};
 use crate::ui::line_input::LineInput;
@@ -88,7 +96,7 @@ enum Row {
 /// without limit, and when it resets or expires.
 type Meter = (String, Option<(u64, u64)>, bool, Option<String>);
 
-/// What the host reported about Dim's account.
+/// What the host reported about the managed account.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Account {
     SignedOut,
@@ -100,8 +108,10 @@ pub struct OauthView {
     provider_id: String,
     /// The namespace the sign-in and sign-out methods belong to.
     namespace: String,
-    /// The Dim account's panel: its account menu, usage and plan.
-    dim: bool,
+    /// The managed account's panel: its account menu and usage.
+    managed: bool,
+    /// The managed account's sign-in methods; Dim's menu is its own.
+    methods: Vec<String>,
     name: String,
     /// The described account is signed in: it offers sign-out, not sign-in.
     signed_in: bool,
@@ -112,7 +122,7 @@ pub struct OauthView {
     /// Line editors, like the composer's; the hardware cursor sits in the
     /// focused one.
     email: LineInput,
-    /// Dim's account, once the host reports it.
+    /// The managed account, once the host reports it.
     account: Option<Account>,
     /// The account's usage: unasked, loading, or the host's answer.
     usage: Option<Result<Usage, String>>,
@@ -120,6 +130,8 @@ pub struct OauthView {
     callback: LineInput,
     auth_url: Option<String>,
     device_text: Option<String>,
+    /// The device sign-in's complete verification URI, drawn as a QR code.
+    qr: Option<String>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -128,15 +140,32 @@ impl OauthView {
     /// The Dim account's panel (`/login`), for the described account whose
     /// namespace is `account`.
     pub fn dim(provider_id: &str, name: &str, attempt: u64) -> Self {
-        Self::new(
-            provider_id,
+        Self::managed(
+            &ManagedAccount {
+                provider_id: provider_id.to_owned(),
+                name: name.to_owned(),
+                login_methods: Vec::new(),
+            },
+            attempt,
+        )
+    }
+
+    /// The managed account's panel (`/login`, and the account namespace's
+    /// step of `/connect`): Dim's menu for Dim's account, one entry per
+    /// login method for another build's.
+    pub fn managed(account: &ManagedAccount, attempt: u64) -> Self {
+        let mut view = Self::new(
+            &account.provider_id,
             ACCOUNT_NAMESPACE,
-            name,
+            &account.name,
             true,
             false,
             false,
             attempt,
-        )
+        );
+        view.methods = account.login_methods.clone();
+        view.focus = view.first_focus();
+        view
     }
 
     /// A provider's described account: one sign-in flow, chosen by its
@@ -167,12 +196,12 @@ impl OauthView {
         provider_id: &str,
         namespace: &str,
         name: &str,
-        dim: bool,
+        managed: bool,
         signed_in: bool,
         device: bool,
         attempt: u64,
     ) -> Self {
-        let focus = if dim {
+        let focus = if managed {
             Focus::Submit
         } else if signed_in {
             Focus::Logout
@@ -184,7 +213,8 @@ impl OauthView {
         Self {
             provider_id: provider_id.to_owned(),
             namespace: namespace.to_owned(),
-            dim,
+            managed,
+            methods: Vec::new(),
             name: name.to_owned(),
             signed_in,
             device,
@@ -198,15 +228,16 @@ impl OauthView {
             callback: LineInput::new(""),
             auth_url: None,
             device_text: None,
+            qr: None,
             message: None,
             error: None,
         }
     }
 
     /// A described account that is not signed in begins its sign-in on
-    /// open. The Dim panel keeps its menu.
+    /// open. The managed account's panel keeps its menu.
     pub fn auto_start(&mut self) -> Effect {
-        if self.dim || self.signed_in {
+        if self.managed || self.signed_in {
             Effect::None
         } else {
             self.start(self.device, None)
@@ -221,15 +252,12 @@ impl OauthView {
             Ok(None) => Account::SignedOut,
             Err(error) => Account::Error(error),
         };
-        if self.phase == Phase::Idle {
-            self.focus = match account {
-                Account::SignedIn(_) => Focus::Models,
-                _ => Focus::Submit,
-            };
-        }
         self.usage_loading = matches!(account, Account::SignedIn(_));
         self.usage = None;
         self.account = Some(account);
+        if self.phase == Phase::Idle {
+            self.focus = self.first_focus();
+        }
     }
 
     /// The usage the host reported for the signed-in account.
@@ -238,10 +266,10 @@ impl OauthView {
         self.usage = Some(usage);
     }
 
-    /// The signed-in account's plan page.
+    /// The signed-in Dim account's plan page.
     fn plan_url(&self) -> Option<String> {
         match &self.account {
-            Some(Account::SignedIn(info)) => Some(format!(
+            Some(Account::SignedIn(info)) if self.dim_account() => Some(format!(
                 "{}/console/subscription",
                 info.issuer.trim_end_matches('/')
             )),
@@ -249,8 +277,32 @@ impl OauthView {
         }
     }
 
-    fn dim_signed_in(&self) -> bool {
+    fn account_signed_in(&self) -> bool {
         matches!(self.account, Some(Account::SignedIn(_)))
+    }
+
+    /// The managed account is Dim's: its menu, models and plan page.
+    fn dim_account(&self) -> bool {
+        self.managed && self.provider_id == DIM_OAUTH_ID
+    }
+
+    fn offers(&self, method: &str) -> bool {
+        self.methods.iter().any(|offered| offered == method)
+    }
+
+    /// The entry of another build's device sign-in: the account's own
+    /// sign-in when it is the only way in.
+    fn device_label(&self) -> String {
+        if self.managed && !self.dim_account() && !self.offers("browser") {
+            tf("Login with {name}", &[("name", &self.name)])
+        } else {
+            t("Device login").to_owned()
+        }
+    }
+
+    /// The first entry the menu offers.
+    fn first_focus(&self) -> Focus {
+        self.focus_order().first().copied().unwrap_or(Focus::Submit)
     }
 
     fn start(&mut self, device: bool, email: Option<String>) -> Effect {
@@ -259,6 +311,7 @@ impl OauthView {
         self.phase = Phase::Starting;
         self.auth_url = None;
         self.device_text = None;
+        self.qr = None;
         self.message = None;
         self.error = None;
         self.callback.clear();
@@ -281,8 +334,8 @@ impl OauthView {
     /// does not need).
     fn rows(&self, width: usize, p: Option<&Palette>) -> Vec<(Row, String)> {
         let mut rows: Vec<(Row, String)> = Vec::new();
-        let dim = self.dim;
-        if dim && self.phase == Phase::Idle {
+        let managed = self.managed;
+        if managed && self.phase == Phase::Idle {
             match (&self.account, p) {
                 (_, None) => {}
                 (None, _) => rows.push((Row::Section, t("Checking account…").to_owned())),
@@ -298,30 +351,42 @@ impl OauthView {
                 }
             }
             rows.push((Row::Section, String::new()));
-            if self.dim_signed_in() {
-                rows.push((Row::Action(Focus::Models), t("Open models").into()));
-                rows.push((Row::Action(Focus::Plan), t("View plan").into()));
+            if self.account_signed_in() {
+                if self.dim_account() {
+                    rows.push((Row::Action(Focus::Models), t("Open models").into()));
+                    rows.push((Row::Action(Focus::Plan), t("View plan").into()));
+                }
                 rows.push((Row::Action(Focus::Logout), t("Sign out").into()));
-            } else {
+            } else if self.dim_account() {
                 rows.push((Row::Action(Focus::Submit), t("Login with DimAgent").into()));
                 rows.push((Row::Action(Focus::Enterprise), t("Enterprise login").into()));
                 rows.push((Row::Action(Focus::DeviceTab), t("Device login").into()));
+            } else {
+                if self.offers("browser") {
+                    rows.push((
+                        Row::Action(Focus::Submit),
+                        tf("Login with {name}", &[("name", &self.name)]),
+                    ));
+                }
+                if self.offers("device") {
+                    rows.push((Row::Action(Focus::DeviceTab), self.device_label()));
+                }
             }
             return rows;
         }
-        if dim && self.phase == Phase::Email {
+        if managed && self.phase == Phase::Email {
             rows.push((Row::Action(Focus::Email), t("Email").into()));
             rows.push((Row::Action(Focus::Submit), t("Continue").into()));
             return rows;
         }
-        if !dim && self.signed_in && self.phase == Phase::Idle {
+        if !managed && self.signed_in && self.phase == Phase::Idle {
             rows.push((Row::Section, t("Signed in").to_owned()));
             rows.push((Row::Section, String::new()));
             rows.push((Row::Action(Focus::Logout), t("Sign out").into()));
             return rows;
         }
         if self.device {
-            rows.push((Row::Action(Focus::DeviceTab), t("Device login").into()));
+            rows.push((Row::Action(Focus::DeviceTab), self.device_label()));
         } else {
             rows.push((Row::Action(Focus::BrowserTab), t("Browser login").into()));
         }
@@ -531,9 +596,10 @@ impl OauthView {
         self.focus_order().contains(&Focus::Link)
     }
 
-    /// This is the Dim account's panel, not one described account's step.
-    pub fn dim_panel(&self) -> bool {
-        self.dim
+    /// This is the managed account's panel, not one described account's
+    /// step.
+    pub fn managed_panel(&self) -> bool {
+        self.managed
     }
 
     /// The provider id this panel's account belongs to.
@@ -575,11 +641,22 @@ impl OauthView {
             } => {
                 self.phase = Phase::AwaitingDevice;
                 self.focus = Focus::Link;
-                let target = verification_uri_complete
-                    .clone()
-                    .unwrap_or_else(|| verification_uri.clone());
-                self.device_text = Some(tf("Enter code:    {code}", &[("code", &user_code)]));
-                self.auth_url = Some(target);
+                let wechat = verification_uri_complete
+                    .as_deref()
+                    .is_some_and(crate::qr::wechat);
+                self.device_text = Some(if wechat {
+                    tf(
+                        "Scan with WeChat to sign in · code {code}",
+                        &[("code", &user_code)],
+                    )
+                } else {
+                    tf("Enter code:    {code}", &[("code", &user_code)])
+                });
+                self.auth_url = Some(match (&verification_uri_complete, wechat) {
+                    (Some(complete), false) => complete.clone(),
+                    _ => verification_uri,
+                });
+                self.qr = verification_uri_complete;
                 self.message = Some(t("Waiting for authorization").to_owned());
                 Effect::None
             }
@@ -591,6 +668,17 @@ impl OauthView {
             OauthEvent::SlowDown(_) => {
                 self.message = Some(t("Waiting after server slow-down").to_owned());
                 Effect::None
+            }
+            OauthEvent::Done(Ok(_)) if self.managed && !self.dim_account() => {
+                self.phase = Phase::Idle;
+                self.account = None;
+                self.usage = None;
+                self.auth_url = None;
+                self.device_text = None;
+                self.qr = None;
+                self.message = None;
+                self.focus = self.first_focus();
+                Effect::LoginStatus(self.provider_id.clone())
             }
             OauthEvent::Done(Ok(_)) => Effect::Connected(self.provider_id.clone()),
             OauthEvent::Done(Err(None)) => {
@@ -620,14 +708,10 @@ impl OauthView {
                         Effect::None
                     }
                     Phase::Idle => Effect::OauthBack,
-                    Phase::Error | Phase::Cancelled if self.dim => {
+                    Phase::Error | Phase::Cancelled if self.managed => {
                         self.phase = Phase::Idle;
                         self.error = None;
-                        self.focus = if self.dim_signed_in() {
-                            Focus::Models
-                        } else {
-                            Focus::Submit
-                        };
+                        self.focus = self.first_focus();
                         Effect::None
                     }
                     Phase::Error | Phase::Cancelled => Effect::OauthBack,
@@ -642,7 +726,7 @@ impl OauthView {
                 self.move_focus(1);
                 return Effect::None;
             }
-            KeyCode::Char('r') if ctrl && self.phase == Phase::Idle && self.dim_signed_in() => {
+            KeyCode::Char('r') if ctrl && self.phase == Phase::Idle && self.account_signed_in() => {
                 self.usage_loading = true;
                 return Effect::LoginUsage(self.provider_id.clone());
             }
@@ -793,7 +877,7 @@ impl OauthView {
                 "type value · ↑↓/tab move · enter submit · esc cancel"
             }
             _ if self.focus == Focus::Link => "Select to copy · Enter opens link",
-            Phase::Idle if self.dim && self.dim_signed_in() => {
+            Phase::Idle if self.managed && self.account_signed_in() => {
                 "↑↓ move · enter activate · ctrl+r refresh · esc close"
             }
             Phase::Idle => "↑↓ move · enter activate · esc close",
@@ -801,14 +885,36 @@ impl OauthView {
         })
     }
 
+    /// The device sign-in's QR code, painted, when the panel has room for it
+    /// and a line of the link; none otherwise, as a cut code does not scan.
+    fn qr_rows(&self, inner: usize, height: usize) -> Vec<String> {
+        let cells = match self.qr.as_deref() {
+            Some(value) if self.phase == Phase::AwaitingDevice => crate::qr::cells(value),
+            _ => None,
+        };
+        match cells {
+            Some(cells)
+                if cells.first().map_or(0, |row| width_of(row)) + width_of(IDLE_MARKER)
+                    <= inner
+                    && cells.len() < self.link_height(height) =>
+            {
+                crate::qr::paint_rows(&cells)
+            }
+            _ => Vec::new(),
+        }
+    }
+
     pub fn render(&self, width: usize, height: usize, p: &Palette) -> Vec<String> {
         let inner = width.saturating_sub(4).max(1);
-        let mut content = vec![
-            title_plain(&tf("{name} OAuth", &[("name", &self.name)]), inner, p),
-            String::new(),
-        ];
+        let title = if self.managed && !self.dim_account() {
+            self.name.clone()
+        } else {
+            tf("{name} OAuth", &[("name", &self.name)])
+        };
+        let mut content = vec![title_plain(&title, inner, p), String::new()];
         let restart = matches!(self.phase, Phase::Error | Phase::Cancelled);
         let rows = self.rows(inner.saturating_sub(2), Some(p));
+        let qr = self.qr_rows(inner, height);
         let mut shortened = false;
         for (row, label) in &rows {
             match row {
@@ -819,7 +925,7 @@ impl OauthView {
                 Row::Styled => content.push(format!("{IDLE_MARKER}{label}")),
                 Row::Action(Focus::Link) => {
                     let mut lines = wrap_cells(label, inner);
-                    let limit = self.link_height(height);
+                    let limit = self.link_height(height).saturating_sub(qr.len()).max(1);
                     if lines.len() > limit {
                         shortened = true;
                         lines.truncate(limit);
@@ -854,6 +960,9 @@ impl OauthView {
                         ),
                         _ => action_row(label, focused, inner, p),
                     });
+                    if *focus == Focus::DeviceTab {
+                        content.extend(qr.iter().map(|row| format!("{IDLE_MARKER}{row}")));
+                    }
                 }
             }
         }

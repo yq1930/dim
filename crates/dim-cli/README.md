@@ -1243,8 +1243,8 @@ The terminal UI reaches the same Session methods as the line client:
 | `/reload-skills` | Runs the rescan of the Session's workspace with no panel and reports the entry and issue counts it found, plus each issue |
 | `/hooks` | Lists each hook source of the Session's workspace as an entry from `hooks.catalog`, with its state and detail; `Enter` or `Space` enables or disables the Session's project source (`hooks.set_enabled`), `Ctrl+E` opens the user document in `$EDITOR` and writes it with `hooks.save` and the revision the panel read, `Ctrl+R` reads the area again. A plugin source is read-only and offers no write |
 | `/scheduled` (`/schedule`) | Lists the jobs the Scheduler holds from `schedule.list`, one entry per job with its schedule, next window and last outcome as its detail, and a job whose schedule the owner cannot use marked with that error; jobs are the host's, not the Session's or workspace's, and only a new job's default `cwd` comes from the Session. `Enter` or `Space` enables or pauses the job (`schedule.set_enabled`), `Ctrl+E` edits the job's document in `$EDITOR` with the revision the list reported (`schedule.save`), `Ctrl+N` creates a job from the document the adapter supplies, `Ctrl+X` removes the job after `Remove NAME? Enter confirm · Esc cancel` (`schedule.delete`), `Ctrl+T` runs it now (`schedule.run_now`) and reports the state the owner returned, `Tab` asks the inspect kind, which the Scheduler serves as history (`schedule.history`), and shows the job's recent runs in place of the list with `Esc` returning to it, `Ctrl+R` reads the list again. An edit sends only the members the draft changed |
-| `/login` | Opens the Dim sign-in panel. It shows the account from `account.status` as a status line; signed out, its entries are browser, enterprise-email or device sign-in through `account.login.*` at the entry's account directory (below), each entering its own flow (`Esc` after a failure returns to the entries); signed in, it shows the account's name and email, its plan, credits, token windows and feature meters from `account.usage` (`Ctrl+R` asks again; a plugin without the method shows why), and its entries open `/models`, open the plan page at the account directory's `/console/subscription` in the browser, or sign out with `account.logout`, after which the panel shows the sign-in entries again. Browser sign-in redirects to `http://localhost:54321/auth/callback` (`--redirect-uri` overrides it), catches the callback on a loopback listener when that port is free and opens the authorization URL (neither over SSH); a callback URL pasted in the panel completes it too; device sign-in shows the code and polls the attempt every second. `Esc` closes the panel and cancels a pending attempt. On success the catalog is refreshed with `provider.refresh` and `/models` opens |
-| `/connect` | Reads safe connection snapshots with `provider.management`. `Test + apply` probes the unsaved draft, then updates only changed fields at the form's original version with `provider.update`; a record whose models are its own has them replaced by the new endpoint's listing in that same write when the edit changes `baseUrl`, `credential` or `headers`, so the catalog follows the new endpoint, while a proxy or timeout edit saves alone and a builtin whose models are the bundled catalog's keeps them; unsupported model listing still permits saving and reports that the key was not tested. Other probe failures keep the draft. `Disconnect` atomically clears credentials and disables the record, and a catalog of the record's own goes with it, because the listing taken with that key is that key's view; the next connect lists the endpoint again. Enable/Disable update only that flag. `Add custom provider` probes a Name, Base URL and API Key draft, then calls `provider.create` with the form's retained UUID and discovered defaults. IDs never derive from names. Failures retain edits; rereads update the safe status/version and require confirmation before retrying. `Ctrl+R` rereads without discarding the draft. Fields and filters use the composer's line editor. A row whose entry carries an `account` descriptor opens the account step instead of the form: signed out, its row says `Sign in` and opening it starts the only flow the descriptor's `loginMethods` list, and signed in, it shows `Signed in` and signs out through `<namespace>.logout`; a daemon that does not advertise the method reports that instead; a row whose namespace is `account` opens the Dim account's `/login` panel instead |
+| `/login` | Opens the managed account's panel: that of the provider `account.providers` reports, Dim's until the daemon reports another. Dim's panel shows the account from `account.status` as a status line; signed out, its entries are browser, enterprise-email or device sign-in through `account.login.*` at the entry's account directory (below), each entering its own flow (`Esc` after a failure returns to the entries); signed in, it shows the account's name and email, its plan, credits, token windows and feature meters from `account.usage` (`Ctrl+R` asks again; a plugin without the method shows why), and its entries open `/models`, open the plan page at the account directory's `/console/subscription` in the browser, or sign out with `account.logout`, after which the panel shows the sign-in entries again. Browser sign-in redirects to `http://localhost:54321/auth/callback` (`--redirect-uri` overrides it), catches the callback on a loopback listener when that port is free and opens the authorization URL (neither over SSH); a callback URL pasted in the panel completes it too; device sign-in shows the code and polls the attempt every second. `Esc` closes the panel and cancels a pending attempt. On success the catalog is refreshed with `provider.refresh` and `/models` opens. Another build's account, such as the [Lacus account](../lacus-account/README.md), offers one entry per login method (`Login with NAME` for its only one) and, signed in, its name, plan and credits from `account.usage` and a `Sign out` entry; a completed sign-in returns to the panel to show the account. A device sign-in draws the attempt's complete verification URI as a QR code when the panel has room for the code and a line of the link; a WeChat code is scanned rather than typed, so its line reads `Scan with WeChat to sign in · code CODE` and its link opens the code's image |
+| `/connect` | Reads safe connection snapshots with `provider.management`. `Test + apply` probes the unsaved draft, then updates only changed fields at the form's original version with `provider.update`; a record whose models are its own has them replaced by the new endpoint's listing in that same write when the edit changes `baseUrl`, `credential` or `headers`, so the catalog follows the new endpoint, while a proxy or timeout edit saves alone and a builtin whose models are the bundled catalog's keeps them; unsupported model listing still permits saving and reports that the key was not tested. Other probe failures keep the draft. `Disconnect` atomically clears credentials and disables the record, and a catalog of the record's own goes with it, because the listing taken with that key is that key's view; the next connect lists the endpoint again. Enable/Disable update only that flag. `Add custom provider` probes a Name, Base URL and API Key draft, then calls `provider.create` with the form's retained UUID and discovered defaults. IDs never derive from names. Failures retain edits; rereads update the safe status/version and require confirmation before retrying. `Ctrl+R` rereads without discarding the draft. Fields and filters use the composer's line editor. A row whose entry carries an `account` descriptor opens the account step instead of the form: signed out, its row says `Sign in` and opening it starts the only flow the descriptor's `loginMethods` list, and signed in, it shows `Signed in` and signs out through `<namespace>.logout`; a daemon that does not advertise the method reports that instead; a row whose namespace is `account` opens the managed account's `/login` panel instead |
 | `/resume` | Lists saved Sessions, 50 at a time through `session.catalog`; moving near the end loads the next page. The first read carries the workspace `dimcode` was launched in, so every open starts there. Ctrl+S cycles this workspace, this repository when offered, and every workspace, and the title names the scope shown; a scope change keeps the query, drops the cursor and reads the first page again. Each row is labelled by the Session's creation origin — `[Chat]`, `[ACP ]` or `[Agent]` — and reads its title, else its first message, else its id; the placeholder `New session` counts as no title. Sessions Dim created for its own work are not listed; ACP Sessions are listed only while `/settings` → Show ACP sessions is on, and only on a daemon that advertises `session.catalog.origins`. The filter searches the server after 150 ms, including Sessions not loaded yet. Ctrl+R refreshes; closing, refreshing or replacing a search cancels the pending read when the daemon advertises `session.catalog.cancel`. Older daemons use `session.summaries` and local filtering, with the scope applied to the rows the client receives |
 | `/models` | Lists enabled, executable models from `provider.list`/`provider.catalog`; a model whose context window or maximum output no source declares is not offered. Every provider with such a model keeps one muted row after its models, counting them and naming `dimcode models PROVIDER --set-missing-limits`; when the provider has nothing selectable, that row replaces its empty-provider row. A static provider whose catalog holds no models is asked to fill it with `provider.refresh` once per catalog version in a connection when the daemon says its models can be listed, and the picker shows what the catalog then holds, because the Provider owner decides what a catalog holds; a successful refresh records the version it wrote, so a listing that comes back empty is not asked for again, and a write to the record asks once more; the picker re-reads the list when such a refresh returns while it is open, and a reply that arrives after it closed is shown by the next open. A provider that offers nothing selectable keeps a muted row saying why: no models with `dimcode models PROVIDER --refresh` when the daemon says its models can be listed, no models with `provider.models.create` when it cannot, an unreadable catalog, or how many models are unavailable, disabled, or both, and `dimcode models PROVIDER` for the details. An explicit pick sends the saved effort/tier preferences for that exact `{providerId, modelId}` with `session.create` or `session.model.update`, then saves the scoped default with `provider.select`. The adopted model stays in effect even when saving the default fails; the failure is reported as a notice. Unsupported saved preferences are reported and retained for the user to edit or clear; there is no silent fallback. When the daemon advertises `collaboration.model_policy`/`collaboration.set_model_policy`, a "Subagent models" row chooses Agent choice, Inherit requesting branch or a fixed model (from the same model list) for new Collaboration members; it writes only `collaboration.set_model_policy` with the revision it read, and after a revision conflict the next choice rereads before saving ([subagent model policy](../../docs/design/subagent-model-policy.md#5-native-cli-interaction)) |
 | `/lines` | Lists `main` and every line under the line it was opened from, ordered by where it was cut and labelled `after message N`, each with its state (working, waiting, ended itself, ended by an operation, creation failed); while a line is shown the composer's bottom border names its path from `main` (`line main ▸ b-91 · after message 4`); Enter shows the selected line's conversation in place of `main`'s, and the composer, `!command` and the interrupt then address that line; `x`, then `y`, ends the selected line through `session.branch_end`, refused on `main` |
@@ -1270,7 +1270,7 @@ A conflicting connection edit keeps its fields until the user confirms a retry:
 + Ctrl+R reread | Enter activate | Esc back -------------------+
 ```
 
-The account directory follows the entry the CLI was started from, and the user never sets it: the npm launcher passes its package name as `DIMCODE_NPM_PACKAGE`, a standalone binary goes by its command name. `dimagent` signs in at `https://dimagent.com`; `dimcode`, `dim` and any other entry at `https://dimagent.cn`. `dimcode login PROVIDER` uses the same directory unless `--directory URL` is given. Without the account plugin, `/login` says so.
+The account directory follows the entry the CLI was started from, and the user never sets it: the npm launcher passes its package name as `DIMCODE_NPM_PACKAGE`, a standalone binary goes by its command name. `dimagent` signs in at `https://dimagent.com`; `dimcode`, `dim` and any other entry at `https://dimagent.cn`. `dimcode login PROVIDER` uses the same directory unless `--directory URL` is given; an account without directories, such as the Lacus account, ignores it. Without an account plugin, `/login` says so.
 
 In both TUI modes, authorization links stay in the sign-in dialog, not the transcript.
 The complete URL wraps inside the dialog's continuous border. To copy a wrapped
@@ -1283,7 +1283,8 @@ Mouse reporting is temporarily disabled while the link is shown, then restored t
 the configured setting when the dialog leaves that step. The link carries its full
 OSC 8 target; Windows Terminal opens it with `Ctrl+click`. The focused link also
 opens with `Enter`. There is no copy button or automatic clipboard write.
-Device sign-in shows its pairing code separately from the verification link.
+Device sign-in shows its pairing code separately from the verification link, and the
+complete verification link as a QR code above them when the dialog has room for it.
 Windows opens authorization links with the system URL handler, without PowerShell.
 If the browser cannot open, the link and callback input remain available.
 
@@ -1331,6 +1332,63 @@ If the browser cannot open, the link and callback input remain available.
         │ completed
         ▼
 Connected dimcode-api-oauth → /models opens
+```
+
+A Lacus build's `/login` opens the Lacus account's panel, which signs in by
+scanning the code with WeChat and returns to the account when the scan completes:
+
+```text
+> /login
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   Not signed in                                          │
+│                                                          │
+│ › Login with Lacus 账户                                  │
+│                                                          │
+│ ↑↓ move · enter activate · esc close                     │
+╰──────────────────────────────────────────────────────────╯
+        │ Enter
+        ▼
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   Login with Lacus 账户                                  │
+│                                                          │
+│     █▀▀▀▀▀█ █▄▄▀█▀ ▀█▄█ █ █▀▀▀▀▀█                        │
+│     █ ███ █   █▀▀▀▀█▀█ ▀█ █ ███ █                        │
+│     █ ▀▀▀ █ █▀▀█ ▀▄ ▄▀  ▄ █ ▀▀▀ █                        │
+│     ▀▀▀▀▀▀▀ █ █▄█ ▀▄█ ▀▄█ ▀▀▀▀▀▀▀                        │
+│              ⋮  dark on light                            │
+│     █▀▀▀▀▀█ ▄▀▄▀█▄ █▄▀ ▄█ ▀ █▄  ▀                        │
+│     █ ███ █  ▄▄▄█   ▄█▄▀██▀▀█▄  █                        │
+│     █ ▀▀▀ █ ██ ▄█  ▀█ ▄ ▄  ▄▀▄ ▀▀                        │
+│     ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀   ▀▀ ▀ ▀▀  ▀                        │
+│                                                          │
+│   Scan with WeChat to sign in · code K7Q2                │
+│ https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=gQH47 │
+│ joAAAAAAAAAASxodHRwOi8vd2VpeGluLnFxLmNvbS9xLzAyY0F0X3RfM │
+│ ThlN2kxMDAwMHcwN2EAAgS                                   │
+│   Restart device login                                   │
+│   Waiting for authorization                              │
+│                                                          │
+│ Select to copy · Enter opens link                        │
+╰──────────────────────────────────────────────────────────╯
+        │ scanned with WeChat
+        ▼
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   微信用户 2MSY                                          │
+│   专业版 · ¥29.00/month · active · expires 2027-12-31    │
+│                                                          │
+│   Credits  120 / 1,000  12%                              │
+│   █████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░               │
+│                                                          │
+│ › Sign out                                               │
+│                                                          │
+│ ↑↓ move · enter activate · ctrl+r refresh · esc close    │
+╰──────────────────────────────────────────────────────────╯
 ```
 
 A server whose state becomes `auth_required` is reported once with the `/mcp login` hint.
@@ -1416,7 +1474,7 @@ Tab ──────► Command { area, Inspect { id } } ─► schedule.histo
 
 `dimcode login [PROVIDER]`, `dimcode account PROVIDER` and `dimcode logout PROVIDER` work on every Provider whose `provider.management` entry carries an `account` descriptor ([Provider management §3.1](../../docs/design/appserver/provider-management.md#31-read-models)). The descriptor's `namespace` names the methods (`<namespace>.login.begin` for device, `<namespace>.login.browser.begin`, `.login.browser.complete`, `.login.status`, `.login.cancel` and `<namespace>.logout`), and its `loginMethods` say which flow a Provider offers. No Provider id is compared. Without a PROVIDER, `login` lists the described accounts; `--help` lists the forms without starting a daemon.
 
-The `account` namespace is the Dim account, a [managed provider plugin](../dim-app-server/README.md#managed-provider-plugins) compiled into the account build of `dimcode` (built with `DIM_OAUTH_CLIENT_ID_CN` and `DIM_OAUTH_CLIENT_ID_GLOBAL` set); no Node runtime, plugin package or extraction is involved. Its calls also carry `providerId` and the account directory. Browser login opens the authorization URL when desktop integration is available, and also prints it. Paste the callback URL into the hidden prompt; `--redirect-uri URI` supplies the provider's registered redirect address. The default is Dim's registered `http://localhost:54321/auth/callback`. No local callback listener is started. The server validates state and performs the exchange. EOF, `Ctrl+C` or expiration cancels an uncompleted attempt.
+The `account` namespace is the Dim account, a [managed provider plugin](../dim-app-server/README.md#managed-provider-plugins) compiled into the account build of `dimcode` (built with `DIM_OAUTH_CLIENT_ID_CN` and `DIM_OAUTH_CLIENT_ID_GLOBAL` set); no Node runtime, plugin package or extraction is involved. A Lacus build binds the [Lacus account](../lacus-account/README.md) to it instead, which signs in by device only: `dimcode login lacus-account` prints the code to scan with WeChat when its output is a terminal, then the link to the code's image and the attempt's code. Its calls also carry `providerId` and the account directory. Browser login opens the authorization URL when desktop integration is available, and also prints it. Paste the callback URL into the hidden prompt; `--redirect-uri URI` supplies the provider's registered redirect address. The default is Dim's registered `http://localhost:54321/auth/callback`. No local callback listener is started. The server validates state and performs the exchange. EOF, `Ctrl+C` or expiration cancels an uncompleted attempt.
 
 ```bash
 target/debug/dimcode --home /path/to/development-home \
@@ -1434,7 +1492,7 @@ dimcode --home /path/to/plugin-home models PROVIDER --refresh
 dimcode --home /path/to/plugin-home --provider PROVIDER --model MODEL_ID
 ```
 
-Device login prints the verification address and device code, then polls the attempt. `Ctrl+C` cancels it. Account output is a non-secret state view; the CLI never requests token/credential lease APIs. An already accepted browser exchange is owned by the plugin: if the waiter leaves during settlement, inspect it with `account PROVIDER` before starting another login.
+Device login prints the verification address and device code, then polls the attempt; on a terminal it first prints the complete verification address as a QR code, dark on light whatever the colour scheme. A WeChat code's address is its image, as WeChat scans rather than opens the code. `Ctrl+C` cancels it. Account output is a non-secret state view; the CLI never requests token/credential lease APIs. An already accepted browser exchange is owned by the plugin: if the waiter leaves during settlement, inspect it with `account PROVIDER` before starting another login.
 
 A build without the Dim account provider says so from `account`, `login` and `logout`: the Dim account is unavailable and an API-key Provider can be used instead. A Provider the daemon reports without an `account` descriptor does not offer sign-in, and the command says that instead.
 

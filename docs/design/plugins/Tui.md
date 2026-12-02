@@ -427,7 +427,7 @@ Unchanged artifacts; the plugins are compiled into the client and ship with it, 
 | Artifact | Content | Change |
 | --- | --- | --- |
 | Six native archives (`dimcode-<platform>`) | One `dimcode` executable: CLI with the client tree (which is also the UI leaf node), App Server as the `app-server` subcommand; the Web workspace is the separate `dimcode-web` artifact ([web-workspace §2.4](../web-workspace.md#24-assets)) | `dim-cli` gains `rutis-bridge` for the leaf node and keeps its existing `rutis` dependency. No loader row and no Node runtime are added |
-| Account build | `dimcode` built with the Dim account's client IDs: the same CLI and daemon with the Dim account plugin installed through `cli::run_with` | None. Neither tree loads Node |
+| Account build | `dimcode` built with the Dim account's client IDs, or with `LACUS_ACCOUNT_URL`: the same CLI and daemon with the Dim or the Lacus account plugin installed through `cli::run_with` | None. Neither tree loads Node |
 | Seven npm tarballs (`dimcode` wrapper + six platform packages) | Wrapper picks the platform package and runs the executable | None |
 | `release-manifest.json`, `SHA256SUMS` | Provenance | None |
 | Development: `./dev` | Build the executable, stage the local plugin archive, start the daemon through the CLI | None; the CLI still spawns the daemon the same way |

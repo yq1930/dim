@@ -26,6 +26,7 @@ mod permission_command;
 mod plugin_command;
 mod plugins;
 mod projection;
+mod qr;
 mod question;
 mod recording;
 mod sanitize;

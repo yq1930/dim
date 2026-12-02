@@ -46,6 +46,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ 移動 · enter 実行 · ctrl+r 更新 · esc 閉じる"
         }
         "Login with DimAgent" => "DimAgent でログイン",
+        "Login with {name}" => "{name} でログイン",
         "Enterprise login" => "企業ログイン",
         "Device login" => "デバイスログイン",
         "Email" => "メール",
@@ -63,6 +64,9 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "{name} デバイスログイン",
         "Open this URL: {url}" => "この URL を開く：{url}",
         "Enter code:    {code}" => "コードを入力：{code}",
+        "Scan with WeChat to sign in · code {code}" => {
+            "WeChat でスキャンしてログイン · コード {code}"
+        }
         "Waiting after server slow-down" => "サーバー減速要求で待機中",
         "OAuth login cancelled" => "OAuth ログインをキャンセル",
         "Enter your work email" => "仕事用メールを入力",

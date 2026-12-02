@@ -42,6 +42,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ 移动 · Enter 执行 · Ctrl+R 刷新 · Esc 关闭"
         }
         "Login with DimAgent" => "使用 DimAgent 登录",
+        "Login with {name}" => "登录 {name}",
         "Enterprise login" => "企业登录",
         "Device login" => "设备登录",
         "Email" => "邮箱",
@@ -59,6 +60,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "{name} 设备登录",
         "Open this URL: {url}" => "打开此 URL：{url}",
         "Enter code:    {code}" => "输入配对码：{code}",
+        "Scan with WeChat to sign in · code {code}" => "用微信扫一扫登录 · 验证码 {code}",
         "Waiting after server slow-down" => "服务端要求减慢检查频率，继续等待",
         "OAuth login cancelled" => "OAuth 登录已取消",
         "Enter your work email" => "请输入工作邮箱",

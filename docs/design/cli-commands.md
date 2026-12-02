@@ -372,7 +372,7 @@ Fullscreen draws the same element in the composer's bottom border, beside the ru
 The native client signs in to every Provider whose `provider.management` entry
 carries an [`account` descriptor](appserver/provider-management.md#31-read-models).
 That descriptor is the only source: the client keeps no per-provider list, and
-it compares no Provider id. The described accounts are the provider list; the
+it compares no Provider id except to recognize the Dim account's panel. The described accounts are the provider list; the
 descriptor's `loginMethods` say which flow each one starts (`browser` or
 `device`); and the calls are the descriptor's namespace's —
 `<namespace>.login.begin` (device), `<namespace>.login.browser.begin`,
@@ -381,17 +381,84 @@ descriptor's `loginMethods` say which flow each one starts (`browser` or
 daemon does not advertise is reported as unsupported instead of starting a
 flow that cannot finish.
 
-The `account` namespace is the Dim account. Its calls also carry `providerId`
-and the account directory, and `/login` keeps its account panel — identity,
-plan and usage, and the enterprise-email entry — because the descriptor carries
-neither identity nor usage. Every other namespace is a single account whose
-calls carry only the attempt id.
+The `account` namespace is the managed account: the Dim account, or, in a build
+that names its service, the [Lacus account](../../crates/lacus-account/docs/design.md);
+a process binds one. Its calls also carry `providerId` and the account
+directory, and `/login` keeps its account panel — identity, plan and usage —
+because the descriptor carries neither identity nor usage. `/login` opens the
+panel of the provider `account.providers` reports. Dim's, recognized by its
+provider id, adds the enterprise-email entry, `/models` and its plan page;
+another managed account offers one entry per login method and, signed in, only
+`Sign out`, and a completed sign-in returns to its panel to show the account.
+Every other namespace is a single account whose calls carry only the attempt
+id.
+
+A device sign-in draws the attempt's `verificationUriComplete` as a QR code,
+dark on light whatever the colour scheme, when the panel has room for the code
+and a line of the link: a cut code does not scan. A WeChat code
+(`weixin.qq.com`) is scanned rather than typed, so its line names WeChat and
+the attempt's code, which WeChat repeats when it replies to the scan, and its
+link is `verificationUri`, the code's image.
+
+```text
+> /login
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   Not signed in                                          │
+│                                                          │
+│ › Login with Lacus 账户                                  │
+│                                                          │
+│ ↑↓ move · enter activate · esc close                     │
+╰──────────────────────────────────────────────────────────╯
+        │ Enter
+        ▼
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   Login with Lacus 账户                                  │
+│                                                          │
+│     █▀▀▀▀▀█ █▄▄▀█▀ ▀█▄█ █ █▀▀▀▀▀█                        │
+│     █ ███ █   █▀▀▀▀█▀█ ▀█ █ ███ █                        │
+│     █ ▀▀▀ █ █▀▀█ ▀▄ ▄▀  ▄ █ ▀▀▀ █                        │
+│     ▀▀▀▀▀▀▀ █ █▄█ ▀▄█ ▀▄█ ▀▀▀▀▀▀▀                        │
+│              ⋮  dark on light                            │
+│     █▀▀▀▀▀█ ▄▀▄▀█▄ █▄▀ ▄█ ▀ █▄  ▀                        │
+│     █ ███ █  ▄▄▄█   ▄█▄▀██▀▀█▄  █                        │
+│     █ ▀▀▀ █ ██ ▄█  ▀█ ▄ ▄  ▄▀▄ ▀▀                        │
+│     ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀   ▀▀ ▀ ▀▀  ▀                        │
+│                                                          │
+│   Scan with WeChat to sign in · code K7Q2                │
+│ https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=gQH47 │
+│ joAAAAAAAAAASxodHRwOi8vd2VpeGluLnFxLmNvbS9xLzAyY0F0X3RfM │
+│ ThlN2kxMDAwMHcwN2EAAgS                                   │
+│   Restart device login                                   │
+│   Waiting for authorization                              │
+│                                                          │
+│ Select to copy · Enter opens link                        │
+╰──────────────────────────────────────────────────────────╯
+        │ scanned with WeChat
+        ▼
+╭──────────────────────────────────────────────────────────╮
+│ Lacus 账户                                               │
+│                                                          │
+│   微信用户 2MSY                                          │
+│   专业版 · ¥29.00/month · active · expires 2027-12-31    │
+│                                                          │
+│   Credits  120 / 1,000  12%                              │
+│   █████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░               │
+│                                                          │
+│ › Sign out                                               │
+│                                                          │
+│ ↑↓ move · enter activate · ctrl+r refresh · esc close    │
+╰──────────────────────────────────────────────────────────╯
+```
 
 The terminal UI offers these operations on the `/connect` row of each described
 account. A signed-out account says `Sign in`, and opening it starts its only
 flow; a signed-in one shows its state and offers `Sign out`. A row whose
-namespace is `account` opens the Dim account's `/login` panel instead, with its
-identity, plan and usage. A Provider without a descriptor keeps the connection
+namespace is `account` opens the managed account's `/login` panel instead, with
+its identity, plan and usage. A Provider without a descriptor keeps the connection
 form, and opening it starts nothing.
 
 ```text
@@ -420,7 +487,8 @@ form, and opening it starts nothing.
 ```
 
 `dimcode login [PROVIDER]` starts the same flow in the line client and prints
-the URL or the code the daemon returns; without a PROVIDER it lists the
+the URL or the code the daemon returns, a device attempt's complete URL first
+as a QR code when the output is a terminal; without a PROVIDER it lists the
 described accounts. `dimcode logout PROVIDER` signs one out, and
 `dimcode account PROVIDER` prints its non-secret state. `--help` lists these
 forms and never contacts a daemon. A build without the Dim account provider

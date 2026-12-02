@@ -48,6 +48,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ mover · enter activar · ctrl+r actualizar · esc cerrar"
         }
         "Login with DimAgent" => "Acceder con DimAgent",
+        "Login with {name}" => "Acceder con {name}",
         "Enterprise login" => "Acceso empresarial",
         "Device login" => "Acceso con dispositivo",
         "Email" => "Correo",
@@ -65,6 +66,9 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "Acceso con dispositivo de {name}",
         "Open this URL: {url}" => "Abre esta URL: {url}",
         "Enter code:    {code}" => "Código:    {code}",
+        "Scan with WeChat to sign in · code {code}" => {
+            "Escanea con WeChat para acceder · código {code}"
+        }
         "Waiting after server slow-down" => "Esperando: servidor ralentizado",
         "OAuth login cancelled" => "Acceso OAuth cancelado",
         "Enter your work email" => "Tu correo de trabajo",

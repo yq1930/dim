@@ -278,6 +278,9 @@ pub enum Command {
     OauthCancel,
     /// A callback URL the user pasted.
     OauthPaste(String),
+    /// At startup, and from `/login` until it is known: report the provider
+    /// bound to the account namespace, then its account.
+    AccountProvider,
     /// The `/login` panel opened: report the provider's account.
     LoginStatus(String),
     /// The `/login` panel shows a signed-in account: report its usage.
@@ -771,6 +774,15 @@ pub struct AccountDescriptor {
     pub login_methods: Vec<String>,
 }
 
+/// The provider bound to the account namespace (`account.providers`):
+/// Dim's, or the account service another build names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManagedAccount {
+    pub provider_id: String,
+    pub name: String,
+    pub login_methods: Vec<String>,
+}
+
 /// How a sign-in is going.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OauthEvent {
@@ -1176,6 +1188,8 @@ pub enum Update {
         runtimes: Result<Vec<RuntimeItem>, RuntimesError>,
         plugins: Result<Vec<PluginItem>, String>,
     },
+    /// The provider `/login` opens, or none when the build binds none.
+    AccountProvider(Option<ManagedAccount>),
     /// The account of the `/login` panel, or none when signed out.
     Login(Result<Option<Account>, String>),
     /// The usage of the `/login` panel's account.

@@ -119,7 +119,7 @@ For an Apple Silicon macOS desktop application, run `node scripts/build-macos-ap
 | [Runtime](crates/dim-agent-runtime), [types](crates/dim-agent-types), [capabilities](crates/dim-agent-capabilities) | Agent and session lifecycles, Timelines, event contracts, input, model execution, permissions and branches |
 | [App Server](crates/dim-app-server), [client](crates/dim-client), [ACP gateway](crates/dim-acp) | Session hosting, persistence, RPC transport, product events, questions and protocol adapters |
 | [dimcode](crates/dimcode), [native CLI](crates/dim-cli), [npm](npm/) | One executable for the CLI and its `app-server` subcommand, plus platform packaging and command aliases |
-| [Model host](crates/dim-agent-aimux), [Dim account](crates/dim-oauth) | Model protocols and account-enabled builds. Account OAuth client IDs are supplied at build time |
+| [Model host](crates/dim-agent-aimux), [Dim account](crates/dim-oauth), [Lacus account](crates/lacus-account) | Model protocols and account-enabled builds. Account OAuth client IDs, or the Lacus account service's URL, are supplied at build time |
 | [Tests](tests/), [xtask](xtask/) | Extension and integration flows, architecture boundary checks, generated graphs and measurements |
 
 ### Verify

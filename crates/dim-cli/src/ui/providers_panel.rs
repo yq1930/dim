@@ -3,7 +3,7 @@
 //! and the record version used for partial writes.
 
 use crate::model::session::{
-    ACCOUNT_NAMESPACE, Account, OauthEvent, ProviderAction, ProviderEntry, Usage,
+    ACCOUNT_NAMESPACE, Account, ManagedAccount, OauthEvent, ProviderAction, ProviderEntry, Usage,
 };
 use crate::ui::i18n::{t, tf};
 use crate::ui::line_input::{LineInput, window};
@@ -179,25 +179,26 @@ impl ProvidersPanel {
         self.oauth.as_ref().is_some_and(OauthView::native_selection)
     }
 
-    /// The Dim account's state from the host, shown while its panel is open.
+    /// The managed account's state from the host, shown while its panel is
+    /// open.
     pub fn set_account(&mut self, account: Result<Option<Account>, String>) {
-        if let Some(view) = self.oauth.as_mut().filter(|view| view.dim_panel()) {
+        if let Some(view) = self.oauth.as_mut().filter(|view| view.managed_panel()) {
             view.set_account(account);
         }
     }
 
-    /// The Dim account's usage from the host.
+    /// The managed account's usage from the host.
     pub fn set_usage(&mut self, usage: Result<Usage, String>) {
-        if let Some(view) = self.oauth.as_mut().filter(|view| view.dim_panel()) {
+        if let Some(view) = self.oauth.as_mut().filter(|view| view.managed_panel()) {
             view.set_usage(usage);
         }
     }
 
-    /// The provider id of the open Dim panel.
-    pub fn dim_provider_id(&self) -> Option<&str> {
+    /// The provider id of the open managed account's panel.
+    pub fn managed_provider_id(&self) -> Option<&str> {
         self.oauth
             .as_ref()
-            .filter(|view| view.dim_panel())
+            .filter(|view| view.managed_panel())
             .map(OauthView::provider_id)
     }
 
@@ -281,9 +282,16 @@ impl ProvidersPanel {
             .account
             .as_ref()
             .expect("only a described account opens the sign-in step");
-        let dim = account.namespace == ACCOUNT_NAMESPACE;
-        let mut view = if dim {
-            OauthView::dim(&entry.id, &entry.name, self.attempts)
+        let managed = account.namespace == ACCOUNT_NAMESPACE;
+        let mut view = if managed {
+            OauthView::managed(
+                &ManagedAccount {
+                    provider_id: entry.id.clone(),
+                    name: entry.name.clone(),
+                    login_methods: account.login_methods.clone(),
+                },
+                self.attempts,
+            )
         } else {
             OauthView::described(
                 &entry.id,
@@ -293,7 +301,7 @@ impl ProvidersPanel {
                 self.attempts,
             )
         };
-        let effect = if dim {
+        let effect = if managed {
             Effect::LoginStatus(entry.id.clone())
         } else {
             view.auto_start()

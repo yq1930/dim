@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { Copy, ExternalLink } from "lucide-vue-next"
 import { copyText } from "../../clipboard"
+import QrCode from "../../components/QrCode.vue"
 import { settingsMessages } from "../../i18n/settings"
+import { useSettingsText } from "../../i18n/settings-general"
 import { readAccountDescriptors, readLoginAttempt, readLoginStatus, type LoginAttempt, type ManagementProvider } from "../../rpc/management"
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
@@ -13,9 +15,12 @@ import { messageFrom, reloadSettingsOnReconnect } from "./context"
 const props = defineProps<{ provider: ManagementProvider }>()
 const emit = defineEmits<{ finished: [] }>()
 const { t } = useI18n({ messages: settingsMessages })
+const s = useSettingsText()
 const connection = useConnectionStore()
 const mode = ref(props.provider.account?.loginMethods.includes("browser") ? "browser" : "device")
 const directory = ref("")
+/** The provider signs in through a chosen directory (the Dim account's region); others take none. */
+const directories = ref(false)
 const enterprise = ref(false)
 const email = ref("")
 const callback = ref("")
@@ -30,11 +35,20 @@ const namespace = props.provider.account?.namespace ?? "account"
 const target = namespace === "account" ? { providerId: props.provider.providerId } : {}
 const url = computed(() => attempt.value?.authorizationUrl ?? attempt.value?.verificationUriComplete ?? attempt.value?.verificationUri)
 const methods = props.provider.account?.loginMethods ?? []
+/** A device login's complete verification URI, drawn as a QR code to scan with a phone. */
+const qr = computed(() => mode.value === "device" ? attempt.value?.verificationUriComplete : undefined)
+/** A WeChat QR code is only for WeChat to scan: there is no page to open or copy. */
+const wechat = computed(() => {
+  try { return qr.value !== undefined && new URL(qr.value).hostname === "weixin.qq.com" } catch { return false }
+})
 onMounted(async () => {
   if (namespace !== "account") return
   try {
     const providers = await connection.client.call("account.providers", {}, readAccountDescriptors)
-    if (mounted && !directory.value) directory.value = providers.find((p) => p.providerId === props.provider.providerId)?.defaultDirectory ?? ""
+    const defaultDirectory = providers.find((p) => p.providerId === props.provider.providerId)?.defaultDirectory
+    if (!mounted) return
+    directories.value = defaultDirectory !== undefined
+    if (!directory.value) directory.value = defaultDirectory ?? ""
   } catch (cause) { if (mounted) error.value = messageFrom(cause) }
 })
 
@@ -136,24 +150,34 @@ onBeforeUnmount(() => {
 <template>
   <form class="settings-auth settings-form" @submit.prevent="attempt ? finish() : start()">
     <template v-if="!attempt">
-      <div v-if="namespace === 'account'" class="settings-grid">
-        <label><span>{{ t("region") }}</span><select v-model="directory" class="ui-field" :disabled="busy" required><option value="" disabled>{{ t("region") }}</option><option value="https://dimagent.cn">{{ t("cn") }}</option><option value="https://dimagent.com">{{ t("global") }}</option></select></label>
+      <div v-if="namespace === 'account' && (directories || methods.length > 1)" class="settings-grid">
+        <label v-if="directories"><span>{{ t("region") }}</span><select v-model="directory" class="ui-field" :disabled="busy" required><option value="" disabled>{{ t("region") }}</option><option value="https://dimagent.cn">{{ t("cn") }}</option><option value="https://dimagent.com">{{ t("global") }}</option></select></label>
         <label v-if="methods.length > 1"><span>{{ t("authType") }}</span><select v-model="mode" class="ui-field" :disabled="busy"><option v-for="method in methods" :key="method" :value="method">{{ t(method) }}</option></select></label>
       </div>
       <label v-if="enterprise" ><span>{{ t("email") }}</span><input v-model="email" class="ui-field" type="email" autocomplete="email" required :disabled="busy" /></label>
       <div class="settings-inline-actions">
         <button class="ui-button" data-variant="primary" type="submit" :disabled="busy || connection.phase !== 'connected'">{{ busy ? t("working") : t("login") }}</button>
-        <button v-if="namespace === 'account'" class="ui-button" data-variant="ghost" type="button" :disabled="busy" @click="enterprise = !enterprise">{{ t("enterprise") }}</button>
+        <button v-if="namespace === 'account' && directories" class="ui-button" data-variant="ghost" type="button" :disabled="busy" @click="enterprise = !enterprise">{{ t("enterprise") }}</button>
       </div>
     </template>
     <template v-else>
-      <p class="settings-help" role="status">{{ t("waiting") }}</p>
-      <code v-if="attempt.userCode" class="settings-auth-code">{{ attempt.userCode }}</code>
-      <div class="settings-inline-actions">
+      <div v-if="qr" class="auth-qr">
+        <QrCode :value="qr" :label="wechat ? s('WeChat sign-in QR code', '微信登录二维码') : s('Sign-in QR code', '登录二维码')" />
+        <div class="auth-qr-text">
+          <strong role="status">{{ wechat ? s('Scan with WeChat to sign in', '用微信扫一扫登录') : s('Scan with your phone to sign in', '用手机扫码登录') }}</strong>
+          <p v-if="attempt.userCode">{{ s('Code', '验证码') }} <code class="auth-qr-code">{{ attempt.userCode }}</code></p>
+          <p class="settings-meta">{{ t("expires") }}: {{ new Date(attempt.expiresAt).toLocaleTimeString() }}</p>
+        </div>
+      </div>
+      <template v-else>
+        <p class="settings-help" role="status">{{ t("waiting") }}</p>
+        <code v-if="attempt.userCode" class="settings-auth-code">{{ attempt.userCode }}</code>
+      </template>
+      <div v-if="!wechat" class="settings-inline-actions">
         <button class="ui-button" data-variant="primary" type="button" @click="open"><ExternalLink aria-hidden="true" />{{ t("openAuth") }}</button>
         <button class="ui-button" data-variant="secondary" type="button" @click="copy"><Copy aria-hidden="true" />{{ t("copy") }}</button>
       </div>
-      <p class="settings-meta">{{ t("expires") }}: {{ new Date(attempt.expiresAt).toLocaleTimeString() }}</p>
+      <p v-if="!qr" class="settings-meta">{{ t("expires") }}: {{ new Date(attempt.expiresAt).toLocaleTimeString() }}</p>
       <template v-if="mode === 'browser'">
         <label><span>{{ t("callback") }}</span><textarea v-model="callback" class="ui-field" rows="3" autocomplete="off" spellcheck="false" /></label>
         <p class="settings-help">{{ t("callbackHint") }}</p>
@@ -166,3 +190,11 @@ onBeforeUnmount(() => {
     <p v-if="error" class="ui-banner" data-tone="danger" role="alert">{{ error }} <button v-if="attempt && !busy" class="ui-button" data-variant="ghost" type="button" :disabled="polling || connection.phase !== 'connected'" @click="poll">{{ t("retry") }}</button></p>
   </form>
 </template>
+
+<style scoped>
+.auth-qr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+.auth-qr-text { display: grid; min-width: 0; flex: 1 1 200px; gap: var(--space-2); }
+.auth-qr-text strong { font-size: var(--text-base); font-weight: var(--weight-medium); }
+.auth-qr-text p { margin: 0; color: var(--muted-foreground); font-size: var(--text-md); }
+.auth-qr-code { margin-left: var(--space-1); color: var(--foreground); font: var(--weight-medium) var(--text-lg) var(--font-mono); letter-spacing: .12em; }
+</style>

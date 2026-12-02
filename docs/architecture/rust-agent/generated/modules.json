@@ -3866,6 +3866,13 @@
       ]
     },
     {
+      "id": "dim_cli::qr",
+      "crate": "dim_cli",
+      "parent": "dim_cli",
+      "file": "crates/dim-cli/src/qr.rs",
+      "unexpandedMacros": []
+    },
+    {
       "id": "dim_cli::question",
       "crate": "dim_cli",
       "parent": "dim_cli",
@@ -28634,6 +28641,13 @@
     },
     {
       "from": "dim_cli",
+      "to": "dim_cli::qr",
+      "references": [
+        "mod qr"
+      ]
+    },
+    {
+      "from": "dim_cli",
       "to": "dim_cli::question",
       "references": [
         "mod question"
@@ -29658,6 +29672,15 @@
       "references": [
         "path ACCOUNT_NAMESPACE",
         "use crate::model::session::ACCOUNT_NAMESPACE"
+      ]
+    },
+    {
+      "from": "dim_cli::login",
+      "to": "dim_cli::qr",
+      "references": [
+        "path crate::qr::cells",
+        "path crate::qr::paint_rows",
+        "path crate::qr::wechat"
       ]
     },
     {
@@ -31656,6 +31679,17 @@
       ]
     },
     {
+      "from": "dim_cli::qr",
+      "to": "dim_cli::ui::theme::ansi",
+      "references": [
+        "path Paint",
+        "path Paint::default",
+        "path paint",
+        "use crate::ui::theme::ansi::Paint",
+        "use crate::ui::theme::ansi::paint"
+      ]
+    },
+    {
       "from": "dim_cli::question",
       "to": "dim_cli::question::line",
       "references": [
@@ -32228,6 +32262,7 @@
         "path Account",
         "path AccountDescriptor",
         "path Command",
+        "path Command::AccountProvider",
         "path Command::Approval",
         "path Command::AskAnswers",
         "path Command::AskCancel",
@@ -32308,6 +32343,7 @@
         "path EmptyReason::Unavailable",
         "path EmptyReason::Unreadable",
         "path ExecutionSnapshot",
+        "path ManagedAccount",
         "path ManagementReply",
         "path ModelItem",
         "path ModelList",
@@ -32349,6 +32385,7 @@
         "path SwitchKind::New",
         "path SwitchKind::Resumed",
         "path Update",
+        "path Update::AccountProvider",
         "path Update::ApprovalPending",
         "path Update::Compacted",
         "path Update::Context",
@@ -32410,6 +32447,7 @@
         "use crate::model::session::EmptyProvider",
         "use crate::model::session::EmptyReason",
         "use crate::model::session::ExecutionSnapshot",
+        "use crate::model::session::ManagedAccount",
         "use crate::model::session::ManagementReply",
         "use crate::model::session::ModelItem",
         "use crate::model::session::ModelList",
@@ -35377,6 +35415,8 @@
         "path AccountDescriptor",
         "path AccountInfo",
         "path AccountTarget",
+        "path DIM_OAUTH_ID",
+        "path ManagedAccount",
         "path OauthEvent",
         "path OauthEvent::Device",
         "path OauthEvent::Done",
@@ -35389,9 +35429,20 @@
         "use crate::model::session::Account",
         "use crate::model::session::AccountDescriptor",
         "use crate::model::session::AccountTarget",
+        "use crate::model::session::DIM_OAUTH_ID",
+        "use crate::model::session::ManagedAccount",
         "use crate::model::session::OauthEvent",
         "use crate::model::session::OauthStart",
         "use crate::model::session::Usage"
+      ]
+    },
+    {
+      "from": "dim_cli::ui::oauth_view",
+      "to": "dim_cli::qr",
+      "references": [
+        "path crate::qr::cells",
+        "path crate::qr::paint_rows",
+        "path crate::qr::wechat"
       ]
     },
     {
@@ -35433,6 +35484,7 @@
       "references": [
         "path Effect",
         "path Effect::Connected",
+        "path Effect::LoginStatus",
         "path Effect::LoginUsage",
         "path Effect::Logout",
         "path Effect::None",
@@ -35468,6 +35520,7 @@
       "from": "dim_cli::ui::oauth_view",
       "to": "dim_cli::ui::render::panel",
       "references": [
+        "path IDLE_MARKER",
         "path SELECTED_MARKER",
         "path bordered",
         "use crate::ui::render::panel::IDLE_MARKER",
@@ -36132,6 +36185,7 @@
       "references": [
         "path ACCOUNT_NAMESPACE",
         "path Account",
+        "path ManagedAccount",
         "path OauthEvent",
         "path ProviderAction::Configure",
         "path ProviderAction::Create",
@@ -36140,6 +36194,7 @@
         "path Usage",
         "use crate::model::session::ACCOUNT_NAMESPACE",
         "use crate::model::session::Account",
+        "use crate::model::session::ManagedAccount",
         "use crate::model::session::OauthEvent",
         "use crate::model::session::ProviderAction",
         "use crate::model::session::ProviderEntry",
@@ -36191,7 +36246,7 @@
       "references": [
         "path OauthView",
         "path OauthView::described",
-        "path OauthView::dim",
+        "path OauthView::managed",
         "path OauthView::native_selection",
         "path OauthView::provider_id",
         "use crate::ui::oauth_view::OauthView"
@@ -38853,6 +38908,7 @@
         "path Area::Scheduled",
         "path Area::Skills",
         "path Area::Workflow",
+        "path Command::AccountProvider",
         "path Command::Approval",
         "path Command::AskAnswers",
         "path Command::AskCancel",
@@ -38918,6 +38974,7 @@
         "path CompactReply::Unsupported",
         "path ContextReading",
         "path DIM_OAUTH_ID",
+        "path ManagedAccount",
         "path ManagementAction",
         "path ManagementAction::Add",
         "path ManagementAction::List",
@@ -38944,6 +39001,7 @@
         "path SwitchKind::New",
         "path SwitchKind::Resumed",
         "path Update",
+        "path Update::AccountProvider",
         "path Update::ApprovalPending",
         "path Update::Compacted",
         "path Update::Context",
@@ -39001,6 +39059,7 @@
         "use crate::model::session::ContextReading",
         "use crate::model::session::DIM_OAUTH_ID",
         "use crate::model::session::DraftPart",
+        "use crate::model::session::ManagedAccount",
         "use crate::model::session::ManagementAction",
         "use crate::model::session::ManagementRefusal",
         "use crate::model::session::ManagementRequest",
@@ -39239,6 +39298,7 @@
       "references": [
         "path OauthView",
         "path OauthView::dim",
+        "path OauthView::managed",
         "use crate::ui::oauth_view::OauthView"
       ]
     },

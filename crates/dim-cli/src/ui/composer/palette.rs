@@ -409,12 +409,12 @@ mod tests {
                 .map(|row| row.detail)
                 .unwrap()
         };
-        assert_eq!(detail(SCROLLBACK), "sign in to DimAgent");
+        assert_eq!(detail(SCROLLBACK), "sign in to your account");
         let signed_in = Context {
             signed_in: true,
             ..SCROLLBACK
         };
-        assert_eq!(detail(signed_in), "DimAgent account · usage · sign out");
+        assert_eq!(detail(signed_in), "account · usage · sign out");
     }
 
     fn names(query: &str, context: Context) -> Vec<&'static str> {

@@ -211,16 +211,26 @@ pub async fn login(
             return Err(format!("This daemon does not offer {begin}").into());
         }
         let device: Device = client.typed(&begin, params).await?;
-        println!(
-            "Open: {}\nCode: {}",
-            safe(
-                device
-                    .verification_uri_complete
-                    .as_deref()
-                    .unwrap_or(&device.verification_uri)
-            ),
-            safe(&device.user_code)
-        );
+        let complete = device.verification_uri_complete.as_deref();
+        if let Some(cells) = complete
+            .filter(|_| std::io::stdout().is_terminal())
+            .and_then(crate::qr::cells)
+        {
+            for row in crate::qr::paint_rows(&cells) {
+                println!("{row}");
+            }
+        }
+        let wechat = complete.is_some_and(crate::qr::wechat);
+        let open = match complete {
+            Some(complete) if !wechat => complete,
+            _ => &device.verification_uri,
+        };
+        if wechat {
+            println!("Scan the code with WeChat, or open: {}", safe(open));
+        } else {
+            println!("Open: {}", safe(open));
+        }
+        println!("Code: {}", safe(&device.user_code));
         return poll(client, &provider, &device.attempt_id).await;
     }
     let begin = browser_begin(&provider.namespace);

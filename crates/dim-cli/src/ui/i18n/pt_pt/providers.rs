@@ -50,6 +50,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ mover · enter ativar · ctrl+r atualizar · esc fechar"
         }
         "Login with DimAgent" => "Iniciar sessão com DimAgent",
+        "Login with {name}" => "Iniciar sessão com {name}",
         "Enterprise login" => "Início de sessão empresarial",
         "Device login" => "Início de sessão no dispositivo",
         "Email" => "Email",
@@ -67,6 +68,9 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "Início de sessão no dispositivo {name}",
         "Open this URL: {url}" => "Abra este URL: {url}",
         "Enter code:    {code}" => "Código:    {code}",
+        "Scan with WeChat to sign in · code {code}" => {
+            "Digitalize com o WeChat para iniciar sessão · código {code}"
+        }
         "Waiting after server slow-down" => "À espera após abrandamento do servidor",
         "OAuth login cancelled" => "Início de sessão OAuth cancelado",
         "Enter your work email" => "Introduza o email profissional",

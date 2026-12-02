@@ -8,6 +8,7 @@ import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { copyText } from "../../clipboard"
 import { settingsMessages } from "../../i18n/settings"
 import { useSettingsText } from "../../i18n/settings-general"
+import { RpcError } from "../../rpc/client"
 import { readManagement, readReferral, readResetBatches, readUsage, type AccountReferral, type AccountUsage, type ManagementProvider } from "../../rpc/management"
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
@@ -15,6 +16,7 @@ import { useModelsStore } from "../../stores/models"
 import ProviderAuthFlow from "./ProviderAuthFlow.vue"
 import { messageFrom } from "./context"
 
+const DIM_ACCOUNT = "dimcode-api-oauth"
 const { t, locale } = useI18n({ messages: settingsMessages })
 const text = useSettingsText()
 const connection = useConnectionStore()
@@ -36,6 +38,8 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const identity = computed(() => provider.value?.account?.state.identity)
 const signedIn = computed(() => provider.value?.account?.state.authenticated === true)
 const title = computed(() => identity.value?.name || identity.value?.email || t("account"))
+/** The Dim account keeps its own sign-in title; another provider is named by its display name. */
+const signInTitle = computed(() => !provider.value || provider.value.providerId === DIM_ACCOUNT ? t("signIn") : text(`Sign in to ${provider.value.displayName}`, `登录 ${provider.value.displayName}`))
 const meters = computed(() => {
   const current = usage.value
   if (!current) return []
@@ -64,16 +68,36 @@ async function load(): Promise<void> {
       const target = { providerId: provider.value.providerId }
       await Promise.all([
         connection.client.call("account.usage", target, readUsage).then((result) => { usage.value = result }, (cause) => { usageError.value = messageFrom(cause) }),
-        connection.client.call("account.referral", target, readReferral).then((result) => { referral.value = result }, (cause) => { referralError.value = messageFrom(cause) }),
+        connection.client.call("account.referral", target, readReferral).then((result) => { referral.value = result }, (cause) => {
+          if (!(cause instanceof RpcError && cause.appError === "account_invalid_input")) referralError.value = messageFrom(cause)
+        }),
       ])
     }
-    const accountFailure = view.errors.find((e) => e.providerId === "dimcode-api-oauth")
+    const accountFailure = view.errors.find((e) => e.providerId === DIM_ACCOUNT)
     if (accountFailure) {
       error.value = accountFailure.message
       recoveryProvider.value = accountFailure.providerId
     }
   } catch (cause) { error.value = messageFrom(cause) }
   finally { loading.value = false }
+}
+function planStatus(status: string): string {
+  switch (status) {
+    case "active": return text("Active", "生效中")
+    case "trialing": return text("Trial", "试用中")
+    case "expired": return text("Expired", "已到期")
+    case "canceled": case "cancelled": return text("Cancelled", "已取消")
+    case "past_due": return text("Payment due", "待续费")
+    default: return status
+  }
+}
+function price(plan: NonNullable<AccountUsage["plan"]>): string {
+  const amount = (plan.priceAmount ?? 0) / 100
+  let value: string
+  try { value = plan.priceCurrency ? amount.toLocaleString(locale.value, { style: "currency", currency: plan.priceCurrency }) : amount.toLocaleString(locale.value, { minimumFractionDigits: 2 }) }
+  catch { value = `${amount.toLocaleString(locale.value, { minimumFractionDigits: 2 })} ${plan.priceCurrency}` }
+  const per = { day: text("day", "日"), week: text("week", "周"), month: text("month", "月"), year: text("year", "年") }[plan.priceInterval ?? ""] ?? plan.priceInterval
+  return per ? `${value} / ${per}` : value
 }
 async function recover(): Promise<void> {
   if (!recoveryProvider.value || saving.value) return
@@ -136,7 +160,7 @@ onMounted(load)
     <section v-else-if="!provider && !error" class="settings-panel settings-status-panel" aria-labelledby="account-build-status">
       <span class="settings-panel-icon"><UserRound aria-hidden="true" /></span>
       <div class="settings-control-label">
-        <h3 id="account-build-status">{{ text("Dim sign-in unavailable", "Dim 账户登录不可用") }}</h3>
+        <h3 id="account-build-status">{{ text("Account sign-in unavailable", "账户登录不可用") }}</h3>
         <p>{{ t("accountUnavailable") }}</p>
       </div>
       <RouterLink class="ui-button" data-size="sm" data-variant="secondary" :to="{ name: 'settings-providers' }">
@@ -151,14 +175,14 @@ onMounted(load)
           <button class="ui-button" data-variant="ghost" :disabled="saving || loading || connection.phase !== 'connected'" @click="logout">{{ t("signOut") }}</button>
         </div>
         <template v-else>
-          <div class="account-login-heading"><BrandMark aria-hidden="true" /><h3>{{ t("signIn") }}</h3></div>
+          <div class="account-login-heading"><BrandMark aria-hidden="true" /><h3>{{ signInTitle }}</h3></div>
           <ProviderAuthFlow :key="provider.providerId" :provider="provider" @finished="load" />
         </template>
       </section>
       <section v-if="signedIn" class="settings-card settings-usage">
         <div class="settings-list-toolbar"><h3>{{ t("plan") }}</h3><button class="ui-icon-button" data-variant="ghost" :aria-label="t('refresh')" :disabled="loading || connection.phase !== 'connected'" @click="load"><RefreshCw :class="{ 'account-refreshing': loading }" aria-hidden="true" /></button></div>
         <p v-if="usageError" class="ui-banner" data-tone="danger" role="alert">{{ usageError }}</p>
-        <div v-if="usage?.plan" class="settings-identity"><div class="settings-identity-text"><strong>{{ usage.plan.name }}</strong><p>{{ usage.plan.status }}<span v-if="usage.plan.expiresAt"> · {{ new Date(usage.plan.expiresAt).toLocaleDateString() }}</span></p><p v-if="usage.plan.priceAmount !== undefined">{{ (usage.plan.priceAmount / 100).toLocaleString(locale, { minimumFractionDigits: 2 }) }} {{ usage.plan.priceCurrency }}<template v-if="usage.plan.priceInterval"> / {{ usage.plan.priceInterval }}</template></p><p v-if="usage.plan.cancelAtPeriodEnd">{{ text("Cancels at the end of this term", "将在本期结束后取消") }}</p><p v-if="usage.plan.lastTermStatus">{{ text("Previous term", "上一周期") }}: {{ usage.plan.lastTermStatus }} · {{ usage.plan.lastTermStart }} — {{ usage.plan.lastTermEnd }}</p></div></div>
+        <div v-if="usage?.plan" class="settings-identity"><div class="settings-identity-text"><strong>{{ usage.plan.name }}</strong><p><template v-if="usage.plan.status">{{ planStatus(usage.plan.status) }}</template><span v-if="usage.plan.expiresAt"> · {{ text("until", "到期") }} {{ new Date(usage.plan.expiresAt).toLocaleDateString(locale) }}</span></p><p v-if="usage.plan.priceAmount !== undefined">{{ price(usage.plan) }}</p><p v-if="usage.plan.cancelAtPeriodEnd">{{ text("Cancels at the end of this term", "将在本期结束后取消") }}</p><p v-if="usage.plan.lastTermStatus">{{ text("Previous term", "上一周期") }}: {{ usage.plan.lastTermStatus }} · {{ usage.plan.lastTermStart }} — {{ usage.plan.lastTermEnd }}</p></div></div>
         <div v-for="meter in meters" :key="meter.id" class="settings-meter">
           <div class="settings-meter-label"><span>{{ meter.label }}</span><span v-if="meter.unlimited">{{ t("unlimited") }}</span><span v-else><template v-if="meter.used !== undefined">{{ meter.used.toLocaleString() }}</template><template v-if="meter.total !== undefined"> / {{ meter.total.toLocaleString() }}</template><template v-if="meter.remaining !== undefined"> · {{ t("remaining") }} {{ meter.remaining.toLocaleString() }}</template></span></div>
           <progress v-if="!meter.unlimited && meter.total !== undefined && meter.total > 0 && meter.used !== undefined" :value="meter.used" :max="meter.total" :aria-label="meter.label" />

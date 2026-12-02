@@ -16,6 +16,11 @@ const CLIENT_IDS: Option<(&str, &str)> = match (
     _ => panic!("set DIM_OAUTH_CLIENT_ID_CN and DIM_OAUTH_CLIENT_ID_GLOBAL together"),
 };
 
+/// The Lacus account service, injected at build time. A build without the
+/// Dim account signs in to it; with both, the Dim account wins, since a
+/// process binds one managed provider.
+const LACUS_ACCOUNT_URL: Option<&str> = present(option_env!("LACUS_ACCOUNT_URL"));
+
 /// CI exports an unset secret as an empty variable.
 const fn present(value: Option<&'static str>) -> Option<&'static str> {
     match value {
@@ -41,12 +46,20 @@ fn main() {
         mallopt(-8, 1);
     }
     if std::env::args().nth(1).as_deref() == Some("app-server") {
-        let provider = CLIENT_IDS.map(|(cn, global)| {
-            dim_oauth::row(dim_oauth::ClientIds {
+        let provider = match (CLIENT_IDS, LACUS_ACCOUNT_URL) {
+            (Some((cn, global)), _) => Some(dim_oauth::row(dim_oauth::ClientIds {
                 cn: cn.into(),
                 global: global.into(),
-            })
-        });
+            })),
+            (None, Some(url)) => match lacus_account::service_url(url) {
+                Ok(base) => Some(lacus_account::row(base)),
+                Err(error) => {
+                    eprintln!("Error: LACUS_ACCOUNT_URL: {error}");
+                    std::process::exit(1);
+                }
+            },
+            (None, None) => None,
+        };
         if let Err(error) =
             dim_app_server::cli::process_entry(std::env::args().skip(2), provider, install)
         {

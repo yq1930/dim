@@ -288,6 +288,22 @@
     "to": "dim-client"
   },
   {
+    "from": "lacus-account",
+    "to": "dim-agent-capabilities"
+  },
+  {
+    "from": "lacus-account",
+    "to": "dim-agent-runtime"
+  },
+  {
+    "from": "lacus-account",
+    "to": "dim-app-server"
+  },
+  {
+    "from": "lacus-account",
+    "to": "rutis"
+  },
+  {
     "from": "dim-goal",
     "to": "dim-agent-capabilities"
   },

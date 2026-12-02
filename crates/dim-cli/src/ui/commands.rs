@@ -41,7 +41,7 @@ pub struct Context {
     pub queued: bool,
     /// Whether fullscreen actions are available to the command dispatcher.
     pub fullscreen: bool,
-    /// The Dim account is signed in: `/login` opens the account rather
+    /// The managed account is signed in: `/login` opens the account rather
     /// than a sign-in.
     pub signed_in: bool,
     /// The session's model advertises priority/default service tiers:
@@ -53,7 +53,7 @@ impl Command {
     /// What the row says the command does, in the current state.
     pub fn describe(&self, context: Context) -> &'static str {
         if self.name == "login" && context.signed_in {
-            "DimAgent account · usage · sign out"
+            "account · usage · sign out"
         } else {
             self.description
         }
@@ -218,7 +218,7 @@ pub const COMMANDS: &[Command] = &[
         &["provider"],
         Needs::Nothing,
     ),
-    slash("login", "sign in to DimAgent", &[], Needs::Nothing),
+    slash("login", "sign in to your account", &[], Needs::Nothing),
     slash(
         "skills",
         "list Skills, enable or disable one",

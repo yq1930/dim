@@ -48,6 +48,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ pindah · enter aktifkan · ctrl+r refresh · esc tutup"
         }
         "Login with DimAgent" => "Masuk dengan DimAgent",
+        "Login with {name}" => "Masuk dengan {name}",
         "Enterprise login" => "Masuk enterprise",
         "Device login" => "Masuk perangkat",
         "Email" => "Email",
@@ -65,6 +66,9 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "Masuk perangkat {name}",
         "Open this URL: {url}" => "Buka URL ini: {url}",
         "Enter code:    {code}" => "Masukkan kode: {code}",
+        "Scan with WeChat to sign in · code {code}" => {
+            "Pindai dengan WeChat untuk masuk · kode {code}"
+        }
         "Waiting after server slow-down" => "Menunggu, server minta melambat",
         "OAuth login cancelled" => "Masuk OAuth dibatalkan",
         "Enter your work email" => "Masukkan email kerja",

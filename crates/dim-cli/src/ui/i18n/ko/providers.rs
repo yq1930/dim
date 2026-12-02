@@ -46,6 +46,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "↑↓ 이동 · enter 실행 · ctrl+r 새로고침 · esc 닫기"
         }
         "Login with DimAgent" => "DimAgent로 로그인",
+        "Login with {name}" => "{name} 로그인",
         "Enterprise login" => "기업 로그인",
         "Device login" => "기기 로그인",
         "Email" => "이메일",
@@ -63,6 +64,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "{name} device login" => "{name} 기기 로그인",
         "Open this URL: {url}" => "이 URL 열기: {url}",
         "Enter code:    {code}" => "코드 입력:    {code}",
+        "Scan with WeChat to sign in · code {code}" => "WeChat으로 스캔하여 로그인 · 코드 {code}",
         "Waiting after server slow-down" => "서버 감속 요청으로 대기 중",
         "OAuth login cancelled" => "OAuth 로그인 취소됨",
         "Enter your work email" => "회사 이메일 입력",

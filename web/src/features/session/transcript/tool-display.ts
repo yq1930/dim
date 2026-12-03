@@ -42,6 +42,7 @@ export function resolveToolDisplay(toolName: string, input: Record<string, unkno
   if (name === "exit_plan_mode") return { renderer: "generic", labelKey: "tool.plan" }
   if (raw.includes("web_search") || name === "websearch") return { renderer: "web", labelKey: "tool.webSearch" }
   if (raw.includes("web_fetch") || name === "webfetch") return { renderer: "web", labelKey: "tool.webFetch" }
+  if (name === "browser") return { renderer: "web", labelKey: "tool.browser" }
   return { renderer: "generic", labelKey: "prompt.useTool" }
 }
 

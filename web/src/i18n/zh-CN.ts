@@ -735,6 +735,7 @@ const zhCN: Messages = {
   "tool.plan": "提交计划",
   "tool.todo": "更新任务",
   "tool.webFetch": "获取网页",
+  "tool.browser": "浏览器",
   "tool.webSearch": "搜索网络",
   "tool.write": "写入",
   "work.actionSeparator": "、",

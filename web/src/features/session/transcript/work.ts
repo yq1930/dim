@@ -122,7 +122,7 @@ function toolPrimary(category: ToolCategory, input: Record<string, unknown>): st
   if (category === "read" && paths.length > 0) return clip(paths.map(fileName).join(", "))
   const keys = category === "command" ? ["command"]
     : category === "web_search" ? ["query"]
-      : category === "web_fetch" ? ["url"]
+      : category === "web_fetch" ? ["url", "target", "selector", "action"]
         : category === "search" ? ["pattern", "path"]
           : category === "delegate" ? ["prompt", "content", "action"]
             : ["path"]

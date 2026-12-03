@@ -2002,6 +2002,20 @@
       "unexpandedMacros": []
     },
     {
+      "id": "dim_app_server::browser",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/browser.rs",
+      "unexpandedMacros": [
+        "cfg",
+        "format",
+        "json",
+        "matches",
+        "tokio::select",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::cli",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -15275,6 +15289,7 @@
       "from": "dim_agent_capabilities::workspace_tools::files::read",
       "to": "dim_agent_types::content",
       "references": [
+        "path ContentBlock::Text",
         "path ImageSource",
         "path ImageSourceType::Base64",
         "path ToolContent::Blocks",
@@ -15290,6 +15305,7 @@
       "to": "dim_agent_types::tool",
       "references": [
         "path ToolResult",
+        "path ToolResult::text",
         "use dim_agent_types::ToolResult"
       ]
     },
@@ -18359,6 +18375,14 @@
     },
     {
       "from": "dim_app_server",
+      "to": "dim_app_server::browser",
+      "references": [
+        "mod browser",
+        "path browser::BrowserPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
       "to": "dim_app_server::cli",
       "references": [
         "mod cli"
@@ -19668,6 +19692,90 @@
         "path ApprovalRequestData",
         "use crate::protocol::ApprovalDecision",
         "use dim_agent_types::ApprovalRequestData"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_capabilities::host",
+      "references": [
+        "path HostFuture",
+        "path ToolExecutionContext",
+        "use dim_agent_capabilities::host::HostFuture",
+        "use dim_agent_capabilities::host::ToolExecutionContext"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_capabilities::images",
+      "references": [
+        "path TOOL_IMAGE_BASE64_BYTES",
+        "use dim_agent_capabilities::images::TOOL_IMAGE_BASE64_BYTES"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_capabilities::tool_registry",
+      "references": [
+        "path ToolContribution",
+        "path ToolHandler",
+        "path ToolRegistry",
+        "use dim_agent_capabilities::tool_registry::ToolContribution",
+        "use dim_agent_capabilities::tool_registry::ToolHandler",
+        "use dim_agent_capabilities::tool_registry::ToolRegistry"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_runtime::parts",
+      "references": [
+        "path PartRegistry",
+        "path PartRegistry::register",
+        "path PartScope::Session",
+        "use dim_agent_runtime::PartRegistry",
+        "use dim_agent_runtime::PartScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_types",
+      "references": [
+        "path JsonObject",
+        "use dim_agent_types::JsonObject"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_types::content",
+      "references": [
+        "path ToolContent::Blocks",
+        "use dim_agent_types::ContentBlock",
+        "use dim_agent_types::ImageSource",
+        "use dim_agent_types::ImageSourceType",
+        "use dim_agent_types::ToolContent"
+      ]
+    },
+    {
+      "from": "dim_app_server::browser",
+      "to": "dim_agent_types::tool",
+      "references": [
+        "path ToolCall",
+        "path ToolDefinition",
+        "path ToolResult",
+        "path ToolResult::error",
+        "path ToolResult::text",
+        "path ToolSource::Extension",
+        "use dim_agent_types::ToolCall",
+        "use dim_agent_types::ToolDefinition",
+        "use dim_agent_types::ToolResult",
+        "use dim_agent_types::ToolSource"
       ]
     },
     {

@@ -34,6 +34,7 @@ tar = { version = "0.4", default-features = false }
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 url = "2"
+tokio-tungstenite.workspace = true
 base64 = "0.22"
 serde_jcs = "0.2"
 jsonschema = { version = "0.50.1", default-features = false }
@@ -75,7 +76,6 @@ dim-agent-capabilities = { workspace = true, features = ["testing"] }
 axum = { workspace = true, features = ["json"] }
 # The Timeline export flow copies a live store with the backup API.
 rusqlite = { version = "0.40.2", features = ["bundled", "backup"] }
-tokio-tungstenite.workspace = true
 
 [build-dependencies]
 flate2 = "1.1"

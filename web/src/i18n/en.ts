@@ -733,6 +733,7 @@ const en = {
   "tool.plan": "Submit plan",
   "tool.todo": "Update tasks",
   "tool.webFetch": "Fetch webpage",
+  "tool.browser": "Browser",
   "tool.webSearch": "Search web",
   "tool.write": "Write",
   "work.actionSeparator": ", ",

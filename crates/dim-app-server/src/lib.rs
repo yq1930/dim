@@ -1,6 +1,7 @@
 mod agent_records;
 mod agents;
 mod approval;
+mod browser;
 pub mod cli;
 pub mod codex_oauth;
 pub mod collaboration;
@@ -751,6 +752,9 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
         })?);
         rows.push(register_part(&mut builtins, builder.catalog(), |names| {
             Ok(Box::new(web::WebPlugin::new(names)?))
+        })?);
+        rows.push(register_part(&mut builtins, builder.catalog(), |names| {
+            Ok(Box::new(browser::BrowserPlugin::new(names)?))
         })?);
         if config.model_catalog.is_some() || product_root.is_some() {
             rows.push(register_part(

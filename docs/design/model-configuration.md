@@ -54,7 +54,8 @@ revoking committed Prompt commands. The entry stores no adopted configuration. I
 ## Temporary startup adoption
 
 [Model startup](model-startup.md) adds optional `startup` to the protected-local
-creation and model-update entries. Its connection admission belongs to
+creation and model-update entries; the Web entry's model update accepts it
+holding `autoCompactWindow` alone. Its connection admission belongs to
 [Provider](appserver/provider-management.md#session-local-startup-connections).
 With `startup` present, an update may name a model without a Provider, or omit
 both to keep the adopted model. Explicit resume input is resolved and adopted

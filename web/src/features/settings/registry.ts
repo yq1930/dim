@@ -4,7 +4,7 @@ import { canChooseWorkspace as inDesktop } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
 import { useConnectionStore } from "../../stores/connection"
-import { TRANSCRIPT_VIEWS, usePreferencesStore, type TranscriptView } from "../../stores/preferences"
+import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type TranscriptView } from "../../stores/preferences"
 
 /**
  * The settings pages and the browser's preferences as declarations, in the
@@ -102,6 +102,15 @@ export const SETTINGS: readonly Setting[] = [
     available: () => ["git.pr", "git.status", "session.archive"].every((method) => useConnectionStore().supports(method)),
     get: () => usePreferencesStore().autoArchive,
     set: (value) => { usePreferencesStore().autoArchive = value },
+  },
+  {
+    id: "auto-compact", page: "general", control: "select", label: ["Auto-compact window", "自动压缩窗口"],
+    description: ["New sessions compact their context early, as if the model's window were this size, keeping room for the reply. It only applies when smaller than the model's own window.", "新会话按这个大小提前压缩上下文，并给回复留出空间；比模型自己的上限小时才生效。"],
+    keywords: ["compact compaction context window tokens", "压缩 上下文 窗口 token"],
+    options: AUTO_COMPACT_WINDOWS.map((tokens) => ({ value: tokens, label: tokens === 0 ? ["Same as the model", "跟随模型"] as const : [`${tokens / 1000}K`, `${tokens / 1000}K`] as const })),
+    available: () => useConnectionStore().supports("session.model.update"),
+    get: () => usePreferencesStore().autoCompactWindow,
+    set: (value) => { if (AUTO_COMPACT_WINDOWS.includes(Number(value))) usePreferencesStore().autoCompactWindow = Number(value) },
   },
 ]
 

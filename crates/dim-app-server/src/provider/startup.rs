@@ -15,6 +15,18 @@ pub struct StartupInput {
     pub auto_compact_window: Option<AutoCompactWindow>,
 }
 
+impl StartupInput {
+    /// Whether this declares the auto-compaction window and nothing else: no
+    /// connection and no capacity. The window can only bring compaction
+    /// earlier, so the Web entry may send it.
+    pub fn compaction_only(&self) -> bool {
+        self.connection.is_none()
+            && self.context_window.is_none()
+            && self.max_output_tokens.is_none()
+            && self.auto_compact_window.is_some()
+    }
+}
+
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StartupConnectionInput {

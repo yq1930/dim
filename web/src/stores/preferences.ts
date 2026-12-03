@@ -7,10 +7,15 @@ export const TRANSCRIPT_VIEWS: readonly TranscriptView[] = ["normal", "thinking"
 
 const STORAGE_KEY = "dim-web.preferences.v1"
 
+/** The auto-compaction windows offered for new Sessions, in tokens; 0 follows the model. */
+export const AUTO_COMPACT_WINDOWS: readonly number[] = [0, 128_000, 256_000, 512_000]
+
 type Persisted = {
   transcriptView: TranscriptView
   keepAwake: boolean
   autoArchive: boolean
+  /** New Sessions compact as if the model's window were this many tokens; 0 leaves the model's own. */
+  autoCompactWindow: number
   openWith?: string
 }
 
@@ -20,7 +25,7 @@ function isView(value: unknown): value is TranscriptView {
 
 /** localStorage is outside the app: read it once, keeping only well-formed fields. */
 function readPersisted(): Persisted {
-  const fallback: Persisted = { transcriptView: "normal", keepAwake: true, autoArchive: false }
+  const fallback: Persisted = { transcriptView: "normal", keepAwake: true, autoArchive: false, autoCompactWindow: 0 }
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
     if (value === null || typeof value !== "object" || Array.isArray(value)) return fallback
@@ -29,6 +34,7 @@ function readPersisted(): Persisted {
       transcriptView: isView(stored.transcriptView) ? stored.transcriptView : fallback.transcriptView,
       keepAwake: typeof stored.keepAwake === "boolean" ? stored.keepAwake : fallback.keepAwake,
       autoArchive: typeof stored.autoArchive === "boolean" ? stored.autoArchive : fallback.autoArchive,
+      autoCompactWindow: AUTO_COMPACT_WINDOWS.includes(stored.autoCompactWindow as number) ? stored.autoCompactWindow as number : fallback.autoCompactWindow,
       ...(typeof stored.openWith === "string" ? { openWith: stored.openWith } : {}),
     }
   } catch { return fallback }
@@ -36,25 +42,27 @@ function readPersisted(): Persisted {
 
 /**
  * Preferences of this browser: the default transcript view (each Session's own
- * is in the panes store), keeping the computer awake, auto-archive and the app
- * folders open in.
+ * is in the panes store), keeping the computer awake, auto-archive, the
+ * auto-compaction window of new Sessions and the app folders open in.
  */
 export const usePreferencesStore = defineStore("preferences", () => {
   const persisted = readPersisted()
   const transcriptView = ref(persisted.transcriptView)
   const keepAwake = ref(persisted.keepAwake)
   const autoArchive = ref(persisted.autoArchive)
+  const autoCompactWindow = ref(persisted.autoCompactWindow)
   const openWith = ref(persisted.openWith)
-  watch([transcriptView, keepAwake, autoArchive, openWith], () => {
+  watch([transcriptView, keepAwake, autoArchive, autoCompactWindow, openWith], () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         transcriptView: transcriptView.value,
         keepAwake: keepAwake.value,
         autoArchive: autoArchive.value,
+        autoCompactWindow: autoCompactWindow.value,
         openWith: openWith.value,
       }))
     } catch { /* best effort: full or disabled storage keeps the choice for this page load */ }
   })
 
-  return { transcriptView, keepAwake, autoArchive, openWith }
+  return { transcriptView, keepAwake, autoArchive, autoCompactWindow, openWith }
 })

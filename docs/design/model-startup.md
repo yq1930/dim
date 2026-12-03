@@ -84,6 +84,12 @@ Provider; it does not mutate the daemon's environment or generate a plaintext
 configuration file containing secrets. An already running daemon accepts the
 same boundary, so the current invocation's configuration is not lost.
 
+The Web entry may send `session.model.update` with a `startup` that holds
+`autoCompactWindow` and nothing else: no connection and no capacity. That window
+can only make compaction start earlier, so the web workspace offers it as a
+preference for new Sessions. Every other startup declaration still needs the
+protected-local entry.
+
 Daemon spawning always strips the ten Session startup environment variables,
 including for management invocations that do not parse them. This changes only
 the spawned daemon's environment, not the current CLI process or its hosted

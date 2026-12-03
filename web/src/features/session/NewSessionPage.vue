@@ -14,6 +14,7 @@ import { useChatStore } from "../../stores/chat"
 import { useConnectionStore } from "../../stores/connection"
 import { useGitStore } from "../../stores/git"
 import { useModelsStore } from "../../stores/models"
+import { usePreferencesStore } from "../../stores/preferences"
 import { datedName, isAbsolutePath, useSessionsStore, workspaceName } from "../../stores/sessions"
 import { useUiStore } from "../../stores/ui"
 
@@ -29,6 +30,7 @@ const route = useRoute()
 const router = useRouter()
 const sessions = useSessionsStore()
 const chat = useChatStore()
+const preferences = usePreferencesStore()
 const models = useModelsStore()
 const connection = useConnectionStore()
 const git = useGitStore()
@@ -179,6 +181,8 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
   const sessionId = await sessions.create(directory, selected, reasoningEffort.value, coordinator.value ? { tools: COORDINATOR_TOOLS, appendSystemPrompt: COORDINATOR_PROMPT } : undefined)
   if (coordinator.value) ui.markCoordinator(sessionId)
   chat.open(sessionId)
+  // A window the model cannot take is left out: its own compacts earlier anyway.
+  if (preferences.autoCompactWindow > 0) await chat.setAutoCompact(sessionId, preferences.autoCompactWindow).catch(() => undefined)
   // The preset first: plan mode keeps the preset it replaces to restore on approval.
   if (permissionControl.value !== undefined) await chat.setPermission(sessionId, preset.value)
   if (planning.value) await chat.setPlanning(sessionId, true)

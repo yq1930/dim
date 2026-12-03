@@ -1257,7 +1257,13 @@ impl Connection {
                 }
                 let mut startup_admission = None;
                 let model = if let Some(startup) = p.startup {
-                    if self.entry != Entry::Local || rpc.config.product_home.is_none() {
+                    // The Web entry may move compaction earlier, and declare nothing else.
+                    let admitted = match self.entry {
+                        Entry::Local => true,
+                        Entry::Web => startup.compaction_only(),
+                        Entry::Bare => false,
+                    };
+                    if !admitted || rpc.config.product_home.is_none() {
                         return Err(RpcError::invalid(
                             "Model startup requires the protected-local product entry",
                         ));

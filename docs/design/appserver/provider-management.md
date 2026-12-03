@@ -66,7 +66,9 @@ Provider-management write. `startup` contains optional `connection`,
 `contextWindow`, `maxOutputTokens` and `autoCompactWindow`. Connection fields are
 `apiFormat`, `baseUrl`, optional `apiKey` or `authToken`, and optional `headers`
 (a name/value map). A compaction window is a positive integer or `"auto"`.
-Remote entries reject this admission. Ordinary creation stays unchanged.
+Remote entries reject this admission, with one exception: the Web entry's
+`session.model.update` may carry `autoCompactWindow` alone, which can only bring
+compaction earlier. Ordinary creation stays unchanged.
 
 Provider admits the connection and model together. It uses the existing protocol
 driver and bundled descriptor projection; a configured target keeps its catalog

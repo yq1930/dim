@@ -234,6 +234,7 @@ export function useSessionCommands(options: {
       t("status.model", { model: [provider?.name, modelName].filter(Boolean).join(" / ") || "—", effort: session.reasoningEffort ?? t("status.defaultEffort") }),
       ...(mode === undefined ? [] : [t("status.mode", { mode })]),
       ...(reading === undefined || reading.contextWindow <= 0 ? [] : [t("status.context", { input: formatTokens(reading.estimatedInputTokens), window: formatTokens(reading.contextWindow), percent: Math.floor((reading.estimatedInputTokens * 100) / reading.contextWindow) })]),
+      ...(reading === undefined || reading.thresholdTokens <= 0 ? [] : [t("status.compactAt", { threshold: formatTokens(reading.thresholdTokens) })]),
       ...(summary.value ? [t("status.workspace", { cwd: summary.value.cwd })] : []),
       t("status.session", { id: sessionId().slice(0, 8), version: connection.hello?.serverVersion ?? "" }),
     ]

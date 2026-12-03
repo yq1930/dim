@@ -177,7 +177,8 @@ const contextMeter = computed(() => {
   const reading = props.contextUsage
   if (reading === undefined || reading.contextWindow <= 0) return undefined
   const ratio = Math.min(1, Math.max(0, reading.estimatedInputTokens / reading.contextWindow))
-  return { ratio, label: t("composer.contextDetails", { used: formatTokens(reading.estimatedInputTokens), size: formatTokens(reading.contextWindow), percent: Math.round(ratio * 100) }) }
+  const details = { used: formatTokens(reading.estimatedInputTokens), size: formatTokens(reading.contextWindow), percent: Math.round(ratio * 100) }
+  return { ratio, label: reading.thresholdTokens > 0 ? t("composer.contextDetailsCompact", { ...details, threshold: formatTokens(reading.thresholdTokens) }) : t("composer.contextDetails", details) }
 })
 const contextNearLimit = computed(() => {
   const reading = props.contextUsage

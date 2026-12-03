@@ -8,6 +8,7 @@ import DetailPanel from "../features/panes/DetailPanel.vue"
 import ToastRegion from "../components/ToastRegion.vue"
 import ChatPage from "../features/session/ChatPage.vue"
 import { useAutoArchive } from "./auto-archive"
+import { useAutoFix } from "./auto-fix"
 import EndLineDialog from "../features/panes/lines/EndLineDialog.vue"
 import NewLineDialog from "../features/panes/lines/NewLineDialog.vue"
 import { overlayTitleBar } from "../desktop"
@@ -54,6 +55,7 @@ const splitId = computed(() => {
 watch(splitId, (id) => { if (id === undefined) ui.activePane = "main" })
 useKeepAwake()
 useAutoArchive(() => [sessionId.value, splitId.value])
+useAutoFix()
 const pageTitle = computed(() => {
   if (settingsRoute.value) return settingsText("settings")
   if (route.name === "chat-session" && typeof route.params.sessionId === "string") {

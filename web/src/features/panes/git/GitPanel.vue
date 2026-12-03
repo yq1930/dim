@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { CircleCheck, CircleDashed, CircleMinus, CircleX, Copy, ExternalLink, GitFork, GitPullRequest, LoaderCircle, RefreshCw } from "lucide-vue-next"
+import { CircleCheck, CircleDashed, CircleMinus, CircleX, Copy, ExternalLink, GitFork, GitPullRequest, LoaderCircle, RefreshCw, Wrench } from "lucide-vue-next"
 import ConfirmDialog from "../../../components/ConfirmDialog.vue"
 import { copyText } from "../../../clipboard"
 import { MAIN_BRANCH } from "../../../rpc/protocol"
@@ -15,6 +15,7 @@ import { useToastStore } from "../../../stores/toast"
 import { usePanesStore } from "../../../stores/panes"
 import { useUiStore } from "../../../stores/ui"
 import { notePullRequest } from "../../../app/auto-archive"
+import { autoFixOn, failedChecks, setAutoFix, useCiFix } from "../../../app/auto-fix"
 
 /**
  * The detail panel's Git view of a Session's directory: its branch and how
@@ -41,6 +42,9 @@ const view = computed(() => chat.views[props.sessionId])
 const running = computed(() => view.value?.sessionRunning === true || view.value?.running === true)
 const worktree = computed(() => status.value !== undefined && status.value.root !== status.value.main)
 const checks = computed(() => pullRequest.value?.available === true ? pullRequest.value.pullRequest?.checks ?? [] : [])
+/** The checks that failed once all of them finished. */
+const failed = computed(() => pullRequest.value?.available === true && pullRequest.value.pullRequest ? failedChecks(pullRequest.value.pullRequest) : undefined)
+const { requestFix } = useCiFix()
 const tally = computed(() => (["failure", "pending", "success", "skipped"] as const).flatMap((state) => {
   const count = checks.value.filter((check) => check.state === state || (state === "skipped" && check.state === "neutral")).length
   return count === 0 ? [] : [t(`git.checks.${state}`, { count })]
@@ -100,6 +104,16 @@ async function copyPath(path: string): Promise<void> {
 async function createPullRequest(): Promise<void> {
   try {
     await chat.submit(props.sessionId, MAIN_BRANCH, t("git.createPrPrompt"))
+  } catch (cause) {
+    toast.push({ tone: "danger", title: t("command.failed"), description: message(cause) })
+  }
+}
+
+async function fix(): Promise<void> {
+  const found = pullRequest.value?.available === true ? pullRequest.value.pullRequest : null
+  if (found === null || failed.value === undefined) return
+  try {
+    await requestFix(props.sessionId, found, failed.value)
   } catch (cause) {
     toast.push({ tone: "danger", title: t("command.failed"), description: message(cause) })
   }
@@ -186,6 +200,10 @@ async function removeWorktree(): Promise<void> {
             <span v-else>{{ check.name }}</span>
           </li>
         </ul>
+        <div v-if="pullRequest.pullRequest.state === 'open'" class="git-fix">
+          <label class="ui-choice git-auto-fix"><button type="button" role="switch" class="ui-switch" :aria-checked="autoFixOn(sessionId)" @click="setAutoFix(sessionId, !autoFixOn(sessionId))" />{{ t("git.autoFix") }}</label>
+          <button v-if="failed" type="button" class="ui-button" data-variant="secondary" data-size="sm" :disabled="running || connection.phase !== 'connected'" @click="fix"><Wrench aria-hidden="true" />{{ t("git.fix") }}</button>
+        </div>
       </template>
       <template v-else>
         <p class="git-note">{{ t("git.noPullRequest") }}</p>
@@ -220,6 +238,8 @@ async function removeWorktree(): Promise<void> {
 .git-pr-title > svg { flex: none; color: var(--muted-foreground); }
 .git-pr-meta { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .git-refs { color: var(--muted-foreground); }
+.git-fix { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.git-auto-fix { font-size: var(--text-sm); }
 .git-checks { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .git-checks li { display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
 .git-checks li > svg { flex: none; color: var(--muted-foreground); }

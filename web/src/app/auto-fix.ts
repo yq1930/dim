@@ -1,0 +1,138 @@
+import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
+import type { GitCheck, GitPullRequest } from "../rpc/git"
+import { MAIN_BRANCH } from "../rpc/protocol"
+import { useChatStore } from "../stores/chat"
+import { useConnectionStore } from "../stores/connection"
+import { useGitStore } from "../stores/git"
+import { useSessionsStore } from "../stores/sessions"
+import { useToastStore } from "../stores/toast"
+
+/**
+ * CI auto-fix, as Claude Code's desktop app offers it. For each Session the
+ * operator turned it on for, the branch's pull request is read every few
+ * minutes; once its checks have all finished and some failed, the Session is
+ * asked to fix them. One set of failed runs is asked about once, a running
+ * Session waits for a later round, and a pull request that merges or closes
+ * ends the watch.
+ */
+const STORAGE_KEY = "dim-web.autoFix.v1"
+const FIRST_ROUND_MS = 20_000
+const ROUND_MS = 2 * 60_000
+
+/** A watched Session and the failed runs it was last asked about. */
+type Watch = { handled?: string }
+
+function readWatched(): Record<string, Watch> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return {}
+    return Object.fromEntries(Object.entries(value).flatMap(([sessionId, item]) => {
+      if (item === null || typeof item !== "object") return []
+      const handled = (item as Record<string, unknown>).handled
+      return [[sessionId, typeof handled === "string" ? { handled } : {}]]
+    }))
+  } catch {
+    return {}
+  }
+}
+
+const watched = ref<Record<string, Watch>>(readWatched())
+watch(watched, (value) => {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)) } catch { /* best effort */ }
+}, { deep: true })
+
+export function autoFixOn(sessionId: string): boolean {
+  return watched.value[sessionId] !== undefined
+}
+
+export function setAutoFix(sessionId: string, on: boolean): void {
+  const { [sessionId]: current, ...rest } = watched.value
+  watched.value = on ? { ...rest, [sessionId]: current ?? {} } : rest
+}
+
+/** The failed checks once every check has finished, else undefined. */
+export function failedChecks(pullRequest: GitPullRequest): GitCheck[] | undefined {
+  if (pullRequest.state !== "open" || pullRequest.checks.some((check) => check.state === "pending")) return undefined
+  const failed = pullRequest.checks.filter((check) => check.state === "failure")
+  return failed.length === 0 ? undefined : failed
+}
+
+/** Names this set of failed runs: a new push runs the checks again under new links. */
+function signature(failed: readonly GitCheck[]): string {
+  return failed.map((check) => check.url ?? check.name).sort().join("\n")
+}
+
+/**
+ * Asks `sessionId` to fix the failed checks of its pull request, and notes
+ * them as asked about, so the watch does not ask again.
+ */
+export function useCiFix() {
+  const { t } = useI18n()
+  const chat = useChatStore()
+
+  async function requestFix(sessionId: string, pullRequest: GitPullRequest, failed: readonly GitCheck[]): Promise<void> {
+    const checks = failed.map((check) => check.name).join(t("autoFix.separator"))
+    await chat.submit(sessionId, MAIN_BRANCH, t("autoFix.prompt", { number: pullRequest.number, checks }))
+    const current = watched.value[sessionId]
+    if (current !== undefined) watched.value = { ...watched.value, [sessionId]: { ...current, handled: signature(failed) } }
+  }
+
+  return { requestFix }
+}
+
+/** Runs the rounds while some Session is watched. */
+export function useAutoFix(): void {
+  const { t } = useI18n()
+  const connection = useConnectionStore()
+  const sessions = useSessionsStore()
+  const git = useGitStore()
+  const toast = useToastStore()
+  const { requestFix } = useCiFix()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let busy = false
+
+  const enabled = computed(() => Object.keys(watched.value).length > 0 && connection.phase === "connected" && connection.supports("git.pr"))
+
+  function schedule(delay: number): void {
+    clearTimeout(timer)
+    timer = enabled.value ? setTimeout(() => { void round() }, delay) : undefined
+  }
+
+  async function round(): Promise<void> {
+    if (busy) return
+    busy = true
+    try {
+      for (const sessionId of Object.keys(watched.value)) {
+        if (!enabled.value) break
+        const session = sessions.byId.get(sessionId)
+        if (session === undefined) {
+          // Deleted or archived: the watch ends with it.
+          if (sessions.loaded) setAutoFix(sessionId, false)
+          continue
+        }
+        if (session.running) continue
+        const view = await git.pullRequest(session.cwd).catch(() => undefined)
+        if (view?.available !== true || view.pullRequest === null) continue
+        const pullRequest = view.pullRequest
+        if (pullRequest.state !== "open") {
+          setAutoFix(sessionId, false)
+          continue
+        }
+        const failed = failedChecks(pullRequest)
+        if (failed === undefined || signature(failed) === watched.value[sessionId]?.handled) continue
+        if (sessions.byId.get(sessionId)?.running) continue
+        try {
+          await requestFix(sessionId, pullRequest, failed)
+          toast.push({ tone: "info", title: t("autoFix.sent", { number: pullRequest.number, name: session.title ?? session.preview ?? t("sidebar.untitled") }) })
+        } catch { /* asked again next round */ }
+      }
+    } finally {
+      busy = false
+      schedule(ROUND_MS)
+    }
+  }
+
+  watch(enabled, () => schedule(FIRST_ROUND_MS), { immediate: true })
+  onBeforeUnmount(() => clearTimeout(timer))
+}

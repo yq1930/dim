@@ -98,17 +98,12 @@ export const useSessionsStore = defineStore("sessions", () => {
   /**
    * Creates a session in `cwd` (an absolute directory), or with an empty `cwd` in a new scratch directory;
    * `model` overrides the directory's default.
-   * `role` fixes the tools it mounts and adds to its system prompt, as a coordinator's.
    */
-  async function create(cwd: string, model: ModelId | undefined, reasoningEffort?: string, role?: { tools: readonly string[]; appendSystemPrompt: string }): Promise<string> {
+  async function create(cwd: string, model: ModelId | undefined, reasoningEffort?: string): Promise<string> {
     const connection = useConnectionStore()
     const params: Record<string, unknown> = { cwd: cwd !== "" ? cwd : await connection.client.call("scratch.create", { name: datedName() }, (value) => str(obj(value, "scratch.create"), "path", "scratch.create")) }
     if (model !== undefined) params.model = { provider: model.providerId, modelId: model.modelId }
     if (reasoningEffort !== undefined) params.modelPreferences = { reasoningEffort }
-    if (role !== undefined) {
-      params.tools = role.tools
-      params.appendSystemPrompt = role.appendSystemPrompt
-    }
     const created = await connection.client.call("session.create", params, readCreate)
     void refresh().then(() => rememberWorkspace(byId.value.get(created.sessionId)?.cwd ?? cwd, cwd))
     return created.sessionId

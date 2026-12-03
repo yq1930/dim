@@ -2,12 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Check, ChevronDown, Laptop, Network, Search } from "lucide-vue-next"
+import { Check, ChevronDown, Laptop, Search } from "lucide-vue-next"
 import { canChooseWorkspace, chooseWorkspace } from "../../desktop"
 import BrandMark from "../../components/BrandMark.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
 import { useSessionState } from "../sidebar/session-state"
-import { COORDINATOR_PROMPT, COORDINATOR_TOOLS } from "./coordinator"
 import { readSkills } from "../../rpc/general-settings"
 import { MAIN_BRANCH, type DraftAttachments, type ModelId, type PermissionPreset } from "../../rpc/protocol"
 import { useChatStore } from "../../stores/chat"
@@ -65,8 +64,6 @@ watch(() => sessions.isScratch(cwd.value), (scratch) => { if (scratch) cwd.value
 const inRepository = computed(() => git.places[cwd.value]?.root !== undefined)
 const worktree = ref(false)
 const branch = ref("")
-/** Start a coordinator, which delegates every piece of work to team members. */
-const coordinator = ref(false)
 /** The branch a new worktree gets when none is typed. */
 const suggestedBranch = `lacus/${datedName()}`
 watch(cwd, (dir) => { if (dir !== "") void git.inspect([dir]) }, { immediate: true })
@@ -178,8 +175,7 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
   // A worktree Session is listed under its main repository, which replaces a typed alias of it.
   if (directory !== chosen) sessions.rememberWorkspace(git.places[chosen]?.main ?? chosen, chosen)
   const selected = picked.value ?? (reasoningEffort.value === undefined ? undefined : model.value)
-  const sessionId = await sessions.create(directory, selected, reasoningEffort.value, coordinator.value ? { tools: COORDINATOR_TOOLS, appendSystemPrompt: COORDINATOR_PROMPT } : undefined)
-  if (coordinator.value) ui.markCoordinator(sessionId)
+  const sessionId = await sessions.create(directory, selected, reasoningEffort.value)
   chat.open(sessionId)
   // A window the model cannot take is left out: its own compacts earlier anyway.
   if (preferences.autoCompactWindow > 0) await chat.setAutoCompact(sessionId, preferences.autoCompactWindow).catch(() => undefined)
@@ -263,9 +259,6 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
           <Laptop aria-hidden="true" />
           <span class="workspace-trigger-label">{{ environmentLabel }}</span>
           <ChevronDown class="workspace-chevron" aria-hidden="true" />
-        </button>
-        <button type="button" class="ui-button" data-variant="ghost" data-size="xs" :aria-pressed="coordinator" v-tooltip="t('coordinator.hint')" @click="coordinator = !coordinator">
-          <Network aria-hidden="true" /><span>{{ t("coordinator.label") }}</span>
         </button>
         <template v-if="inRepository">
           <label class="worktree-toggle" v-tooltip="t('git.newWorktreeHint')">

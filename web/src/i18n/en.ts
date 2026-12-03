@@ -1,6 +1,4 @@
 const en = {
-  "coordinator.label": "Coordinate",
-  "coordinator.hint": "Talks with you and hands every piece of work to team members",
   "members.title": "Members",
   "members.member": "Member",
   "members.all": "All members",

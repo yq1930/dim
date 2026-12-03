@@ -13,7 +13,6 @@ import { useGitStore } from "../../stores/git"
 import { useSessionsStore } from "../../stores/sessions"
 import { useTerminalsStore } from "../../stores/terminals"
 import { usePanesStore, type DetailView } from "../../stores/panes"
-import { useUiStore } from "../../stores/ui"
 import { shortcutText, withKeys, type ShortcutCommand } from "../../app/shortcuts"
 
 /**
@@ -47,7 +46,6 @@ const sessions = useSessionsStore()
 const terminals = useTerminalsStore()
 const git = useGitStore()
 const panes = usePanesStore()
-const ui = useUiStore()
 const id = useId()
 provide(LINK_CONTEXT, computed(() => {
   const cwd = sessions.byId.get(props.sessionId)?.cwd
@@ -71,7 +69,7 @@ const tabs = computed<Tab[]>(() => {
     { view: "preview", icon: AppWindow, label: t("preview.title"), command: "togglePreview" },
     { view: "plan", icon: ListChecks, label: t("plan.panel"), ...(todos.length > 0 ? { badge: `${todos.filter((todo) => todo.status === "completed").length}/${todos.length}` } : {}) },
     { view: "tasks", icon: Activity, label: t("tasks.title"), ...(running > 0 ? { badge: running, tone: "primary" as const } : {}) },
-    ...(members.length > 0 || ui.coordinatorSessions.includes(props.sessionId) ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { badge: working, tone: "primary" as const } : {}) }] : []),
+    ...(members.length > 0 ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { badge: working, tone: "primary" as const } : {}) }] : []),
     ...(terminals.available ? [{ view: "terminal" as const, icon: SquareTerminal, label: t("terminal.title"), command: "toggleTerminal" as const }] : []),
     ...(git.available && cwd !== undefined && git.places[cwd]?.root !== undefined ? [{ view: "git" as const, icon: GitPullRequest, label: t("git.tab") }] : []),
     ...(connection.supports("session.branch_end") ? [{ view: "lines" as const, icon: GitBranch, label: t("lines.title"), ...(lines.length > 0 ? { badge: lines.length, ...(linesBusy ? { tone: "warning" as const } : {}) } : {}) }] : []),

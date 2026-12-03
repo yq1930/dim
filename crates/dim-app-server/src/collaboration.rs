@@ -2618,6 +2618,17 @@ const LEADER_MODELS: &str = "
 const LEADER_DESCRIPTION_TAIL: &str = "
 - result: read a complete result by resultId from a report, even after closing the member.
 Address members with agentId + sessionId from earlier results.";
+const LEADER_GUIDANCE: &str = "
+When a task splits into two or more independent pieces that each take several steps, such as
+searching or reading in different places, investigating separate problems or changing unrelated
+parts, request one new member per piece in the same step so they work at the same time. Do the
+work yourself when it is small, when the pieces depend on each other, or when the user asked a
+quick question.
+A member starts without this conversation: its prompt must hold the goal, what you already know,
+where to look and what to report back. Use the default Agent's agentId from list.
+After requesting, call wait until every member's report has arrived instead of polling with read.
+Then check the reports, ask a member to continue if its work is incomplete, and answer the user
+once with the combined result.";
 
 const MEMBER_DESCRIPTION: &str = "You are a member of a team. You cannot delegate work.
 - message: send information to your leader or another member. Default mode \"append\"
@@ -2671,7 +2682,7 @@ fn agent_definition(
             let description = match factory.leader_description.as_deref() {
                 Some(text) => text.to_owned(),
                 None => format!(
-                    "{LEADER_DESCRIPTION_HEAD}{}{LEADER_DESCRIPTION_TAIL}",
+                    "{LEADER_DESCRIPTION_HEAD}{}{LEADER_DESCRIPTION_TAIL}{LEADER_GUIDANCE}",
                     if models { LEADER_MODELS } else { "" }
                 ),
             };

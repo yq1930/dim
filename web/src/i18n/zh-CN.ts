@@ -1,8 +1,6 @@
 import type { Messages } from "./en"
 
 const zhCN: Messages = {
-  "coordinator.label": "调度",
-  "coordinator.hint": "只负责和你对话、派活，具体工作交给成员",
   "members.title": "成员",
   "members.member": "成员",
   "members.all": "全部成员",

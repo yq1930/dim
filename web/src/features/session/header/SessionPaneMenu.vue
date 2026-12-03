@@ -10,7 +10,6 @@ import { useFilesStore } from "../../../stores/files"
 import { useGitStore } from "../../../stores/git"
 import { usePanesStore, type DetailView } from "../../../stores/panes"
 import { useSessionsStore } from "../../../stores/sessions"
-import { useUiStore } from "../../../stores/ui"
 import { changedFileCount } from "../../panes/changes/session-changes"
 
 type PaneItem = { view: DetailView; icon: Component; label: string; command?: ShortcutCommand; count?: number; tone?: "primary" | "warning" }
@@ -27,7 +26,6 @@ const files = useFilesStore()
 const git = useGitStore()
 const panes = usePanesStore()
 const sessions = useSessionsStore()
-const ui = useUiStore()
 
 const view = computed(() => chat.views[props.sessionId])
 const layout = computed(() => panes.of(props.sessionId))
@@ -51,7 +49,7 @@ const items = computed<PaneItem[]>(() => {
     ...(connection.supports("terminal.open") ? [{ view: "terminal" as const, icon: SquareTerminal, label: t("terminal.title"), command: "toggleTerminal" as const }] : []),
     ...(hasPlan || shown("plan") ? [{ view: "plan" as const, icon: ListChecks, label: t("plan.panel") }] : []),
     { view: "tasks", icon: Activity, label: t("tasks.title"), ...(tasks > 0 ? { count: tasks, tone: "primary" as const } : {}) },
-    ...(members.length > 0 || ui.coordinatorSessions.includes(props.sessionId) || shown("members") ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { count: working, tone: "primary" as const } : {}) }] : []),
+    ...(members.length > 0 || shown("members") ? [{ view: "members" as const, icon: Users, label: t("members.title"), ...(working > 0 ? { count: working, tone: "primary" as const } : {}) }] : []),
     ...(git.available && cwd.value !== undefined && git.places[cwd.value]?.root !== undefined ? [{ view: "git" as const, icon: GitPullRequest, label: t("git.tab") }] : []),
     ...(connection.supports("session.branch_end") ? [{ view: "lines" as const, icon: GitBranch, label: t("lines.title"), ...(lines.length > 0 ? { count: lines.length, ...(linesBusy ? { tone: "warning" as const } : {}) } : {}) }] : []),
   ]

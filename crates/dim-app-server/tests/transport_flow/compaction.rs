@@ -740,12 +740,12 @@ async fn an_automatic_compaction_skips_a_cut_that_removes_no_more_than_its_repla
         .unwrap();
         let mut server = launch_binary(&directory).await;
         let mut client = connect(&server).await;
-        // The fixed request (about 2,590 estimated tokens), the shell-input
+        // The fixed request (about 2,660 estimated tokens), the shell-input
         // guide entry included, crosses the threshold at 83.1% of the window
-        // while the first request (about 2,860) still leaves room for the
+        // while the first request (about 2,925) still leaves room for the
         // requested output, so the turn meets no output-budget recovery and
         // the threshold skip is what it measures.
-        let (context_window, max_output_tokens) = (3_088, 200);
+        let (context_window, max_output_tokens) = (3_160, 200);
         let capabilities = dim_agent_types::CatalogCapabilities::with_limits(
             context_window,
             max_output_tokens,

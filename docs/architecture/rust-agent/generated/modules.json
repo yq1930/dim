@@ -8811,11 +8811,15 @@
         "path crate::history::FoldRead::timeline",
         "path crate::history::project_batch",
         "path crate::history::read_context",
+        "path fold_output_parts",
         "path newest_chain",
+        "path rising_chain",
         "use crate::history::HistoryRenderer",
         "use crate::history::chain_by_id",
         "use crate::history::context_configuration",
-        "use crate::history::newest_chain"
+        "use crate::history::fold_output_parts",
+        "use crate::history::newest_chain",
+        "use crate::history::rising_chain"
       ]
     },
     {
@@ -8967,7 +8971,6 @@
         "path EventKind::ContextPrepare",
         "path EventKind::InputMessage",
         "path EventKind::ModelCall",
-        "path EventKind::ModelContent",
         "path EventKind::ModelOutputEnd",
         "path EventKind::PromptChanged",
         "path EventKind::StopInterrupt",

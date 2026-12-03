@@ -2,6 +2,14 @@ mod agent_records;
 mod agents;
 mod approval;
 mod browser;
+
+/// Records the process umask for the files the agent creates. Call it from
+/// `main` before any thread starts.
+#[cfg(target_os = "macos")]
+pub fn install_process_umask() {
+    dim_agent_capabilities::workspace_tools::files::install_process_umask();
+}
+
 pub mod cli;
 pub mod codex_oauth;
 pub mod collaboration;

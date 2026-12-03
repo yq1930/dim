@@ -37,6 +37,8 @@ fn install(builder: &mut dim_agent_runtime::AgentBuilder) {
 }
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    dim_app_server::install_process_umask();
     #[cfg(target_os = "linux")]
     unsafe {
         unsafe extern "C" {

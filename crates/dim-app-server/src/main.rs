@@ -1,4 +1,6 @@
 fn main() {
+    #[cfg(target_os = "macos")]
+    dim_agent_capabilities::workspace_tools::files::install_process_umask();
     #[cfg(target_os = "linux")]
     unsafe {
         unsafe extern "C" {

@@ -3616,6 +3616,9 @@ async fn a_stored_summary_index_loads_and_continues() {
                 .insert_header("content-type", "text/event-stream")
                 .set_body_string(sse(vec![
                     json!({"type":"response.created","response":{"id":"resp-1","created_at":1,"model":"alias"}}),
+                    json!({"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg-1"}}),
+                    json!({"type":"response.output_text.delta","item_id":"msg-1","content_index":0,"delta":"ok"}),
+                    json!({"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"msg-1","content":[{"type":"output_text","text":"ok"}]}}),
                     json!({"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":1,"output_tokens":1}}}),
                 ])),
         )

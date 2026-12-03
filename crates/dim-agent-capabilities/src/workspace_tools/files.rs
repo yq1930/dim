@@ -31,6 +31,33 @@ use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
 
 const TOOL_NAMES: [&str; 5] = ["read", "write", "edit", "glob", "grep"];
+
+/// The process umask as [`install_process_umask`] read it.
+#[cfg(target_os = "macos")]
+static PROCESS_UMASK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+
+/// Records the process umask for the new files `write` creates.
+///
+/// macOS has no `getumask`, so each product entry calls this once from `main`,
+/// before any thread starts: reading the umask briefly sets it. A caller that
+/// never calls it keeps the 0600 staging mode for new files.
+#[cfg(target_os = "macos")]
+pub fn install_process_umask() {
+    // SAFETY: `umask` has no preconditions; the value is restored at once.
+    let umask = unsafe {
+        let current = libc::umask(0o077);
+        libc::umask(current);
+        current
+    };
+    let _ = PROCESS_UMASK.set(umask.into());
+}
+
+/// The mode a direct creation would give a new file: `0o666` less the umask
+/// recorded at startup.
+#[cfg(target_os = "macos")]
+fn new_file_mode() -> Option<u32> {
+    PROCESS_UMASK.get().map(|umask| 0o666 & !umask)
+}
 const CANCELLED: &str = "Tool execution cancelled.";
 /// The name of every Session file that keeps replaced content; each lives in
 /// its own file directory.

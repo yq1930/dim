@@ -11,7 +11,7 @@ use crate::{
     host::{HostError, ToolExecutionContext},
     host_platform::{
         EXEC_SHELL_CONFIG_INVALID, EXEC_SHELL_UNAVAILABLE, HostPlatform, ISOLATION_SUMMARY,
-        Isolation, Os, ProcessTree, ShellKind, TemporaryDirectory,
+        Isolation, Os, ProcessTree, ShellEdition, ShellKind, TemporaryDirectory,
     },
     tool_registry::definition,
 };
@@ -260,13 +260,170 @@ fn parse(input: &JsonObject) -> Result<Input, (String, &'static str)> {
     })
 }
 
-/// Detects an unquoted POSIX background `&`.
-fn has_unquoted_posix_background_ampersand(script: &str) -> bool {
+/// The POSIX `&` that the shell reads as a background marker, if any.
+///
+/// The shell reads `&` as a list terminator except inside quotes, a comment, a
+/// heredoc body, arithmetic, `${...}`, a backslash escape, or as the second half
+/// of `&&`, `<&`, `>&` or `;;&`. A command substitution runs a shell of its own
+/// wherever the shell runs it: in plain text, in `" "`, in `${...}` and in a
+/// heredoc body whose delimiter is unquoted, so its `&` is a marker. A quoted or
+/// backslashed heredoc delimiter runs none, and its `&` is text.
+///
+/// A few contexts differ by edition, and [`ShellReading`] holds them: whether
+/// `((` is an arithmetic command, whether `|&` is a pipe or a ksh coprocess
+/// marker, whether `&>` and `&>>` are redirects or markers, and whether an
+/// unquoted heredoc delimiter matches a line joined from several physical ones.
+///
+/// A command this scan cannot read to the end falls back to
+/// [`quote_only_marker`], which refuses any `&` outside quotes, and `&>` and
+/// `&>>` in an edition without that redirect.
+fn background_marker(script: &str, edition: ShellEdition) -> Option<BackgroundMarker> {
+    readings(edition)
+        .iter()
+        .find_map(|reading| scan_marker(script, *reading))
+}
+
+/// The marker one reading refuses, if that reading refuses one.
+fn scan_marker(script: &str, reading: ShellReading) -> Option<BackgroundMarker> {
+    let mut scan = ShellScan::new(script, reading);
+    scan.text(None);
+    match scan.marker {
+        Some(marker) => Some(marker),
+        None if scan.unclosed => quote_only_marker(script, reading),
+        None => None,
+    }
+}
+
+/// The `&` the running shell reads as a background marker.
+#[derive(Clone, Copy)]
+struct BackgroundMarker {
+    /// Character index into the command as given.
+    index: usize,
+    /// The marker as written there.
+    token: &'static str,
+}
+
+impl BackgroundMarker {
+    /// The 1-based line and column, counted in characters of the command as
+    /// given.
+    fn position(&self, script: &str) -> (usize, usize) {
+        let before: String = script.chars().take(self.index).collect();
+        let line = before.matches('\n').count() + 1;
+        let column = before.chars().rev().take_while(|ch| *ch != '\n').count() + 1;
+        (line, column)
+    }
+}
+
+/// The marker written at `at`.
+fn marker_at(chars: &[char], at: usize) -> &'static str {
+    match (chars.get(at), chars.get(at + 1)) {
+        (Some('|'), _) => "|&",
+        (_, Some('!')) => "&!",
+        (_, Some('|')) => "&|",
+        _ => "&",
+    }
+}
+
+/// The readings a command may run under.
+///
+/// `sh` is bash on one host and dash on another, and the fields do not order:
+/// dash joins an operator across a continuation where bash does not, and bash
+/// joins a heredoc delimiter where dash does not, so neither is stricter.
+fn readings(edition: ShellEdition) -> &'static [ShellReading] {
+    match edition {
+        ShellEdition::Bash | ShellEdition::GitBash => &[BASH],
+        ShellEdition::Zsh => &[ZSH],
+        ShellEdition::Dash => &[DASH],
+        ShellEdition::Ksh => &[KSH],
+        ShellEdition::Sh => &[BASH, DASH],
+        // Never read: the guard runs only when the edition is POSIX.
+        ShellEdition::Pwsh | ShellEdition::WindowsPowershell | ShellEdition::Cmd => &[BASH],
+    }
+}
+
+/// How the running edition reads the constructs that differ between shells.
+#[derive(Clone, Copy)]
+struct ShellReading {
+    /// `(( ... ))` at a command start is arithmetic, not two subshells: bash,
+    /// zsh and ksh have it, dash and sh do not.
+    arithmetic_command: bool,
+    /// `|&` is an ordinary pipe: bash and zsh. Elsewhere it is a ksh coprocess,
+    /// which runs in the background, or a syntax error.
+    pipe_ampersand: bool,
+    /// `&>` and `&>>` are redirects: bash and zsh. Elsewhere they are a marker
+    /// followed by a redirect.
+    amp_redirect: bool,
+    /// An unquoted heredoc delimiter matches a logical line joined from several
+    /// physical lines: bash and zsh. dash and ksh compare physical lines only.
+    joined_delimiter: bool,
+    /// A continuation between two characters of an operator joins them: bash
+    /// and dash. zsh rejects a split operator and ksh reads two markers.
+    joins_operators: bool,
+    /// `$'...'` is a quote in which `\` escapes the next character and only an
+    /// unescaped `'` closes it: bash, zsh and ksh. dash has no such quote.
+    ansi_c_quote: bool,
+}
+
+/// How one shell reads the constructs that differ. Measured on bash 3.2.57,
+/// zsh 5.9, Apple dash-16 and ksh93u+ 2012-08-01; another program behind `ksh`
+/// or `dash` is read as the one measured here.
+const BASH: ShellReading = ShellReading {
+    arithmetic_command: true,
+    pipe_ampersand: true,
+    amp_redirect: true,
+    joined_delimiter: true,
+    joins_operators: true,
+    ansi_c_quote: true,
+};
+const ZSH: ShellReading = ShellReading {
+    arithmetic_command: true,
+    pipe_ampersand: true,
+    amp_redirect: true,
+    joined_delimiter: true,
+    joins_operators: false,
+    ansi_c_quote: true,
+};
+const DASH: ShellReading = ShellReading {
+    arithmetic_command: false,
+    pipe_ampersand: false,
+    amp_redirect: false,
+    joined_delimiter: false,
+    joins_operators: true,
+    ansi_c_quote: false,
+};
+const KSH: ShellReading = ShellReading {
+    arithmetic_command: true,
+    pipe_ampersand: false,
+    amp_redirect: false,
+    joined_delimiter: false,
+    joins_operators: false,
+    ansi_c_quote: true,
+};
+
+/// The last `&` outside `' '` and `" "` that neither neighbour makes inert.
+///
+/// This is the fallback for a command [`ShellScan`] gives up on, so it reads no
+/// continuations: a scan that stopped early may have stopped inside a quote
+/// whose extent joining would move.
+fn quote_only_marker(script: &str, reading: ShellReading) -> Option<BackgroundMarker> {
     let chars: Vec<char> = script.chars().collect();
     let (mut single, mut double) = (false, false);
+    let mut found = None;
     let mut i = 0;
     while i < chars.len() {
         let ch = chars[i];
+        if ch == '$' && chars.get(i + 1) == Some(&'\'') && reading.ansi_c_quote && !double {
+            i += 2;
+            while let Some(inner) = chars.get(i) {
+                i += 1;
+                match inner {
+                    '\\' => i += 1,
+                    '\'' => break,
+                    _ => {}
+                }
+            }
+            continue;
+        }
         if ch == '\'' && !double {
             single = !single;
         } else if ch == '"' && !single {
@@ -278,21 +435,673 @@ fn has_unquoted_posix_background_ampersand(script: &str) -> bool {
                 i += 2;
                 continue;
             }
-            if previous != Some('&') && next != Some('>') && previous != Some('>') {
-                return true;
+            let redirect = reading.amp_redirect && next == Some('>');
+            if previous != Some('&') && !redirect && previous != Some('>') {
+                found = Some(BackgroundMarker {
+                    index: i,
+                    token: marker_at(&chars, i),
+                });
             }
         }
         i += 1;
     }
-    false
+    found
 }
 
 const HEAVY_SEARCH_COMMANDS: [&str; 7] = ["rg", "grep", "ag", "find", "fd", "tree", "du"];
+
+/// The deepest nesting read before the rest of the command is left to
+/// [`quote_only_marker`]. A model-written command can nest substitutions without
+/// bound, and this scan recurses.
+const SHELL_SCAN_DEPTH: usize = 64;
+
+struct Heredoc {
+    delimiter: String,
+    strip_tabs: bool,
+    expand: bool,
+}
+
+/// Walks a POSIX command and records whether an `&` in it is a list terminator.
+struct ShellScan {
+    chars: Vec<char>,
+    index: usize,
+    marker: Option<BackgroundMarker>,
+    unclosed: bool,
+    heredocs: Vec<Heredoc>,
+    depth: usize,
+    reading: ShellReading,
+    /// Whether a continuation is removed while reading ahead. Every shell joins
+    /// in `" "`, `${...}`, arithmetic, backquotes, a heredoc delimiter and an
+    /// unquoted heredoc body, and none joins in a comment, `' '` or a quoted
+    /// heredoc body. In shell text [`ShellReading::joins_operators`] decides.
+    join: bool,
+}
+
+impl ShellScan {
+    fn new(script: &str, reading: ShellReading) -> Self {
+        Self {
+            chars: script.chars().collect(),
+            index: 0,
+            marker: None,
+            unclosed: false,
+            heredocs: Vec::new(),
+            depth: 0,
+            reading,
+            join: false,
+        }
+    }
+
+    /// The physical index of the character `offset` logical characters ahead.
+    ///
+    /// A logical character is a physical one, with a continuation removed first
+    /// where [`Self::join`] is set. A continuation is a newline preceded by an
+    /// odd run of backslashes; an even run is a sequence of escapes ending in
+    /// a literal `\`, and its newline stays a newline.
+    fn at(&self, offset: usize) -> Option<usize> {
+        let mut index = self.index;
+        let mut left = offset;
+        loop {
+            let ch = *self.chars.get(index)?;
+            if self.join
+                && ch == '\\'
+                && self.chars.get(index + 1) == Some(&'\n')
+                && self.backslashes_before(index) % 2 == 1
+            {
+                index += 2;
+                continue;
+            }
+            if left == 0 {
+                return Some(index);
+            }
+            left -= 1;
+            index += 1;
+        }
+    }
+
+    /// How many backslashes end at `index`, counting backwards.
+    fn backslashes_before(&self, index: usize) -> usize {
+        self.chars[..=index]
+            .iter()
+            .rev()
+            .take_while(|ch| **ch == '\\')
+            .count()
+    }
+
+    fn peek(&self, offset: usize) -> Option<char> {
+        self.at(offset).map(|index| self.chars[index])
+    }
+
+    fn skip(&mut self, count: usize) {
+        self.index = self.at(count).unwrap_or(self.chars.len());
+    }
+
+    /// Records the marker at `at`, keeping the first one found.
+    fn mark(&mut self, at: usize) {
+        if self.marker.is_none() {
+            self.marker = Some(BackgroundMarker {
+                index: at,
+                token: marker_at(&self.chars, at),
+            });
+        }
+    }
+
+    fn enter(&mut self) -> bool {
+        if self.depth == SHELL_SCAN_DEPTH {
+            self.unclosed = true;
+            self.skip(self.chars.len());
+            return false;
+        }
+        self.depth += 1;
+        true
+    }
+
+    /// Shell text, up to `close` where that ends an enclosing substitution.
+    fn text(&mut self, close: Option<char>) {
+        if !self.enter() {
+            return;
+        }
+        let joins = self.join || self.reading.joins_operators;
+        let joined = std::mem::replace(&mut self.join, joins);
+        let mut done = false;
+        let mut word_start = true;
+        let mut parens = 0_usize;
+        while !done {
+            let Some(ch) = self.peek(0) else { break };
+            match ch {
+                '\n' => {
+                    self.skip(1);
+                    word_start = true;
+                    self.read_heredocs();
+                }
+                ' ' | '\t' => {
+                    self.skip(1);
+                    word_start = true;
+                }
+                '#' if word_start => self.comment(),
+                '\\' => {
+                    self.skip(2);
+                    word_start = false;
+                }
+                '\'' => {
+                    self.single_quoted();
+                    word_start = false;
+                }
+                '"' => {
+                    self.skip(1);
+                    self.double_quoted();
+                    word_start = false;
+                }
+                '`' => {
+                    self.skip(1);
+                    if close == Some('`') {
+                        done = true;
+                    } else {
+                        self.text(Some('`'));
+                    }
+                    word_start = false;
+                }
+                '$' if self.peek(1) == Some('\'') && self.reading.ansi_c_quote => {
+                    self.ansi_c_quoted();
+                    word_start = false;
+                }
+                '$' => {
+                    self.dollar();
+                    word_start = false;
+                }
+                '(' => {
+                    if self.peek(1) == Some('(') && word_start && self.reading.arithmetic_command {
+                        self.arithmetic(2);
+                    } else {
+                        self.skip(1);
+                        parens += 1;
+                    }
+                    word_start = true;
+                }
+                ')' if parens > 0 => {
+                    parens -= 1;
+                    self.skip(1);
+                    word_start = false;
+                }
+                ')' if close == Some(')') => {
+                    self.skip(1);
+                    done = true;
+                }
+                '}' if close == Some('}') => {
+                    self.skip(1);
+                    done = true;
+                }
+                ')' => {
+                    self.skip(1);
+                    word_start = false;
+                }
+                '<' if self.peek(1) == Some('<') && self.peek(2) != Some('<') => {
+                    self.heredoc_opener();
+                    word_start = false;
+                }
+                '<' if self.peek(1) == Some('<') => {
+                    self.skip(3);
+                    word_start = false;
+                }
+                '<' if self.peek(1) == Some('&') => {
+                    self.skip(2);
+                    word_start = false;
+                }
+                '<' if self.peek(1) == Some('(') => {
+                    self.skip(2);
+                    self.text(Some(')'));
+                    word_start = false;
+                }
+                '>' if self.peek(1) == Some('&') => {
+                    self.skip(2);
+                    word_start = false;
+                }
+                '>' if self.peek(1) == Some('(') => {
+                    self.skip(2);
+                    self.text(Some(')'));
+                    word_start = false;
+                }
+                '<' | '>' => {
+                    self.skip(1);
+                    word_start = false;
+                }
+                '|' => {
+                    if self.peek(1) == Some('&') && !self.reading.pipe_ampersand {
+                        self.mark(self.index);
+                        self.skip(2);
+                    } else {
+                        let width = if matches!(self.peek(1), Some('&') | Some('|')) {
+                            2
+                        } else {
+                            1
+                        };
+                        self.skip(width);
+                    }
+                    word_start = true;
+                }
+                ';' => {
+                    let width = if self.peek(1) == Some(';') && self.peek(2) == Some('&') {
+                        3
+                    } else if matches!(self.peek(1), Some(';') | Some('&')) {
+                        2
+                    } else {
+                        1
+                    };
+                    self.skip(width);
+                    word_start = true;
+                }
+                '&' => {
+                    let redirect = self.reading.amp_redirect && self.peek(1) == Some('>');
+                    let width = if self.peek(1) == Some('&') {
+                        2
+                    } else if redirect {
+                        if self.peek(2) == Some('>') { 3 } else { 2 }
+                    } else {
+                        self.mark(self.index);
+                        1
+                    };
+                    self.skip(width);
+                    word_start = true;
+                }
+                _ => {
+                    self.skip(1);
+                    word_start = false;
+                }
+            }
+        }
+        if !done && close.is_some() {
+            self.unclosed = true;
+        }
+        self.join = joined;
+        self.depth -= 1;
+    }
+
+    fn comment(&mut self) {
+        while let Some(ch) = self.chars.get(self.index) {
+            if *ch == '\n' {
+                return;
+            }
+            self.index += 1;
+        }
+    }
+
+    /// `$'...'`: here `\` escapes the next character, so `\'` does not close
+    /// the quote.
+    fn ansi_c_quoted(&mut self) {
+        self.skip(2);
+        loop {
+            let Some(ch) = self.peek(0) else {
+                self.unclosed = true;
+                return;
+            };
+            self.skip(1);
+            match ch {
+                '\\' => self.skip(1),
+                '\'' => return,
+                _ => {}
+            }
+        }
+    }
+
+    fn single_quoted(&mut self) {
+        self.index += 1;
+        loop {
+            let Some(ch) = self.chars.get(self.index) else {
+                self.unclosed = true;
+                return;
+            };
+            self.index += 1;
+            if *ch == '\'' {
+                return;
+            }
+        }
+    }
+
+    /// `" "`, where the shell runs substitutions and reads every other `&` as
+    /// text.
+    fn double_quoted(&mut self) {
+        let joined = std::mem::replace(&mut self.join, true);
+        self.double_quoted_inner();
+        self.join = joined;
+    }
+
+    fn double_quoted_inner(&mut self) {
+        loop {
+            let Some(ch) = self.peek(0) else {
+                self.unclosed = true;
+                return;
+            };
+            match ch {
+                '\\' => self.skip(2),
+                '"' => {
+                    self.skip(1);
+                    return;
+                }
+                '`' => {
+                    self.skip(1);
+                    self.text(Some('`'));
+                }
+                '$' => self.dollar(),
+                _ => self.skip(1),
+            }
+        }
+    }
+    /// `$((...))` and `((...))`, where `&` is bitwise and, when the context
+    /// closes with `))` as arithmetic must.
+    ///
+    /// A context that closes its own level with a single `)` is not arithmetic:
+    /// the shell reads `((` as a subshell of a subshell, or `$((` as a
+    /// substitution around a subshell, and an `&` inside is then a marker. Such
+    /// a context is rewound to its opener and read as shell text instead.
+    fn arithmetic(&mut self, opener: usize) {
+        let start = self.index;
+        let joined = std::mem::replace(&mut self.join, true);
+        let end = self.arithmetic_end(opener);
+        self.join = joined;
+        if let Some(end) = end {
+            self.index = end;
+            return;
+        }
+        self.index = start;
+        self.nested(opener);
+    }
+
+    /// Reads the arithmetic context to its `))` and answers where it ends, or
+    /// resets the index and answers nothing when it closes with one `)`.
+    fn arithmetic_end(&mut self, opener: usize) -> Option<usize> {
+        if !self.enter() {
+            return Some(self.index);
+        }
+        self.skip(opener);
+        let mut parens = 0_usize;
+        let end = loop {
+            let Some(ch) = self.peek(0) else {
+                self.unclosed = true;
+                break Some(self.index);
+            };
+            match ch {
+                '(' => {
+                    parens += 1;
+                    self.skip(1);
+                }
+                ')' if parens == 0 && self.peek(1) == Some(')') => {
+                    self.skip(2);
+                    break Some(self.index);
+                }
+                ')' if parens == 0 => {
+                    self.index -= opener;
+                    break None;
+                }
+                ')' => {
+                    parens -= 1;
+                    self.skip(1);
+                }
+                '$' => self.dollar(),
+                '`' => {
+                    self.skip(1);
+                    self.text(Some('`'));
+                }
+                _ => self.skip(1),
+            }
+        };
+        self.depth -= 1;
+        end
+    }
+
+    /// A `$(` or `(` that turned out to hold a subshell rather than arithmetic,
+    /// read as the shell reads it, up to the `)` that closes it.
+    ///
+    /// Only the outer opener is skipped, one `(` of `((` and the `$(` of `$((`:
+    /// the `(` that follows it is an ordinary subshell opener, which `text`'s
+    /// `'('` arm counts, so the scan stops at the outer `)` instead of reading to
+    /// the end of the command.
+    fn nested(&mut self, opener: usize) {
+        self.skip(opener - 1);
+        self.text(Some(')'));
+    }
+
+    /// `${...}`, where `&` is part of the word unless a substitution runs.
+    ///
+    /// `${ command; }` and `${|command; }` hold shell text rather than a
+    /// parameter name. bash 5.3 and ksh93 run the command in the current shell;
+    /// an edition without the form rejects it as a bad substitution and starts
+    /// nothing, so reading it as command text loses nothing real.
+    fn parameter(&mut self) {
+        let joined = std::mem::replace(&mut self.join, true);
+        self.parameter_inner();
+        self.join = joined;
+    }
+
+    fn parameter_inner(&mut self) {
+        if matches!(
+            self.peek(2),
+            Some(' ') | Some('\t') | Some('\n') | Some('|')
+        ) {
+            self.skip(2);
+            self.text(Some('}'));
+            return;
+        }
+        if !self.enter() {
+            return;
+        }
+        self.skip(2);
+        let mut braces = 0_usize;
+        loop {
+            let Some(ch) = self.peek(0) else {
+                self.unclosed = true;
+                break;
+            };
+            match ch {
+                '\\' => self.skip(2),
+                '{' => {
+                    braces += 1;
+                    self.skip(1);
+                }
+                '}' if braces == 0 => {
+                    self.skip(1);
+                    break;
+                }
+                '}' => {
+                    braces -= 1;
+                    self.skip(1);
+                }
+                '"' => {
+                    self.skip(1);
+                    self.double_quoted();
+                }
+                '\'' => self.single_quoted(),
+                '$' if self.peek(1) == Some('\'') && self.reading.ansi_c_quote => {
+                    self.ansi_c_quoted();
+                }
+                '$' => self.dollar(),
+                '`' => {
+                    self.skip(1);
+                    self.text(Some('`'));
+                }
+                _ => self.skip(1),
+            }
+        }
+        self.depth -= 1;
+    }
+
+    fn dollar(&mut self) {
+        match (self.peek(1), self.peek(2)) {
+            (Some('('), Some('(')) => self.arithmetic(3),
+            (Some('('), _) => {
+                self.skip(2);
+                self.text(Some(')'));
+            }
+            (Some('{'), _) => self.parameter(),
+            _ => self.skip(1),
+        }
+    }
+
+    fn heredoc_opener(&mut self) {
+        let joined = std::mem::replace(&mut self.join, true);
+        self.heredoc_opener_inner();
+        self.join = joined;
+    }
+
+    fn heredoc_opener_inner(&mut self) {
+        self.skip(2);
+        let strip_tabs = self.peek(0) == Some('-');
+        if strip_tabs {
+            self.skip(1);
+        }
+        while matches!(self.peek(0), Some(' ') | Some('\t')) {
+            self.skip(1);
+        }
+        let mut delimiter = String::new();
+        let mut expand = true;
+        while let Some(ch) = self.peek(0) {
+            match ch {
+                '\'' | '"' => {
+                    expand = false;
+                    self.skip(1);
+                    while let Some(inner) = self.peek(0) {
+                        self.skip(1);
+                        if inner == ch {
+                            break;
+                        }
+                        delimiter.push(inner);
+                    }
+                }
+                '\\' => {
+                    expand = false;
+                    self.skip(1);
+                    if let Some(inner) = self.peek(0) {
+                        delimiter.push(inner);
+                        self.skip(1);
+                    }
+                }
+                ch if ch.is_whitespace()
+                    || matches!(ch, ';' | '|' | '&' | '<' | '>' | '(' | ')') =>
+                {
+                    break;
+                }
+                ch => {
+                    delimiter.push(ch);
+                    self.skip(1);
+                }
+            }
+        }
+        self.heredocs.push(Heredoc {
+            delimiter,
+            strip_tabs,
+            expand,
+        });
+    }
+
+    /// Reads the heredoc bodies queued on the line that just ended.
+    ///
+    /// A body is a run of logical lines. `<<-` strips the leading tabs of each
+    /// logical line's first physical line. The delimiter matches a logical line
+    /// of one physical line in every edition, and one joined across
+    /// continuations only where the edition joins it.
+    fn read_heredocs(&mut self) {
+        while !self.heredocs.is_empty() {
+            let heredoc = self.heredocs.remove(0);
+            let mut body = String::new();
+            let mut origin = Vec::new();
+            loop {
+                let start = self.index;
+                let Some((first, terminated)) = self.physical_line() else {
+                    self.unclosed = true;
+                    break;
+                };
+                let strip = if heredoc.strip_tabs {
+                    first.len() - first.trim_start_matches('\t').len()
+                } else {
+                    0
+                };
+                let mut logical = first[strip..].to_owned();
+                let mut origin_of_line: Vec<usize> = (0..first.len())
+                    .map(|offset| start + offset)
+                    .skip(strip)
+                    .collect();
+                let mut joined = false;
+                let mut last_terminated = terminated;
+                while heredoc.expand && last_terminated && ends_in_continuation(&logical) {
+                    logical.pop();
+                    origin_of_line.pop();
+                    let next_start = self.index;
+                    let Some((next, terminated)) = self.physical_line() else {
+                        last_terminated = false;
+                        break;
+                    };
+                    logical.push_str(&next);
+                    origin_of_line.extend((0..next.len()).map(|offset| next_start + offset));
+                    joined = true;
+                    last_terminated = terminated;
+                }
+                if logical == heredoc.delimiter && (!joined || self.reading.joined_delimiter) {
+                    break;
+                }
+                body.push_str(&logical);
+                body.push('\n');
+                origin.extend(origin_of_line);
+                origin.push(start);
+                if !last_terminated {
+                    self.unclosed = true;
+                    break;
+                }
+            }
+            if heredoc.expand {
+                let mut inner = ShellScan::new(&body, self.reading);
+                inner.expansions();
+                if let Some(marker) = inner.marker {
+                    let at = origin.get(marker.index).copied().unwrap_or(marker.index);
+                    self.mark(at);
+                }
+                self.unclosed |= inner.unclosed;
+            }
+        }
+    }
+
+    /// One physical line and whether a newline followed it.
+    fn physical_line(&mut self) -> Option<(String, bool)> {
+        if self.index >= self.chars.len() {
+            return None;
+        }
+        let start = self.index;
+        let mut end = start;
+        while end < self.chars.len() && self.chars[end] != '\n' {
+            end += 1;
+        }
+        let line: String = self.chars[start..end].iter().collect();
+        let terminated = end < self.chars.len();
+        self.index = if terminated { end + 1 } else { end };
+        Some((line, terminated))
+    }
+
+    /// A heredoc body under an unquoted delimiter: only expansions run, and
+    /// every other character, `&` and quotes included, is text.
+    fn expansions(&mut self) {
+        self.join = true;
+        while let Some(ch) = self.peek(0) {
+            match ch {
+                '\\' => self.skip(2),
+                '$' => self.dollar(),
+                '`' => {
+                    self.skip(1);
+                    self.text(Some('`'));
+                }
+                _ => self.skip(1),
+            }
+        }
+    }
+}
+
+/// Whether a physical line ends in a line continuation: an odd run of
+/// backslashes before its newline.
+fn ends_in_continuation(line: &str) -> bool {
+    line.bytes().rev().take_while(|byte| *byte == b'\\').count() % 2 == 1
+}
+
 const HIGH_COST_BASENAMES: [&str; 5] = ["node_modules", ".git", "dist", "build", "target"];
 
 fn check_heavy_search(command: &str, cwd: &str, home: &str) -> Option<ToolResult> {
-    let tokens = tokenize_shell_command(command);
-    let first = tokens.first()?;
+    let words = tokenize_shell_command(command);
+    let first = words.first()?;
     let family = first
         .rsplit(['/', '\\'])
         .next()
@@ -309,23 +1118,7 @@ fn check_heavy_search(command: &str, cwd: &str, home: &str) -> Option<ToolResult
             "exec_dynamic_search_refused",
         ));
     }
-    let args = &tokens[1..];
-    let positional: Vec<&String> = args
-        .iter()
-        .filter(|token| !token.starts_with('-'))
-        .collect();
-    let targets: Vec<String> = match family.as_str() {
-        "find" => find_starting_points(args),
-        "fd" | "tree" | "du" if positional.is_empty() => vec![".".into()],
-        "fd" | "tree" | "du" => positional.into_iter().cloned().collect(),
-        "rg" if args.iter().any(|arg| arg == "--files") => ripgrep_files_targets(args),
-        _ if positional.len() <= 1 => vec![],
-        _ => positional[1..]
-            .iter()
-            .map(|target| (*target).clone())
-            .collect(),
-    };
-    targets
+    scan_targets(&family, &words[1..])
         .into_iter()
         .find(|target| high_cost_target(target, cwd, home))
         .map(|target| {
@@ -336,6 +1129,328 @@ fn check_heavy_search(command: &str, cwd: &str, home: &str) -> Option<ToolResult
                 "exec_high_cost_target_refused",
             )
         })
+}
+
+/// The paths a family's words scan, in the order the command names them.
+fn scan_targets(family: &str, args: &[String]) -> Vec<String> {
+    if family == "find" {
+        return find_starting_points(args);
+    }
+    let Some(mut reading) = reading(family) else {
+        return vec![];
+    };
+    if family == "rg" && args.iter().any(|arg| arg == "--files") {
+        reading.shape = Shape::Paths;
+    }
+    reading.targets(args)
+}
+
+/// What a family reads its positional words as once the options are removed.
+#[derive(Clone, Copy)]
+enum Shape {
+    /// `PATTERN [PATH...]`: the first positional is a pattern.
+    Pattern,
+    /// `[PATH...]`: every positional is a path.
+    Paths,
+}
+
+/// What an option's value names.
+#[derive(Clone, Copy, PartialEq)]
+enum Named {
+    /// The command's pattern: it takes the place of the positional one.
+    Pattern,
+    /// A path the command scans like a positional one.
+    Path,
+    /// Neither: the value names nothing the command scans.
+    Other,
+}
+
+/// How one family reads its words.
+struct Reading {
+    shape: Shape,
+    /// Options that take a value, and what the value names. A value is the
+    /// next word, or attached to the option's own word: `-m 5`, `-m5`,
+    /// `--max-count=5`, `--glob build`.
+    valued: &'static [(&'static str, Named)],
+}
+
+/// What one argument word holds.
+enum Taken<'a> {
+    /// An option no table lists, written bare: like any word starting with
+    /// `-`, it names nothing the command scans and takes no value.
+    Flag,
+    /// A value written inside this word, and what it names.
+    Attached(&'a str, Named),
+    /// The next word is this option's value.
+    Next(Named),
+    /// A word the command reads as a positional.
+    Operand,
+}
+
+impl Reading {
+    /// The paths this family scans, in the order the command names them.
+    fn targets(&self, args: &[String]) -> Vec<String> {
+        let mut operands: Vec<&str> = vec![];
+        let mut named: Vec<&str> = vec![];
+        let mut pattern_named = false;
+        let mut index = 0;
+        while index < args.len() {
+            let word = args[index].as_str();
+            index += 1;
+            let (value, role) = match self.take(word) {
+                Taken::Operand => {
+                    operands.push(word);
+                    continue;
+                }
+                Taken::Flag => continue,
+                Taken::Attached(value, role) => (value, role),
+                Taken::Next(role) => match args.get(index) {
+                    Some(value) => {
+                        index += 1;
+                        (value.as_str(), role)
+                    }
+                    None => continue,
+                },
+            };
+            match role {
+                Named::Pattern => pattern_named = true,
+                Named::Path => named.push(value),
+                Named::Other => {}
+            }
+        }
+        let scanned = match (self.shape, pattern_named) {
+            (Shape::Pattern, false) => operands.get(1..).unwrap_or_default(),
+            (Shape::Pattern, true) | (Shape::Paths, _) => &operands[..],
+        };
+        scanned
+            .iter()
+            .chain(named.iter())
+            .map(|word| (*word).to_owned())
+            .collect()
+    }
+
+    fn take<'a>(&self, word: &'a str) -> Taken<'a> {
+        if let Some(long) = word.strip_prefix("--") {
+            let (name, attached) = match long.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (long, None),
+            };
+            return match self.valued.iter().find(|(spelling, _)| *spelling == name) {
+                Some((_, role)) => match attached {
+                    Some(value) => Taken::Attached(value, *role),
+                    None => Taken::Next(*role),
+                },
+                None => Taken::Flag,
+            };
+        }
+        let Some(cluster) = word.strip_prefix('-') else {
+            return Taken::Operand;
+        };
+        for (offset, letter) in cluster.char_indices() {
+            let end = offset + letter.len_utf8();
+            let short = &cluster[offset..end];
+            if let Some((_, role)) = self.valued.iter().find(|(spelling, _)| *spelling == short) {
+                return match cluster[end..].is_empty() {
+                    true => Taken::Next(*role),
+                    false => Taken::Attached(&cluster[end..], *role),
+                };
+            }
+        }
+        Taken::Flag
+    }
+}
+
+/// Each family's options that take a value, named as the manual it ships
+/// lists them: grep(1) (BSD, whose long spellings GNU grep shares), rg(1)
+/// (ripgrep 15), fd(1), tree(1) 2.3, du(1) (BSD and GNU) and ag(1). An option
+/// left out takes no value here, so the word after it stays an operand.
+fn reading(family: &str) -> Option<Reading> {
+    let reading = match family {
+        "grep" => Reading {
+            shape: Shape::Pattern,
+            valued: &[
+                ("e", Named::Pattern),
+                ("regexp", Named::Pattern),
+                ("f", Named::Pattern),
+                ("file", Named::Pattern),
+                ("A", Named::Other),
+                ("after-context", Named::Other),
+                ("B", Named::Other),
+                ("before-context", Named::Other),
+                ("C", Named::Other),
+                ("context", Named::Other),
+                ("D", Named::Other),
+                ("devices", Named::Other),
+                ("d", Named::Other),
+                ("directories", Named::Other),
+                ("m", Named::Other),
+                ("max-count", Named::Other),
+                ("exclude", Named::Other),
+                ("exclude-dir", Named::Other),
+                ("exclude-from", Named::Other),
+                ("include", Named::Other),
+                ("include-dir", Named::Other),
+                ("binary-files", Named::Other),
+                ("label", Named::Other),
+                ("group-separator", Named::Other),
+            ],
+        },
+        "ag" => Reading {
+            shape: Shape::Pattern,
+            valued: &[
+                ("E", Named::Other),
+                ("extension", Named::Other),
+                ("G", Named::Other),
+                ("file-search-regex", Named::Other),
+                ("g", Named::Other),
+                ("filename-pattern", Named::Other),
+                ("m", Named::Other),
+                ("max-count", Named::Other),
+                ("W", Named::Other),
+                ("width", Named::Other),
+                ("P", Named::Other),
+                ("pager", Named::Other),
+                ("I", Named::Other),
+                ("ignore", Named::Other),
+                ("ignore-dir", Named::Other),
+                ("X", Named::Other),
+                ("invert-file-search-regex", Named::Other),
+                ("workers", Named::Other),
+                ("depth", Named::Other),
+                ("agrc", Named::Other),
+            ],
+        },
+        "rg" => Reading {
+            shape: Shape::Pattern,
+            valued: &[
+                ("e", Named::Pattern),
+                ("regexp", Named::Pattern),
+                ("f", Named::Pattern),
+                ("file", Named::Pattern),
+                ("g", Named::Other),
+                ("glob", Named::Other),
+                ("iglob", Named::Other),
+                ("ignore-file", Named::Other),
+                ("pre", Named::Other),
+                ("pre-glob", Named::Other),
+                ("E", Named::Other),
+                ("encoding", Named::Other),
+                ("engine", Named::Other),
+                ("m", Named::Other),
+                ("max-count", Named::Other),
+                ("j", Named::Other),
+                ("threads", Named::Other),
+                ("d", Named::Other),
+                ("max-depth", Named::Other),
+                ("t", Named::Other),
+                ("type", Named::Other),
+                ("T", Named::Other),
+                ("type-not", Named::Other),
+                ("type-add", Named::Other),
+                ("type-clear", Named::Other),
+                ("A", Named::Other),
+                ("after-context", Named::Other),
+                ("B", Named::Other),
+                ("before-context", Named::Other),
+                ("C", Named::Other),
+                ("context", Named::Other),
+                ("context-separator", Named::Other),
+                ("field-context-separator", Named::Other),
+                ("field-match-separator", Named::Other),
+                ("colors", Named::Other),
+                ("hostname-bin", Named::Other),
+                ("hyperlink-format", Named::Other),
+                ("M", Named::Other),
+                ("max-columns", Named::Other),
+                ("path-separator", Named::Other),
+                ("r", Named::Other),
+                ("replace", Named::Other),
+                ("sort", Named::Other),
+                ("sortr", Named::Other),
+            ],
+        },
+        "fd" => Reading {
+            shape: Shape::Pattern,
+            valued: &[
+                ("and", Named::Other),
+                ("d", Named::Other),
+                ("max-depth", Named::Other),
+                ("min-depth", Named::Other),
+                ("exact-depth", Named::Other),
+                ("t", Named::Other),
+                ("type", Named::Other),
+                ("e", Named::Other),
+                ("extension", Named::Other),
+                ("E", Named::Other),
+                ("exclude", Named::Other),
+                ("ignore-contain", Named::Other),
+                ("ignore-file", Named::Other),
+                ("c", Named::Other),
+                ("color", Named::Other),
+                ("j", Named::Other),
+                ("threads", Named::Other),
+                ("S", Named::Other),
+                ("size", Named::Other),
+                ("changed-within", Named::Other),
+                ("changed-before", Named::Other),
+                ("o", Named::Other),
+                ("owner", Named::Other),
+                ("C", Named::Other),
+                ("base-directory", Named::Other),
+                ("path-separator", Named::Other),
+                ("format", Named::Other),
+                ("x", Named::Other),
+                ("exec", Named::Other),
+                ("X", Named::Other),
+                ("exec-batch", Named::Other),
+                ("batch-size", Named::Other),
+                ("max-results", Named::Other),
+                ("search-path", Named::Path),
+            ],
+        },
+        "tree" => Reading {
+            shape: Shape::Paths,
+            valued: &[
+                ("H", Named::Other),
+                ("L", Named::Other),
+                ("P", Named::Other),
+                ("I", Named::Other),
+                ("o", Named::Other),
+                ("T", Named::Other),
+                ("gitfile", Named::Other),
+                ("hintro", Named::Other),
+                ("houtro", Named::Other),
+                ("sort", Named::Other),
+                ("filelimit", Named::Other),
+                ("charset", Named::Other),
+                ("timefmt", Named::Other),
+                ("scheme", Named::Other),
+                ("authority", Named::Other),
+                ("compress", Named::Other),
+                ("infofile", Named::Other),
+            ],
+        },
+        "du" => Reading {
+            shape: Shape::Paths,
+            valued: &[
+                ("B", Named::Other),
+                ("block-size", Named::Other),
+                ("d", Named::Other),
+                ("max-depth", Named::Other),
+                ("t", Named::Other),
+                ("threshold", Named::Other),
+                ("I", Named::Other),
+                ("exclude", Named::Other),
+                ("exclude-from", Named::Other),
+                ("X", Named::Other),
+                ("files0-from", Named::Other),
+                ("time", Named::Other),
+                ("time-style", Named::Other),
+            ],
+        },
+        _ => return None,
+    };
+    Some(reading)
 }
 
 /// `find [options] [starting-point...] [expression]`: only the starting
@@ -364,6 +1479,9 @@ fn tokenize_shell_command(command: &str) -> Vec<String> {
     let mut tokens = vec![];
     let mut current = String::new();
     let (mut single, mut double) = (false, false);
+    // A redirect's target is a file the shell opens, not a word the command
+    // reads: `>`, `>>`, `2>`, `<` and the attached `>file` alike.
+    let mut target = false;
     for ch in command.chars() {
         if ch == '\'' && !double {
             single = !single;
@@ -373,21 +1491,39 @@ fn tokenize_shell_command(command: &str) -> Vec<String> {
             double = !double;
             continue;
         }
-        if !single && !double && ch.is_whitespace() {
-            if !current.is_empty() {
-                tokens.push(std::mem::take(&mut current));
-            }
+        if single || double {
+            current.push(ch);
             continue;
         }
-        if !single && !double && matches!(ch, ';' | '|' | '&') {
-            break;
+        match ch {
+            '<' | '>' => {
+                // A leading run of digits is a file descriptor, not an operand.
+                if !current.chars().all(|c| c.is_ascii_digit()) {
+                    end_word(&mut tokens, &mut current, &mut target);
+                }
+                current.clear();
+                target = true;
+            }
+            ch if ch.is_whitespace() => {
+                if !current.is_empty() {
+                    end_word(&mut tokens, &mut current, &mut target);
+                }
+            }
+            ';' | '|' | '&' => break,
+            _ => current.push(ch),
         }
-        current.push(ch);
     }
-    if !current.is_empty() {
-        tokens.push(current);
-    }
+    end_word(&mut tokens, &mut current, &mut target);
     tokens
+}
+
+/// Ends the word being read, unless it names a redirect's target.
+fn end_word(tokens: &mut Vec<String>, word: &mut String, target: &mut bool) {
+    let redirected = std::mem::take(target);
+    if !redirected && !word.is_empty() {
+        tokens.push(std::mem::take(word));
+    }
+    word.clear();
 }
 
 fn has_unquoted_command_substitution(command: &str) -> bool {
@@ -410,52 +1546,6 @@ fn has_unquoted_command_substitution(command: &str) -> bool {
         i += 1;
     }
     false
-}
-
-fn ripgrep_files_targets(args: &[String]) -> Vec<String> {
-    const WITH_VALUE: [&str; 11] = [
-        "-g",
-        "--glob",
-        "-t",
-        "--type",
-        "-T",
-        "--type-not",
-        "--ignore-file",
-        "--path-separator",
-        "--sort",
-        "--sortr",
-        "--threads",
-    ];
-    const INLINE: [&str; 8] = [
-        "--glob=",
-        "--type=",
-        "--type-not=",
-        "--ignore-file=",
-        "--path-separator=",
-        "--sort=",
-        "--sortr=",
-        "--threads=",
-    ];
-    let mut targets = vec![];
-    let mut iter = args.iter();
-    while let Some(token) = iter.next() {
-        if token == "--files" {
-            continue;
-        }
-        if WITH_VALUE.contains(&token.as_str()) {
-            iter.next();
-            continue;
-        }
-        if INLINE.iter().any(|prefix| token.starts_with(prefix)) || token.starts_with('-') {
-            continue;
-        }
-        targets.push(token.clone());
-    }
-    if targets.is_empty() {
-        vec![".".into()]
-    } else {
-        targets
-    }
 }
 
 fn strip_trailing_slash(value: &str) -> &str {
@@ -1247,9 +2337,15 @@ pub(super) async fn execute(
         Err(error) => return Ok(failed(error.reason, error.code)),
     };
     let kind = shell.edition.kind();
-    if kind == ShellKind::Posix && has_unquoted_posix_background_ampersand(&input.command) {
+    if kind == ShellKind::Posix
+        && let Some(marker) = background_marker(&input.command, shell.edition)
+    {
+        let (line, column) = marker.position(&input.command);
+        let token = marker.token;
         return Ok(failed(
-            "exec manages background tasks; remove shell background markers such as & and set runInBackground to true when the result can be handled later.",
+            format!(
+                "exec manages background tasks; remove shell background markers such as & and set runInBackground to true when the result can be handled later. The {token} at line {line}, column {column} starts a background job."
+            ),
             "exec_invalid_request",
         ));
     }

@@ -62,7 +62,11 @@ non-UTF-8 paths. Permissions/approvals occur upstream of execution: these native
 Unsupported metadata preservation fails unchanged; post-install errors require
 re-reading before retry. A replaced file keeps its owner, permissions and extended
 attributes, but its modification time is the replacement's, so tools that compare
-times see the change.
+times see the change. On macOS only the ACL, the extended attributes and then the
+BSD flags are copied, never the old times, so an ACL that allows writes but denies
+`writeattr` does not fail the write. A new file takes the mode a direct creation
+would give it, `0o666` less the process umask; macOS records that umask once in
+`main`, and where it is not recorded a new file keeps its private staging mode.
 
 ### Shared command construction and output
 

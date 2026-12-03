@@ -93,6 +93,7 @@ The producer keeps these invariants:
 - A member of another Team is `team_member_not_found`. This is Collaboration's address space: the Session RPC methods (`session.attach`, `session.delete` and the rest) still accept a member's id under their own client authorization, and it is not an address through the `agent` tool outside its Team.
 - Visibility never follows from what the process happens to hold: a relation that is absent is a refusal, never a public record. A restart and a reload of Agents or Collaboration keep this rule.
 - The tool's `list` reports an Agent to the Teams above, members included, and `inspect` to leaders only. The public RPC treats an owned Agent as absent: `agent.list` does not list it, and `agent.close` answers as an unknown id. Owner Session ids are Collaboration's records and stay out of the client protocol.
+- The `agent` tool is admitted under risk `session`, like `branch`, so delegating asks for no approval under any preset. A member's own actions are still admitted by its Permission under the policy taken from the requesting branch, and one that needs approval comes back to the leader as `<dim-agent-approval>`.
 
 ### 6.3 Lifetime
 

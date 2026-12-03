@@ -2698,12 +2698,15 @@ fn agent_definition(
         ),
     };
     properties["action"] = json!({"type": "string", "enum": actions});
-    definition(
-        AGENT_TOOL,
-        &description,
-        json!({"type": "object", "required": ["action"], "additionalProperties": false,
-            "properties": properties}),
-    )
+    ToolDefinition {
+        risk: Some("session".into()),
+        ..definition(
+            AGENT_TOOL,
+            &description,
+            json!({"type": "object", "required": ["action"], "additionalProperties": false,
+                "properties": properties}),
+        )
+    }
 }
 
 struct AgentTool {

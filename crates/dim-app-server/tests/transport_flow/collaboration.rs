@@ -1946,15 +1946,30 @@ async fn members_cancel_close_and_leave_the_team() {
 
 /// A leader stop covers only requests of its active turn and returns no
 /// result input for them; closing the leader settles its requests.
+/// Delegating needs no approval under workspace-write. Holding the second
+/// member's creation keeps its request open while a steer joins that turn.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn leader_stop_and_close_settle_requests() {
-    let (server, agent) = launch_team().await;
+    let hold = Arc::new(MemberHold::default());
+    let (server, agent) = launch_with(Arc::new(MockTools), ServerConfig::default(), {
+        let hold = hold.clone();
+        move |builder| {
+            builder.require_feature(
+                Feature::new("collaboration-test.member-hold")
+                    .session("collaboration-test.member-hold", move |names| {
+                        Ok(Box::new(MemberHoldPlugin::new(names, hold.clone())?))
+                    }),
+            );
+        }
+    })
+    .await;
     let mut client = Client::new_version(&server, false, 3).await;
     let lead = leader(
         &mut client,
         json!({"preset": "workspace-write", "allowedTools": ["echo", "wait"]}),
     )
     .await;
+    hold.leader.set(lead.clone()).unwrap();
     let lead_session = agent.get_session(&lead).unwrap();
     assert_ok(
         &client
@@ -1965,23 +1980,6 @@ async fn leader_stop_and_close_settle_requests() {
         .as_str()
         .unwrap()
         .to_owned();
-    /// Allows the pending agent call; `steer` is submitted while it waits.
-    async fn approve(client: &mut Client, lead: &str, steer: Option<&str>) {
-        let request = client.notice("approval.request").await;
-        let id = request["params"]["requestId"].as_str().unwrap();
-        if let Some(text) = steer {
-            say(client, lead, text.into(), "steer").await;
-        }
-        assert_ok(
-            &client
-                .rpc(
-                    "approval.respond",
-                    json!({"sessionId": lead, "branchId": "main", "requestId": id,
-                        "decision": "allow"}),
-                )
-                .await,
-        );
-    }
 
     say(
         &mut client,
@@ -1991,8 +1989,8 @@ async fn leader_stop_and_close_settle_requests() {
         "queue",
     )
     .await;
-    approve(&mut client, &lead, None).await;
     let earlier = next_member(&lead_session, 0).await;
+    hold.armed.store(true, Ordering::SeqCst);
     say(
         &mut client,
         &lead,
@@ -2001,7 +1999,15 @@ async fn leader_stop_and_close_settle_requests() {
         "queue",
     )
     .await;
-    approve(&mut client, &lead, Some("tool:wait {\"millis\":30000}")).await;
+    hold.entered.notified().await;
+    say(
+        &mut client,
+        &lead,
+        "tool:wait {\"millis\":30000}".into(),
+        "steer",
+    )
+    .await;
+    hold.release.notify_one();
     let covered = next_member(&lead_session, 1).await;
     poll("steered wait call", async || {
         events(&lead_session)
@@ -2070,7 +2076,6 @@ async fn leader_stop_and_close_settle_requests() {
         "queue",
     )
     .await;
-    approve(&mut client, &lead, None).await;
     let _ = next_member(&lead_session, 2).await;
     assert_ok(
         &client

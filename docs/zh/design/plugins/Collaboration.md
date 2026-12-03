@@ -93,6 +93,7 @@ Issue：[#593](https://github.com/arcships/dim/issues/593)。本节拥有一次�
 - 其他 Team 的成员返回 `team_member_not_found`。这是 Collaboration 的地址空间：`session.attach`、`session.delete` 等 Session RPC 仍按各自的客户端授权接受成员 id，但它在 `agent` 工具中在 Team 之外不构成地址。
 - 可见性从不来自进程碰巧持有的东西：缺失的关系是拒绝，绝不是公开记录。重启、Agents 或 Collaboration 的重载都保持这条规则。
 - 工具的 `list` 向上面这些 Team 报告 Agent（包括成员），`inspect` 只给 leader。公开 RPC 把被拥有的 Agent 当作不存在：`agent.list` 不列出它，`agent.close` 按未知 id 回答。owner 的 Session id 是 Collaboration 的记录，不进入客户端协议。
+- `agent` 工具和 `branch` 一样按风险 `session` 准入，所以在任何预设下，委派本身都不请求批准。成员自己的操作仍由它的 Permission 按取自请求方分支的策略准入，需要批准的操作以 `<dim-agent-approval>` 回到 leader。
 
 ### 6.3 寿命
 

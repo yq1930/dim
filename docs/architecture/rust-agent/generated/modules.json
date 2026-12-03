@@ -21084,6 +21084,16 @@
     },
     {
       "from": "dim_app_server::computer",
+      "to": "dim_agent_runtime::config",
+      "references": [
+        "path CollaborationRole::Member",
+        "path SessionConfig",
+        "use dim_agent_runtime::CollaborationRole",
+        "use dim_agent_runtime::SessionConfig"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
       "to": "dim_agent_runtime::names",
       "references": [
         "path Names",

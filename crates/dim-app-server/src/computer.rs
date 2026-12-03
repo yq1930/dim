@@ -30,7 +30,9 @@ use dim_agent_capabilities::{
         ToolSourceSet, tool_provider_changes,
     },
 };
-use dim_agent_runtime::{Names, PartRegistry, PartScope, SESSION_GROUP};
+use dim_agent_runtime::{
+    CollaborationRole, Names, PartRegistry, PartScope, SESSION_GROUP, SessionConfig,
+};
 use dim_agent_types::{
     BranchSource, ContentBlock, ImageSource, ImageSourceType, JsonObject, ToolCall, ToolContent,
     ToolDefinition, ToolResult, ToolSource,
@@ -420,6 +422,7 @@ impl DynPlugin for ComputerPlugin {
 struct ComputerAdvicePlugin {
     permission: Key<Permission>,
     settings: Key<SettingsService>,
+    config: Key<SessionConfig>,
     asked: Arc<Asked>,
 }
 
@@ -428,6 +431,7 @@ impl ComputerAdvicePlugin {
         Ok(Self {
             permission: names.key()?,
             settings: names.key()?,
+            config: names.key()?,
             asked,
         })
     }
@@ -439,18 +443,25 @@ impl DynPlugin for ComputerAdvicePlugin {
     }
 
     fn injects(&self) -> Vec<TypeKey> {
-        vec![self.permission.erase(), self.settings.erase()]
+        vec![
+            self.permission.erase(),
+            self.settings.erase(),
+            self.config.erase(),
+        ]
     }
 
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
         Box::pin(async move {
             let permission = ctx.require_at(&self.permission)?;
             let settings = ctx.require_at(&self.settings)?;
+            let member =
+                ctx.require_at(&self.config)?.collaboration_role == CollaborationRole::Member;
             permission.register_advice(
                 ctx,
                 TOOL,
                 Arc::new(Advice {
                     settings,
+                    member,
                     asked: self.asked.clone(),
                 }),
             )?;
@@ -460,9 +471,12 @@ impl DynPlugin for ComputerAdvicePlugin {
 }
 
 /// Allows `list_apps` and the allowed apps, asks for a new app and denies
-/// an app that does not resolve or runs Lacus.
+/// an app that does not resolve or runs Lacus. A member Session is denied a
+/// new app instead of asking: its approvals go to the leader's model, which
+/// may answer them without a card, and only the user allows an app.
 struct Advice {
     settings: Arc<SettingsService>,
+    member: bool,
     asked: Arc<Asked>,
 }
 
@@ -509,6 +523,14 @@ impl AdviseTool for Advice {
             }
             if document.allows(&app) {
                 return Ok(ToolAdviceReply::Allow);
+            }
+            if self.member {
+                return Ok(ToolAdviceReply::Deny {
+                    reason: format!(
+                        "Computer use is not allowed to control {0} yet, and only the user can allow a new app. Tell your leader: it can ask the user by using the computer tool on {0} itself.",
+                        app.name
+                    ),
+                });
             }
             if let BranchSource::Tool {
                 request_id,

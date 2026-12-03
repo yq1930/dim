@@ -10,7 +10,7 @@ Computer gives the model one tool, `computer`, that operates desktop apps on the
 | --- | --- | --- | --- |
 | `computer` | Process | `settings`, `managementMethods`, `partRegistry` | The `computer` Settings source; the methods `computer.status` and `computer.request`; registers the Session part `Computer` and the branch part `ComputerAdvice` |
 | `Computer` | Session | `toolRegistry`, `settings` | The `computer` tool source: the tool while the source enables it |
-| `ComputerAdvice` | Branch | `permission`, `settings` | Advice on each admission of a `computer` call |
+| `ComputerAdvice` | Branch | `permission`, `settings`, `sessionConfig` | Advice on each admission of a `computer` call |
 
 Computer is a built-in process row in the App Server, next to [Browser](Browser.md). It registers the same parts on every platform; outside macOS the tool source stays empty, the advice gives none and `computer.status` reports the platform as unsupported.
 
@@ -45,9 +45,12 @@ A `computer` call passes Approval and Permission. The tool declares no risk cate
 | The app does not resolve (§3.4) | Deny, saying no such app is running or installed |
 | The app runs Lacus: the app of this process or of one of its parent processes, or a running app whose bundle holds this process's executable | Deny |
 | The app's bundle id is in `apps` | Allow |
+| The Session is a member (its `sessionConfig` role) | Deny, saying only the user can allow a new app and that the leader can ask by using the tool on it |
 | Otherwise | Ask, naming the app and that allowing adds it to the allowed apps; the row records the call as asked about the app |
 
 Approval folds the advice as Permission defines: a deny wins, then an ask, then an allow. So an allowed app runs without a card under every preset but read-only, and a new app asks even under FullAccess.
+
+A member is denied a new app rather than asked because its approval requests go to its leader's model, which answers them with `member_approval_allow` ([Collaboration](Collaboration.md)). Under FullAccess that answer shows the user no card, so asking would let the leader's model add an app.
 
 ### 3.3 A call
 
@@ -107,7 +110,7 @@ The screenshot is the window captured by `/usr/sbin/screencapture`, scaled to wi
 | --- | --- |
 | The description's sentences stating what each action does, that numbers refer to the app's latest list, that `click` and `scroll` move the pointer, and that the first action on an app asks the user | Protocol |
 | The window format: heading, `[n] role "label" = value (x,y)` lines and `[Window text cut at 20000 characters.]` | Protocol: the result format |
-| `Take a new snapshot of …`, `Open … first`, the permission and not-allowed sentences | Protocol: the handles the model acts on |
+| `Take a new snapshot of …`, `Open … first`, the permission, not-allowed and member sentences | Protocol: the handles the model acts on |
 | App names, window titles, labels and values | The apps' own content, carried as material |
 
 ## 6. Interfaces
@@ -127,6 +130,7 @@ Argument errors, missing permissions, apps not found or not allowed, and failed 
 - macOS asks the user to grant Accessibility and Screen Recording to Lacus. Only the Settings page's buttons ask; the tool never does.
 - Each app needs the user's consent on an approval card the first time. An app is added to `apps` only when the very call the user allowed runs, so an advice that failed or was skipped never grants an app. The allowed apps are listed in Settings, where the user removes them.
 - The read-only preset denies the tool. FullAccess still asks for a new app.
+- A member Session never gets a new app allowed. Its approval requests go to its leader's model, which FullAccess lets answer without a card, so a member is denied a new app and uses only the apps the user already allowed.
 - Computer never controls the app that runs Lacus, so the agent cannot answer its own approval cards in the Lacus window. That app is the app of this process or of one of its parents, or a running app whose bundle holds this process's executable: the desktop app's daemon runs a hard link to the copy in the app's bundle and may outlive the process that started it.
 - Actions stay on the named app: `press` and `menu` go through that app's accessibility elements, keys and text are sent to that app's process, and `click` and `scroll` first check that the window under the point belongs to it.
 - An allowed app can be used for whatever it does. Allowing a terminal, an editor, System Settings or a browser that shows Lacus gives the agent that app's reach; the card names the app so the user decides with that in view.
@@ -143,13 +147,13 @@ None of the parts is a Capability: none injects `dispatcher` or `timeline` ([plu
 | Principles §4 rule 4 (no business meaning in core) | No core change; Computer uses tool registration, the advisor contract and declared Settings sources. |
 | Principles §4 rule 5 (batch) | Not applicable: Computer decides from call arguments and its source, not from events. |
 | Principles §4 rule 6 (context from handed-over events) | Results reach the model only as `step/tool-result` facts written by ToolExecutor. |
-| Principles §4 rule 7 (public events and services only) | Computer uses `toolRegistry`, `permission`, `settings`, `managementMethods`, `partRegistry` and the `SettingsChanged` event. |
+| Principles §4 rule 7 (public events and services only) | Computer uses `toolRegistry`, `permission`, `settings`, `sessionConfig`, `managementMethods`, `partRegistry` and the `SettingsChanged` event. |
 | Principles §4 rule 8 (requirements to mechanism owners) | None raised (§9). |
 | Principles §4 rule 9 (only facts later decisions use) | Computer writes no event. The asked calls live from an admission to its execution in one process run, and a restart ends both; the element handles are I/O resources. |
 | Principles §1 (Capability and App Server boundary) | Not a Capability. A built-in App Server row (`computer`) with a Session part and a branch part, like Lsp's row with its Settings source; it adds no host port. |
 | ADR 002 D1 (scope follows state) | The source and the asked calls belong to the process row, the tool and its element handles to the Session, the advice to the branch whose Permission asks. |
 | ADR 002 D2 (no wiring modules) | No wiring module. |
-| ADR 002 D3 (dependencies follow scope) | Settings and management methods are process services, `toolRegistry` belongs to the Session and `permission` to the branch. |
+| ADR 002 D3 (dependencies follow scope) | Settings and management methods are process services, `toolRegistry` and `sessionConfig` belong to the Session and `permission` to the branch. |
 | ADR 002 D4 (structural vs business configuration) | PluginManager owns the row's on/off state; `computer.json` is business configuration read when a Session mounts, on each change and at each advice. |
 | ADR 002 D5 (language-neutral contracts) | The tool, its results, the source and the methods are neutral; the Rust form is the implementation. |
 

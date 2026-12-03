@@ -3,12 +3,6 @@ import { computed, defineAsyncComponent, provide, useId, type Component } from "
 import { useI18n } from "vue-i18n"
 import { Activity, AppWindow, ChevronDown, FileDiff, Files, GitBranch, GitPullRequest, List, ListChecks, Maximize2, Minimize2, SquareTerminal, Users, X } from "lucide-vue-next"
 import RowActionMenu from "../../components/RowActionMenu.vue"
-import LinesPanel from "./lines/LinesPanel.vue"
-import MembersPanel from "./members/MembersPanel.vue"
-import PlanPanel from "./plan/PlanPanel.vue"
-import SessionChangesPanel from "./changes/SessionChangesPanel.vue"
-import TasksPanel from "./tasks/TasksPanel.vue"
-import GitPanel from "./git/GitPanel.vue"
 import { changedFileCount } from "./changes/session-changes"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { MAIN_BRANCH } from "../../rpc/protocol"
@@ -22,11 +16,20 @@ import { usePanesStore, type DetailView } from "../../stores/panes"
 import { useUiStore } from "../../stores/ui"
 import { shortcutText, withKeys, type ShortcutCommand } from "../../app/shortcuts"
 
-/** xterm.js loads only once a terminal is shown, and the file view's highlighter once a file is. */
+/**
+ * Each view loads when it is first shown, so the app starts without them: xterm.js with the
+ * terminal, the file view's highlighter with a file, and the rest with their own tabs.
+ */
 const TerminalPanel = defineAsyncComponent(() => import("./terminal/TerminalPanel.vue"))
 const FilesPanel = defineAsyncComponent(() => import("./files/FilesPanel.vue"))
 const PreviewPanel = defineAsyncComponent(() => import("./preview/PreviewPanel.vue"))
 const SessionDetailsPanel = defineAsyncComponent(() => import("./details/SessionDetailsPanel.vue"))
+const SessionChangesPanel = defineAsyncComponent(() => import("./changes/SessionChangesPanel.vue"))
+const GitPanel = defineAsyncComponent(() => import("./git/GitPanel.vue"))
+const TasksPanel = defineAsyncComponent(() => import("./tasks/TasksPanel.vue"))
+const LinesPanel = defineAsyncComponent(() => import("./lines/LinesPanel.vue"))
+const MembersPanel = defineAsyncComponent(() => import("./members/MembersPanel.vue"))
+const PlanPanel = defineAsyncComponent(() => import("./plan/PlanPanel.vue"))
 
 type Tab = { view: DetailView; icon: Component; label: string; badge?: string | number; tone?: "primary" | "warning"; command?: ShortcutCommand }
 

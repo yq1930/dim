@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import type { TranslationKey } from "../../../i18n"
 import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
-import { thinkingPreview, thinkingTime, type ToolCategory, type WorkItem } from "./work"
+import { readPaths, thinkingPreview, thinkingTime, type ToolCategory, type WorkItem } from "./work"
 import TimelineWorkItemView from "./TimelineWorkItem.vue"
 
 /**
@@ -46,7 +46,7 @@ const summary = computed(() => {
   }
   const counts = new Map<ToolCategory, number>()
   for (const item of props.items) {
-    if (item.kind === "tool") counts.set(item.category, (counts.get(item.category) ?? 0) + 1)
+    if (item.kind === "tool") counts.set(item.category, (counts.get(item.category) ?? 0) + Math.max(1, readPaths(item.input).length))
   }
   for (const category of CATEGORY_ORDER) {
     const count = counts.get(category)

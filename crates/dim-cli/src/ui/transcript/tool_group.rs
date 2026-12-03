@@ -420,7 +420,14 @@ fn append_summary(lines: &mut Vec<Line>, item: &Item<'_>) {
                         }
                         preview
                     }
-                    "read" => call.path().to_owned(),
+                    "read" => match call.input.and_then(|input| input.get("paths")?.as_array()) {
+                        Some(paths) => paths
+                            .iter()
+                            .filter_map(|path| path.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        None => call.path().to_owned(),
+                    },
                     "grep" => [
                         call.path().to_owned(),
                         quote(

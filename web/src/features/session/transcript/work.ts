@@ -118,6 +118,8 @@ function toolCategory(name: string, input: Record<string, unknown>): ToolCategor
 }
 
 function toolPrimary(category: ToolCategory, input: Record<string, unknown>): string | undefined {
+  const paths = readPaths(input)
+  if (category === "read" && paths.length > 0) return clip(paths.map(fileName).join(", "))
   const keys = category === "command" ? ["command"]
     : category === "web_search" ? ["query"]
       : category === "web_fetch" ? ["url"]
@@ -126,8 +128,21 @@ function toolPrimary(category: ToolCategory, input: Record<string, unknown>): st
             : ["path"]
   const value = keys.map((key) => input[key]).find((candidate): candidate is string => typeof candidate === "string" && candidate.trim() !== "")
   if (value === undefined) return undefined
-  const shown = category === "read" || category === "edit" ? value.replaceAll("\\", "/").split("/").at(-1) ?? value
+  const shown = category === "read" || category === "edit" ? fileName(value)
     : category === "delegate" ? value.split("\n")[0]!.trim()
       : value
-  return shown.length <= 80 ? shown : `${shown.slice(0, 79)}…`
+  return clip(shown)
+}
+
+/** The files a `read` call names in `paths`, which reads several at once. */
+export function readPaths(input: Record<string, unknown>): string[] {
+  return Array.isArray(input.paths) ? input.paths.filter((path): path is string => typeof path === "string" && path !== "") : []
+}
+
+function fileName(path: string): string {
+  return path.replaceAll("\\", "/").split("/").at(-1) ?? path
+}
+
+function clip(text: string): string {
+  return text.length <= 80 ? text : `${text.slice(0, 79)}…`
 }

@@ -23,6 +23,8 @@ use tokio_util::sync::CancellationToken;
 
 /// Maximum lines per read request (policy limit).
 const READ_LIMIT_MAX: u64 = 10_000;
+/// Most files one `read` call takes in `paths`.
+const READ_PATHS_MAX: usize = 20;
 /// Maximum UTF-16 units in a single read result content.
 const READ_RESULT_MAX_CHARS: usize = 256 * 1024;
 /// Maximum UTF-16 units kept inline before the result is written to a file.
@@ -51,11 +53,17 @@ pub(super) const BINARY_EXTENSIONS: &[&str] = &[
 pub(super) fn definition() -> Value {
     json!({
         "name": "read",
-        "description": "Read a file from the filesystem. Text comes back with line numbers; use offset and limit for large files. A PNG, JPEG, WebP or GIF image comes back as an image block with one line giving its path and pixel size. A PDF comes back as its extracted text, with a line marking each page; offset and limit count those lines.",
+        "description": "Read a file from the filesystem. Text comes back with line numbers; use offset and limit for large files. A PNG, JPEG, WebP or GIF image comes back as an image block with one line giving its path and pixel size. A PDF comes back as its extracted text, with a line marking each page; offset and limit count those lines. To read several files, pass them all in paths in one call instead of reading them one by one.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": { "type": "string", "description": "File path to read." },
+                "paths": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "maxItems": READ_PATHS_MAX,
+                    "description": "Several file paths to read in one call, instead of path. Each file comes back under a `==> path <==` line; offset, limit and encoding apply to each.",
+                },
                 "offset": { "type": "number", "description": "Starting line number (1-indexed). Default: 1." },
                 "limit": { "type": "number", "description": "Maximum number of lines to return. Default: 2000." },
                 "encoding": { "type": "string" },
@@ -124,6 +132,30 @@ fn positive_integer(value: &Value) -> Option<u64> {
     (number.fract() == 0.0 && number >= 1.0 && number <= u64::MAX as f64).then_some(number as u64)
 }
 
+/// The files a `paths` call reads, each parsed as if it were a `path` call.
+fn parse_paths(input: &JsonObject, paths: &Value) -> Result<Vec<Input>, ToolResult> {
+    let Value::Array(paths) = paths else {
+        return Err(invalid_input("read paths must be an array of file paths."));
+    };
+    if field(input, "path").is_some() {
+        return Err(invalid_input("read takes either path or paths, not both."));
+    }
+    if paths.is_empty() || paths.len() > READ_PATHS_MAX {
+        return Err(invalid_input(format!(
+            "read paths must list 1 to {READ_PATHS_MAX} files."
+        )));
+    }
+    paths
+        .iter()
+        .map(|path| {
+            let mut single = input.clone();
+            single.remove("paths");
+            single.insert("path".into(), path.clone());
+            parse(&single)
+        })
+        .collect()
+}
+
 pub(super) async fn run(
     tools: &FileTools,
     call_id: &str,
@@ -131,10 +163,72 @@ pub(super) async fn run(
     reads: &FileReads,
     cancel: CancellationToken,
 ) -> Result<ToolResult, HostError> {
-    let input = match parse(input) {
-        Ok(input) => input,
+    let Some(paths) = field(input, "paths") else {
+        return match parse(input) {
+            Ok(input) => run_one(tools, call_id, input, reads, cancel).await,
+            Err(result) => Ok(result),
+        };
+    };
+    let inputs = match parse_paths(input, paths) {
+        Ok(inputs) => inputs,
         Err(result) => return Ok(result),
     };
+    let mut blocks = Vec::new();
+    let mut files = Vec::new();
+    let mut failed = 0;
+    for (index, input) in inputs.into_iter().enumerate() {
+        let path = input.path.clone();
+        let part = format!("{call_id}-{}", index + 1);
+        let result = run_one(tools, &part, input, reads, cancel.clone()).await?;
+        let error = result.is_error == Some(true);
+        failed += usize::from(error);
+        let mut file = result.structured_content.unwrap_or_default();
+        file.insert("path".into(), Value::String(path.clone()));
+        file.insert("isError".into(), Value::Bool(error));
+        files.push(Value::Object(file));
+        let header = format!("==> {path} <==\n");
+        match result.content {
+            ToolContent::Text(text) => blocks.push(ContentBlock::Text {
+                text: header + &text,
+            }),
+            ToolContent::Blocks(parts) => {
+                blocks.push(ContentBlock::Text { text: header });
+                blocks.extend(parts);
+            }
+        }
+    }
+    let content = if blocks
+        .iter()
+        .all(|block| matches!(block, ContentBlock::Text { .. }))
+    {
+        ToolContent::Text(
+            blocks
+                .into_iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n"),
+        )
+    } else {
+        ToolContent::Blocks(blocks)
+    };
+    Ok(ToolResult {
+        content,
+        structured_content: Some(object(json!({ "files": files }))),
+        is_error: (failed == files.len()).then_some(true),
+        ..ToolResult::text(String::new())
+    })
+}
+
+async fn run_one(
+    tools: &FileTools,
+    call_id: &str,
+    input: Input,
+    reads: &FileReads,
+    cancel: CancellationToken,
+) -> Result<ToolResult, HostError> {
     let established = reads.established();
     let (cwd, home) = (tools.cwd.clone(), tools.home.clone());
     let outcome = blocking(move || {

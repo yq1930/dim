@@ -243,7 +243,7 @@ impl Permission {
             .and_then(|path| path.as_str())
             .filter(|path| !path.is_empty());
         let target = self
-            .resolve_target(category, path, home, read_facts.is_some(), cancel)
+            .resolve_target(category, path, home.clone(), read_facts.is_some(), cancel)
             .await?;
         let command = match (category, call.input.get("command")) {
             (Risk::Execute, Some(serde_json::Value::String(command))) => Some(command.as_str()),
@@ -391,6 +391,53 @@ impl Permission {
                             .unwrap_or_default()
                     ),
                 });
+            }
+        }
+        if category == Risk::Read
+            && access != FileAccess::Unrestricted
+            && let Some(facts) = &read_facts
+            && let Some(serde_json::Value::Array(paths)) = call.input.get("paths")
+        {
+            for path in paths.iter().filter_map(|path| path.as_str()) {
+                let target = match self
+                    .resolve_target(category, Some(path), home.clone(), true, cancel)
+                    .await?
+                {
+                    Some(Ok((_, target))) => target,
+                    Some(Err(reason)) => return Ok(Decision::Deny { reason }),
+                    None => {
+                        return Ok(Decision::Deny {
+                            reason: "A file read without a resolved target cannot be allowed"
+                                .into(),
+                        });
+                    }
+                };
+                let facts = tokio::select! {
+                    result = facts.0.facts(&self.session_id, access, &target, GrantMode::Read, cancel.clone()) => result,
+                    _ = cancel.cancelled() => return Err(HostError::Cancelled(CANCELLED.into())),
+                };
+                let facts = match facts {
+                    Ok(facts) => facts,
+                    Err(HostError::Cancelled(reason)) => {
+                        return Err(HostError::Cancelled(reason));
+                    }
+                    Err(error) => {
+                        return Ok(Decision::Deny {
+                            reason: format!("File access facts could not be read: {error}"),
+                        });
+                    }
+                };
+                if self.state.get().version != dispatched.version {
+                    return Box::pin(self.decide(call, risk, cancel)).await;
+                }
+                if !(facts.workspace || facts.system || facts.owned || facts.grant) {
+                    return Ok(Decision::Deny {
+                        reason: format!(
+                            "Reading outside the session workspace requires approval, which a read of several paths cannot ask for: {}. Read that file with its own read call.",
+                            target.display()
+                        ),
+                    });
+                }
             }
         }
         let (Some(command), Some(rules)) = (command, rules) else {

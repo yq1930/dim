@@ -189,6 +189,17 @@ The model-facing texts and their classes
 - The declarations' marks are stated once, in [Model-facing
   texts](#model-facing-texts).
 
+### read of several files
+
+`read` takes either `path` or `paths`, a list of 1 to 20 files. Each file is read
+as a `path` call would read it, with the same `offset`, `limit` and `encoding`,
+and records its read the same way. Each comes back under a `==> path <==` line:
+text results join into one text, and an image keeps its block after its line. A
+file that fails shows its error under its line; the call fails only when every
+file fails. Permission checks every path: a path that would need approval denies
+the whole call, so the model reads that file with its own call and the approval
+names it.
+
 ### read results and PDFs
 
 `read` recognizes a PDF from its `%PDF-` head, as it does an image, and returns
@@ -398,7 +409,8 @@ how to use it is policy. A name that a policy sentence states stays protocol.
   line numbers", "A PNG, JPEG, WebP or GIF image comes back as an image block
   with one line giving its path and pixel size." and "A PDF comes back as its
   extracted text, with a line marking each page; offset and limit count those
-  lines."; policy: "use offset and limit for large files".
+  lines."; policy: "use offset and limit for large files" and "To read several
+  files, pass them all in paths in one call instead of reading them one by one.".
 - `write` — protocol throughout: it states what the call writes, that it creates
   the file and that it overwrites the whole content.
 - `edit` — protocol: "Edit an existing file by replacing exact text matches."
@@ -409,8 +421,9 @@ how to use it is policy. A name that a policy sentence states stays protocol.
 - `glob` — protocol: "Find files with a safe case-insensitive git-style glob."
   and "Returns a bounded preview"; policy: "narrow path or pattern when
   truncated".
-- `grep` — protocol throughout: it states what it searches and that it returns a
-  bounded preview with at most 5 matches per file.
+- `grep` — protocol: it states what it searches and that it returns a bounded
+  preview with at most 5 matches per file; policy: "Search for several terms in
+  one call with |, for example `foo|bar`."
 - `exec` — protocol: the environment and isolation lines and "Execute a command
   using the shell shown in the environment context. stdout and stderr are
   merged. Long-running commands automatically move to background."; policy: the

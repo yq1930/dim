@@ -78,7 +78,7 @@ pub(super) fn grep_definition() -> Value {
             "properties": {
                 "pattern": {
                     "type": "string",
-                    "description": "Regex pattern to search for using smart case. Results are a bounded preview with at most 5 matches per file. Narrow path or include when truncated. Use literal=true for plain text.",
+                    "description": "Regex pattern to search for using smart case. Search for several terms in one call with |, for example `foo|bar`. Results are a bounded preview with at most 5 matches per file. Narrow path or include when truncated. Use literal=true for plain text.",
                 },
                 "path": {
                     "type": "string",

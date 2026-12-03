@@ -37,6 +37,8 @@ type SessionCommands = {
   status?: () => void
   copy?: () => Promise<void>
   diff?: () => void
+  /** Receives the words after `/export`, a file name; empty names the file after the Session. */
+  export?: (words: string) => void
   tasks?: () => void
 }
 
@@ -161,6 +163,7 @@ const { matches, commandMode, open: menuOpen, active: activeIndex, move: moveCom
     { category: "session", name: "tasks", available: props.sessionCommands?.tasks !== undefined },
     { category: "session", name: "status", available: props.sessionCommands?.status !== undefined },
     { category: "session", name: "copy", available: props.sessionCommands?.copy !== undefined },
+    { category: "session", name: "export", available: props.sessionCommands?.export !== undefined },
     { category: "model", name: "effort", available: props.sessionCommands?.effort !== undefined },
     { category: "model", name: "permissions", available: props.permission !== undefined && props.variant !== "panel" },
     { category: "session", name: "lines", available: props.openLines !== undefined },
@@ -204,7 +207,7 @@ async function submit(): Promise<void> {
     await runCommand("branch")
     return
   }
-  for (const name of ["goal", "review", "effort", "rename", "btw"] as const) {
+  for (const name of ["goal", "review", "effort", "rename", "btw", "export"] as const) {
     const handler = props.sessionCommands?.[name]
     const words = dismissed.value || handler === undefined ? undefined : commandWords(message, name)
     if (handler === undefined || words === undefined) continue
@@ -351,6 +354,7 @@ async function runCommand(name: string): Promise<void> {
     }
   } else if (name === "permissions") modeMenu.value?.open()
   else if (name === "copy") await copying
+  else if (name === "export") props.sessionCommands?.export?.("")
   else if (name === "compact" || name === "usage" || name === "fork") await props.sessionCommands?.[name]?.()
   else if (name === "status" || name === "diff" || name === "tasks") props.sessionCommands?.[name]?.()
 }
@@ -474,7 +478,7 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
           @click.stop="runMenuEntry(command)"
         >
           <span class="command-category">{{ index === 0 || matches[index - 1]?.category !== command.category ? t(`composer.category.${command.category}`) : '' }}</span>
-          <span class="command-name">/{{ command.name }}<span v-if="command.name === 'branch'" class="command-argument"> &lt;prompt&gt;</span><span v-else-if="command.name === 'goal' || command.name === 'effort' || command.name === 'review'" class="command-argument"> [args]</span><span v-else-if="command.name === 'rename'" class="command-argument"> [name]</span><span v-else-if="command.name === 'btw'" class="command-argument"> &lt;question&gt;</span></span>
+          <span class="command-name">/{{ command.name }}<span v-if="command.name === 'branch'" class="command-argument"> &lt;prompt&gt;</span><span v-else-if="command.name === 'goal' || command.name === 'effort' || command.name === 'review'" class="command-argument"> [args]</span><span v-else-if="command.name === 'rename'" class="command-argument"> [name]</span><span v-else-if="command.name === 'btw'" class="command-argument"> &lt;question&gt;</span><span v-else-if="command.name === 'export'" class="command-argument"> [file]</span></span>
           <span class="command-description">{{ command.category === 'skill' ? command.description : t(`composer.command.${command.name}`) }}</span>
         </button>
         <p class="command-keys">{{ t("composer.commandKeys") }}</p>

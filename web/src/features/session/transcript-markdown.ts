@@ -1,0 +1,52 @@
+import type { TimelineRow } from "../../projection"
+
+/** The words the export writes around the transcript, in the reader's language. */
+export type ExportLabels = { user: string; assistant: string; tool: string; error: string }
+
+/**
+ * A Session's main line as Markdown, for `/export`: the user's messages and
+ * the replies under headings, each tool call on one quoted line. Thinking and
+ * the bookkeeping rows (lines, turn summaries) are left out.
+ */
+export function transcriptMarkdown(title: string, rows: readonly TimelineRow[], labels: ExportLabels): string {
+  const parts = [`# ${title}`]
+  let speaker: "user" | "assistant" | undefined
+  const say = (who: "user" | "assistant") => {
+    if (speaker !== who) parts.push(`## ${who === "user" ? labels.user : labels.assistant}`)
+    speaker = who
+  }
+  for (const row of rows) {
+    if (row.kind === "user") {
+      speaker = undefined
+      say("user")
+      parts.push(row.text.trim())
+    } else if (row.kind === "assistant" && row.text.trim() !== "") {
+      say("assistant")
+      parts.push(row.text.trim())
+    } else if (row.kind === "tool") {
+      say("assistant")
+      parts.push(`> ${labels.tool} \`${row.name}\`${brief(row.input)}`)
+    } else if (row.kind === "error") {
+      parts.push(`> ${labels.error}${row.text.trim()}`)
+    }
+  }
+  return `${parts.join("\n\n")}\n`
+}
+
+/** The input that says what a tool call worked on: its command, path, pattern or address, on one line. */
+function brief(input: Record<string, unknown>): string {
+  for (const key of ["command", "cmd", "path", "file_path", "pattern", "query", "url"]) {
+    const value = input[key]
+    if (typeof value !== "string" || value.trim() === "") continue
+    const line = value.trim().split("\n")[0]!
+    return ` ${line.length > 160 ? `${line.slice(0, 160)}…` : line}`
+  }
+  return ""
+}
+
+/** A file name from a title or the name the operator gave: what the file system takes, ending in `.md` unless it names a text file already. */
+export function exportFileName(name: string): string {
+  const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)
+  if (clean === "") return "session.md"
+  return /\.(md|markdown|txt)$/i.test(clean) ? clean : `${clean}.md`
+}

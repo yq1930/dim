@@ -8,6 +8,7 @@ fn main() {
             "open_in_app",
             "open_session_window",
             "open_workspace_path",
+            "save_file",
             "show_preview",
             "workspace_boot_failed",
         ]),

@@ -13,6 +13,7 @@ import PlanReview from "./composer/PlanReview.vue"
 import QuestionPrompt from "./composer/QuestionPrompt.vue"
 import SessionPaneMenu from "./header/SessionPaneMenu.vue"
 import SessionRenameDialog from "../sidebar/SessionRenameDialog.vue"
+import ExportDialog from "./ExportDialog.vue"
 import SessionTitleMenu from "./header/SessionTitleMenu.vue"
 import TimelineView from "./transcript/TimelineView.vue"
 import TranscriptViewMenu from "./header/TranscriptViewMenu.vue"
@@ -48,6 +49,7 @@ const route = useRoute()
 const router = useRouter()
 const forkConfirm = ref<InstanceType<typeof ConfirmDialog>>()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
+const exportDialog = ref<InstanceType<typeof ExportDialog>>()
 const drafts = useComposerDrafts()
 
 watch(() => props.sessionId, (id) => chat.open(id), { immediate: true })
@@ -129,6 +131,7 @@ const { commands, failure, forkAt, aside } = useSessionCommands({
   contextUsage,
   confirm: (message, options) => forkConfirm.value?.open(message, options) ?? Promise.resolve(false),
   askTitle: () => { if (summary.value !== undefined) void renameDialog.value?.open(summary.value) },
+  askExport: (fileName) => { void exportDialog.value?.open(props.sessionId, summary.value?.title ?? summary.value?.preview ?? t("sidebar.untitled"), fileName) },
 })
 /** Asks the main line to commit the changes of the turn that just ended. */
 async function commit(): Promise<void> {
@@ -259,6 +262,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
   <section v-else class="chat-page">
     <ConfirmDialog ref="forkConfirm" />
     <SessionRenameDialog ref="renameDialog" />
+    <ExportDialog ref="exportDialog" />
     <TurnChangesDialog
       v-if="fileChanges"
       ref="changesDialog"

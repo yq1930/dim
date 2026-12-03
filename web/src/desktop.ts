@@ -25,6 +25,33 @@ export async function openSessionWindow(sessionId: string): Promise<void> {
   await window.__TAURI__.core.invoke("open_session_window", { sessionId })
 }
 
+/**
+ * Saves a file under a name the user may change: the desktop app asks with
+ * the macOS save panel and answers where the file went, or undefined when the
+ * user cancels; a browser downloads it and answers its name.
+ */
+export async function saveFile(name: string, data: string | Blob): Promise<string | undefined> {
+  const tauri = window.__TAURI__
+  if (tauri === undefined) {
+    const url = URL.createObjectURL(typeof data === "string" ? new Blob([data], { type: "text/markdown;charset=utf-8" }) : data)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return name
+  }
+  const file = typeof data === "string" ? { text: data } : { base64: await base64Of(data) }
+  return await tauri.core.invoke<string | null>("save_file", { name, ...file }) ?? undefined
+}
+
+async function base64Of(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ""
+  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  return btoa(binary)
+}
+
 export async function chooseWorkspace(initialDirectory: string): Promise<string | null> {
   if (!window.__TAURI__) throw new Error("The native folder picker is unavailable")
   return window.__TAURI__.core.invoke<string | null>("choose_workspace", { initialDirectory: initialDirectory || null })

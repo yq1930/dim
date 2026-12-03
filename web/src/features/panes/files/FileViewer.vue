@@ -11,6 +11,7 @@ import { normalize, useFilesStore, type OpenFile } from "../../../stores/files"
 import { useToastStore } from "../../../stores/toast"
 import { useUiStore } from "../../../stores/ui"
 import ChatMarkdown from "../../../components/ChatMarkdown.vue"
+import ImageContextMenu from "../../../components/ImageContextMenu.vue"
 import { LINK_CONTEXT } from "../../../components/link-context"
 import FileEditor from "./FileEditor.vue"
 import { fileLanguage } from "./file-language"
@@ -33,6 +34,9 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const view = computed(() => props.file.view)
 const text = computed(() => view.value?.kind === "text" ? view.value.text : undefined)
 const label = computed(() => view.value?.relativePath ?? props.file.path)
+/** The file's own name, which a saved copy of its picture takes. */
+const fileName = computed(() => props.file.path.split("/").at(-1) ?? "image")
+const imageMenu = ref<InstanceType<typeof ImageContextMenu>>()
 const markdown = computed(() => /\.(md|markdown|mdx)$/i.test(props.file.path))
 const previewable = computed(() => text.value !== undefined && (markdown.value || /\.svg$/i.test(props.file.path)))
 const mode = ref<"preview" | "source">(previewable.value && props.file.target === undefined ? "preview" : "source")
@@ -213,6 +217,7 @@ onBeforeUnmount(() => document.removeEventListener("selectionchange", onSelectio
 <template>
   <div class="file-viewer">
     <ConfirmDialog ref="confirm" />
+    <ImageContextMenu ref="imageMenu" />
     <div class="file-toolbar">
       <span class="file-path" :title="file.path"><span>{{ label }}</span></span>
       <div class="panel-tab-actions">
@@ -266,11 +271,11 @@ onBeforeUnmount(() => document.removeEventListener("selectionchange", onSelectio
     <p v-if="view?.kind === 'text' && view.truncated" class="ui-banner file-banner" data-tone="warning">{{ t("files.truncated") }}</p>
     <p v-if="view?.kind === 'text' && view.lossy" class="ui-banner file-banner" data-tone="warning">{{ t("files.lossy") }}</p>
     <div ref="scroller" class="file-body" @mouseup="!editing && readSelection()">
-      <div v-if="view?.kind === 'image'" class="file-image"><img :src="`data:${view.mime};base64,${view.data}`" :alt="label" /></div>
+      <div v-if="view?.kind === 'image'" class="file-image" @contextmenu="imageMenu?.open($event, fileName)"><img :src="`data:${view.mime};base64,${view.data}`" :alt="label" /></div>
       <p v-else-if="view?.kind === 'binary'" class="file-empty">{{ t("files.binary") }}</p>
       <FileEditor v-else-if="editing" ref="editor" :text="editorText" :lang="fileLanguage(file.path)" :wrap="files.wrap" @update:text="files.setDraft(sessionId, file.path, $event)" @save="save()" @select="readSelection" />
       <div v-else-if="mode === 'preview' && markdown && text !== undefined" class="file-preview"><ChatMarkdown :content="text" :final="true" :message-id="`file:${file.path}`" /></div>
-      <div v-else-if="mode === 'preview' && text !== undefined" class="file-image"><img :src="svgSource" :alt="label" /></div>
+      <div v-else-if="mode === 'preview' && text !== undefined" class="file-image" @contextmenu="imageMenu?.open($event, fileName)"><img :src="svgSource" :alt="label" /></div>
       <div v-else-if="text !== undefined" ref="code" class="file-code" :data-wrap="files.wrap" :data-long="lines.length > 2000 || undefined" :style="{ '--gutter': `${String(lines.length).length}ch` }" v-html="html" />
       <button v-if="selected && files.supports(sessionId, 'session.files.read')" type="button" class="ui-button file-add-selection" data-variant="secondary" data-size="sm" :style="{ top: `${selected.top + 4}px` }" @mousedown.prevent @click="addToMessage">
         <MessageSquarePlus aria-hidden="true" />{{ t("files.addToMessage") }}

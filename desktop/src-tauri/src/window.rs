@@ -216,6 +216,19 @@ pub fn show(app: &AppHandle) {
     }
 }
 
+/// Brings the main window forward and has its page run one of its own
+/// commands (`lacus:command`), as the command's keys would there.
+pub fn page_command(app: &AppHandle, command: &str) {
+    show(app);
+    if let Some(window) = app.get_webview_window(MAIN)
+        && let Ok(detail) = serde_json::to_string(command)
+    {
+        let _ = window.eval(format!(
+            "window.dispatchEvent(new CustomEvent(\"lacus:command\", {{ detail: {detail} }}))"
+        ));
+    }
+}
+
 /// Closing the window hides it; the service and its sessions keep running
 /// until the app quits.
 pub fn hide(app: &AppHandle) {

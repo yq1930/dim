@@ -22,6 +22,8 @@ const OPEN_DATA: &str = "open-data";
 const SHOW_LOG: &str = "show-log";
 const RESTART_SERVICE: &str = "restart-service";
 const CHECK_UPDATES: &str = "check-updates";
+const NEW_SESSION: &str = "new-session";
+const SETTINGS: &str = "settings";
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let separator = || PredefinedMenuItem::separator(app);
@@ -36,6 +38,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::about(app, Some("关于 Lacus"), Some(about(app)))?,
             &item(CHECK_UPDATES, "检查更新…", None)?,
             &separator()?,
+            &item(SETTINGS, "设置…", Some("CmdOrCtrl+,"))?,
+            &separator()?,
             &PredefinedMenuItem::services(app, Some("服务"))?,
             &separator()?,
             &PredefinedMenuItem::hide(app, Some("隐藏 Lacus"))?,
@@ -43,6 +47,16 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::show_all(app, Some("全部显示"))?,
             &separator()?,
             &PredefinedMenuItem::quit(app, Some("退出 Lacus"))?,
+        ],
+    )?;
+    let file = Submenu::with_items(
+        app,
+        "文件",
+        true,
+        &[
+            &item(NEW_SESSION, "新建会话", Some("CmdOrCtrl+N"))?,
+            &separator()?,
+            &PredefinedMenuItem::close_window(app, Some("关闭窗口"))?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -83,8 +97,6 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::minimize(app, Some("最小化"))?,
             &PredefinedMenuItem::maximize(app, Some("缩放"))?,
             &separator()?,
-            &PredefinedMenuItem::close_window(app, Some("关闭窗口"))?,
-            &separator()?,
             &PredefinedMenuItem::bring_all_to_front(app, Some("前置全部窗口"))?,
         ],
     )?;
@@ -99,7 +111,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &item(RESTART_SERVICE, "重启本地服务", None)?,
         ],
     )?;
-    Menu::with_items(app, &[&product, &edit, &view, &windows, &help])
+    Menu::with_items(app, &[&product, &file, &edit, &view, &windows, &help])
 }
 
 /// The About panel's version, and the commit and date the bundle was built
@@ -135,6 +147,8 @@ pub fn handle(app: &AppHandle, event: MenuEvent) {
                 let _ = window.reload();
             }
         }
+        NEW_SESSION => window::page_command(app, "newSession"),
+        SETTINGS => window::page_command(app, "openSettings"),
         ZOOM_IN => window::zoom(app, Zoom::In),
         ZOOM_OUT => window::zoom(app, Zoom::Out),
         ZOOM_RESET => window::zoom(app, Zoom::Reset),

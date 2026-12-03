@@ -116,6 +116,63 @@ pub fn clear_attention(app: &AppHandle) {
     }
 }
 
+/// The largest file the page may hand over to save.
+const SAVE_MAX_BYTES: usize = 64 * 1024 * 1024;
+
+/// Writes what the page hands over (`text`, or `base64` bytes) to a file the
+/// user picks in the macOS save panel, named `name` to start with. Answers
+/// where it went, or `None` when the user cancels.
+#[tauri::command]
+pub async fn save_file(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+    text: Option<String>,
+    base64: Option<String>,
+) -> Result<Option<String>, String> {
+    use base64::Engine;
+    if !in_local_workspace(&app, &window)? {
+        return Err("Saving files is only available in the local workspace".into());
+    }
+    let bytes = match (text, base64) {
+        (Some(text), None) => text.into_bytes(),
+        (None, Some(data)) => base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .map_err(|error| error.to_string())?,
+        _ => return Err("Give the file as text or as base64".into()),
+    };
+    if bytes.len() > SAVE_MAX_BYTES {
+        return Err("The file is too large to save".into());
+    }
+    // A name, not a path: the save panel picks the folder.
+    let name: String = name
+        .chars()
+        .filter(|character| !matches!(character, '/' | '\\' | ':') && !character.is_control())
+        .take(120)
+        .collect();
+    let mut dialog = app.dialog().file().set_parent(&window);
+    if !name.trim().is_empty() {
+        dialog = dialog.set_file_name(name.trim());
+    }
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    dialog.save_file(move |path| {
+        let _ = sender.send(path);
+    });
+    let Some(path) = receiver.await.map_err(|error| error.to_string())? else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    let written = path.clone();
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(written, bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    path.into_os_string()
+        .into_string()
+        .map(Some)
+        .map_err(|_| "The file path is not valid UTF-8".into())
+}
+
 /// The macOS folder picker, attached to the main window.
 #[tauri::command]
 pub async fn choose_workspace(

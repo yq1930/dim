@@ -158,16 +158,20 @@ const commands: Record<ShortcutCommand, () => boolean> = {
     else ui.sidebarCollapsed = !ui.sidebarCollapsed
     return true
   },
+  // A Session window leaves these to the app menu, which runs them in the main window.
   newSession: () => {
+    if (soloWindow) return false
     const cwd = sessionId.value === undefined ? undefined : sessions.byId.get(sessionId.value)?.cwd
     void router.push({ name: "chat-new", ...(cwd === undefined ? {} : { query: { cwd } }) })
     return true
   },
   searchSessions: () => {
+    if (soloWindow) return false
     ui.switcherOpen = !ui.switcherOpen
     return true
   },
   openSettings: () => {
+    if (soloWindow) return false
     if (!settingsRoute.value) void router.push("/settings")
     return true
   },
@@ -190,6 +194,24 @@ const commands: Record<ShortcutCommand, () => boolean> = {
   openModeMenu: () => openComposerMenu("mode"),
   openModelMenu: () => openComposerMenu("model"),
   attachFiles: () => openComposerMenu("attach"),
+  switchPane,
+}
+
+/** Moves the keyboard to the other Session of a split view: its composer takes the focus. */
+function switchPane(): boolean {
+  if (splitId.value === undefined) return false
+  const next: Pane = activePane.value === "split" ? "main" : "split"
+  ui.activePane = next
+  void nextTick(() => root.value?.querySelector<HTMLTextAreaElement>(`${next === "split" ? ".split-region" : ".main-region"} textarea.composer-input`)?.focus())
+  return true
+}
+
+/** The commands of the desktop app's menu, which it hands to the main window's page. */
+const MENU_COMMANDS: readonly ShortcutCommand[] = ["newSession", "openSettings"]
+
+function onMenuCommand(event: Event): void {
+  const command = (event as CustomEvent<unknown>).detail
+  if (typeof command === "string" && (MENU_COMMANDS as readonly string[]).includes(command)) commands[command as ShortcutCommand]()
 }
 /** The dialogs a shortcut opens, which the same keys close again. */
 const TOGGLED_DIALOGS: Partial<Record<ShortcutCommand, string>> = { showShortcuts: "shortcuts-dialog", searchSessions: "session-switcher" }
@@ -225,6 +247,7 @@ onMounted(() => {
     observer.observe(root.value)
   }
   window.addEventListener("keydown", onKey)
+  window.addEventListener("lacus:command", onMenuCommand)
   window.addEventListener("focus", onFocus)
   document.addEventListener("pointerdown", closeMenusOutside, true)
 })
@@ -232,6 +255,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener("keydown", onKey)
+  window.removeEventListener("lacus:command", onMenuCommand)
   window.removeEventListener("focus", onFocus)
   document.removeEventListener("pointerdown", closeMenusOutside, true)
 })

@@ -58,6 +58,7 @@ fn main() {
             commands::notify_attention,
             commands::open_session_window,
             commands::open_workspace_path,
+            commands::save_file,
             preview::show_preview,
             commands::workspace_boot_failed
         ])

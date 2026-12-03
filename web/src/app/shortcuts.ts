@@ -11,7 +11,7 @@ export type ShortcutCommand =
   | "showShortcuts" | "toggleSidebar" | "newSession" | "searchSessions" | "openSettings" | "cycleTranscriptMode"
   | "toggleDiff" | "toggleFiles" | "togglePreview" | "toggleTerminal" | "closePane" | "toggleExpandPane"
   | "newTerminal" | "nextTerminal" | "prevTerminal" | "toggleFileList" | "goToFile"
-  | "openModeMenu" | "openModelMenu" | "attachFiles"
+  | "openModeMenu" | "openModelMenu" | "attachFiles" | "switchPane"
 
 type Binding = {
   command: ShortcutCommand
@@ -44,6 +44,7 @@ export const SHORTCUTS: readonly Binding[] = [
   { command: "toggleTerminal", key: "ctrl+`", code: "Backquote" },
   { command: "closePane", key: "cmd+\\", code: "Backslash" },
   { command: "toggleExpandPane", key: "cmd+shift+\\", code: "Backslash" },
+  { command: "switchPane", key: "cmd+alt+\\", code: "Backslash" },
   { command: "newTerminal", key: "ctrl+shift+`", code: "Backquote" },
   { command: "nextTerminal", key: "ctrl+shift+]", code: "BracketRight", mac: true },
   { command: "prevTerminal", key: "ctrl+shift+[", code: "BracketLeft", mac: true },
@@ -156,6 +157,7 @@ export const SHORTCUT_HELP: readonly ShortcutHelp[] = [
   { group: "panes", label: "shortcuts.goToFile", command: "goToFile" },
   { group: "panes", label: "shortcuts.closePane", command: "closePane" },
   { group: "panes", label: "shortcuts.expandPane", command: "toggleExpandPane" },
+  { group: "panes", label: "shortcuts.switchPane", command: "switchPane" },
   { group: "panes", label: "shortcuts.saveFile", keys: ["cmd+s"] },
   { group: "composer", label: "shortcuts.send", keys: ["enter"] },
   { group: "composer", label: "shortcuts.newLine", keys: ["shift+enter"] },

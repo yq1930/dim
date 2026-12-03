@@ -311,6 +311,7 @@ impl Service {
                 .permission("allow-open-in-app")
                 .permission("allow-open-session-window")
                 .permission("allow-open-workspace-path")
+                .permission("allow-save-file")
                 .permission("allow-show-preview")
                 .permission("allow-workspace-boot-failed")
                 .permission("core:window:allow-start-dragging")

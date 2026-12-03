@@ -14,9 +14,10 @@ import { formatTokens } from "./composer/usage-format"
 
 /**
  * The Session page's own composer commands — /compact, /usage, /fork, /goal,
- * /effort, /review, /rename, /btw, /status, /copy and /diff — each offered only where
+ * /effort, /review, /rename, /btw, /status, /copy, /diff and /export — each offered only where
  * the Session serves what it needs, with results and failures reported as
  * notices. `confirm` asks before a fork; `askTitle` opens the rename dialog;
+ * `askExport` the export dialog, with the file name typed after /export;
  * `contextUsage` is the composer's meter, which /compact refreshes.
  */
 export function useSessionCommands(options: {
@@ -26,8 +27,9 @@ export function useSessionCommands(options: {
   contextUsage: Ref<ContextUsage | undefined>
   confirm: (message: string, options: { confirmLabel: string }) => Promise<boolean | undefined>
   askTitle: () => void
+  askExport: (fileName: string) => void
 }) {
-  const { sessionId, view, summary, contextUsage, confirm, askTitle } = options
+  const { sessionId, view, summary, contextUsage, confirm, askTitle, askExport } = options
   const { t } = useI18n()
   const chat = useChatStore()
   const connection = useConnectionStore()
@@ -59,6 +61,7 @@ export function useSessionCommands(options: {
       status,
       copy: copyLastReply,
       diff: () => panes.show(sessionId(), "changes"),
+      export: (words: string) => askExport(words.trim()),
     }
   })
 

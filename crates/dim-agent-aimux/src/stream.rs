@@ -52,7 +52,6 @@ pub(crate) fn convert(
         let mut ended_inputs = HashSet::new();
         let mut completed_calls = HashSet::new();
         let mut thinking = HashMap::<String, String>::new();
-        let mut answered = false;
         let terminal = loop {
             let next = tokio::select! {
                 biased;
@@ -128,7 +127,6 @@ pub(crate) fn convert(
                         if let MessagePart::Text { text, .. } = part { text.push_str(&delta); }
                         content::update(part, metadata);
                     }
-                    if !delta.trim().is_empty() { answered = true; }
                     if !delta.is_empty() { yield Ok(ModelChunk::Text(delta)); }
                 }
                 StreamPart::ReasoningDelta { id, delta, provider_metadata } => {
@@ -242,9 +240,6 @@ pub(crate) fn convert(
                     if reason != ModelStopReason::MaxTokens && (!block_active.is_empty() || !calls.is_empty() || !ended_inputs.is_empty()) {
                         break Some(Err(error(AiMuxError::invalid_response_data("Model finished with incomplete blocks or tool calls"), &cancel)));
                     }
-                    if reason == ModelStopReason::EndTurn && !answered && completed_calls.is_empty() {
-                        break Some(Err(empty_reply()));
-                    }
                     break Some(Ok((usage_chunk(usage), reason)));
                 }
                 StreamPart::Error { error: failure } => break Some(Err(error(failure, &cancel))),
@@ -316,27 +311,6 @@ fn usage_chunk(usage: NativeUsage) -> Option<Usage> {
         cost: None,
         currency: None,
     })
-}
-
-/// A reply that finished its turn with neither text nor a tool call: the
-/// provider called it a success, but there is nothing to show, so the turn
-/// would end in silence. It is retried while the attempt committed nothing.
-fn empty_reply() -> HostError {
-    let reason = "the response had no text and no tool call";
-    HostError::Failed {
-        message: format!("malformed_response: {reason}"),
-        budget: None,
-        kind: HostErrorKind::Other,
-        model: Some(Box::new(ModelFailureFacts {
-            origin: ModelFailureOrigin::StreamEvent,
-            error_type: Some("malformed_response".into()),
-            message: Some(reason.into()),
-            request_id: None,
-            transient: true,
-            retry_after: None,
-        })),
-        presentation: None,
-    }
 }
 
 /// The failure of a request that waited [`STREAM_IDLE_TIMEOUT`] without the

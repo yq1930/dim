@@ -47,11 +47,9 @@ historical calls without invoking the model again. Retry is bounded and cannot
 repeat irreversible output. The aimux bridge bounds each wait for the reply to
 start or continue at five minutes; an expired wait fails as a transient
 transport failure, so a silent connection is retried in place while nothing was
-committed instead of holding the turn. A reply that ends its turn with neither
-non-whitespace text nor a tool call fails as `malformed_response`, also
-transient, so the turn never ends in silence. The process-model constructor also injects the
-process `ProviderConnectionResolver` to resolve each request's connection; this
-profile does not.
+committed instead of holding the turn. The process-model constructor also
+injects the process `ProviderConnectionResolver` to resolve each request's
+connection; this profile does not.
 
 A provider's `max_tokens` stop fails that turn with a `max_tokens` presentation,
 the request's provider/model identity and an action to increase the output limit.

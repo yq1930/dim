@@ -245,32 +245,11 @@ async fn finish_releases_transport_before_usage_and_survives_late_cancel() {
     };
     let (mut stream, cancel, _, dropped) = fixture(vec![
         Ok(start()),
-        Ok(StreamPart::TextStart {
-            id: "text".into(),
-            provider_metadata: None,
-        }),
-        Ok(StreamPart::TextDelta {
-            id: "text".into(),
-            delta: "answer".into(),
-            provider_metadata: None,
-        }),
-        Ok(StreamPart::TextEnd {
-            id: "text".into(),
-            provider_metadata: None,
-        }),
         Ok(finish(FinishReasonUnified::Stop, usage)),
     ]);
     let ModelChunk::MessageStart { message_id } = stream.next().await.unwrap().unwrap() else {
         panic!("missing start")
     };
-    let ModelChunk::Text(delta) = stream.next().await.unwrap().unwrap() else {
-        panic!("missing text")
-    };
-    assert_eq!(delta, "answer");
-    assert!(matches!(
-        stream.next().await.unwrap().unwrap(),
-        ModelChunk::TextEnd
-    ));
     let ModelChunk::Usage(usage) = stream.next().await.unwrap().unwrap() else {
         panic!("missing usage")
     };

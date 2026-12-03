@@ -7,11 +7,12 @@ import { useSessionsStore, type Workspace } from "../../stores/sessions"
 import type { SessionSummary } from "../../rpc/protocol"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import SidebarSessionRow from "./SidebarSessionRow.vue"
+import type { SessionAction } from "./session-actions"
 import { useSessionState } from "./session-state"
 
-/** One workspace (a working directory, or none: an empty `cwd`) and its sessions, most recent first; `hasPinned` marks one whose other sessions sit pinned above. */
+/** One workspace (a working directory, or none: an empty `cwd`) and its sessions, most recent first; `hasPinned` marks one whose other sessions sit pinned or grouped above. */
 const props = defineProps<{ workspace: Workspace; expanded: boolean; activeSessionId?: string; busy?: boolean; hasPinned?: boolean; reorderable: boolean; dragging?: boolean; dropSide?: "before" | "after" }>()
-const emit = defineEmits<{ toggle: []; navigate: []; action: [kind: "rename" | "archive" | "delete", session: SessionSummary]; copy: [path: string]; reorderStart: [event: PointerEvent]; move: [offset: -1 | 1] }>()
+const emit = defineEmits<{ toggle: []; navigate: []; action: [kind: SessionAction, session: SessionSummary]; copy: [path: string]; reorderStart: [event: PointerEvent]; move: [offset: -1 | 1] }>()
 const { t } = useI18n()
 const sessions = useSessionsStore()
 const stateOf = useSessionState()

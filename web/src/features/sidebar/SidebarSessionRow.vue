@@ -2,13 +2,14 @@
 import { computed, ref } from "vue"
 import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Archive, Circle, CircleDot, Columns2, Copy, LoaderCircle, Pencil, Pin, PinOff, Trash2, TriangleAlert } from "lucide-vue-next"
+import { Archive, Circle, CircleDot, Columns2, Copy, FolderInput, FolderOutput, LoaderCircle, Pencil, Pin, PinOff, Trash2, TriangleAlert } from "lucide-vue-next"
 import { useConnectionStore } from "../../stores/connection"
 import { useGitStore } from "../../stores/git"
 import { useUiStore } from "../../stores/ui"
 import type { SessionSummary } from "../../rpc/protocol"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import { useSessionState } from "./session-state"
+import type { SessionAction } from "./session-actions"
 
 /**
  * A Session in the sidebar: as in Claude Code desktop, its title (and `workspace` where the list
@@ -16,7 +17,7 @@ import { useSessionState } from "./session-state"
  * a dot while it has news, then what can be done with it, which a right click on the row opens too.
  */
 const props = defineProps<{ session: SessionSummary; workspace?: string; activeSessionId?: string; busy?: boolean }>()
-const emit = defineEmits<{ navigate: []; action: [kind: "rename" | "archive" | "delete", session: SessionSummary]; copy: [path: string] }>()
+const emit = defineEmits<{ navigate: []; action: [kind: SessionAction, session: SessionSummary]; copy: [path: string] }>()
 const { t } = useI18n()
 const connection = useConnectionStore()
 const ui = useUiStore()
@@ -26,6 +27,7 @@ const state = computed(() => stateOf(props.session))
 const name = computed(() => props.session.title ?? props.session.preview ?? t("sidebar.untitled"))
 const pinned = computed(() => ui.pinnedSessions.includes(props.session.sessionId))
 const unread = computed(() => ui.unread.includes(props.session.sessionId))
+const grouped = computed(() => ui.sessionGroupOf(props.session.sessionId) !== undefined)
 const git = useGitStore()
 /** A Session in a linked worktree sits under its main repository, marked with the worktree's branch. */
 const branch = computed(() => git.linkedMain(props.session.cwd) === undefined ? undefined : git.places[props.session.cwd]?.branch)
@@ -50,6 +52,8 @@ const branch = computed(() => git.linkedMain(props.session.cwd) === undefined ? 
     </RouterLink>
     <span class="session-actions"><RowActionMenu ref="menu" :label="t('sidebar.sessionActions', { name })">
       <button type="button" class="ui-menu-item" @click="ui.togglePinned(session.sessionId)"><PinOff v-if="pinned" aria-hidden="true" /><Pin v-else aria-hidden="true" />{{ t(pinned ? "sidebar.unpin" : "sidebar.pin") }}</button>
+      <button type="button" class="ui-menu-item" @click="emit('action', 'group', session)"><FolderInput aria-hidden="true" />{{ t("sidebar.moveToGroup") }}</button>
+      <button v-if="grouped" type="button" class="ui-menu-item" @click="ui.moveToSessionGroup(session.sessionId, undefined)"><FolderOutput aria-hidden="true" />{{ t("sidebar.removeFromGroup") }}</button>
       <button v-if="connection.supports('session.methods')" type="button" class="ui-menu-item" :disabled="busy || connection.phase !== 'connected'" @click="emit('action', 'rename', session)"><Pencil aria-hidden="true" />{{ t("sidebar.rename") }}</button>
       <button v-if="connection.supports('session.archive')" type="button" class="ui-menu-item" :disabled="busy || session.running || connection.phase !== 'connected'" @click="emit('action', 'archive', session)"><Archive aria-hidden="true" />{{ t("sidebar.archive") }}</button>
       <button v-if="session.sessionId !== activeSessionId" type="button" class="ui-menu-item" @click="ui.setUnread(session.sessionId, !unread)"><Circle v-if="unread" aria-hidden="true" /><CircleDot v-else aria-hidden="true" />{{ t(unread ? "sidebar.markRead" : "sidebar.markUnread") }}</button>

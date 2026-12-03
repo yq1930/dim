@@ -53,6 +53,14 @@ const DETAIL_MAX = 720
 /** Split view needs room for two transcripts beside the sidebar. */
 const SPLIT_MIN_WIDTH = 1100
 
+/** A sidebar group the operator made: its name and its Sessions, in the order they joined. */
+export type SessionGroupEntry = { id: string; name: string; sessionIds: string[] }
+
+/** The collapse key of a sidebar group, beside the workspace paths it shares the list with. */
+export function groupKey(groupId: string): string {
+  return `group:${groupId}`
+}
+
 /** Layout state remembered in this browser. */
 type Persisted = {
   sidebarCollapsed: boolean
@@ -67,11 +75,12 @@ type Persisted = {
   sidebarGroupBy: SidebarGroupBy
   sidebarSortBy: SidebarSortBy
   workspaceOrder: string[]
+  sessionGroups: SessionGroupEntry[]
 }
 
 /** localStorage is outside the app: read it once, keeping only well-formed fields. */
 function readPersisted(): Persisted {
-  const fallback: Persisted = { sidebarCollapsed: false, collapsedWorkspaces: [], lastSessionId: undefined, detailWidth: DETAIL_MIN, pinnedSessions: [], coordinatorSessions: [], splitSessionId: undefined, sidebarGroupBy: "project", sidebarSortBy: "recency", workspaceOrder: [] }
+  const fallback: Persisted = { sidebarCollapsed: false, collapsedWorkspaces: [], lastSessionId: undefined, detailWidth: DETAIL_MIN, pinnedSessions: [], coordinatorSessions: [], splitSessionId: undefined, sidebarGroupBy: "project", sidebarSortBy: "recency", workspaceOrder: [], sessionGroups: [] }
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
     if (value === null || typeof value !== "object") return fallback
@@ -90,10 +99,25 @@ function readPersisted(): Persisted {
       sidebarGroupBy: GROUP_BY.find((value) => value === stored.sidebarGroupBy) ?? fallback.sidebarGroupBy,
       sidebarSortBy: SORT_BY.find((value) => value === stored.sidebarSortBy) ?? fallback.sidebarSortBy,
       workspaceOrder: Array.isArray(stored.workspaceOrder) ? [...new Set(stored.workspaceOrder.filter((item): item is string => typeof item === "string"))] : [],
+      sessionGroups: readSessionGroups(stored.sessionGroups),
     }
   } catch {
     return fallback
   }
+}
+
+/** Well-formed groups only; a Session sits in one group at most. */
+function readSessionGroups(value: unknown): SessionGroupEntry[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  return value.flatMap((item) => {
+    if (item === null || typeof item !== "object") return []
+    const { id, name, sessionIds } = item as Record<string, unknown>
+    if (typeof id !== "string" || typeof name !== "string" || !Array.isArray(sessionIds)) return []
+    const members = sessionIds.filter((sessionId): sessionId is string => typeof sessionId === "string" && !seen.has(sessionId))
+    members.forEach((sessionId) => seen.add(sessionId))
+    return [{ id, name, sessionIds: members }]
+  })
 }
 
 /** Layout persistence is best-effort: full or disabled localStorage is ignored. */
@@ -111,6 +135,7 @@ export const useUiStore = defineStore("ui", () => {
   const sidebarGroupBy = ref(persisted.sidebarGroupBy)
   const sidebarSortBy = ref(persisted.sidebarSortBy)
   const workspaceOrder = ref(persisted.workspaceOrder)
+  const sessionGroups = ref(persisted.sessionGroups)
   const newLine = ref<NewLineRequest | undefined>()
   const endingLine = ref<EndLineRequest | undefined>()
   /** The Session on screen, if any; a run that ends elsewhere leaves its Session unread. */
@@ -132,7 +157,7 @@ export const useUiStore = defineStore("ui", () => {
   /** The pane the operator last pressed or focused; it takes the keyboard's approvals. */
   const activePane = ref<Pane>("main")
 
-  watch([sidebarCollapsed, collapsedWorkspaces, lastSessionId, detailWidth, pinnedSessions, coordinatorSessions, splitSessionId, sidebarGroupBy, sidebarSortBy, workspaceOrder], () => {
+  watch([sidebarCollapsed, collapsedWorkspaces, lastSessionId, detailWidth, pinnedSessions, coordinatorSessions, splitSessionId, sidebarGroupBy, sidebarSortBy, workspaceOrder, sessionGroups], () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         sidebarCollapsed: sidebarCollapsed.value,
@@ -145,6 +170,7 @@ export const useUiStore = defineStore("ui", () => {
         sidebarGroupBy: sidebarGroupBy.value,
         sidebarSortBy: sidebarSortBy.value,
         workspaceOrder: workspaceOrder.value,
+        sessionGroups: sessionGroups.value,
       }))
     } catch {
     }
@@ -175,6 +201,37 @@ export const useUiStore = defineStore("ui", () => {
 
   function unpin(sessionId: string): void {
     pinnedSessions.value = pinnedSessions.value.filter((id) => id !== sessionId)
+  }
+
+  /** The group a Session sits in, if any. */
+  function sessionGroupOf(sessionId: string): SessionGroupEntry | undefined {
+    return sessionGroups.value.find((group) => group.sessionIds.includes(sessionId))
+  }
+
+  /** Moves a Session into a group, or out of every group without one. */
+  function moveToSessionGroup(sessionId: string, groupId: string | undefined): void {
+    sessionGroups.value = sessionGroups.value.map((group) => {
+      const members = group.sessionIds.filter((id) => id !== sessionId)
+      return { ...group, sessionIds: group.id === groupId ? [...members, sessionId] : members }
+    })
+  }
+
+  /** A new group at the end of the list, holding `sessionId` when given. */
+  function createSessionGroup(name: string, sessionId?: string): string {
+    const id = `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    sessionGroups.value = [...sessionGroups.value, { id, name, sessionIds: [] }]
+    if (sessionId !== undefined) moveToSessionGroup(sessionId, id)
+    return id
+  }
+
+  function renameSessionGroup(groupId: string, name: string): void {
+    sessionGroups.value = sessionGroups.value.map((group) => group.id === groupId ? { ...group, name } : group)
+  }
+
+  /** Removes the group; its Sessions return to their workspaces. */
+  function deleteSessionGroup(groupId: string): void {
+    sessionGroups.value = sessionGroups.value.filter((group) => group.id !== groupId)
+    collapsedWorkspaces.value = collapsedWorkspaces.value.filter((item) => item !== groupKey(groupId))
   }
 
   function toggleWorkspace(cwd: string): void {
@@ -278,6 +335,7 @@ export const useUiStore = defineStore("ui", () => {
     isWorkspaceExpanded, toggleWorkspace, pinnedSessions, togglePinned, unpin, coordinatorSessions, markCoordinator,
     detailWidth, newLine, endingLine, setDetailWidth,
     sidebarGroupBy, sidebarSortBy, workspaceOrder,
+    sessionGroups, sessionGroupOf, moveToSessionGroup, createSessionGroup, renameSessionGroup, deleteSessionGroup,
     viewingSessionId, unread, viewSession, markUnread, setUnread, splitSessionId, splitAvailable, activePane, openSplit, closeSplit,
     reviewNotes, addReviewNote, removeReviewNote, clearReviewNotes, composerInsert, requestComposerInsert, composerMenu, requestComposerMenu, shortcutsOpen, switcherOpen,
     approvalKeyboard,

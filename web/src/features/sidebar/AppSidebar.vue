@@ -11,14 +11,16 @@ import OpenInMenu from "../session/header/OpenInMenu.vue"
 import SidebarWorkspaceGroup from "./SidebarWorkspaceGroup.vue"
 import SidebarSessionRow from "./SidebarSessionRow.vue"
 import { useSessionsStore } from "../../stores/sessions"
-import { useUiStore } from "../../stores/ui"
+import { groupKey, useUiStore, type SessionGroupEntry } from "../../stores/ui"
 import type { SessionSummary } from "../../rpc/protocol"
 import WorkspaceOpenDialog from "./WorkspaceOpenDialog.vue"
 import SessionRenameDialog from "./SessionRenameDialog.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import SidebarSessionGroup from "./SidebarSessionGroup.vue"
 import SidebarViewMenu from "./SidebarViewMenu.vue"
-import { useSessionActions } from "./session-actions"
+import SidebarCustomGroup from "./SidebarCustomGroup.vue"
+import SessionGroupDialog from "./SessionGroupDialog.vue"
+import { useSessionActions, type SessionAction } from "./session-actions"
 import { useSessionState } from "./session-state"
 import { groupByDate, groupByState, sortSessions } from "./sidebar-list"
 
@@ -46,6 +48,7 @@ function openSearch(): void {
 const workspaceScroll = ref<HTMLDivElement>()
 const workspaceDialog = ref<InstanceType<typeof WorkspaceOpenDialog>>()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
+const groupDialog = ref<InstanceType<typeof SessionGroupDialog>>()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const actions = useSessionActions()
 const busy = actions.busy
@@ -63,7 +66,8 @@ async function openWorkspace(cwd: string): Promise<void> {
 function copyPath(path: string): Promise<void> {
   return actions.copy(path, "chat.pathCopied")
 }
-async function action(kind: "rename" | "archive" | "delete", session: SessionSummary): Promise<void> {
+async function action(kind: SessionAction, session: SessionSummary): Promise<void> {
+  if (kind === "group") { await groupDialog.value?.openMove(session.sessionId); return }
   if (busy.value) return
   if (kind === "rename") { await renameDialog.value?.open(session); return }
   if (kind === "delete" && !await confirm.value?.open(t("sidebar.deleteConfirm", { name: session.title ?? session.preview ?? t("sidebar.untitled") }), { confirmLabel: t("sidebar.delete") })) return
@@ -89,11 +93,26 @@ const titled = (session: SessionSummary) => [session.title, session.preview].som
 const pinned = computed(() => ui.pinnedSessions
   .map((sessionId) => sessions.byId.get(sessionId))
   .filter((session): session is SessionSummary => session !== undefined && (query.value === "" || titled(session) || session.cwd.toLocaleLowerCase().includes(query.value))))
-const pinnedCwds = computed(() => new Set(ui.pinnedSessions.flatMap((sessionId) => sessions.byId.get(sessionId)?.cwd ?? [])))
+/** The operator's own groups follow the pinned Sessions; a pinned Session stays pinned. */
+const groupedIds = computed(() => new Set(ui.sessionGroups.flatMap((group) => group.sessionIds).filter((sessionId) => !ui.pinnedSessions.includes(sessionId))))
+const custom = computed(() => ui.sessionGroups.flatMap((group) => {
+  const members = group.sessionIds
+    .filter((sessionId) => groupedIds.value.has(sessionId))
+    .map((sessionId) => sessions.byId.get(sessionId))
+    .filter((session): session is SessionSummary => session !== undefined)
+  const sorted = sortSessions(members, ui.sidebarSortBy)
+  if (query.value === "" || group.name.toLocaleLowerCase().includes(query.value)) return [{ ...group, sessions: sorted }]
+  const matching = sorted.filter((session) => titled(session) || session.cwd.toLocaleLowerCase().includes(query.value))
+  return matching.length === 0 ? [] : [{ ...group, sessions: matching }]
+}))
+/** Workspaces whose Sessions sit pinned or grouped above them, matched as the store files them (a worktree under its repository, no folder under none). */
+const liftedCwds = computed(() => new Set(sessions.workspaces
+  .filter((workspace) => workspace.sessions.some((session) => ui.pinnedSessions.includes(session.sessionId) || groupedIds.value.has(session.sessionId)))
+  .map((workspace) => workspace.cwd)))
 /** The filter matches the workspace name or path, or the session preview. */
 const visible = computed(() => {
   const groups = sessions.workspaces.flatMap((workspace) => {
-    const unpinned = sortSessions(workspace.sessions.filter((session) => !ui.pinnedSessions.includes(session.sessionId)), ui.sidebarSortBy)
+    const unpinned = sortSessions(workspace.sessions.filter((session) => !ui.pinnedSessions.includes(session.sessionId) && !groupedIds.value.has(session.sessionId)), ui.sidebarSortBy)
     if (query.value === "") return [{ ...workspace, sessions: unpinned }]
     const matched = workspace.name.toLocaleLowerCase().includes(query.value) || workspace.cwd.toLocaleLowerCase().includes(query.value)
     const matching = matched ? unpinned : unpinned.filter(titled)
@@ -235,6 +254,10 @@ function cancelDrag(event: KeyboardEvent): void {
   drop.value = undefined
 }
 
+async function removeGroup(group: SessionGroupEntry): Promise<void> {
+  if (await confirm.value?.open(t("group.deleteConfirm", { name: group.name }), { confirmLabel: t("group.delete") })) ui.deleteSessionGroup(group.id)
+}
+
 watch(reorderable, (allowed) => { if (!allowed) clearDrag() })
 onBeforeUnmount(clearDrag)
 </script>
@@ -293,8 +316,23 @@ onBeforeUnmount(clearDrag)
           />
         </ul>
       </template>
+      <SidebarCustomGroup
+        v-for="group in custom"
+        :key="group.id"
+        :name="group.name"
+        :sessions="group.sessions"
+        :expanded="query !== '' || ui.isWorkspaceExpanded(groupKey(group.id))"
+        :active-session-id="activeSessionId"
+        :busy="busy"
+        @toggle="ui.toggleWorkspace(groupKey(group.id))"
+        @rename="groupDialog?.openRename(group.id)"
+        @remove="removeGroup(group)"
+        @navigate="$emit('navigate')"
+        @action="action"
+        @copy="copyPath"
+      />
       <p v-if="sessions.error && !sessions.loaded" class="sidebar-empty" role="alert">{{ sessions.error }}</p>
-      <p v-else-if="sessions.loaded && visible.length === 0" class="sidebar-empty">{{ t(query ? "sidebar.noMatches" : "sidebar.noWorkspaces") }}</p>
+      <p v-else-if="sessions.loaded && visible.length === 0 && custom.length === 0" class="sidebar-empty">{{ t(query ? "sidebar.noMatches" : "sidebar.noWorkspaces") }}</p>
       <template v-if="ui.sidebarGroupBy !== 'project'">
         <SidebarSessionGroup
           v-for="group in flat"
@@ -315,7 +353,7 @@ onBeforeUnmount(clearDrag)
         :expanded="query !== '' || ui.isWorkspaceExpanded(workspace.cwd)"
         :active-session-id="activeSessionId"
         :busy="busy"
-        :has-pinned="pinnedCwds.has(workspace.cwd)"
+        :has-pinned="liftedCwds.has(workspace.cwd)"
         :reorderable="reorderable"
         :dragging="dragging === workspace.cwd"
         :drop-side="drop?.cwd === workspace.cwd && dragging !== workspace.cwd ? drop.side : undefined"
@@ -334,6 +372,7 @@ onBeforeUnmount(clearDrag)
   </aside>
   <WorkspaceOpenDialog ref="workspaceDialog" @select="openWorkspace" />
   <SessionRenameDialog ref="renameDialog" />
+  <SessionGroupDialog ref="groupDialog" />
   <ConfirmDialog ref="confirm" />
 </template>
 

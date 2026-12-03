@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
-import { Archive, ChevronDown, Copy, Hash, Pencil, Pin, PinOff, Trash2 } from "lucide-vue-next"
+import { Archive, ChevronDown, Copy, FolderInput, FolderOutput, Hash, Pencil, Pin, PinOff, Trash2 } from "lucide-vue-next"
 import ConfirmDialog from "../../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../../components/RowActionMenu.vue"
 import { useConnectionStore } from "../../../stores/connection"
 import { useSessionsStore } from "../../../stores/sessions"
 import { useUiStore } from "../../../stores/ui"
 import SessionRenameDialog from "../../sidebar/SessionRenameDialog.vue"
+import SessionGroupDialog from "../../sidebar/SessionGroupDialog.vue"
 import { useSessionActions } from "../../sidebar/session-actions"
 
 /** The session header's title, as Claude Code's: it opens what can be done with the Session. */
@@ -18,9 +19,11 @@ const sessions = useSessionsStore()
 const ui = useUiStore()
 const actions = useSessionActions()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
+const groupDialog = ref<InstanceType<typeof SessionGroupDialog>>()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const session = computed(() => sessions.byId.get(props.sessionId))
 const pinned = computed(() => ui.pinnedSessions.includes(props.sessionId))
+const grouped = computed(() => ui.sessionGroupOf(props.sessionId) !== undefined)
 const offline = computed(() => actions.busy.value || connection.phase !== "connected")
 
 async function remove(): Promise<void> {
@@ -41,6 +44,8 @@ async function remove(): Promise<void> {
     </template>
     <button v-if="session && connection.supports('session.methods')" type="button" class="ui-menu-item" :disabled="offline" @click="renameDialog?.open(session)"><Pencil aria-hidden="true" />{{ t("sidebar.rename") }}</button>
     <button type="button" class="ui-menu-item" @click="ui.togglePinned(sessionId)"><PinOff v-if="pinned" aria-hidden="true" /><Pin v-else aria-hidden="true" />{{ t(pinned ? "sidebar.unpin" : "sidebar.pin") }}</button>
+    <button type="button" class="ui-menu-item" @click="groupDialog?.openMove(sessionId)"><FolderInput aria-hidden="true" />{{ t("sidebar.moveToGroup") }}</button>
+    <button v-if="grouped" type="button" class="ui-menu-item" @click="ui.moveToSessionGroup(sessionId, undefined)"><FolderOutput aria-hidden="true" />{{ t("sidebar.removeFromGroup") }}</button>
     <button v-if="session" type="button" class="ui-menu-item" @click="actions.copy(session.cwd, 'chat.pathCopied')"><Copy aria-hidden="true" />{{ t("workspace.copyPath") }}</button>
     <button type="button" class="ui-menu-item" @click="actions.copy(sessionId, 'session.idCopied')"><Hash aria-hidden="true" />{{ t("session.copyId") }}</button>
     <template v-if="session && (connection.supports('session.archive') || connection.supports('session.delete'))">
@@ -50,6 +55,7 @@ async function remove(): Promise<void> {
     </template>
   </RowActionMenu>
   <SessionRenameDialog ref="renameDialog" />
+  <SessionGroupDialog ref="groupDialog" />
   <ConfirmDialog ref="confirm" />
 </template>
 

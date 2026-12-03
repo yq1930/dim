@@ -9,6 +9,9 @@ import { useToastStore } from "../../stores/toast"
 import { useUiStore } from "../../stores/ui"
 import { useComposerDrafts } from "../session/composer/composer-drafts"
 
+/** What a sidebar row asks its list to do with its Session. */
+export type SessionAction = "rename" | "archive" | "delete" | "group"
+
 /** What a Session's menus do beyond navigation, for the sidebar's rows and the session header's title. */
 export function useSessionActions() {
   const { t } = useI18n()
@@ -39,6 +42,7 @@ export function useSessionActions() {
         await sessions.remove(session.sessionId)
         drafts.discardSession(session.sessionId)
         ui.unpin(session.sessionId)
+        ui.moveToSessionGroup(session.sessionId, undefined)
       }
       if (ui.lastSessionId === session.sessionId) ui.lastSessionId = undefined
       if (route.params.sessionId === session.sessionId) await router.replace({ name: "chat-new", query: { cwd: session.cwd } })

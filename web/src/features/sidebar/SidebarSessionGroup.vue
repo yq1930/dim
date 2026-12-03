@@ -5,10 +5,11 @@ import { ChevronRight } from "lucide-vue-next"
 import type { SessionSummary } from "../../rpc/protocol"
 import { workspaceName } from "../../stores/sessions"
 import SidebarSessionRow from "./SidebarSessionRow.vue"
+import type { SessionAction } from "./session-actions"
 
 /** A headed run of Sessions from any workspace, each row naming its workspace; `label` is absent when ungrouped. */
 const props = defineProps<{ label?: string; sessions: SessionSummary[]; activeSessionId?: string; busy?: boolean }>()
-const emit = defineEmits<{ navigate: []; action: [kind: "rename" | "archive" | "delete", session: SessionSummary]; copy: [path: string] }>()
+const emit = defineEmits<{ navigate: []; action: [kind: SessionAction, session: SessionSummary]; copy: [path: string] }>()
 const { t } = useI18n()
 
 // A group shows ten Sessions until "show more" walks out thirty at a time.

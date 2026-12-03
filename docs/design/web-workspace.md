@@ -380,9 +380,10 @@ Settings occupies the full shell instead of retaining the chat sidebar. On wide
 screens, a 256 px navigation groups the categories beside independently scrolling page
 content. On compact screens, `/settings` lists categories and each page has one
 sticky parent/back bar. Back returns to chat without losing the selected Session.
-Provider creation and detail use route-addressable dialogs over the provider list,
-matching the reference implementation. Unsaved changes require confirmation when
-leaving. English and Chinese labels follow the existing locale choice.
+Adding a provider, the custom-provider form and a provider's detail are pages
+under the provider list, each with its own route and a back control. Unsaved
+changes require confirmation when leaving. English and Chinese labels follow the
+existing locale choice.
 
 As in Claude Code's settings, the pages and the browser's preferences are
 declarations in `features/settings/registry.ts`: each page with its icon, whether
@@ -398,8 +399,8 @@ Forms use the shared page-content width and control size ladder. Action buttons
 fit their labels with horizontal padding rather than stretching with a grid;
 action groups wrap on narrow screens. Checkbox labels stay beside their controls.
 Save actions follow all fields they submit, including model preferences. Provider
-list and add-dialog searches are independent; the custom-provider form can return
-to the picker, confirming before discarding a changed draft. Dialog close buttons
+list and add-page searches are independent; the custom-provider page returns to
+the picker, confirming before discarding a changed draft. Dialog close buttons
 remain square at the top right.
 
 As in Claude Code, what is installed (plugins, skills, skill packages and the
@@ -418,8 +419,8 @@ widening the page. Account refresh retains the last successful usage and referra
 display while loading or on failure; changing identity or signing out clears it.
 
 During a connection loss, host-backed forms are disabled while navigation and
-browser-owned appearance settings remain available. Provider dialogs show the
-reconnection status inside the dialog and keep their close control available.
+browser-owned appearance settings remain available. Provider pages show the
+reconnection status at the top and keep their back control available.
 Reconnection reloads the current page unless it would replace an unsaved draft or
 active MCP editor/authorization. Interrupted writes retain their error and draft;
 they are not replayed automatically. Login status polling resumes with the same
@@ -435,7 +436,7 @@ authorization attempt rather than starting another login.
 │ Agent defaults       │ │                                        │ │
 │ Providers          ● │ └────────────────────────────────────────┘ │
 │ Modality             │                                            │
-│ MCP                  │ Provider detail opens in a dialog:         │
+│ MCP                  │ Provider detail is its own page:           │
 │ Plugins              │ connection / login / models / preferences  │
 │ Skills               │                                            │
 │ Permissions          │                                            │
@@ -721,7 +722,7 @@ Exercise authenticated Web dispatch and its negative controls through the real
 App Server with a disposable home. Verify browser and device login against local
 account fixtures, cancellation/expiry, safe account replies, Provider lifecycle,
 version conflicts, model edits and chat-picker refresh. Render wide and compact
-settings, Provider dialogs and login/error states, and inspect screenshots. Check
+settings, Provider pages and login/error states, and inspect screenshots. Check
 that reads and browser persistence contain no supplied fixture credentials.
 
 Keep business validation, persistence and credential handling in their existing

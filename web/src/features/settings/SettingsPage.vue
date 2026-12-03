@@ -27,7 +27,10 @@ const groups = SETTINGS_GROUPS.map((label) => ({
 const compact = computed(() => ui.shellMode === "compact")
 const index = computed(() => route.name === "settings-index")
 const category = computed(() => route.path.split("/")[2])
-const parent = computed(() => route.path.split("/").length > 3 ? `/settings/${category.value}` : "/settings")
+const parent = computed(() => {
+  const segments = route.path.split("/").filter((segment) => segment !== "")
+  return segments.length > 2 ? `/${segments.slice(0, -1).join("/")}` : "/settings"
+})
 const offline = computed(() => SETTINGS_PAGES.find((page) => page.id === category.value)?.offline === true)
 watch([compact, index], ([small, home]) => { if (!small && home) void router.replace("/settings/account") }, { immediate: true })
 async function allowLeave(): Promise<boolean> {
@@ -69,7 +72,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload))
         <span>{{ t(category ?? 'settings') }}</span>
       </div>
       <fieldset class="settings-content" :disabled="connection.phase !== 'connected' && !offline">
-        <RouterView v-slot="{ Component }"><component :is="Component" :key="category === 'providers' ? 'providers' : route.path" /></RouterView>
+        <RouterView v-slot="{ Component }"><component :is="Component" :key="route.path" /></RouterView>
       </fieldset>
     </div>
   </section>

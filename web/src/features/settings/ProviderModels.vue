@@ -146,8 +146,7 @@ async function save(): Promise<void> {
 <template>
   <section>
     <ConfirmDialog ref="confirm" />
-    <div class="settings-list-toolbar"><h3>{{ t("models") }}</h3><button v-if="provider.actions.includes('models.create')" class="ui-button" data-variant="secondary" data-size="sm" :disabled="busy || editing || provider.version === null" @click="open()"><Plus aria-hidden="true" />{{ t("addModel") }}</button></div>
-    <p class="settings-help" style="margin-bottom: 16px">{{ t("modelDescription") }}</p>
+    <p class="settings-help models-note">{{ t("modelDescription") }}</p>
     <p v-if="error" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ error }}</p>
     <form v-if="editing" class="settings-card settings-form" @submit.prevent="save">
       <div class="settings-list-toolbar"><h3>{{ t(original ? "edit" : "addModel") }}</h3><button class="ui-icon-button" data-variant="close" type="button" :disabled="busy" :aria-label="t('close')" @click="close"><X aria-hidden="true" /></button></div>
@@ -165,7 +164,10 @@ async function save(): Promise<void> {
       <div class="settings-actions"><button class="ui-button" data-variant="secondary" type="button" :disabled="busy" @click="close">{{ t("cancel") }}</button><button class="ui-button" data-variant="primary" type="submit" :disabled="busy || !dirty || connection.phase !== 'connected'">{{ busy ? t("saving") : t("save") }}</button></div>
     </form>
     <template v-else>
-      <label class="ui-field-wrap" style="margin-bottom: 12px"><Search aria-hidden="true" /><input v-model="query" class="ui-field" type="search" :placeholder="t('search')" /></label>
+      <div class="settings-list-toolbar">
+        <label class="ui-field-wrap"><Search aria-hidden="true" /><input v-model="query" class="ui-field" type="search" :placeholder="t('searchModels')" :aria-label="t('searchModels')" /></label>
+        <button v-if="provider.actions.includes('models.create')" class="ui-button" data-variant="secondary" type="button" :disabled="busy || provider.version === null" @click="open()"><Plus aria-hidden="true" />{{ t("addModel") }}</button>
+      </div>
       <div class="provider-models">
         <div v-for="entry in models" :key="entry.model.modelId" class="settings-row">
           <input v-if="entry.actions.includes('set_enabled')" type="checkbox" :checked="entry.enabled" :aria-label="`${t('enabled')} ${entry.model.displayName}`" :disabled="busy || connection.phase !== 'connected'" @change="toggle(entry)" />
@@ -188,5 +190,6 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
+.models-note { margin: 0 0 var(--space-4); }
 .removed-models-title { margin: var(--space-6) 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-medium); }
 </style>

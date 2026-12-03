@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed, ref } from "vue"
+import { useRoute, useRouter } from "vue-router"
+import { useI18n } from "vue-i18n"
+import { RefreshCw } from "lucide-vue-next"
+import ConfirmDialog from "../../components/ConfirmDialog.vue"
+import { settingsMessages } from "../../i18n/settings"
+import type { ManagementProvider } from "../../rpc/management"
+import { readAck } from "../../rpc/read"
+import { useConnectionStore } from "../../stores/connection"
+import { useModelsStore } from "../../stores/models"
+import ProviderAuthFlow from "./ProviderAuthFlow.vue"
+import ProviderConnectionForm from "./ProviderConnectionForm.vue"
+import ProviderModels from "./ProviderModels.vue"
+import SettingsSubpageHeader from "./SettingsSubpageHeader.vue"
+import { bindSettingsDirty, messageFrom } from "./context"
+import { useProviderManagement } from "./providers"
+
+const { t } = useI18n({ messages: settingsMessages })
+const route = useRoute()
+const router = useRouter()
+const connection = useConnectionStore()
+const providerId = typeof route.params.providerId === "string" ? route.params.providerId : ""
+const busy = ref(false)
+const tab = ref<"connection" | "models">("connection")
+const connectionDirty = ref(false)
+const modelDirty = ref(false)
+const formKey = ref(0)
+const confirm = ref<InstanceType<typeof ConfirmDialog>>()
+const dirty = computed(() => connectionDirty.value || modelDirty.value)
+bindSettingsDirty(dirty)
+const { view, loading, error, load } = useProviderManagement(providerId, dirty)
+const detail = computed(() => view.value?.providers.find((provider) => provider.providerId === providerId))
+const missing = computed(() => view.value && !detail.value ? view.value.errors.find((failure) => failure.providerId === providerId)?.message ?? t("unavailable") : "")
+const locked = computed(() => busy.value || dirty.value || connection.phase !== "connected")
+
+function updated(provider: ManagementProvider): void {
+  const providers = view.value?.providers
+  if (!providers) return
+  const index = providers.findIndex((p) => p.providerId === provider.providerId)
+  if (index >= 0) providers[index] = provider
+  else providers.push(provider)
+}
+function saved(provider: ManagementProvider): void {
+  connectionDirty.value = false
+  updated(provider)
+  ++formKey.value
+}
+async function discard(): Promise<boolean> {
+  if (dirty.value && !await confirm.value?.open(t("discard"))) return false
+  connectionDirty.value = false
+  modelDirty.value = false
+  return true
+}
+async function changeTab(next: "connection" | "models"): Promise<void> {
+  if (tab.value !== next && await discard()) tab.value = next
+}
+async function reload(): Promise<void> {
+  if (!await discard()) return
+  await load()
+  ++formKey.value
+}
+async function refresh(): Promise<void> {
+  if (!detail.value || locked.value) return
+  busy.value = true
+  error.value = ""
+  try {
+    await connection.client.call("provider.refresh", { providerId }, readAck)
+    await Promise.all([load(), useModelsStore().load()])
+  } catch (cause) { error.value = messageFrom(cause) }
+  finally { busy.value = false }
+}
+async function remove(logout = false): Promise<void> {
+  const current = detail.value
+  const namespace = current?.account?.namespace
+  if (!current || locked.value || (logout && !namespace) || !await confirm.value?.open(t(logout ? "signOutConfirm" : "deleteConfirm"), { confirmLabel: t(logout ? "signOut" : "remove") })) return
+  busy.value = true
+  error.value = ""
+  try {
+    if (logout) await connection.client.call(`${namespace}.logout`, namespace === "account" ? { providerId } : {}, readAck)
+    else await connection.client.call("provider.delete", { providerId, expectedVersion: current.version }, readAck)
+    await Promise.all([useModelsStore().load(), logout ? load() : router.push({ name: "settings-providers" })])
+  } catch (cause) { error.value = messageFrom(cause) }
+  finally { busy.value = false }
+}
+</script>
+
+<template>
+  <article class="settings-page">
+    <ConfirmDialog ref="confirm" />
+    <SettingsSubpageHeader :title="detail?.displayName ?? providerId" :subtitle="detail?.providerId" :back="{ name: 'settings-providers' }" />
+    <p v-if="connection.phase === 'reconnecting'" class="ui-banner settings-banner" role="status">{{ t("page.reconnecting") }}</p>
+    <p v-if="loading || busy" class="ui-banner settings-banner" role="status">{{ t(busy ? "working" : "loading") }}</p>
+    <p v-if="error || missing" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ error || missing }} <button class="ui-button" data-variant="ghost" :disabled="loading || connection.phase !== 'connected'" @click="load">{{ t("retry") }}</button></p>
+    <template v-if="detail">
+      <nav class="provider-tabs ui-segmented" :aria-label="t('providers')"><button type="button" :aria-pressed="tab === 'connection'" @click="changeTab('connection')">{{ t("connection") }}</button><button type="button" :aria-pressed="tab === 'models'" @click="changeTab('models')">{{ t("models") }} ({{ detail.models?.length ?? 0 }})</button></nav>
+      <template v-if="tab === 'connection'">
+        <section v-if="detail.account" class="settings-card">
+          <div v-if="detail.account.state.authenticated" class="settings-list-toolbar"><span>{{ detail.account.state.identity?.email ?? detail.account.state.preview ?? t("connected") }}</span><button class="ui-button" data-variant="secondary" :disabled="locked" @click="remove(true)">{{ t("signOut") }}</button></div>
+          <ProviderAuthFlow v-else :key="detail.providerId" :provider="detail" @finished="load" />
+        </section>
+        <ProviderConnectionForm v-if="detail.connection && view" :key="`${detail.providerId}-${formKey}`" v-model:dirty="connectionDirty" :provider="detail" :drivers="view.drivers" @saved="saved" @reload="reload" />
+      </template>
+      <ProviderModels v-else :key="detail.providerId" v-model:dirty="modelDirty" :provider="detail" @updated="updated" />
+      <footer class="provider-footer"><button v-if="detail.actions.includes('delete')" class="ui-button" data-variant="danger-ghost" :disabled="locked" @click="remove()">{{ t("remove") }}</button><button v-if="detail.actions.includes('refresh')" class="ui-button" data-variant="secondary" :disabled="locked" @click="refresh"><RefreshCw :size="14" aria-hidden="true" />{{ t("refresh") }}</button></footer>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+.provider-tabs { margin-bottom: var(--space-5); }
+.provider-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+</style>

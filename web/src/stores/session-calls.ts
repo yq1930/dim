@@ -3,7 +3,7 @@ import { RpcError } from "../rpc/client"
 import type { GoalCall } from "../goal"
 import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
 import { readRevision, readRules } from "../rpc/general-settings"
-import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
+import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readSideAnswer, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
 import type { PermissionOutcome, SessionView } from "./chat"
 
 /** The part of the connection's client the calls use. */
@@ -147,6 +147,11 @@ export function sessionCalls(deps: {
     return client().call("session.context.compact", { sessionId, branchId: MAIN_BRANCH }, readCompactResult)
   }
 
+  /** Asks a side question about the main line; the answer stays out of the conversation. */
+  async function askAside(sessionId: string, text: string): Promise<string> {
+    return client().call("session.btw.ask", { sessionId, text }, readSideAnswer)
+  }
+
   /** Writes the main line's goal through `session.goal.<call>`; the goal changes when its events arrive. */
   async function writeGoal(sessionId: string, call: GoalCall, objective: string | undefined): Promise<void> {
     await client().call(`session.goal.${call}`, { sessionId, branchId: MAIN_BRANCH, ...(objective === undefined ? {} : { objective }) }, readAck)
@@ -247,5 +252,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
+  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
 }

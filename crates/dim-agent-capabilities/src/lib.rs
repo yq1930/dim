@@ -30,6 +30,7 @@ pub mod prompt_registry;
 pub mod prompt_sources;
 pub mod prompt_state;
 pub mod prompt_suggestion;
+pub mod side_question;
 pub mod recall;
 pub mod session_broadcast;
 pub mod session_grants;

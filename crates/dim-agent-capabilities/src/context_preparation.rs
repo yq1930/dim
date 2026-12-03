@@ -2,7 +2,10 @@ use crate::{
     context_policy::{
         ContextPolicy, EstimateEvent, PolicyContext, configured_request, estimate_events,
     },
-    history::{HistoryRenderer, chain_by_id, context_configuration},
+    history::{
+        HistoryRenderer, chain_by_id, context_configuration, fold_output_parts, newest_chain,
+        rising_chain,
+    },
     host::*,
     prompt_guide::{GuideEntries, GuideEntry, GuideScope},
     prompt_state::{PromptSnapshot, scope_is_visible},
@@ -10,7 +13,7 @@ use crate::{
 };
 use dim_agent_runtime::{
     AgentError, BranchLifecycle, BranchPhase, CAPABILITY_RELOADING, Dispatcher, Names, Timeline,
-    TimelineIdentity, rebuild_facts,
+    TimelineIdentity, TimelineQueryPredicate, rebuild_facts,
 };
 use dim_agent_types::*;
 use futures_util::FutureExt;
@@ -22,6 +25,17 @@ use std::{
 };
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use uuid::Uuid;
+
+/// The output events a reply folds from, in the order the model wrote them.
+const REPLY_KINDS: &[&str] = &[
+    "step/text",
+    "step/tool-use-start",
+    "step/tool-use",
+    "step/model-content",
+];
+/// Events one page of a reply read asks for, and the most pages it reads.
+const REPLY_PAGE: u64 = 256;
+const REPLY_PAGES: usize = 64;
 
 /// The tool part of a configuration: the complete declaration and the
 /// source versions it was built from.
@@ -562,6 +576,43 @@ impl ContextPreparation {
             Some(policy) => policy.validate(request, cancel).await,
             None => Ok(()),
         }
+    }
+    /// The line's newest model request and the content it produced so far,
+    /// folded from that request's output events; `None` before the first
+    /// request. Writes nothing.
+    pub(crate) async fn latest_exchange(
+        &self,
+    ) -> dim_agent_runtime::Result<Option<(Arc<ModelRequest>, Vec<MessagePart>)>> {
+        let call = self
+            .timeline
+            .query(newest_chain(Some("model/call"), None, None, 1))
+            .await?;
+        let Some(event) = call.events.first() else {
+            return Ok(None);
+        };
+        let EventKind::ModelCall(data) = &event.kind else {
+            return Ok(None);
+        };
+        let kinds: Vec<String> = REPLY_KINDS.iter().map(|kind| (*kind).to_owned()).collect();
+        let mut content = Vec::new();
+        let mut offset = 0;
+        for _ in 0..REPLY_PAGES {
+            let mut query = rising_chain(Some(&event.id), kinds.clone(), offset, REPLY_PAGE);
+            query.predicate = Some(TimelineQueryPredicate {
+                path: "request_id".into(),
+                value: serde_json::json!(data.request_id),
+            });
+            let page = self.timeline.query(query).await?;
+            for event in &page.events {
+                // Only the text is used; a part the fold cannot place is skipped.
+                let _ = fold_output_parts(&mut content, &event.kind);
+            }
+            if (page.events.len() as u64) < REPLY_PAGE {
+                break;
+            }
+            offset += REPLY_PAGE;
+        }
+        Ok(Some((data.request.clone(), content)))
     }
     /// The current head's budget; writes nothing.
     pub async fn usage(

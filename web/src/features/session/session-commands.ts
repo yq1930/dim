@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type Ref } from "vue"
+import { computed, ref, type ComputedRef, type Ref } from "vue"
 import { useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { copyText } from "../../clipboard"
@@ -14,7 +14,7 @@ import { formatTokens } from "./composer/usage-format"
 
 /**
  * The Session page's own composer commands — /compact, /usage, /fork, /goal,
- * /effort, /review, /rename, /status, /copy and /diff — each offered only where
+ * /effort, /review, /rename, /btw, /status, /copy and /diff — each offered only where
  * the Session serves what it needs, with results and failures reported as
  * notices. `confirm` asks before a fork; `askTitle` opens the rename dialog;
  * `contextUsage` is the composer's meter, which /compact refreshes.
@@ -55,6 +55,7 @@ export function useSessionCommands(options: {
       effort: effortChoices.value !== undefined && effortChoices.value.length > 0 ? effort : undefined,
       review,
       rename: session.methods.includes("session.rename") ? rename : undefined,
+      btw: session.methods.includes("session.btw.ask") ? btw : undefined,
       status,
       copy: copyLastReply,
       diff: () => panes.show(sessionId(), "changes"),
@@ -196,6 +197,27 @@ export function useSessionCommands(options: {
     }
   }
 
+  /** The side question on show: its words, then its answer or why there is none. */
+  const aside = ref<{ id: number; question: string; answer?: string; error?: string }>()
+  let asked = 0
+
+  /** `/btw QUESTION`: asks beside the work; the answer shows apart and never enters the conversation. */
+  async function btw(words: string): Promise<void> {
+    const question = words.trim()
+    if (question === "") {
+      toast.push({ tone: "info", title: t("aside.empty") })
+      return
+    }
+    const id = ++asked
+    aside.value = { id, question }
+    try {
+      const answer = await chat.askAside(sessionId(), question)
+      if (aside.value?.id === id) aside.value = { id, question, answer }
+    } catch (cause) {
+      if (aside.value?.id === id) aside.value = { id, question, error: cause instanceof Error ? cause.message : String(cause) }
+    }
+  }
+
   /** `/status`: the main line's model, mode, context and workspace in one notice. */
   function status(): void {
     const session = view.value
@@ -248,5 +270,5 @@ export function useSessionCommands(options: {
     }
   }
 
-  return { commands, failure, forkAt }
+  return { commands, failure, forkAt, aside }
 }

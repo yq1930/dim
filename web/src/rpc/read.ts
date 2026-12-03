@@ -37,6 +37,11 @@ export function readSessionMethods(value: unknown): string[] {
   return arr(obj(value, at).methods, `${at}.methods`).map((item, index) => str(obj(item, `${at}.methods[${index}]`), "name", `${at}.methods[${index}]`))
 }
 
+/** `session.btw.ask`: the answer to a side question. */
+export function readSideAnswer(value: unknown): string {
+  return str(obj(value, "session.btw.ask"), "text", "session.btw.ask")
+}
+
 export function readCompactResult(value: unknown): CompactResult {
   const at = "session.context.compact"
   const source = obj(value, at)

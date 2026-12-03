@@ -449,6 +449,7 @@
       "unexpandedMacros": [
         "format",
         "matches",
+        "serde_json::json",
         "tracing::info_span",
         "unreachable",
         "vec"
@@ -997,6 +998,18 @@
       "unexpandedMacros": [
         "format",
         "json",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_agent_capabilities::side_question",
+      "crate": "dim_agent_capabilities",
+      "parent": "dim_agent_capabilities",
+      "file": "crates/dim-agent-capabilities/src/side_question.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "tokio::select",
         "vec"
       ]
     },
@@ -7765,6 +7778,13 @@
     },
     {
       "from": "dim_agent_capabilities",
+      "to": "dim_agent_capabilities::side_question",
+      "references": [
+        "mod side_question"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities",
       "to": "dim_agent_capabilities::skill_settings",
       "references": [
         "mod skill_settings",
@@ -8791,9 +8811,11 @@
         "path crate::history::FoldRead::timeline",
         "path crate::history::project_batch",
         "path crate::history::read_context",
+        "path newest_chain",
         "use crate::history::HistoryRenderer",
         "use crate::history::chain_by_id",
-        "use crate::history::context_configuration"
+        "use crate::history::context_configuration",
+        "use crate::history::newest_chain"
       ]
     },
     {
@@ -8909,7 +8931,9 @@
       "from": "dim_agent_capabilities::context_preparation",
       "to": "dim_agent_runtime::timeline_query",
       "references": [
+        "path TimelineQueryPredicate",
         "path rebuild_facts",
+        "use dim_agent_runtime::TimelineQueryPredicate",
         "use dim_agent_runtime::rebuild_facts"
       ]
     },
@@ -8921,8 +8945,10 @@
         "path Message::text",
         "path MessageContent::Parts",
         "path MessageContent::Text",
+        "path MessagePart",
         "path MessagePart::Text",
-        "path Role::User"
+        "path Role::User",
+        "path content"
       ]
     },
     {
@@ -8941,6 +8967,7 @@
         "path EventKind::ContextPrepare",
         "path EventKind::InputMessage",
         "path EventKind::ModelCall",
+        "path EventKind::ModelContent",
         "path EventKind::ModelOutputEnd",
         "path EventKind::PromptChanged",
         "path EventKind::StopInterrupt",
@@ -12839,6 +12866,102 @@
         "path dim_agent_types::ToolDefinition",
         "use dim_agent_types::ToolCall",
         "use dim_agent_types::ToolResult"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_capabilities::context_preparation",
+      "references": [
+        "path ContextPreparation",
+        "use crate::context_preparation::ContextPreparation"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_capabilities::host",
+      "references": [
+        "path ModelChunk::MessageStop",
+        "path ModelChunk::Text",
+        "path ModelChunk::ToolStart",
+        "path ModelChunk::ToolUse",
+        "path ModelHost",
+        "path ModelStream",
+        "path ProviderConnectionResolver",
+        "path crate::host::HostError",
+        "use crate::host::ModelChunk",
+        "use crate::host::ModelHost",
+        "use crate::host::ModelStream",
+        "use crate::host::ProviderConnectionResolver"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError",
+        "path RpcError::invalid",
+        "path RpcError::service",
+        "path SessionMethods",
+        "path params",
+        "use crate::methods::Interruption",
+        "use crate::methods::MethodDecl",
+        "use crate::methods::RpcError",
+        "use crate::methods::SessionMethods",
+        "use crate::methods::params"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_capabilities::timeline_tree",
+      "references": [
+        "path TreeCommands",
+        "use crate::timeline_tree::TreeCommands"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_runtime::assembly",
+      "references": [
+        "path AgentBuilder",
+        "use dim_agent_runtime::AgentBuilder"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_runtime::parts",
+      "references": [
+        "path Feature::new",
+        "use dim_agent_runtime::Feature"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_types::content",
+      "references": [
+        "path Message::text",
+        "path MessagePart",
+        "path MessagePart::Text",
+        "path Role::Assistant",
+        "path Role::User",
+        "use dim_agent_types::Message",
+        "use dim_agent_types::MessagePart",
+        "use dim_agent_types::Role"
+      ]
+    },
+    {
+      "from": "dim_agent_capabilities::side_question",
+      "to": "dim_agent_types::model",
+      "references": [
+        "path ModelRequest",
+        "use dim_agent_types::ModelRequest"
       ]
     },
     {
@@ -19904,6 +20027,13 @@
       "to": "dim_agent_capabilities::prompt_suggestion",
       "references": [
         "path dim_agent_capabilities::prompt_suggestion::install"
+      ]
+    },
+    {
+      "from": "dim_app_server::cli",
+      "to": "dim_agent_capabilities::side_question",
+      "references": [
+        "path dim_agent_capabilities::side_question::install"
       ]
     },
     {

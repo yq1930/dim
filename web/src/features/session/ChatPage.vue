@@ -17,6 +17,7 @@ import SessionTitleMenu from "./header/SessionTitleMenu.vue"
 import TimelineView from "./transcript/TimelineView.vue"
 import TranscriptViewMenu from "./header/TranscriptViewMenu.vue"
 import TodoPanel from "../panes/plan/TodoPanel.vue"
+import SideQuestionCard from "./SideQuestionCard.vue"
 import TurnChangesDialog from "./transcript/TurnChangesDialog.vue"
 import { useComposerDrafts } from "./composer/composer-drafts"
 import { LINK_CONTEXT } from "../../components/link-context"
@@ -121,7 +122,7 @@ const contextUsage = ref<ContextUsage>()
 const branchable = computed(() => connection.supports("session.branch_end") && view.value?.status === "ready")
 const canNewLine = computed(() => connection.supports("session.branch_create") && view.value?.status === "ready")
 watch(() => view.value?.status, (status) => { if (status === "ready") void models.load() }, { immediate: true })
-const { commands, failure, forkAt } = useSessionCommands({
+const { commands, failure, forkAt, aside } = useSessionCommands({
   sessionId: () => props.sessionId,
   view,
   summary,
@@ -315,6 +316,9 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
     <QueuedInputs :session-id="sessionId" :items="view.queued" :running="view.running" :editable="view.methods.includes('session.input.edit')" />
     <div v-if="view.todos.length" class="composer-panel">
       <TodoPanel :todos="view.todos" />
+    </div>
+    <div v-if="aside" class="composer-panel">
+      <SideQuestionCard v-bind="aside" @close="aside = undefined" />
     </div>
     <div v-if="approval" class="composer-panel">
       <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" />

@@ -43,6 +43,16 @@ export function formatRelativeTimeShort(value: Date, nowMs: number = Date.now())
   return `${Math.floor(diff / 86_400_000)}d`
 }
 
+/** A turn footer's time: now, or minutes or hours ago, in the UI language; past a day, the hover time's form. */
+export function formatTurnTime(at: Date, locale: string, nowMs: number = Date.now()): string {
+  const diff = Math.max(0, nowMs - at.getTime())
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
+  if (diff < 60_000) return relative.format(0, "second")
+  if (diff < 3_600_000) return relative.format(-Math.floor(diff / 60_000), "minute")
+  if (diff < 86_400_000) return relative.format(-Math.floor(diff / 3_600_000), "hour")
+  return formatTimelineTimestamp(at, locale, new Date(nowMs))
+}
+
 /** Desktop `formatElapsedSeconds`: `0.4s`, `12s`, `3m`, `3m 5s`. */
 export function formatElapsedSeconds(durationMs: number): string {
   const safeDurationMs = Math.max(durationMs, 0)

@@ -155,6 +155,22 @@ pub struct HistoryResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn_start: Option<u64>,
 }
+/// `session.prompts`: the operator messages the branch adopted at or below
+/// `through`, oldest first.
+#[derive(Debug, Serialize)]
+pub struct PromptsResult {
+    pub through: u64,
+    pub prompts: Vec<Prompt>,
+}
+/// An adopted operator message: its `input/message` sequence and creation
+/// time, and the start of its text.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Prompt {
+    pub sequence: u64,
+    pub create_at: u64,
+    pub preview: String,
+}
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EventNotice {

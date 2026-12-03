@@ -6,7 +6,8 @@ import ChatMarkdown from "../../../components/ChatMarkdown.vue"
 import { copyText } from "../../../clipboard"
 import { useToastStore } from "../../../stores/toast"
 
-const props = defineProps<{ text: string; final: boolean; messageId: string }>()
+/** `actions: false` leaves the copy button to the turn footer below the reply. */
+const props = withDefaults(defineProps<{ text: string; final: boolean; messageId: string; actions?: boolean }>(), { actions: true })
 const { t } = useI18n()
 const toast = useToastStore()
 const copied = ref(false)
@@ -30,7 +31,7 @@ async function copy(): Promise<void> {
   <article class="timeline-row" data-role="assistant">
     <strong class="sr-only">{{ t("chat.assistant") }}</strong>
     <ChatMarkdown :content="text" :final="final" :message-id="messageId" />
-    <div class="turn-actions">
+    <div v-if="actions" class="turn-actions">
       <button class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copyMarkdown')" :aria-label="t('message.copyMarkdown')" @click="copy">
         <Check v-if="copied" class="is-copied" aria-hidden="true" />
         <Copy v-else aria-hidden="true" />

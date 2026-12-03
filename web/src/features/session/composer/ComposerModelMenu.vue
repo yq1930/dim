@@ -223,7 +223,7 @@ defineExpose({ open: () => {
     <span class="model-trigger-label">{{ triggerLabel }}</span>
   </span>
   <details v-else ref="details" class="composer-popover model-menu" :class="{ 'is-disabled': disabled }" @toggle="onToggle">
-    <summary class="ui-button model-trigger" data-variant="ghost" data-size="sm" :aria-disabled="disabled || undefined" v-tooltip="withKeys(model ? `${triggerLabel} · ${providerName}` : t('composer.command.models'), 'openModelMenu')">
+    <summary class="ui-button model-trigger" data-variant="ghost" data-size="sm" :aria-disabled="disabled || undefined" v-tooltip="withKeys(highestEffort ? t('composer.effortHighestWarning') : model ? `${triggerLabel} · ${providerName}` : t('composer.command.models'), 'openModelMenu')">
       <span class="model-trigger-label">{{ triggerLabel }}</span>
       <span v-if="effortLabel" class="model-trigger-effort">{{ effortLabel }}<TriangleAlert v-if="highestEffort" aria-hidden="true" /></span>
     </summary>
@@ -278,7 +278,7 @@ defineExpose({ open: () => {
                 <span>{{ t("composer.effortDefault") }}</span>
                 <Check v-if="effort === undefined" class="ui-menu-check" aria-hidden="true" />
               </button>
-              <button v-for="choice in efforts" :key="choice" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="effort === choice" @click="chooseEffort(choice)">
+              <button v-for="choice in efforts" :key="choice" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="effort === choice" v-tooltip="choice === 'max' || choice === 'ultra' ? t('composer.effortHighestWarning') : undefined" @click="chooseEffort(choice)">
                 <span>{{ label(choice) }}</span>
                 <TriangleAlert v-if="choice === 'max' || choice === 'ultra'" class="model-effort-warning" aria-hidden="true" />
                 <Check v-if="effort === choice" class="ui-menu-check" aria-hidden="true" />

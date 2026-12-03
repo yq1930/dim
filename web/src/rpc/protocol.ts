@@ -52,6 +52,9 @@ export type HistoryPage = {
 
 export type SessionSearchHit = { sessionId: string; sequence: number; snippet: string }
 
+/** `session.prompts`: an operator message the main line took, by its `input/message` sequence, with the start of its text. */
+export type SessionPrompt = { sequence: number; createAt: number; preview: string }
+
 export type ModelUpdateResult = { model: ModelId; outcome: string }
 
 /** `provider.list` entry; the reply carries no credentials. */

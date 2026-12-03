@@ -29,9 +29,12 @@ const STORAGE_KEY = "dim-web.panes.v1"
 /** Sessions whose panes and transcript view are remembered; past this the least recently changed are forgotten. */
 const SESSIONS_MAX = 200
 const FILES_MAX = 20
+/** Chapters one Session keeps; pinning past this drops the oldest. */
+const CHAPTERS_MAX = 100
 const CLOSED: SessionPanes = { open: false, view: "changes", expanded: false }
 
-type Persisted = { layouts: Record<string, SessionPanes>; transcripts: Record<string, TranscriptView> }
+/** `chapters`: per Session, the `input/message` sequences of the messages whose turns were pinned as chapters. */
+type Persisted = { layouts: Record<string, SessionPanes>; transcripts: Record<string, TranscriptView>; chapters: Record<string, number[]> }
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined
@@ -64,9 +67,13 @@ function readPersisted(): Persisted {
       return panes === undefined ? [] : [[id, panes] as const]
     })
     const transcripts = Object.entries(record(stored?.transcripts) ?? {}).filter((entry): entry is [string, TranscriptView] => TRANSCRIPT_VIEWS.includes(entry[1] as TranscriptView))
-    return { layouts: Object.fromEntries(layouts), transcripts: Object.fromEntries(transcripts) }
+    const chapters = Object.entries(record(stored?.chapters) ?? {}).flatMap(([id, value]) => {
+      const kept = Array.isArray(value) ? value.filter((sequence): sequence is number => Number.isSafeInteger(sequence) && sequence > 0).slice(-CHAPTERS_MAX) : []
+      return kept.length === 0 ? [] : [[id, kept] as const]
+    })
+    return { layouts: Object.fromEntries(layouts), transcripts: Object.fromEntries(transcripts), chapters: Object.fromEntries(chapters) }
   } catch {
-    return { layouts: {}, transcripts: {} }
+    return { layouts: {}, transcripts: {}, chapters: {} }
   }
 }
 
@@ -83,6 +90,7 @@ export const usePanesStore = defineStore("panes", () => {
   const persisted = readPersisted()
   const layouts = ref(persisted.layouts)
   const transcripts = ref(persisted.transcripts)
+  const chapters = ref(persisted.chapters)
   /** The lines open as tabs in each Session's Lines view, and the one shown (none: the lines tree). */
   const lineTabs = ref<Record<string, string[]>>({})
   const activeLine = ref<Record<string, string | undefined>>({})
@@ -93,9 +101,9 @@ export const usePanesStore = defineStore("panes", () => {
   /** A command for a view, waiting until the view shows to take it. */
   const request = ref<PaneRequest>()
 
-  watch([layouts, transcripts], () => {
+  watch([layouts, transcripts, chapters], () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ layouts: layouts.value, transcripts: transcripts.value }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ layouts: layouts.value, transcripts: transcripts.value, chapters: chapters.value }))
     } catch { /* best effort: full or disabled storage keeps the panes for this page load */ }
   })
 
@@ -215,9 +223,22 @@ export const usePanesStore = defineStore("panes", () => {
     transcripts.value = remember(transcripts.value, sessionId, undefined)
   }
 
+  const noChapters: readonly number[] = []
+  /** The messages of a Session whose turns were pinned as chapters, by `input/message` sequence. */
+  function chaptersOf(sessionId: string): readonly number[] {
+    return chapters.value[sessionId] ?? noChapters
+  }
+
+  /** Pins the turn of the message at `sequence` as a chapter, or unpins it. */
+  function toggleChapter(sessionId: string, sequence: number): void {
+    const kept = chaptersOf(sessionId)
+    const next = kept.includes(sequence) ? kept.filter((pinned) => pinned !== sequence) : [...kept, sequence].slice(-CHAPTERS_MAX)
+    chapters.value = remember(chapters.value, sessionId, next.length === 0 ? undefined : next)
+  }
+
   return {
-    layouts, transcripts, lineTabs, activeLine, activeMember, focused, request,
+    layouts, transcripts, chapters, lineTabs, activeLine, activeMember, focused, request,
     of, show, send, take, toggle, close, toggleExpanded, openLines, toggleLines, openLine, openMember, closeLineTab, reset, setFiles, setPreview,
-    transcriptOf, setTranscript, cycleTranscript, makeTranscriptDefault,
+    transcriptOf, setTranscript, cycleTranscript, makeTranscriptDefault, chaptersOf, toggleChapter,
   }
 })

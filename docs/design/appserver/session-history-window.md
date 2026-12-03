@@ -175,6 +175,12 @@ With `T`, `windowStart` is chosen in this order:
    the prompting input stays in the window even though the first request is not
    committed at the pin. With no such message, `windowStart` is `T`.
 
+Last, `windowStart` moves down to the first sequence of the atomic batch that
+holds it. A submit can write its `input/message` in one batch with the events
+before it, such as a `prompt/changed`; a window that started inside that batch
+would return a `nextBefore` whose `before - 1` is inside the batch, and the
+next older read would fail.
+
 Every candidate is at or below `through`, so the window is stable while
 `through` is pinned.
 

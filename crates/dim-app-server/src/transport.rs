@@ -742,6 +742,7 @@ async fn run_connection(
                                             features.push("session.fork");
                                             features.push("session.archive");
                                             features.push("session.history.latestTurn");
+                                            features.push("session.prompts");
                                             features.push("session.history.stateBefore");
                                         }
                                     }

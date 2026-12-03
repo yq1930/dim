@@ -46,8 +46,8 @@ export type TimelineRow =
   | { kind: "source-ended"; key: string; branch: string }
   | { kind: "error"; key: string; text: string }
   | { kind: "stopped"; key: string }
-  /** A turn that completed, or that wrote files: how long it took and how many files it wrote. */
-  | { kind: "turn-summary"; key: string; turnId: string; outcome: "completed" | "failed" | "cancelled"; files: number; durationMs?: number; deliveries?: readonly DeliveredFile[] }
+  /** A turn that completed, or that wrote files: its `turn/end` and when it came, how long it took and how many files it wrote. */
+  | { kind: "turn-summary"; key: string; turnId: string; sequence: number; at: number; outcome: "completed" | "failed" | "cancelled"; files: number; durationMs?: number; deliveries?: readonly DeliveredFile[] }
   | { kind: "files-rewound"; key: string; count: number }
   /** A member's result came back: the request it answers, by the task's first line. */
   | { kind: "member-result"; key: string; requestId: string; task: string; status: MemberOutcome }
@@ -317,6 +317,8 @@ export class Projection {
             kind: "turn-summary",
             key: `turn-summary-${event.sequence}`,
             turnId: content.turnId,
+            sequence: event.sequence,
+            at: event.createAt,
             outcome: content.outcome,
             files: this.turnWrites.size,
             ...(this.turnDeliveries.size === 0 ? {} : { deliveries: [...this.turnDeliveries.values()] }),

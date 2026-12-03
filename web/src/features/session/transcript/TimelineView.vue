@@ -2,8 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch, type ComponentPublicInstance } from "vue"
 import { useI18n } from "vue-i18n"
 import { useVirtualizer } from "@tanstack/vue-virtual"
-import { ChevronDown, ChevronUp, CircleCheck, FileDiff, GitBranch, LoaderCircle, Users } from "lucide-vue-next"
+import { Check, ChevronDown, ChevronUp, Copy, FileDiff, GitBranch, GitFork, LoaderCircle, Pin, Square, Users, Volume2 } from "lucide-vue-next"
 import type { TimelineRow, TranscriptRows } from "../../../projection"
+import type { SessionPrompt } from "../../../rpc/protocol"
+import { copyText } from "../../../clipboard"
 import MessageContextMenu from "./MessageContextMenu.vue"
 import TimelineAssistantMessage from "./TimelineAssistantMessage.vue"
 import TimelineUserMessage from "./TimelineUserMessage.vue"
@@ -11,8 +13,10 @@ import TimelineWorkRow from "./TimelineWorkRow.vue"
 import TurnDeliverables from "./TurnDeliverables.vue"
 import { groupRows, type WorkItem } from "./work"
 import { usePanesStore } from "../../../stores/panes"
-import { RAIL_MIN_MARKERS, timelineMarkers } from "../../../timeline-markers"
-import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
+import { useToastStore } from "../../../stores/toast"
+import { RAIL_MIN_MARKERS, railMarkers, timelineMarkers, type RailMarker } from "../../../timeline-markers"
+import { readAloudSupported, speak, speakableText, stopSpeaking } from "./read-aloud"
+import { formatElapsedSeconds, formatTimelineTimestamp, formatTurnTime, TIMELINE_NOW } from "./timeline-time"
 
 /**
  * `quotable`: the composer is shown, so a message can be quoted into it.
@@ -23,6 +27,9 @@ import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
  * `sessionId`: the Session whose transcript view applies (normal without one): normal
  * groups and folds the agent's work; thinking folds only the tool calls and opens each
  * thought; verbose gives each step a row and opens it.
+ * `prompts`: every message the main line took (`session.prompts`). The rail lists them
+ * beside the loaded ones, and `loadThrough` loads the history back to one the rail jumps to.
+ * `forkable`: a turn's footer offers to fork the Session at the turn's end.
  */
 const props = defineProps<{
   rows?: readonly TimelineRow[]
@@ -40,9 +47,13 @@ const props = defineProps<{
   empty?: string
   variant?: "main" | "panel"
   sessionId?: string
+  prompts?: readonly SessionPrompt[]
+  loadThrough?: (sequence: number) => Promise<boolean>
+  forkable?: boolean
 }>()
-const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: [] }>()
-const { t } = useI18n()
+const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number] }>()
+const { t, locale } = useI18n()
+const toast = useToastStore()
 const viewport = ref<HTMLElement>()
 const list = ref<HTMLElement>()
 const messageMenu = ref<InstanceType<typeof MessageContextMenu>>()
@@ -143,15 +154,27 @@ async function toggleGroup(key: string, index: number): Promise<void> {
 const virtualRows = computed(() => virtualizer.value.getVirtualItems())
 const totalSize = computed(() => virtualizer.value.getTotalSize())
 
-/** The rail's markers, one per user message; the rail lists them top to bottom. */
+/** The rail's markers, one per message the main line took; the rail lists them top to bottom. */
 const settledMarkers = computed(() => timelineMarkers(settled.value))
-const markers = computed(() => settledMarkers.value.concat(timelineMarkers(active.value).map((marker) => ({
+const markers = computed(() => railMarkers(settledMarkers.value.concat(timelineMarkers(active.value).map((marker) => ({
   ...marker, index: marker.index + settled.value.length,
-}))))
+}))), props.prompts ?? []))
 const showRail = computed(() => props.variant !== "panel" && markers.value.length >= RAIL_MIN_MARKERS)
-const RAIL_HEIGHT_PX = 420
-/** Markers stay within the rail height; a long history packs them closer. */
-const railPitch = computed(() => Math.min(12, (RAIL_HEIGHT_PX - 12) / Math.max(1, markers.value.length - 1)))
+/** Markers sit this far apart until the rail reaches its height; a long history packs them closer. */
+const RAIL_PITCH_PX = 12
+const RAIL_MAX_HEIGHT_PX = 420
+const railHeight = computed(() => Math.min(RAIL_MAX_HEIGHT_PX, (markers.value.length - 1) * RAIL_PITCH_PX))
+/** A third of the way down the view, in the list's coordinates: the rail marks the message the row there belongs to. */
+const readingOffset = ref(0)
+const currentMarker = computed(() => {
+  const index = virtualRows.value.find((item) => item.end > readingOffset.value)?.index ?? 0
+  let current: string | undefined
+  for (const marker of markers.value) if (marker.index !== undefined && marker.index <= index) current = marker.key
+  return current
+})
+/** The messages whose turns are pinned as chapters; the rail marks them. */
+const pinnable = computed(() => props.sessionId !== undefined && props.variant !== "panel")
+const chapters = computed(() => new Set(props.sessionId === undefined ? [] : panes.chaptersOf(props.sessionId)))
 const jumpTarget = ref<number>()
 let jumpTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -175,6 +198,100 @@ function jumpToMessage(sequence: number): boolean {
   return false
 }
 defineExpose({ jumpToMessage })
+
+/** Jumps to a rail marker's message, loading the history back to it first when it is not loaded. */
+async function jumpToMarker(marker: RailMarker): Promise<void> {
+  if (marker.index !== undefined) {
+    jumpTo(marker.index)
+    return
+  }
+  following.value = false
+  const loaded = await props.loadThrough?.(marker.sequence) ?? false
+  await nextTick()
+  if (!loaded || !jumpToMessage(marker.sequence)) toast.push({ tone: "danger", title: t("timeline.messageUnavailable") })
+}
+
+/** Per turn summary, by its key: the turn's last reply and the message that started it. */
+type TurnFooter = { reply?: string; prompt?: number }
+const turns = computed(() => {
+  const footers = new Map<string, TurnFooter>()
+  /** The replies a footer copies and reads, which then show no actions of their own. */
+  const replies = new Set<string>()
+  let reply: { key: string; text: string } | undefined
+  let prompt: number | undefined
+  for (let index = 0; index < count.value; index++) {
+    const entry = rowAt(index)
+    if (entry.kind !== "row") continue
+    const row = entry.row
+    if (row.kind === "user") {
+      prompt = row.sequence
+      reply = undefined
+    } else if (row.kind === "assistant" && row.text.trim() !== "") {
+      reply = { key: row.key, text: row.text }
+    } else if (row.kind === "turn-summary") {
+      footers.set(row.key, { ...(reply === undefined ? {} : { reply: reply.text }), ...(prompt === undefined ? {} : { prompt }) })
+      if (reply !== undefined) replies.add(reply.key)
+      reply = undefined
+      prompt = undefined
+    }
+  }
+  return { footers, replies }
+})
+const noFooter: TurnFooter = {}
+function footerOf(key: string): TurnFooter {
+  return turns.value.footers.get(key) ?? noFooter
+}
+
+/** The footers' clock: their times read now, then minutes and hours ago. */
+const clock = ref(Date.now())
+const clockTimer = setInterval(() => { clock.value = Date.now() }, 30_000)
+onBeforeUnmount(() => clearInterval(clockTimer))
+function turnTime(at: number): string {
+  return formatTurnTime(new Date(at), locale.value, clock.value)
+}
+function turnTimeDetail(at: number, durationMs: number | undefined): string {
+  const time = formatTimelineTimestamp(new Date(at), locale.value)
+  return durationMs === undefined ? time : `${time} · ${t("timeline.workedFor", { duration: formatElapsedSeconds(durationMs) })}`
+}
+
+const copiedTurn = ref<string>()
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+async function copyReply(key: string, text: string): Promise<void> {
+  try {
+    await copyText(text)
+    copiedTurn.value = key
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { copiedTurn.value = undefined }, 1500)
+  } catch {
+    toast.push({ tone: "danger", title: t("chat.copyFailed") })
+  }
+}
+
+const speechAvailable = readAloudSupported()
+/** The turn summary whose reply is being read aloud. */
+const reading = ref<string>()
+function readAloud(key: string, text: string): void {
+  if (reading.value === key) {
+    reading.value = undefined
+    stopSpeaking()
+    return
+  }
+  const speech = speakableText(text)
+  if (speech === "") {
+    toast.push({ tone: "info", title: t("timeline.readAloudEmpty") })
+    return
+  }
+  reading.value = key
+  speak(speech, (failed) => {
+    if (reading.value !== key) return
+    reading.value = undefined
+    if (failed) toast.push({ tone: "danger", title: t("timeline.readAloudFailed") })
+  })
+}
+onBeforeUnmount(() => {
+  clearTimeout(copiedTimer)
+  if (reading.value !== undefined) stopSpeaking()
+})
 
 async function showOlder(): Promise<void> {
   const element = viewport.value
@@ -200,6 +317,7 @@ function onScroll(): void {
   const element = viewport.value
   if (element === undefined) return
   following.value = element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_THRESHOLD_PX
+  readingOffset.value = element.scrollTop - (list.value?.offsetTop ?? 0) + element.clientHeight / 3
 }
 
 async function toEnd(): Promise<void> {
@@ -221,7 +339,7 @@ onMounted(() => void toEnd())
 </script>
 
 <template>
-  <div class="timeline-shell" :data-variant="variant ?? 'main'" :data-view="view">
+  <div class="timeline-shell" :data-variant="variant ?? 'main'" :data-view="view" :data-rail="showRail || undefined">
     <div v-if="loadOlder" class="timeline-history">
       <button type="button" class="ui-button" data-variant="ghost" data-size="sm" :disabled="loadingOlder" @click="showOlder">
         <LoaderCircle v-if="loadingOlder" class="is-spinning" aria-hidden="true" />
@@ -252,7 +370,7 @@ onMounted(() => void toEnd())
               @toggle-item="toggleItem"
             />
             <TimelineUserMessage v-else-if="entry.row.kind === 'user'" :text="entry.row.text" :skills="entry.row.skills" :at="entry.row.at" :quotable="quotable" :branchable="branchable === true" @branch="onBranch(entry.row, $event)" @quote="emit('quote', $event)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
-            <TimelineAssistantMessage v-else-if="entry.row.kind === 'assistant'" :text="entry.row.text" :final="!entry.row.streaming" :message-id="entry.row.key" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
+            <TimelineAssistantMessage v-else-if="entry.row.kind === 'assistant'" :text="entry.row.text" :final="!entry.row.streaming" :message-id="entry.row.key" :actions="!turns.replies.has(entry.row.key)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
             <button
               v-else-if="entry.row.kind === 'line'"
               type="button"
@@ -283,9 +401,22 @@ onMounted(() => void toEnd())
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
             <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row" role="alert"><span>{{ entry.row.text }}</span></div>
             <div v-else-if="entry.row.kind === 'turn-summary'" class="turn-summary">
-              <span v-if="entry.row.outcome === 'completed'" class="turn-summary-status">
-                <CircleCheck :size="14" aria-hidden="true" />
-                <span>{{ entry.row.durationMs === undefined ? t("timeline.turnDone") : t("timeline.turnDoneIn", { duration: formatElapsedSeconds(entry.row.durationMs) }) }}</span>
+              <span v-for="footer in [footerOf(entry.row.key)]" :key="entry.row.key" class="turn-footer">
+                <button v-if="footer.reply !== undefined" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copyMarkdown')" :aria-label="t('message.copyMarkdown')" @click="copyReply(entry.row.key, footer.reply)">
+                  <Check v-if="copiedTurn === entry.row.key" class="is-copied" aria-hidden="true" />
+                  <Copy v-else aria-hidden="true" />
+                </button>
+                <button v-if="forkable" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('timeline.forkHere')" :aria-label="t('timeline.forkHere')" @click="emit('fork', entry.row.sequence)">
+                  <GitFork aria-hidden="true" />
+                </button>
+                <button v-if="pinnable && footer.prompt !== undefined" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" :aria-pressed="chapters.has(footer.prompt)" v-tooltip="t(chapters.has(footer.prompt) ? 'timeline.unpinChapter' : 'timeline.pinChapter')" :aria-label="t(chapters.has(footer.prompt) ? 'timeline.unpinChapter' : 'timeline.pinChapter')" @click="panes.toggleChapter(sessionId!, footer.prompt)">
+                  <Pin :class="{ 'is-pinned': chapters.has(footer.prompt) }" aria-hidden="true" />
+                </button>
+                <button v-if="speechAvailable && footer.reply !== undefined" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" :aria-pressed="reading === entry.row.key" v-tooltip="t(reading === entry.row.key ? 'timeline.stopReading' : 'timeline.readAloud')" :aria-label="t(reading === entry.row.key ? 'timeline.stopReading' : 'timeline.readAloud')" @click="readAloud(entry.row.key, footer.reply)">
+                  <Square v-if="reading === entry.row.key" aria-hidden="true" />
+                  <Volume2 v-else aria-hidden="true" />
+                </button>
+                <time class="turn-footer-time" :datetime="new Date(entry.row.at).toISOString()" v-tooltip="turnTimeDetail(entry.row.at, entry.row.durationMs)">{{ turnTime(entry.row.at) }}</time>
               </span>
               <button v-if="fileChanges && entry.row.files > 0" type="button" class="timeline-work-group-toggle timeline-turn-files" @click="emit('changes', entry.row.turnId)">
                 <FileDiff :size="14" aria-hidden="true" />
@@ -304,15 +435,17 @@ onMounted(() => void toEnd())
       </div>
       <div v-if="running" class="processing-row" role="status"><LoaderCircle :size="14" class="is-spinning" aria-hidden="true" /><span>{{ t("work.processing") }}</span><span class="processing-meta" aria-hidden="true">{{ elapsed }}<template v-if="variant !== 'panel'"> · {{ t("work.interruptHint") }}</template></span></div>
     </div>
-    <nav v-if="showRail" class="timeline-rail" :aria-label="t('timeline.rail')">
+    <nav v-if="showRail" class="timeline-rail" :style="{ height: `${railHeight}px` }" :aria-label="t('timeline.rail')">
       <button
         v-for="(marker, position) in markers"
         :key="marker.key"
         type="button"
         class="timeline-marker"
-        :style="{ top: `${position * railPitch}px` }"
+        :data-current="marker.key === currentMarker || undefined"
+        :data-chapter="chapters.has(marker.sequence) || undefined"
+        :style="{ top: `${position / (markers.length - 1) * 100}%` }"
         :aria-label="marker.prompt"
-        @click="jumpTo(marker.index)"
+        @click="jumpToMarker(marker)"
       >
         <span class="timeline-marker-card">
           <span class="timeline-marker-prompt">{{ marker.prompt }}</span>
@@ -331,16 +464,25 @@ onMounted(() => void toEnd())
 
 <style scoped>
 .timeline-history { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-1); color: var(--muted-foreground); font-size: var(--text-sm); }
-.timeline-rail { position: absolute; top: var(--space-4); right: var(--space-2); z-index: 2; width: 26px; height: 420px; }
-.timeline-marker { position: absolute; right: 0; width: 14px; height: 2px; padding: 0; border: 0; border-radius: 1px; background: var(--muted-foreground); opacity: 0.45; cursor: pointer; }
-.timeline-marker:hover, .timeline-marker:focus-visible { width: 22px; background: var(--foreground); opacity: 1; }
-.timeline-marker-card { position: absolute; top: -10px; right: 30px; display: none; width: 280px; max-height: 160px; overflow: hidden; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-sm); font-size: var(--text-xs); text-align: left; }
+/* The rail sits at the transcript's left edge, centered; its markers stretch to the right on hover.
+   A narrow transcript widens its left padding so the messages clear the rail. */
+.timeline-shell[data-rail] > .timeline { padding-left: max(clamp(var(--space-3), 4vw, var(--space-12)), 44px); }
+.timeline-rail { position: absolute; top: 50%; left: var(--space-3); z-index: 2; width: 26px; max-height: calc(100% - 128px); transform: translateY(-50%); }
+.timeline-marker { position: absolute; left: 0; width: 12px; height: 2px; padding: 0; border: 0; border-radius: 1px; background: var(--muted-foreground); opacity: 0.4; cursor: pointer; }
+.timeline-marker::before { position: absolute; inset: -5px -4px; content: ""; }
+.timeline-marker[data-current] { width: 16px; opacity: 0.9; }
+.timeline-marker[data-chapter] { background: var(--primary); opacity: 0.9; }
+.timeline-marker:hover, .timeline-marker:focus-visible { width: 20px; background: var(--foreground); opacity: 1; }
+.timeline-marker-card { position: absolute; top: -10px; left: 28px; display: none; width: 280px; max-height: 160px; overflow: hidden; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-sm); font-size: var(--text-xs); text-align: left; }
 .timeline-marker:hover .timeline-marker-card, .timeline-marker:focus-visible .timeline-marker-card { display: grid; gap: var(--space-1); }
 .timeline-marker-prompt { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: var(--foreground); }
 .timeline-marker-reply { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--muted-foreground); }
 .timeline-turn-files { width: auto; }
 .turn-summary { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); color: var(--muted-foreground); font-size: var(--text-sm); }
-.turn-summary-status { display: inline-flex; align-items: center; gap: var(--space-1); }
+.turn-footer { display: inline-flex; align-items: center; gap: var(--space-1); }
+.turn-footer-time { margin-left: var(--space-1); font-size: var(--text-xs); white-space: nowrap; }
+.is-copied { color: var(--success); }
+.is-pinned { color: var(--primary); fill: currentColor; }
 .turn-next-steps { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 .virtual-timeline-row.is-jump-target :deep(.user-bubble) { box-shadow: var(--focus-ring); transition: box-shadow var(--duration-popover) var(--ease-out); }
 .virtual-timeline-row.is-jump-target :deep(.timeline-row[data-role="assistant"]) { box-shadow: var(--focus-ring); border-radius: var(--radius-lg); }

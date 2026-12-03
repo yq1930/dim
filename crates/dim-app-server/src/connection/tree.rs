@@ -290,6 +290,88 @@ impl Connection {
         }))
     }
 
+    /// `session.prompts`: the operator messages the branch adopted at or below
+    /// its head when the call began, oldest first, each with the start of its
+    /// text. A message still queued or withdrawn is not one.
+    pub(super) async fn prompts(
+        &self,
+        rpc: &RpcService,
+        params: Prompts,
+    ) -> Result<Reply, RpcError> {
+        use dim_agent_runtime::{TimelineQueryDirection, TimelineQueryOrderBy, TimelineQueryScope};
+
+        let session = self.session(rpc, &params.session_id)?;
+        let branch = params.branch_id.as_deref().expect("validated branchId");
+        let through = session.sequence(branch).map_err(RpcError::from)?;
+        let tree = session
+            .session_service::<TreeCommands>()
+            .map_err(history_error)?;
+        let mut held = HashMap::new();
+        let mut prompts = Vec::new();
+        let mut from = 1;
+        while from <= through {
+            let reply = tree
+                .query(
+                    branch.to_owned(),
+                    TimelineQuery {
+                        scope: TimelineQueryScope::Branch,
+                        include_publishing: false,
+                        from_event: None,
+                        from_sequence: Some(from),
+                        order_by: TimelineQueryOrderBy::Sequence,
+                        direction: TimelineQueryDirection::Ascending,
+                        kinds: ["input/message", "input/applied", "input/deleted"]
+                            .map(str::to_owned)
+                            .to_vec(),
+                        flags: Vec::new(),
+                        event_id: None,
+                        predicate: None,
+                        limit: std::num::NonZeroU64::new(PROMPTS_PAGE)
+                            .expect("a page keeps one event"),
+                        offset: 0,
+                    },
+                )
+                .await
+                .map_err(history_error)?;
+            for event in reply
+                .events
+                .iter()
+                .filter(|event| event.sequence <= through)
+            {
+                match &event.kind {
+                    EventKind::InputMessage(data) => {
+                        if let Some(user) = &data.user {
+                            held.insert(
+                                event.id.clone(),
+                                wire::Prompt {
+                                    sequence: event.sequence,
+                                    create_at: event.create_at,
+                                    preview: prompt_preview(&user.content),
+                                },
+                            );
+                        }
+                    }
+                    EventKind::InputApplied(data) => {
+                        if let Some(prompt) = held.remove(&data.input_id) {
+                            prompts.push(prompt);
+                        }
+                    }
+                    EventKind::InputDeleted(data) => {
+                        held.remove(&data.input_id);
+                    }
+                    _ => unreachable!("the read selects input facts"),
+                }
+            }
+            match reply.events.last() {
+                Some(last) if reply.events.len() as u64 == PROMPTS_PAGE => {
+                    from = last.sequence + 1;
+                }
+                _ => break,
+            }
+        }
+        Ok(Reply::Prompts(wire::PromptsResult { through, prompts }))
+    }
+
     pub(super) async fn end_branch(
         &self,
         rpc: &RpcService,
@@ -501,6 +583,10 @@ const HISTORY_TURN_BYTES: usize = 4 * 1024 * 1024;
 const HISTORY_FRAME_BYTES: usize = crate::outbound::MAX_FRAME_BYTES - 64 * 1024;
 /// Facts one page of the window's anchor read keeps.
 const TURN_WINDOW_PAGE: u64 = 256;
+/// Input facts one page of a `session.prompts` read keeps.
+const PROMPTS_PAGE: u64 = 256;
+/// Characters of a message's text a `session.prompts` item keeps.
+const PROMPT_PREVIEW_CHARS: usize = 200;
 
 fn history_error(error: AgentError) -> RpcError {
     match error {
@@ -509,10 +595,28 @@ fn history_error(error: AgentError) -> RpcError {
     }
 }
 
+/// The first text block of an operator message, its whitespace runs joined
+/// into single spaces, cut to `PROMPT_PREVIEW_CHARS`.
+fn prompt_preview(content: &[dim_agent_types::ContentBlock]) -> String {
+    let text = content
+        .iter()
+        .find_map(|block| match block {
+            dim_agent_types::ContentBlock::Text { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(PROMPT_PREVIEW_CHARS)
+        .collect()
+}
+
 /// The newest turn at `through` and the first sequence a window over it
 /// includes (session-history-window §4.2): the turn's start, and the messages
 /// its first request consumed or, when it has yet to take one, the newest
-/// message at or below the start.
+/// message at or below the start, moved down to the start of its atomic batch.
 async fn turn_window(
     tree: &TreeCommands,
     branch: &str,
@@ -640,6 +744,13 @@ async fn turn_window(
             .map_err(history_error)?;
         if let Some(sequence) = newest.events.first().map(|event| event.sequence) {
             window_start = window_start.min(sequence);
+        }
+    }
+    while window_start > 1 {
+        match tree.batch_end(branch.to_owned(), window_start - 1).await {
+            Ok(()) => break,
+            Err(AgentError::InvalidInput(_)) => window_start -= 1,
+            Err(error) => return Err(history_error(error)),
         }
     }
     Ok(crate::storage::TurnWindow {

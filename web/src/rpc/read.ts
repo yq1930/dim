@@ -7,7 +7,7 @@
 import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult, type UsageReport, type UsageTotals } from "./protocol"
 import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy } from "./read-core"
 import { readEvent } from "./read-events"
-import type { SessionSearchHit } from "./protocol"
+import type { SessionPrompt, SessionSearchHit } from "./protocol"
 
 export function readHello(value: unknown): HelloResult {
   const source = obj(value, "hello")
@@ -160,6 +160,15 @@ export function readSessionSearch(value: unknown): SessionSearchHit[] {
     const at = `session.search[${index}]`
     const source = obj(item, at)
     return { sessionId: str(source, "sessionId", at), sequence: num(source, "sequence", at), snippet: str(source, "snippet", at) }
+  })
+}
+
+/** `session.prompts`: the main line's operator messages, oldest first. */
+export function readPrompts(value: unknown): SessionPrompt[] {
+  return arr(obj(value, "session.prompts").prompts, "session.prompts.prompts").map((item, index) => {
+    const at = `session.prompts.prompts[${index}]`
+    const source = obj(item, at)
+    return { sequence: num(source, "sequence", at), createAt: num(source, "createAt", at), preview: str(source, "preview", at) }
   })
 }
 

@@ -21015,6 +21015,7 @@
         "path Call::PermissionUpdate",
         "path Call::Ping",
         "path Call::PromptRefresh",
+        "path Call::Prompts",
         "path Call::SessionMcp",
         "path Call::SessionMethods",
         "path Call::SessionSearch",
@@ -21480,10 +21481,21 @@
     },
     {
       "from": "dim_app_server::connection::tree",
+      "to": "dim_agent_types::content",
+      "references": [
+        "path dim_agent_types::ContentBlock",
+        "path dim_agent_types::ContentBlock::Text"
+      ]
+    },
+    {
+      "from": "dim_app_server::connection::tree",
       "to": "dim_agent_types::events",
       "references": [
         "path BranchSource::Host",
+        "path EventKind::InputApplied",
         "path EventKind::InputConsumed",
+        "path EventKind::InputDeleted",
+        "path EventKind::InputMessage",
         "path InputMessageData",
         "path InputMessageData::default",
         "path InputMode::Queue",
@@ -21519,10 +21531,12 @@
         "path InputLookup",
         "path InputLookupResult::Accepted",
         "path InputLookupResult::Unknown",
+        "path Prompts",
         "path Reply",
         "path Reply::BranchCreate",
         "path Reply::History",
         "path Reply::InputLookup",
+        "path Reply::Prompts",
         "path Reply::Submit",
         "path Reply::empty",
         "path Submit",
@@ -21544,6 +21558,8 @@
         "path wire::HistoryResult",
         "path wire::ProductEvent",
         "path wire::ProductEvent::new",
+        "path wire::Prompt",
+        "path wire::PromptsResult",
         "use crate::tree_protocol"
       ]
     },
@@ -24733,6 +24749,7 @@
         "path crate::tree_protocol::ForwardedNotice",
         "path crate::tree_protocol::HistoryResult",
         "path crate::tree_protocol::ModelProgressNotice",
+        "path crate::tree_protocol::PromptsResult",
         "path crate::tree_protocol::StateNotice"
       ]
     },

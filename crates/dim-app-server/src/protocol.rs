@@ -107,6 +107,7 @@ pub enum Call {
     Submit(Submit),
     InputLookup(InputLookup),
     History(History),
+    Prompts(Prompts),
     Stop(Stop),
     Idle(Idle),
     Close(SessionId),
@@ -759,6 +760,13 @@ pub struct History {
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Prompts {
+    pub session_id: String,
+    #[serde(default, deserialize_with = "optional_non_null")]
+    pub branch_id: Option<String>,
+}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Stop {
     pub session_id: String,
     #[serde(default, deserialize_with = "optional_non_null")]
@@ -829,6 +837,7 @@ const BUILTIN_METHODS: &[&str] = &[
     "session.submit",
     "session.input_lookup",
     "session.history",
+    "session.prompts",
     "session.stop",
     "session.idle",
     "session.close",
@@ -899,6 +908,7 @@ pub fn decode(bytes: &[u8]) -> Result<Request, (Option<RequestId>, RpcError)> {
             "session.submit" => Call::Submit(params(raw_params)?),
             "session.input_lookup" => Call::InputLookup(params(raw_params)?),
             "session.history" => Call::History(params(raw_params)?),
+            "session.prompts" => Call::Prompts(params(raw_params)?),
             "session.stop" => Call::Stop(params(raw_params)?),
             "session.idle" => Call::Idle(params(raw_params)?),
             "session.close" => Call::Close(params(raw_params)?),
@@ -1279,6 +1289,7 @@ pub enum Reply {
     Submit(SubmitResult),
     InputLookup(InputLookupResult),
     History(crate::tree_protocol::HistoryResult),
+    Prompts(crate::tree_protocol::PromptsResult),
     BranchCreate(crate::tree_protocol::CreateResult),
     Barrier(crate::tree_protocol::BarrierResult),
     AgentCreated(AgentCreated),

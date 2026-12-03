@@ -22,7 +22,7 @@ import { useComposerDrafts } from "./composer/composer-drafts"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { unlinkMentions } from "../../mentions"
 import { useSessionCommands } from "./session-commands"
-import { MAIN_BRANCH, type ContextUsage, type DraftAttachments, type ModelId, type PermissionPreset } from "../../rpc/protocol"
+import { MAIN_BRANCH, type ContextUsage, type DraftAttachments, type ModelId, type PermissionPreset, type SessionPrompt } from "../../rpc/protocol"
 import { readSkills } from "../../rpc/general-settings"
 import { useChatStore } from "../../stores/chat"
 import { useConnectionStore } from "../../stores/connection"
@@ -70,6 +70,20 @@ watch([messageTarget, () => view.value?.status, transcript], async ([sequence, s
     toast.push({ tone: "danger", title: t("timeline.messageUnavailable") })
   }
 }, { flush: "post" })
+/** Every message main took, for the transcript rail; none where the daemon does not list them. */
+const listed = ref<{ sessionId: string; prompts: readonly SessionPrompt[] }>()
+const prompts = computed(() => listed.value?.sessionId === props.sessionId ? listed.value.prompts : [])
+watch([() => props.sessionId, () => view.value?.status], async ([sessionId, status], _, onCleanup) => {
+  let stale = false
+  onCleanup(() => { stale = true })
+  if (status !== "ready" || !connection.supports("session.prompts")) return
+  try {
+    const read = await chat.prompts(sessionId)
+    if (!stale) listed.value = { sessionId, prompts: read }
+  } catch {
+    // The rail keeps the loaded messages.
+  }
+}, { immediate: true })
 const summary = computed(() => sessions.byId.get(props.sessionId))
 provide(LINK_CONTEXT, computed(() => summary.value === undefined ? undefined : { sessionId: props.sessionId, base: summary.value.cwd, filePane: props.pane !== "split" }))
 const title = computed(() => summary.value?.title ?? summary.value?.preview ?? t("sidebar.untitled"))
@@ -107,7 +121,7 @@ const contextUsage = ref<ContextUsage>()
 const branchable = computed(() => connection.supports("session.branch_end") && view.value?.status === "ready")
 const canNewLine = computed(() => connection.supports("session.branch_create") && view.value?.status === "ready")
 watch(() => view.value?.status, (status) => { if (status === "ready") void models.load() }, { immediate: true })
-const { commands, failure } = useSessionCommands({
+const { commands, failure, forkAt } = useSessionCommands({
   sessionId: () => props.sessionId,
   view,
   summary,
@@ -286,6 +300,10 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :branchable="branchable && !approval && questions.length === 0 && reviews.length === 0"
       :file-changes="fileChanges"
       :next-steps="commands?.review !== undefined"
+      :prompts="prompts"
+      :load-through="(sequence) => chat.loadOlder(sessionId, sequence)"
+      :forkable="connection.supports('session.fork')"
+      @fork="forkAt"
       @changes="changesDialog?.open($event)"
       @review="commands?.review('')"
       @commit="commit"

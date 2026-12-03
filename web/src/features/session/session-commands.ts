@@ -234,6 +234,11 @@ export function useSessionCommands(options: {
     const at = view.value?.lastTurnEnd
     if (at === undefined) return
     if (!await confirm(t("fork.confirm"), { confirmLabel: t("fork.confirmLabel") })) return
+    await forkAt(at)
+  }
+
+  /** Forks the Session at `at`, a turn's end on main, and opens the new Session. */
+  async function forkAt(at: number): Promise<void> {
     try {
       const forked = await chat.fork(sessionId(), at)
       void sessions.refresh()
@@ -243,5 +248,5 @@ export function useSessionCommands(options: {
     }
   }
 
-  return { commands, failure }
+  return { commands, failure, forkAt }
 }

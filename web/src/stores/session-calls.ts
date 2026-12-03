@@ -3,7 +3,7 @@ import { RpcError } from "../rpc/client"
 import type { GoalCall } from "../goal"
 import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
 import { readRevision, readRules } from "../rpc/general-settings"
-import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readQueueEditResult, readRewindResult, readSessionMethods, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
+import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
 import type { PermissionOutcome, SessionView } from "./chat"
 
 /** The part of the connection's client the calls use. */
@@ -167,6 +167,11 @@ export function sessionCalls(deps: {
     return client().call("session.fork", { sessionId, at }, readForkedSessionId)
   }
 
+  /** The operator messages the main line took, oldest first: the transcript rail lists them all, loaded or not. */
+  async function prompts(sessionId: string) {
+    return client().call("session.prompts", { sessionId, branchId: MAIN_BRANCH }, readPrompts)
+  }
+
   /** The files an `@` mention offers under the Session's workspace. */
   async function searchFiles(sessionId: string, query: string): Promise<FileCandidate[]> {
     return client().call("session.files.search", { sessionId, query, limit: 20 }, readFileCandidates)
@@ -242,5 +247,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, writeGoal, usage, usageReport, fork, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
+  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setModel, taskOutput, stopTask }
 }

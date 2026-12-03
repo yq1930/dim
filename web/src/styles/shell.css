@@ -43,6 +43,8 @@
 :root[data-titlebar="overlay"] .sidebar-titlebar { padding-left: 92px; }
 :root[data-titlebar="overlay"] .sidebar-reopen { top: var(--space-2); left: 92px; }
 :root[data-titlebar="overlay"] .app-shell[data-sidebar-collapsed="true"]:not([data-mode="compact"]) .main-region :is(.main-header, .session-header) { padding-left: 136px; }
+/* A Session window has no reopen button: its header starts where the window controls end. */
+:root[data-titlebar="overlay"] .app-shell[data-solo]:not([data-mode="compact"]) .main-region :is(.main-header, .session-header) { padding-left: 92px; }
 .window-titlebar { grid-row: 1; grid-column: 1; height: 48px; }
 .window-titlebar ~ .reconnect-banner { grid-row: 1; align-self: end; }
 .compact-header { display: none; min-width: 0; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); background: var(--background); }

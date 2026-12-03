@@ -11,7 +11,7 @@ import { useAutoArchive } from "./auto-archive"
 import { useAutoFix } from "./auto-fix"
 import EndLineDialog from "../features/panes/lines/EndLineDialog.vue"
 import NewLineDialog from "../features/panes/lines/NewLineDialog.vue"
-import { overlayTitleBar } from "../desktop"
+import { overlayTitleBar, soloWindow } from "../desktop"
 import { settingsMessages } from "../i18n/settings"
 import { useConnectionStore } from "../stores/connection"
 import { useFilesStore } from "../stores/files"
@@ -53,9 +53,14 @@ const splitId = computed(() => {
   return route.name === "chat-session" && id !== undefined && id !== sessionId.value && ui.splitAvailable && sessions.byId.has(id) ? id : undefined
 })
 watch(splitId, (id) => { if (id === undefined) ui.activePane = "main" })
-useKeepAwake()
-useAutoArchive(() => [sessionId.value, splitId.value])
-useAutoFix()
+// Background work runs once, in the main window.
+if (!soloWindow) {
+  useKeepAwake()
+  useAutoArchive(() => [sessionId.value, splitId.value])
+  useAutoFix()
+}
+/** A Session window has no sidebar to show or toggle. */
+const sidebarShown = computed(() => !soloWindow && !ui.sidebarCollapsed)
 const pageTitle = computed(() => {
   if (settingsRoute.value) return settingsText("settings")
   if (route.name === "chat-session" && typeof route.params.sessionId === "string") {
@@ -148,6 +153,7 @@ const commands: Record<ShortcutCommand, () => boolean> = {
     return true
   },
   toggleSidebar: () => {
+    if (soloWindow) return false
     if (ui.shellMode === "compact") ui.drawerOpen = !ui.drawerOpen
     else ui.sidebarCollapsed = !ui.sidebarCollapsed
     return true
@@ -264,20 +270,21 @@ function focusMain(): void {
     ref="root"
     class="app-shell"
     :data-mode="ui.shellMode"
-    :data-sidebar-collapsed="ui.sidebarCollapsed"
+    :data-sidebar-collapsed="!sidebarShown"
+    :data-solo="soloWindow || undefined"
     :data-chat-route="chatRoute"
     :data-settings-route="settingsRoute"
   >
     <ToastRegion />
 
     <header v-if="ui.shellMode === 'compact' && !settingsRoute" class="compact-header" data-tauri-drag-region="deep">
-      <button class="ui-icon-button" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" @click="ui.drawerOpen = true">
+      <button v-if="!soloWindow" class="ui-icon-button" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" @click="ui.drawerOpen = true">
         <Menu aria-hidden="true" />
       </button>
       <span class="compact-title">{{ pageTitle }}</span>
     </header>
 
-    <dialog v-if="ui.shellMode === 'compact'" ref="drawer" class="drawer-content" @click="closeDrawerFromBackdrop" @close="ui.drawerOpen = false">
+    <dialog v-if="ui.shellMode === 'compact' && !soloWindow" ref="drawer" class="drawer-content" @click="closeDrawerFromBackdrop" @close="ui.drawerOpen = false">
       <h2 class="sr-only">{{ t("sidebar.workspaces") }}</h2>
       <button autofocus class="ui-icon-button drawer-close" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.closeMenu')" @click="ui.drawerOpen = false">
         <X aria-hidden="true" />
@@ -285,7 +292,7 @@ function focusMain(): void {
       <AppSidebar @navigate="ui.drawerOpen = false" />
     </dialog>
 
-    <AppSidebar v-if="ui.shellMode !== 'compact' && !ui.sidebarCollapsed && !settingsRoute" />
+    <AppSidebar v-if="ui.shellMode !== 'compact' && sidebarShown && !settingsRoute" />
 
     <div
       class="content-region"
@@ -295,7 +302,7 @@ function focusMain(): void {
       :style="{ '--detail-width': `${ui.detailWidth}px` }"
     >
       <main id="main" class="main-region" :aria-label="t('a11y.mainContent')" :data-active="splitId !== undefined && ui.activePane === 'main'" @pointerdown="focusMain" @focusin="focusMain">
-        <button v-if="ui.sidebarCollapsed && ui.shellMode !== 'compact' && !settingsRoute" class="ui-icon-button sidebar-reopen" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" v-tooltip="withKeys(t('sidebar.openMenu'), 'toggleSidebar')" @click="ui.sidebarCollapsed = false">
+        <button v-if="!soloWindow && ui.sidebarCollapsed && ui.shellMode !== 'compact' && !settingsRoute" class="ui-icon-button sidebar-reopen" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" v-tooltip="withKeys(t('sidebar.openMenu'), 'toggleSidebar')" @click="ui.sidebarCollapsed = false">
           <PanelLeftOpen aria-hidden="true" />
         </button>
         <div v-if="titleBarStrip" class="window-titlebar" data-tauri-drag-region="deep" />

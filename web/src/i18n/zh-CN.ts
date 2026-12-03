@@ -90,6 +90,7 @@ const zhCN: Messages = {
   "sidebar.unpin": "取消置顶",
   "sidebar.moveToGroup": "移到分组…",
   "sidebar.removeFromGroup": "移出分组",
+  "session.openWindow": "在新窗口打开",
   "group.moveTitle": "移到分组",
   "group.new": "新分组",
   "group.namePlaceholder": "分组名称",

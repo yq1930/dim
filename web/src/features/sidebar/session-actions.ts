@@ -2,6 +2,7 @@ import { ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { copyText } from "../../clipboard"
+import { openSessionWindow } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import type { SessionSummary } from "../../rpc/protocol"
 import { useSessionsStore } from "../../stores/sessions"
@@ -10,7 +11,7 @@ import { useUiStore } from "../../stores/ui"
 import { useComposerDrafts } from "../session/composer/composer-drafts"
 
 /** What a sidebar row asks its list to do with its Session. */
-export type SessionAction = "rename" | "archive" | "delete" | "group"
+export type SessionAction = "rename" | "archive" | "delete" | "group" | "window"
 
 /** What a Session's menus do beyond navigation, for the sidebar's rows and the session header's title. */
 export function useSessionActions() {
@@ -53,5 +54,14 @@ export function useSessionActions() {
     }
   }
 
-  return { busy, copy, dispose }
+  /** Opens `sessionId` in a desktop window of its own. */
+  async function openWindow(sessionId: string): Promise<void> {
+    try {
+      await openSessionWindow(sessionId)
+    } catch (cause) {
+      toast.push({ tone: "danger", title: t("sidebar.actionFailed"), description: cause instanceof Error ? cause.message : String(cause) })
+    }
+  }
+
+  return { busy, copy, dispose, openWindow }
 }

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue"
 import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Archive, Circle, CircleDot, Columns2, Copy, FolderInput, FolderOutput, LoaderCircle, Pencil, Pin, PinOff, Trash2, TriangleAlert } from "lucide-vue-next"
+import { AppWindow, Archive, Circle, CircleDot, Columns2, Copy, FolderInput, FolderOutput, LoaderCircle, Pencil, Pin, PinOff, Trash2, TriangleAlert } from "lucide-vue-next"
 import { useConnectionStore } from "../../stores/connection"
 import { useGitStore } from "../../stores/git"
 import { useUiStore } from "../../stores/ui"
@@ -10,6 +10,7 @@ import type { SessionSummary } from "../../rpc/protocol"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import { useSessionState } from "./session-state"
 import type { SessionAction } from "./session-actions"
+import { canChooseWorkspace as inDesktopShell, soloWindow } from "../../desktop"
 
 /**
  * A Session in the sidebar: as in Claude Code desktop, its title (and `workspace` where the list
@@ -58,6 +59,7 @@ const branch = computed(() => git.linkedMain(props.session.cwd) === undefined ? 
       <button v-if="connection.supports('session.archive')" type="button" class="ui-menu-item" :disabled="busy || session.running || connection.phase !== 'connected'" @click="emit('action', 'archive', session)"><Archive aria-hidden="true" />{{ t("sidebar.archive") }}</button>
       <button v-if="session.sessionId !== activeSessionId" type="button" class="ui-menu-item" @click="ui.setUnread(session.sessionId, !unread)"><Circle v-if="unread" aria-hidden="true" /><CircleDot v-else aria-hidden="true" />{{ t(unread ? "sidebar.markRead" : "sidebar.markUnread") }}</button>
       <button v-if="ui.splitAvailable && activeSessionId !== undefined && session.sessionId !== activeSessionId" type="button" class="ui-menu-item" @click="ui.openSplit(session.sessionId)"><Columns2 aria-hidden="true" />{{ t("split.open") }}</button>
+      <button v-if="inDesktopShell && !soloWindow" type="button" class="ui-menu-item" @click="emit('action', 'window', session)"><AppWindow aria-hidden="true" />{{ t("session.openWindow") }}</button>
       <button type="button" class="ui-menu-item" @click="emit('copy', session.cwd)"><Copy aria-hidden="true" />{{ t("workspace.copyPath") }}</button>
       <button v-if="connection.supports('session.delete')" type="button" class="ui-menu-item" data-tone="danger" :disabled="busy || session.running || connection.phase !== 'connected'" @click="emit('action', 'delete', session)"><Trash2 aria-hidden="true" />{{ t("sidebar.delete") }}</button>
     </RowActionMenu></span>

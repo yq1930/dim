@@ -99,6 +99,11 @@ impl Service {
         self.home.join("rust/daemon.log")
     }
 
+    /// The running service's workspace address, with its sign-in fragment.
+    pub fn workspace(&self) -> Option<Url> {
+        self.workspace.lock().unwrap().clone()
+    }
+
     /// Whether `url` is on the origin of the running service's workspace.
     pub fn in_workspace(&self, url: &Url) -> bool {
         self.workspace
@@ -128,6 +133,7 @@ impl Service {
     pub fn restart(self: &Arc<Self>, app: &AppHandle) {
         self.current.store(0, Ordering::Release);
         *self.workspace.lock().unwrap() = None;
+        window::close_sessions(app);
         if let Some(window) = app.get_webview_window(window::MAIN)
             && let Ok(boot) = Url::parse(window::BOOT_URL)
         {
@@ -295,6 +301,7 @@ impl Service {
                     url.port().unwrap_or(0)
                 ))
                 .window(window::MAIN)
+                .window(format!("{}*", window::SESSION_PREFIX))
                 .local(false)
                 .remote(format!("{origin}/*"))
                 .permission("allow-choose-workspace")
@@ -302,6 +309,7 @@ impl Service {
                 .permission("allow-keep-awake")
                 .permission("allow-notify-attention")
                 .permission("allow-open-in-app")
+                .permission("allow-open-session-window")
                 .permission("allow-open-workspace-path")
                 .permission("allow-show-preview")
                 .permission("allow-workspace-boot-failed")

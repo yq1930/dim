@@ -4,7 +4,7 @@ import { Projection, type BackgroundTask, type MemberTask, type TimelineRow, typ
 import { Lines, type LineView } from "../lines"
 import { ConnectionLost, RpcError } from "../rpc/client"
 import type { Goal } from "../goal"
-import { canChooseWorkspace as inDesktopShell, notifyDesktop } from "../desktop"
+import { canChooseWorkspace as inDesktopShell, notifyDesktop, soloWindow } from "../desktop"
 import { translate, type TranslationKey } from "../i18n"
 import { MAIN_BRANCH, type ApprovalRequest, type ModelId, type ModelProgress, type Notification, type PendingPlan, type PendingQuestion, type PermissionPolicy, type QueuedInput, type SessionEvent, type TodoItem } from "../rpc/protocol"
 import { ProtocolError, readAck, readHistory } from "../rpc/read"
@@ -281,7 +281,8 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   function alertUser(channel: Channel, key: TranslationKey): void {
-    if (!channel.live || !inDesktopShell) return
+    // The main window alerts for every Session; a Session window would alert twice.
+    if (!channel.live || !inDesktopShell || soloWindow) return
     const session = useSessionsStore().byId.get(channel.view.sessionId)
     notifyDesktop(translate(key), session?.title ?? session?.preview ?? translate("sidebar.untitled"))
   }

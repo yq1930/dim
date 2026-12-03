@@ -1,5 +1,6 @@
 //! The main window: where it may navigate, the size and zoom it reopens with,
-//! and how closing hides it.
+//! and how closing hides it. Session windows show one Session each, on the
+//! same origin and WebKit store, so they share the main window's sign-in.
 
 use crate::{Desktop, Result};
 use std::{io::Write, path::Path, sync::Arc};
@@ -7,11 +8,15 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBui
 use tauri_plugin_opener::OpenerExt;
 
 pub const MAIN: &str = "main";
+/// The label prefix of a Session window; the Session id follows it.
+pub const SESSION_PREFIX: &str = "session-";
 /// The page the window shows until the local service answers.
 pub const BOOT_URL: &str = "tauri://localhost/index.html";
 const STATE_FILE: &str = "desktop-state.json";
 const DEFAULT_SIZE: (f64, f64) = (1320.0, 880.0);
 const MIN_SIZE: (f64, f64) = (840.0, 600.0);
+const SESSION_SIZE: (f64, f64) = (960.0, 760.0);
+const SESSION_MIN_SIZE: (f64, f64) = (560.0, 480.0);
 /// Where the window controls sit: centred on the page's 48px top bars, in the room the
 /// sidebar's top row leaves them.
 const TRAFFIC_LIGHTS: (f64, f64) = (18.0, 26.0);
@@ -109,15 +114,25 @@ pub fn webview_store_id(home: &Path) -> Result<[u8; 16]> {
     }
 }
 
-/// Opens the main window on the boot page. It may navigate to the boot page,
-/// the local service's origin and the dev servers the preview pane shows
-/// (WebKit asks for its frames too); other web links open in the default
-/// browser, and no page opens a window of its own.
-pub fn build(app: &AppHandle, desktop: &Arc<Desktop>, store: [u8; 16]) -> Result<WebviewWindow> {
-    let state = *desktop.window_state.lock().unwrap();
+/// Whether the window `label` names shows the workspace: the main window or
+/// a Session window.
+pub fn shows_workspace(label: &str) -> bool {
+    label == MAIN || label.starts_with(SESSION_PREFIX)
+}
+
+/// A window over the workspace. It may navigate to the boot page, the local
+/// service's origin and the dev servers the preview pane shows (WebKit asks
+/// for its frames too); other web links open in the default browser, and no
+/// page opens a window of its own.
+fn workspace_window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    url: WebviewUrl,
+    store: [u8; 16],
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     let navigation = app.clone();
     let popups = app.clone();
-    let window = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
+    WebviewWindowBuilder::new(app, label, url)
         .title("Lacus")
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
@@ -125,10 +140,6 @@ pub fn build(app: &AppHandle, desktop: &Arc<Desktop>, store: [u8; 16]) -> Result
             TRAFFIC_LIGHTS.0,
             TRAFFIC_LIGHTS.1,
         ))
-        .inner_size(state.width, state.height)
-        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
-        .center()
-        .maximized(state.maximized)
         .data_store_identifier(store)
         .disable_drag_drop_handler()
         .on_navigation(move |url| {
@@ -146,9 +157,49 @@ pub fn build(app: &AppHandle, desktop: &Arc<Desktop>, store: [u8; 16]) -> Result
             open_external(&popups, &url);
             tauri::webview::NewWindowResponse::Deny
         })
+}
+
+/// Opens the main window on the boot page.
+pub fn build(app: &AppHandle, desktop: &Arc<Desktop>) -> Result<WebviewWindow> {
+    let state = *desktop.window_state.lock().unwrap();
+    let window = workspace_window(app, MAIN, WebviewUrl::App("index.html".into()), desktop.store)
+        .inner_size(state.width, state.height)
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+        .center()
+        .maximized(state.maximized)
         .build()?;
     let _ = window.set_zoom(state.zoom_factor());
     Ok(window)
+}
+
+/// Opens `url`, a Session's page, in that Session's window, or brings the
+/// window forward when it is already open.
+pub fn open_session(app: &AppHandle, session_id: &str, url: Url) -> Result<()> {
+    let label = format!("{SESSION_PREFIX}{session_id}");
+    if let Some(window) = app.get_webview_window(&label) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let desktop = app.state::<Arc<Desktop>>();
+    let zoom = desktop.window_state.lock().unwrap().zoom_factor();
+    let window = workspace_window(app, &label, WebviewUrl::External(url), desktop.store)
+        .inner_size(SESSION_SIZE.0, SESSION_SIZE.1)
+        .min_inner_size(SESSION_MIN_SIZE.0, SESSION_MIN_SIZE.1)
+        .build()?;
+    let _ = window.set_zoom(zoom);
+    let _ = window.set_focus();
+    Ok(())
+}
+
+/// Closes every Session window: a restarted service serves another address.
+pub fn close_sessions(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with(SESSION_PREFIX) {
+            let _ = window.destroy();
+        }
+    }
 }
 
 fn open_external(app: &AppHandle, url: &Url) {
@@ -211,8 +262,10 @@ pub fn zoom(app: &AppHandle, zoom: Zoom) {
         Zoom::Reset => 0,
     };
     *state = state.normalized();
-    if let Some(window) = app.get_webview_window(MAIN) {
-        let _ = window.set_zoom(state.zoom_factor());
+    for (label, window) in app.webview_windows() {
+        if shows_workspace(&label) {
+            let _ = window.set_zoom(state.zoom_factor());
+        }
     }
     if let Err(error) = state.save(desktop.service.home()) {
         eprintln!("Lacus: cannot save the window state: {error}");

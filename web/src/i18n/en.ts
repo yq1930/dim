@@ -88,6 +88,7 @@ const en = {
   "sidebar.unpin": "Unpin",
   "sidebar.moveToGroup": "Move to group…",
   "sidebar.removeFromGroup": "Remove from group",
+  "session.openWindow": "Open in new window",
   "group.moveTitle": "Move to group",
   "group.new": "New group",
   "group.namePlaceholder": "Group name",

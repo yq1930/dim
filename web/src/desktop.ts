@@ -12,6 +12,19 @@ export const canChooseWorkspace = typeof window !== "undefined" && window.__TAUR
  */
 export const overlayTitleBar = canChooseWorkspace && navigator.userAgent.includes("Mac")
 
+/**
+ * This window shows one Session, opened from the main window's menu. It has
+ * no sidebar, and the background work (notifications, auto-archive, CI
+ * auto-fix, keeping the computer awake) stays with the main window.
+ */
+export const soloWindow = canChooseWorkspace && new URLSearchParams(window.location.search).has("solo")
+
+/** Opens a Session in a desktop window of its own, or brings that window forward. */
+export async function openSessionWindow(sessionId: string): Promise<void> {
+  if (!window.__TAURI__) throw new Error("Session windows need the desktop app")
+  await window.__TAURI__.core.invoke("open_session_window", { sessionId })
+}
+
 export async function chooseWorkspace(initialDirectory: string): Promise<string | null> {
   if (!window.__TAURI__) throw new Error("The native folder picker is unavailable")
   return window.__TAURI__.core.invoke<string | null>("choose_workspace", { initialDirectory: initialDirectory || null })

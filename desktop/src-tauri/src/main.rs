@@ -36,6 +36,8 @@ pub struct Desktop {
     icons: Mutex<HashMap<PathBuf, Option<String>>>,
     awake: awake::KeepAwake,
     previews: preview::Previews,
+    /// The WebKit store every workspace window shares (see `window::webview_store_id`).
+    store: [u8; 16],
 }
 
 fn main() {
@@ -54,6 +56,7 @@ fn main() {
             awake::keep_awake,
             commands::choose_workspace,
             commands::notify_attention,
+            commands::open_session_window,
             commands::open_workspace_path,
             preview::show_preview,
             commands::workspace_boot_failed
@@ -81,10 +84,11 @@ fn main() {
                 icons: Mutex::default(),
                 awake: awake::KeepAwake::default(),
                 previews: preview::Previews::default(),
+                store,
             });
             app.manage(desktop.clone());
             app.set_menu(menu::build(app.handle())?)?;
-            window::build(app.handle(), &desktop, store).map_err(|error| error.to_string())?;
+            window::build(app.handle(), &desktop).map_err(|error| error.to_string())?;
             desktop.service.start(app.handle());
             update::watch(app.handle());
             Ok(())
@@ -105,7 +109,7 @@ fn main() {
             label,
             event: WindowEvent::Focused(true),
             ..
-        } if label == window::MAIN => commands::clear_attention(app),
+        } if window::shows_workspace(&label) => commands::clear_attention(app),
         RunEvent::Reopen { .. } => window::show(app),
         RunEvent::Exit => {
             window::remember(app);

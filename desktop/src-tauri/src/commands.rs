@@ -1,5 +1,6 @@
-//! The native commands the workspace page may call. Each answers only the
-//! main window while it shows the local service's origin.
+//! The native commands the workspace page may call. Each answers only a
+//! workspace window (the main one or a Session's) while it shows the local
+//! service's origin.
 
 use crate::{Desktop, window};
 use std::{
@@ -34,17 +35,46 @@ const RUNNABLE: [&str; 17] = [
 
 pub(crate) fn in_local_workspace(app: &AppHandle, window: &WebviewWindow) -> Result<bool, String> {
     let url = window.url().map_err(|error| error.to_string())?;
-    Ok(window.label() == window::MAIN && app.state::<Arc<Desktop>>().service.in_workspace(&url))
+    Ok(window::shows_workspace(window.label()) && app.state::<Arc<Desktop>>().service.in_workspace(&url))
 }
 
 #[tauri::command]
 pub fn workspace_boot_failed(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    if in_local_workspace(&app, &window)? {
+    if window.label() == window::MAIN && in_local_workspace(&app, &window)? {
         app.state::<Arc<Desktop>>()
             .service
             .workspace_boot_failed(&app);
     }
     Ok(())
+}
+
+/// Opens a Session in a window of its own; a second request brings it forward.
+#[tauri::command]
+pub fn open_session_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    session_id: String,
+) -> Result<(), String> {
+    if !in_local_workspace(&app, &window)? {
+        return Err("Session windows open only from the local workspace".into());
+    }
+    if session_id.is_empty()
+        || session_id.len() > 64
+        || !session_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+    {
+        return Err("Not a Session id".into());
+    }
+    let mut url = app
+        .state::<Arc<Desktop>>()
+        .service
+        .workspace()
+        .ok_or("The local service is not running")?;
+    url.set_fragment(None);
+    url.set_path(&format!("/chat/{session_id}"));
+    url.set_query(Some("solo"));
+    window::open_session(&app, &session_id, url).map_err(|error| error.to_string())
 }
 
 /// Notifies the user when the window is not in front, and counts the

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
-import { Archive, ChevronDown, Copy, FolderInput, FolderOutput, Hash, Pencil, Pin, PinOff, Trash2 } from "lucide-vue-next"
+import { AppWindow, Archive, ChevronDown, Copy, FolderInput, FolderOutput, Hash, Pencil, Pin, PinOff, Trash2 } from "lucide-vue-next"
 import ConfirmDialog from "../../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../../components/RowActionMenu.vue"
 import { useConnectionStore } from "../../../stores/connection"
@@ -10,6 +10,7 @@ import { useUiStore } from "../../../stores/ui"
 import SessionRenameDialog from "../../sidebar/SessionRenameDialog.vue"
 import SessionGroupDialog from "../../sidebar/SessionGroupDialog.vue"
 import { useSessionActions } from "../../sidebar/session-actions"
+import { canChooseWorkspace as inDesktopShell, soloWindow } from "../../../desktop"
 
 /** The session header's title, as Claude Code's: it opens what can be done with the Session. */
 const props = defineProps<{ sessionId: string; title: string }>()
@@ -46,6 +47,7 @@ async function remove(): Promise<void> {
     <button type="button" class="ui-menu-item" @click="ui.togglePinned(sessionId)"><PinOff v-if="pinned" aria-hidden="true" /><Pin v-else aria-hidden="true" />{{ t(pinned ? "sidebar.unpin" : "sidebar.pin") }}</button>
     <button type="button" class="ui-menu-item" @click="groupDialog?.openMove(sessionId)"><FolderInput aria-hidden="true" />{{ t("sidebar.moveToGroup") }}</button>
     <button v-if="grouped" type="button" class="ui-menu-item" @click="ui.moveToSessionGroup(sessionId, undefined)"><FolderOutput aria-hidden="true" />{{ t("sidebar.removeFromGroup") }}</button>
+    <button v-if="inDesktopShell && !soloWindow" type="button" class="ui-menu-item" @click="actions.openWindow(sessionId)"><AppWindow aria-hidden="true" />{{ t("session.openWindow") }}</button>
     <button v-if="session" type="button" class="ui-menu-item" @click="actions.copy(session.cwd, 'chat.pathCopied')"><Copy aria-hidden="true" />{{ t("workspace.copyPath") }}</button>
     <button type="button" class="ui-menu-item" @click="actions.copy(sessionId, 'session.idCopied')"><Hash aria-hidden="true" />{{ t("session.copyId") }}</button>
     <template v-if="session && (connection.supports('session.archive') || connection.supports('session.delete'))">

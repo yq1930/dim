@@ -6,6 +6,7 @@ fn main() {
             "keep_awake",
             "notify_attention",
             "open_in_app",
+            "open_session_window",
             "open_workspace_path",
             "show_preview",
             "workspace_boot_failed",

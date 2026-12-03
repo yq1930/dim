@@ -68,6 +68,7 @@ function copyPath(path: string): Promise<void> {
 }
 async function action(kind: SessionAction, session: SessionSummary): Promise<void> {
   if (kind === "group") { await groupDialog.value?.openMove(session.sessionId); return }
+  if (kind === "window") { await actions.openWindow(session.sessionId); return }
   if (busy.value) return
   if (kind === "rename") { await renameDialog.value?.open(session); return }
   if (kind === "delete" && !await confirm.value?.open(t("sidebar.deleteConfirm", { name: session.title ?? session.preview ?? t("sidebar.untitled") }), { confirmLabel: t("sidebar.delete") })) return

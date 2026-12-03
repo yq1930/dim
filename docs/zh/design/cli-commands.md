@@ -294,7 +294,8 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 设备签到把 attempt 的 `verificationUriComplete` 画成二维码（不论配色方案，都是浅底深色），前提是
 面板放得下二维码和至少一行链接：截断的二维码扫不出来。微信二维码（`weixin.qq.com`）是扫的而不是
 输入的，所以那一行写明用微信扫码和 attempt 的验证码（微信回复扫码时会重复这个码），链接则是
-`verificationUri`，即二维码图片。
+`verificationUri`，即二维码图片。Lacus 账户的地址是账号服务的登录网页，所以那一行写配对码，链接打开
+已经填好配对码的网页。
 
 ```text
 > /login
@@ -324,25 +325,20 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 │     █ ▀▀▀ █ ██ ▄█  ▀█ ▄ ▄  ▄▀▄ ▀▀                        │
 │     ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀   ▀▀ ▀ ▀▀  ▀                        │
 │                                                          │
-│   用微信扫一扫登录 · 验证码 K7Q2                         │
-│ https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=gQH47 │
-│ joAAAAAAAAAASxodHRwOi8vd2VpeGluLnFxLmNvbS9xLzAyY0F0X3RfM │
-│ ThlN2kxMDAwMHcwN2EAAgS                                   │
+│   输入配对码：BCDF-GHJK                                  │
+│ https://account.example.com/login?code=BCDF-GHJK         │
 │   重新开始设备登录                                       │
 │   等待授权                                               │
 │                                                          │
 │ 拖选手动复制 · Enter 打开链接                            │
 ╰──────────────────────────────────────────────────────────╯
-        │ 用微信扫码后
+        │ 在网页上登录后
         ▼
 ╭──────────────────────────────────────────────────────────╮
 │ Lacus 账户                                               │
 │                                                          │
-│   微信用户 2MSY                                          │
-│   专业版 · ¥29.00/月 · active · 2027-12-31 到期          │
-│                                                          │
-│   额度  120 / 1,000  12%                                 │
-│   █████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░               │
+│   someone@example.com                                    │
+│   免费版 · active                                        │
 │                                                          │
 │ › 退出登录                                               │
 │                                                          │

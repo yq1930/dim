@@ -1,6 +1,6 @@
 # LacusAccount design
 
-Status: implemented. The Lacus account (`lacus-account`) as a Rust process plugin of the App Server: sign-in by scanning a WeChat QR code that the Lacus account service hands out, and the account's identity, plan and credits. It binds the same managed provider seam as the Dim account ([DimOAuth design](../../dim-oauth/docs/design.md)); a process binds one of the two.
+Status: implemented. The Lacus account (`lacus-account`) as a Rust process plugin of the App Server: sign-in with an emailed code on the Lacus account service's login page, and the account's identity, plan and credits. It binds the same managed provider seam as the Dim account ([DimOAuth design](../../dim-oauth/docs/design.md)); a process binds one of the two.
 
 ## 1. Structure
 
@@ -12,35 +12,35 @@ dim-app-server process tree (`dimcode` built with LACUS_ACCOUNT_URL, product hom
                       │ HTTP(S)   ManagedProviders ◀── ManagedProviderBinding
                       ▼                │
           Lacus account service        ├── account.* RPC (management)
-          (WeChat service account      └── Provider service: empty catalog
-           callback, QR codes, plans)
+          (login page, email codes,    └── Provider service: empty catalog
+           accounts, plans)
 ```
 
 | Part | Owns |
 | --- | --- |
 | `LacusAccount` (this crate) | Device login attempts and their polling, the `lacusAccount` record of `auth.json`, access-token refresh under the file lease, usage requests; its accepted work |
-| Lacus account service (a separate deployment) | The WeChat service account's credentials and callback, QR codes and scans, users, sessions, plans and credits |
+| Lacus account service (a separate deployment) | The login page, the sending mailbox and the codes it emails, accounts, sessions, plans and credits |
 | `ManagedProvider`, `ManagedProviderBinding`, `ManagedProviders` | As for the Dim account ([DimOAuth design §1](../../dim-oauth/docs/design.md#1-structure)) |
 
 ### 1.1 Sign-in
 
 ```text
-client          LacusAccount                 account service            WeChat
+client          LacusAccount                 account service            login page
   │ account.login.begin │                           │                      │
   │────────────────────▶│ POST /v1/device/authorize │                      │
-  │                     │──────────────────────────▶│ temporary QR code    │
-  │                     │◀──────────────────────────│◀─────────────────────│
+  │                     │──────────────────────────▶│                      │
+  │                     │◀──────────────────────────│                      │
   │◀────────────────────│ attempt, verificationUri(Complete), userCode     │
-  │ draws the QR code   │ POST /v1/device/token every `interval` s         │
+  │ shows the page's URL│ POST /v1/device/token every `interval` s         │
   │                     │──────────────────────────▶│ authorization_pending│
-  │                user scans the code with WeChat  │◀──── scan event ─────│
-  │                     │                           │── reply: the code ──▶│
+  │                     │       user opens the page │◀─── email address ───│
+  │                     │      and reads their mail │◀─── emailed code ────│
   │                     │──────────────────────────▶│                      │
   │                     │◀── tokens and account ────│                      │
   │ account.login.status: completed (new credential epoch)                 │
 ```
 
-`verificationUriComplete` is the QR code's content (`http://weixin.qq.com/q/…`), which the clients draw; `verificationUri` opens the code's image. The login methods are `["device"]`; the browser methods reject their input. `slow_down` adds two seconds to the interval; `expired_token` expires the attempt; any other rejection fails it with `lacus_device_error`, and a record that cannot be written with `lacus_store_error`. Unreachable service, 5xx and 429 replies keep polling until the attempt's deadline. Cancellation, sign-out and unload cancel pending attempts.
+`verificationUri` is the service's login page and `verificationUriComplete` the same page for this attempt (`…/login?code=BCDF-GHJK`), which clients draw as a QR code and offer as a link. The page shows the attempt's user code for the user to compare with the client's, takes an email address, and authorizes the attempt once the user enters the six-digit code sent to that address. The login methods are `["device"]`; the browser methods reject their input. `slow_down` adds two seconds to the interval; `expired_token` expires the attempt; any other rejection fails it with `lacus_device_error`, and a record that cannot be written with `lacus_store_error`. Unreachable service, 5xx and 429 replies keep polling until the attempt's deadline. Cancellation, sign-out and unload cancel pending attempts.
 
 ### 1.2 Record
 
@@ -80,8 +80,9 @@ Paths are relative to `LACUS_ACCOUNT_URL`; bodies are JSON with camelCase fields
 
 ## 2. Decisions
 
-- **The device flow carries the WeChat scan.** A WeChat service account's temporary parametric QR code is the verification URI and its scan the authorization, so clients reuse the managed provider's device login and its attempt states unchanged.
-- **The service holds the WeChat credentials.** The service account's AppSecret, token and message key live only in the service's deployment; the client holds its own session tokens and nothing from WeChat. A WeChat service account cannot read a user's nickname or avatar, so the service names the account.
+- **The email code stays on the service's page.** The page is the device flow's verification page, so clients reuse the managed provider's device login and its attempt states unchanged and never see the emailed code. One email address is one account, and the account's name is that address by default.
+- **The page shows the user code.** Finishing the link of someone else's attempt would sign their client in to your account, so the page asks you to check that the code matches the one your own client shows.
+- **The service holds the mailbox's credentials.** The sending mailbox's SMTP account and password live only in the service's deployment; the client holds its own session tokens and nothing of the mailbox.
 - **A build-time URL, not a secret.** `LACUS_ACCOUNT_URL` is a deployment address compiled into `dimcode`; it is not committed, as other build inputs. The Dim account wins when both are built in, since a process binds one managed provider.
 - **Sign-out is local first.** The record is cleared before the service is told; a service that cannot be reached lets the old session expire on its own.
 - **A rejected token recovers once.** Usage that the service rejects refreshes once; a rejected refresh signs the account out, so a session the service ended shows as signed out.
@@ -105,4 +106,4 @@ None.
 
 ## Appendix D. Acceptance
 
-Verified by hand against the account service on a local MySQL and a local stand-in for the WeChat API, with `dimcode` built with `LACUS_ACCOUNT_URL` and an isolated home: `account.providers` lists the account with the device method; `account.login.begin` returns the QR code; a simulated scan completes the attempt with the account; `account.usage` returns the plan and credits; `auth.json` holds only `lacusAccount` beside the other owners' fields, mode 0600; an expired access token is refreshed and rotated; a session revoked at the service reports `account_required` and then signed out. The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` were exercised on the same setup.
+Verified by hand against the account service on a local MySQL and a local stand-in for the mail server, with `dimcode` built with `LACUS_ACCOUNT_URL` and an isolated home: `dimcode login` lists the account with the device method; a sign-in prints the login page's address and the user code; entering the emailed code on the page completes the attempt with the account, named by its email address; `account.usage` returns the free plan; `auth.json` holds `lacusAccount`, mode 0600; an access token that has expired by the client's clock or by the service's is refreshed and rotated; polling survives a restart of the service; an expired device code ends the attempt; sign-out ends the session at the service; a session revoked at the service reports `account_required` and then signed out. The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` were exercised on the same setup.

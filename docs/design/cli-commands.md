@@ -398,7 +398,9 @@ dark on light whatever the colour scheme, when the panel has room for the code
 and a line of the link: a cut code does not scan. A WeChat code
 (`weixin.qq.com`) is scanned rather than typed, so its line names WeChat and
 the attempt's code, which WeChat repeats when it replies to the scan, and its
-link is `verificationUri`, the code's image.
+link is `verificationUri`, the code's image. The Lacus account's address is its
+service's login page, so the line asks for the user code and the link opens the
+page with the code filled in.
 
 ```text
 > /login
@@ -428,25 +430,20 @@ link is `verificationUri`, the code's image.
 │     █ ▀▀▀ █ ██ ▄█  ▀█ ▄ ▄  ▄▀▄ ▀▀                        │
 │     ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀   ▀▀ ▀ ▀▀  ▀                        │
 │                                                          │
-│   Scan with WeChat to sign in · code K7Q2                │
-│ https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=gQH47 │
-│ joAAAAAAAAAASxodHRwOi8vd2VpeGluLnFxLmNvbS9xLzAyY0F0X3RfM │
-│ ThlN2kxMDAwMHcwN2EAAgS                                   │
+│   Enter code:    BCDF-GHJK                               │
+│ https://account.example.com/login?code=BCDF-GHJK         │
 │   Restart device login                                   │
 │   Waiting for authorization                              │
 │                                                          │
 │ Select to copy · Enter opens link                        │
 ╰──────────────────────────────────────────────────────────╯
-        │ scanned with WeChat
+        │ signed in on the page
         ▼
 ╭──────────────────────────────────────────────────────────╮
 │ Lacus 账户                                               │
 │                                                          │
-│   微信用户 2MSY                                          │
-│   专业版 · ¥29.00/month · active · expires 2027-12-31    │
-│                                                          │
-│   Credits  120 / 1,000  12%                              │
-│   █████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░               │
+│   someone@example.com                                    │
+│   免费版 · active                                        │
 │                                                          │
 │ › Sign out                                               │
 │                                                          │

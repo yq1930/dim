@@ -1,6 +1,6 @@
 # lacus-account
 
-The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user signs in by scanning, with WeChat, a QR code that the Lacus account service hands out; the plugin provides the host's `ManagedProvider` service for that account: the device login, the `lacusAccount` record in `auth.json`, token rotation, and the account's identity, plan and credits. It serves no models, so its catalog is empty, and it offers no web search. See the [design](docs/design.md).
+The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user signs in on the Lacus account service's login page with a code sent to their email address; the plugin provides the host's `ManagedProvider` service for that account: the device login, the `lacusAccount` record in `auth.json`, token rotation, and the account's identity, plan and credits. It serves no models, so its catalog is empty, and it offers no web search. See the [design](docs/design.md).
 
 ## Lacus build
 
@@ -12,8 +12,8 @@ target/release/dimcode --home /path/to/development-home login lacus-account
 target/release/dimcode --home /path/to/development-home account lacus-account
 ```
 
-The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` show the code to scan; WeChat replies to the scan with the attempt's code.
+The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` show the login page's address, as a link and a QR code, and the attempt's user code, which the page repeats.
 
 ## Verification
 
-The plugin was verified against a local account service and a local stand-in for the WeChat API: device login through a simulated scan, identity, usage, the `auth.json` record and its permissions, refresh of an expired access token, and a session the service revoked, which signs the account out. See [Acceptance](docs/design.md#appendix-d-acceptance).
+The plugin was verified against a local account service and a local stand-in for the mail server: device login with an emailed code, identity, usage, the `auth.json` record and its permissions, refresh of an expired access token, and a session the service revoked, which signs the account out. See [Acceptance](docs/design.md#appendix-d-acceptance).

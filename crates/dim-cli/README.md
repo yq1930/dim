@@ -1334,8 +1334,8 @@ If the browser cannot open, the link and callback input remain available.
 Connected dimcode-api-oauth → /models opens
 ```
 
-A Lacus build's `/login` opens the Lacus account's panel, which signs in by
-scanning the code with WeChat and returns to the account when the scan completes:
+A Lacus build's `/login` opens the Lacus account's panel, which signs in on the
+account service's login page and returns to the account when that completes:
 
 ```text
 > /login
@@ -1365,25 +1365,20 @@ scanning the code with WeChat and returns to the account when the scan completes
 │     █ ▀▀▀ █ ██ ▄█  ▀█ ▄ ▄  ▄▀▄ ▀▀                        │
 │     ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀   ▀▀ ▀ ▀▀  ▀                        │
 │                                                          │
-│   Scan with WeChat to sign in · code K7Q2                │
-│ https://mp.weixin.qq.com/cgi-bin/showqrcode?ticket=gQH47 │
-│ joAAAAAAAAAASxodHRwOi8vd2VpeGluLnFxLmNvbS9xLzAyY0F0X3RfM │
-│ ThlN2kxMDAwMHcwN2EAAgS                                   │
+│   Enter code:    BCDF-GHJK                               │
+│ https://account.example.com/login?code=BCDF-GHJK         │
 │   Restart device login                                   │
 │   Waiting for authorization                              │
 │                                                          │
 │ Select to copy · Enter opens link                        │
 ╰──────────────────────────────────────────────────────────╯
-        │ scanned with WeChat
+        │ signed in on the page
         ▼
 ╭──────────────────────────────────────────────────────────╮
 │ Lacus 账户                                               │
 │                                                          │
-│   微信用户 2MSY                                          │
-│   专业版 · ¥29.00/month · active · expires 2027-12-31    │
-│                                                          │
-│   Credits  120 / 1,000  12%                              │
-│   █████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░               │
+│   someone@example.com                                    │
+│   免费版 · active                                        │
 │                                                          │
 │ › Sign out                                               │
 │                                                          │
@@ -1474,7 +1469,7 @@ Tab ──────► Command { area, Inspect { id } } ─► schedule.histo
 
 `dimcode login [PROVIDER]`, `dimcode account PROVIDER` and `dimcode logout PROVIDER` work on every Provider whose `provider.management` entry carries an `account` descriptor ([Provider management §3.1](../../docs/design/appserver/provider-management.md#31-read-models)). The descriptor's `namespace` names the methods (`<namespace>.login.begin` for device, `<namespace>.login.browser.begin`, `.login.browser.complete`, `.login.status`, `.login.cancel` and `<namespace>.logout`), and its `loginMethods` say which flow a Provider offers. No Provider id is compared. Without a PROVIDER, `login` lists the described accounts; `--help` lists the forms without starting a daemon.
 
-The `account` namespace is the Dim account, a [managed provider plugin](../dim-app-server/README.md#managed-provider-plugins) compiled into the account build of `dimcode` (built with `DIM_OAUTH_CLIENT_ID_CN` and `DIM_OAUTH_CLIENT_ID_GLOBAL` set); no Node runtime, plugin package or extraction is involved. A Lacus build binds the [Lacus account](../lacus-account/README.md) to it instead, which signs in by device only: `dimcode login lacus-account` prints the code to scan with WeChat when its output is a terminal, then the link to the code's image and the attempt's code. Its calls also carry `providerId` and the account directory. Browser login opens the authorization URL when desktop integration is available, and also prints it. Paste the callback URL into the hidden prompt; `--redirect-uri URI` supplies the provider's registered redirect address. The default is Dim's registered `http://localhost:54321/auth/callback`. No local callback listener is started. The server validates state and performs the exchange. EOF, `Ctrl+C` or expiration cancels an uncompleted attempt.
+The `account` namespace is the Dim account, a [managed provider plugin](../dim-app-server/README.md#managed-provider-plugins) compiled into the account build of `dimcode` (built with `DIM_OAUTH_CLIENT_ID_CN` and `DIM_OAUTH_CLIENT_ID_GLOBAL` set); no Node runtime, plugin package or extraction is involved. A Lacus build binds the [Lacus account](../lacus-account/README.md) to it instead, which signs in by device only: `dimcode login lacus-account` prints the address of the account service's login page, first as a QR code when its output is a terminal, and the attempt's user code. Its calls also carry `providerId` and the account directory. Browser login opens the authorization URL when desktop integration is available, and also prints it. Paste the callback URL into the hidden prompt; `--redirect-uri URI` supplies the provider's registered redirect address. The default is Dim's registered `http://localhost:54321/auth/callback`. No local callback listener is started. The server validates state and performs the exchange. EOF, `Ctrl+C` or expiration cancels an uncompleted attempt.
 
 ```bash
 target/debug/dimcode --home /path/to/development-home \

@@ -28,9 +28,11 @@ const REQUEST_ID: &str = "requestId";
 /// Installs SideQuestion in every Session, resolving each request's
 /// connection through the process [`ProviderConnectionResolver`].
 pub fn install(builder: &mut AgentBuilder) {
-    builder.require_feature(Feature::new("SideQuestion").session("SideQuestion", |names| {
-        Ok(Box::new(SideQuestionPlugin::new(names)?))
-    }));
+    builder.require_feature(
+        Feature::new("SideQuestion").session("SideQuestion", |names| {
+            Ok(Box::new(SideQuestionPlugin::new(names)?))
+        }),
+    );
 }
 
 /// The user message that carries the question.
@@ -212,7 +214,10 @@ impl Part {
 
 /// The reply's text. A tool call ends the reading: the question asks for none,
 /// and what was said before it is the answer.
-async fn read_answer(mut stream: ModelStream, cancel: &CancellationToken) -> Result<String, RpcError> {
+async fn read_answer(
+    mut stream: ModelStream,
+    cancel: &CancellationToken,
+) -> Result<String, RpcError> {
     let mut text = String::new();
     loop {
         let chunk = tokio::select! {

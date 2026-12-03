@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-/// A started device login: the QR code's content and the code shown beside it.
+/// A started device login: the login page's address and the user code shown
+/// beside it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Authorization {

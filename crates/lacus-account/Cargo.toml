@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish = false
-description = "The Lacus account provider (lacus-account): WeChat QR sign-in through the Lacus account service"
+description = "The Lacus account provider (lacus-account): sign-in by emailed code through the Lacus account service"
 
 [dependencies]
 dim-app-server.workspace = true

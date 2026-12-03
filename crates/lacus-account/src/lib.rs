@@ -1,9 +1,10 @@
 //! LacusAccount: the Lacus account provider (`lacus-account`). A user signs in
-//! by scanning the Lacus account service's WeChat QR code through the device
-//! flow; the provider owns the `lacusAccount` record in `auth.json`, rotates
-//! its tokens and reports the account's identity and usage. It serves no
-//! models, so its catalog is empty. `dimcode` installs it through [`row`]
-//! when built with `LACUS_ACCOUNT_URL` and without Dim account client IDs.
+//! on the Lacus account service's login page, with an emailed code, through
+//! the device flow; the provider owns the `lacusAccount` record in
+//! `auth.json`, rotates its tokens and reports the account's identity and
+//! usage. It serves no models, so its catalog is empty. `dimcode` installs it
+//! through [`row`] when built with `LACUS_ACCOUNT_URL` and without Dim account
+//! client IDs.
 mod service;
 mod store;
 
@@ -145,8 +146,8 @@ impl Inner {
         })
     }
 
-    /// Polls the service until the QR code is scanned, expires or the attempt
-    /// is cancelled, then settles the attempt.
+    /// Polls the service until the attempt is authorized, expires or is
+    /// cancelled, then settles the attempt.
     async fn poll(
         self: Arc<Self>,
         id: String,

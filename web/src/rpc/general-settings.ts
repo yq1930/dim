@@ -300,6 +300,28 @@ export function readWebSearchSettings(value: unknown): WebSearchSettings {
   }
 }
 
+export type ComputerApp = { bundleId: string; name: string }
+export type ComputerSettings = { revision: string; document: Record<string, unknown>; enabled: boolean; apps: ComputerApp[] }
+export function readComputerSettings(value: unknown): ComputerSettings {
+  const source = object(value)
+  const document = object(source.document)
+  return {
+    revision: string(source.revision),
+    document,
+    enabled: boolean(document.enabled),
+    apps: array(document.apps, (item) => {
+      const app = object(item)
+      return { bundleId: string(app.bundleId), name: string(app.name) }
+    }),
+  }
+}
+
+export type ComputerStatus = { supported: boolean; accessibility: boolean; screenRecording: boolean }
+export function readComputerStatus(value: unknown): ComputerStatus {
+  const source = object(value)
+  return { supported: boolean(source.supported), accessibility: boolean(source.accessibility), screenRecording: boolean(source.screenRecording) }
+}
+
 export type ExecutionSettings = { revision: string; sandbox: boolean; network: boolean }
 export function readExecutionSettings(value: unknown): ExecutionSettings {
   const source = object(value)

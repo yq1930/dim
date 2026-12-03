@@ -1,5 +1,5 @@
 import type { Component } from "vue"
-import { Activity, Archive, Box, Brain, Cog, Globe, Monitor, Moon, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
+import { Activity, Archive, Box, Brain, Cog, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
 import { canChooseWorkspace as inDesktop } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
@@ -15,7 +15,7 @@ import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type Trans
 /** Text in English and Chinese, as the settings pages write it. */
 export type Bilingual = readonly [english: string, chinese: string]
 
-export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "permissions" | "archived" | "diagnostics"
+export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "computer" | "permissions" | "archived" | "diagnostics"
 
 export const SETTINGS_GROUPS = ["groupApp", "groupAgent", "groupExtensions", "groupHistory"] as const
 
@@ -34,6 +34,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "plugins", group: "groupExtensions", icon: Plug, keywords: ["extension install", "扩展 安装"] },
   { id: "skills", group: "groupExtensions", icon: Box, keywords: ["skill instructions", "技能 指令"] },
   { id: "web", group: "groupExtensions", icon: Globe, keywords: ["search fetch browse", "搜索 抓取 联网"] },
+  { id: "computer", group: "groupExtensions", icon: MousePointerClick, keywords: ["computer use desktop apps control accessibility screen recording mac", "电脑操作 桌面 应用 控制 辅助功能 屏幕录制"] },
   { id: "archived", group: "groupHistory", icon: Archive, keywords: ["archive restore sessions", "归档 恢复 会话"] },
   { id: "diagnostics", group: "groupHistory", icon: Activity, keywords: ["logs logging debug", "日志 调试"] },
 ]

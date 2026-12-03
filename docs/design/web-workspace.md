@@ -490,6 +490,7 @@ optional account feature must not prevent identity or usage from loading.
 | Plugins | List, enable/disable, installation/update/removal and the owner's typed settings surfaces |
 | Skills | List, enable/disable, source installation, update and confirmed removal |
 | Web search | The `web` source's search service, its endpoint and the proxy through `settings.view` and `settings.edit`: the API key and the proxy are write-only, shown only as set, kept when left empty and removed only when asked |
+| Computer use | The `computer` source through `settings.view` and `settings.edit`: the on/off switch and the allowed apps, each removable; the macOS Accessibility and Screen Recording permissions from `computer.status`, each with a button that calls `computer.request` ([Computer](plugins/Computer.md)) |
 | Permissions | The default execution/network settings as the TUI's single [Process isolation](host-platform-isolation.md#process-isolation) choice (Off, Sandboxed · No network, Sandboxed · Network allowed), written when chosen and confirmed first when the boundary widens; and user-scope command-rule management (exact/prefix allow/deny; project scope, patterns and per-rule ask are rejected, [§10.1](appserver/permission-command-rules.md#101-legacy-rule-kinds)), confirmed before saving an Allow rule. The isolation row reads `host.execution.backend` and shows the owner's sandbox-backend reason when the host has none; the browser never infers the platform |
 | Archived sessions | `session.archive` commits the classification before the sidebar refreshes; `session.catalog {archived:true}` searches archived rows, restore clears the classification, and permanent deletion keeps its confirmation. Older servers without archive support display saved history. |
 | Diagnostics | Safe version, protocol, connection and metadata with refresh, the model-request recording switch, and the start-up rule for process logs instead of a log-mode control ([logging controls](#diagnostics-the-legacy-logging-controls)) |
@@ -702,7 +703,8 @@ control and arbitrary file access remain unavailable. Unauthenticated and bare
 WebSocket clients gain no management access. Advertised methods must use the same
 filter as dispatch so the UI cannot mistake a blocked method for an available one.
 Only `modality.capabilities` and `modality.configure` are admitted from the
-`modality` namespace; task and realtime methods remain unavailable.
+`modality` namespace; task and realtime methods remain unavailable. `computer.status`
+and `computer.request` are the `computer` namespace's only methods.
 
 Audit every added read for secret-bearing fields before enabling it. Return only
 owner-provided safe projections; any missing safe projection is a requirement for

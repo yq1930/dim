@@ -1210,6 +1210,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bytes",
+ "core-foundation",
  "dim-agent-aimux",
  "dim-agent-attachments",
  "dim-agent-capabilities",

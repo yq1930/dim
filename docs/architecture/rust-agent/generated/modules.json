@@ -2101,6 +2101,36 @@
       ]
     },
     {
+      "id": "dim_app_server::computer",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/computer.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "unreachable",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_app_server::computer::macos",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::computer",
+      "file": "crates/dim-app-server/src/computer/macos.rs",
+      "unexpandedMacros": [
+        "format",
+        "matches",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_app_server::computer::unsupported",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::computer",
+      "file": "crates/dim-app-server/src/computer/unsupported.rs",
+      "unexpandedMacros": []
+    },
+    {
       "id": "dim_app_server::connection",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -18565,6 +18595,14 @@
     },
     {
       "from": "dim_app_server",
+      "to": "dim_app_server::computer",
+      "references": [
+        "mod computer",
+        "path computer::ComputerPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
       "to": "dim_app_server::connection",
       "references": [
         "mod connection",
@@ -20959,6 +20997,283 @@
         "use crate::settings::BusinessDocument",
         "use crate::settings::SettingsError",
         "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_capabilities::host",
+      "references": [
+        "path HostError::failed",
+        "path HostFuture",
+        "path ToolExecutionContext",
+        "use dim_agent_capabilities::host::HostError",
+        "use dim_agent_capabilities::host::HostFuture",
+        "use dim_agent_capabilities::host::ToolExecutionContext"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError::invalid",
+        "path params",
+        "path reply",
+        "use dim_agent_capabilities::methods::Interruption",
+        "use dim_agent_capabilities::methods::MethodDecl",
+        "use dim_agent_capabilities::methods::RpcError",
+        "use dim_agent_capabilities::methods::params",
+        "use dim_agent_capabilities::methods::reply"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_capabilities::permission",
+      "references": [
+        "path AdviseTool",
+        "path Permission",
+        "path ToolAdviceReply",
+        "path ToolAdviceReply::Allow",
+        "path ToolAdviceReply::Ask",
+        "path ToolAdviceReply::Deny",
+        "path ToolAdviceReply::None",
+        "path ToolAdviceRequest",
+        "use dim_agent_capabilities::permission::AdviseTool",
+        "use dim_agent_capabilities::permission::Permission",
+        "use dim_agent_capabilities::permission::ToolAdviceReply",
+        "use dim_agent_capabilities::permission::ToolAdviceRequest"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsChanged",
+        "path SettingsScope::User",
+        "path settings_changes",
+        "use crate::settings::SettingsChanged",
+        "use crate::settings::SettingsScope",
+        "use crate::settings::settings_changes"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_capabilities::tool_registry",
+      "references": [
+        "path ToolHandler",
+        "path ToolProvider",
+        "path ToolProviderChanged",
+        "path ToolRegistry",
+        "path ToolSourceSet",
+        "path tool_provider_changes",
+        "use dim_agent_capabilities::tool_registry::ToolContribution",
+        "use dim_agent_capabilities::tool_registry::ToolHandler",
+        "use dim_agent_capabilities::tool_registry::ToolProvider",
+        "use dim_agent_capabilities::tool_registry::ToolProviderChanged",
+        "use dim_agent_capabilities::tool_registry::ToolRegistry",
+        "use dim_agent_capabilities::tool_registry::ToolSourceSet",
+        "use dim_agent_capabilities::tool_registry::tool_provider_changes"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_runtime::assembly",
+      "references": [
+        "path SESSION_GROUP",
+        "use dim_agent_runtime::SESSION_GROUP"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_runtime::parts",
+      "references": [
+        "path PartRegistry",
+        "path PartRegistry::register",
+        "path PartScope::Branch",
+        "path PartScope::Session",
+        "use dim_agent_runtime::PartRegistry",
+        "use dim_agent_runtime::PartScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_types",
+      "references": [
+        "path JsonObject",
+        "use dim_agent_types::JsonObject"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_types::content",
+      "references": [
+        "path ToolContent::Blocks",
+        "use dim_agent_types::ContentBlock",
+        "use dim_agent_types::ImageSource",
+        "use dim_agent_types::ImageSourceType",
+        "use dim_agent_types::ToolContent"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_types::events",
+      "references": [
+        "path BranchSource::Tool",
+        "use dim_agent_types::BranchSource"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_agent_types::tool",
+      "references": [
+        "path ToolCall",
+        "path ToolResult",
+        "path ToolResult::error",
+        "path ToolResult::text",
+        "use dim_agent_types::ToolCall",
+        "use dim_agent_types::ToolDefinition",
+        "use dim_agent_types::ToolResult",
+        "use dim_agent_types::ToolSource"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::computer::macos",
+      "references": [
+        "mod macos",
+        "path platform::Element",
+        "path platform::SUPPORTED",
+        "path platform::accessibility",
+        "path platform::click",
+        "path platform::focus",
+        "path platform::installed_app",
+        "path platform::key",
+        "path platform::lacus_bundles",
+        "path platform::menu",
+        "path platform::open",
+        "path platform::press",
+        "path platform::request",
+        "path platform::running_apps",
+        "path platform::screen_recording",
+        "path platform::screenshot",
+        "path platform::scroll",
+        "path platform::type_text",
+        "path platform::window",
+        "use macos"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::computer::unsupported",
+      "references": [
+        "mod unsupported",
+        "path platform::Element",
+        "path platform::SUPPORTED",
+        "path platform::accessibility",
+        "path platform::click",
+        "path platform::focus",
+        "path platform::installed_app",
+        "path platform::key",
+        "path platform::lacus_bundles",
+        "path platform::menu",
+        "path platform::open",
+        "path platform::press",
+        "path platform::request",
+        "path platform::running_apps",
+        "path platform::screen_recording",
+        "path platform::screenshot",
+        "path platform::scroll",
+        "path platform::type_text",
+        "path platform::window",
+        "use unsupported"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::methods",
+      "references": [
+        "path ManagementMethods",
+        "use crate::methods::ManagementMethods"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::protocol",
+      "references": [
+        "path Empty",
+        "use crate::protocol::Empty"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsError",
+        "path SettingsError::Conflict",
+        "path SettingsService",
+        "use crate::settings::SettingsError",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer",
+      "to": "dim_app_server::settings::declared",
+      "references": [
+        "path SourceDeclaration",
+        "path Writer::Owner",
+        "use crate::settings::SourceDeclaration",
+        "use crate::settings::Writer"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer::macos",
+      "to": "dim_agent_capabilities::images",
+      "references": [
+        "path TOOL_IMAGE_BASE64_BYTES",
+        "use dim_agent_capabilities::images::TOOL_IMAGE_BASE64_BYTES"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer::macos",
+      "to": "dim_app_server::computer",
+      "references": [
+        "path AppInfo",
+        "path Direction",
+        "path Direction::Down",
+        "path Direction::Left",
+        "path Direction::Right",
+        "path Direction::Up",
+        "path ElementInfo",
+        "path SystemPermission",
+        "path SystemPermission::Accessibility",
+        "path SystemPermission::ScreenRecording",
+        "path Window",
+        "use super::AppInfo",
+        "use super::Direction",
+        "use super::ElementInfo",
+        "use super::SystemPermission",
+        "use super::Window"
+      ]
+    },
+    {
+      "from": "dim_app_server::computer::unsupported",
+      "to": "dim_app_server::computer",
+      "references": [
+        "path AppInfo",
+        "path Direction",
+        "path SystemPermission",
+        "path Window",
+        "use super::AppInfo",
+        "use super::Direction",
+        "use super::SystemPermission",
+        "use super::Window"
       ]
     },
     {

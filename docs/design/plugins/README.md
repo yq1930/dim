@@ -20,6 +20,7 @@ A plugin is split by the owner of its state into parts, each placed in its owner
 | [Pursuit](Pursuit.md) (evaluator judge mode of Goal) | — | `judge` on `session.goal.set` | completion requests decided by evaluator branches; conclusion inputs and Goal's outcomes | M2; #422 |
 | [Web](Web.md) | — | `web_search`, `web_fetch` tools | — | P2; optional package |
 | [Browser](Browser.md) | — | `browser` tool, the Session's headless browser | — | — |
+| [Computer](Computer.md) | the `computer` Settings source, `computer.status` and `computer.request`, the asked calls | `computer` tool source: the tool while the source is on, the Session's window lists | advice on `computer` admissions: asks for an app not yet allowed | — |
 | [SideQuestion](SideQuestion.md) | — | `session.btw.ask`: a question beside the work, answered from the main line's newest request; no events | — | — |
 | [Lsp](Lsp.md) | the `lsp` Settings source (App Server row) | `lsp` tool, the Session's language-server processes | — | — |
 | [ContextCompaction](ContextCompaction.md) (supplements to Loop and ContextPreparation) | — | `ContextModelHost`, summary `CompactionStrategyHost`, `session.context.*` | `context/compact` command and compaction step in Loop; K-turn cut and usage query in ContextPreparation | P2 |
@@ -45,6 +46,6 @@ A plugin is split by the owner of its state into parts, each placed in its owner
 
 | Scope | Parts |
 | --- | --- |
-| Process parts | Provider (management supplement), Scheduler, Workflow, ExternalAgent, Modality, PluginManager, RuntimeManager, RemoteGateway, Skills (installation), PromptSuggestion (the Settings source), Lsp (the Settings source) in the daemon; AcpGateway in its client host process |
-| Session parts | Questions, Planning, ShellInput, Attachments, SessionTitle, PromptSuggestion, SideQuestion, Goal, Web, Browser, Lsp, Recall, Hooks, Scheduler, Workflow, PromptSources, Prompt (the entries table) |
-| Branch parts | Goal (with Pursuit), Hooks, Prompt |
+| Process parts | Provider (management supplement), Scheduler, Workflow, ExternalAgent, Modality, PluginManager, RuntimeManager, RemoteGateway, Skills (installation), PromptSuggestion (the Settings source), Lsp (the Settings source), Computer (the Settings source and the asked calls) in the daemon; AcpGateway in its client host process |
+| Session parts | Questions, Planning, ShellInput, Attachments, SessionTitle, PromptSuggestion, SideQuestion, Goal, Web, Browser, Computer, Lsp, Recall, Hooks, Scheduler, Workflow, PromptSources, Prompt (the entries table) |
+| Branch parts | Goal (with Pursuit), Hooks, Prompt, Computer (the advice) |

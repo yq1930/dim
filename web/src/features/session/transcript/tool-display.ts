@@ -43,6 +43,7 @@ export function resolveToolDisplay(toolName: string, input: Record<string, unkno
   if (raw.includes("web_search") || name === "websearch") return { renderer: "web", labelKey: "tool.webSearch" }
   if (raw.includes("web_fetch") || name === "webfetch") return { renderer: "web", labelKey: "tool.webFetch" }
   if (name === "browser") return { renderer: "web", labelKey: "tool.browser" }
+  if (name === "computer") return { renderer: "generic", labelKey: "tool.computer" }
   return { renderer: "generic", labelKey: "prompt.useTool" }
 }
 

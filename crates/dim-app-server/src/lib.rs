@@ -14,6 +14,7 @@ pub mod cli;
 pub mod codex_oauth;
 pub mod collaboration;
 mod collaboration_model_policy;
+mod computer;
 mod connection;
 mod control;
 mod exec_shell_settings;
@@ -763,6 +764,9 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
         })?);
         rows.push(register_part(&mut builtins, builder.catalog(), |names| {
             Ok(Box::new(browser::BrowserPlugin::new(names)?))
+        })?);
+        rows.push(register_part(&mut builtins, builder.catalog(), |names| {
+            Ok(Box::new(computer::ComputerPlugin::new(names)?))
         })?);
         if config.model_catalog.is_some() || product_root.is_some() {
             rows.push(register_part(

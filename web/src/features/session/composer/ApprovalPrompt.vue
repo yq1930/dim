@@ -58,6 +58,8 @@ function text(key: string): string | undefined {
 }
 
 const name = computed(() => action.value.name.trim().toLowerCase())
+/** The app a computer use call would control. */
+const computerApp = computed(() => name.value === "computer" ? text("app") : undefined)
 const edit = computed(() => name.value === "edit" ? diffLines(input.value, undefined) : [])
 const content = computed(() => name.value === "write" ? text("content") : undefined)
 /** Input fields other than the ones a panel already shows. */
@@ -135,10 +137,11 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
       <span class="prompt-icon" aria-hidden="true"><component :is="ICONS[display.renderer]" :size="12" :stroke-width="2.25" /></span>
-      <h2 class="prompt-title">{{ t("prompt.actionRequest", { action: display.renderer === "generic" ? request.call.name : t(display.labelKey) }) }}</h2>
+      <h2 class="prompt-title">{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
       <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}</span>
     </header>
-    <p v-if="request.reason" class="prompt-subtitle">{{ request.reason }}</p>
+    <p v-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
+    <p v-else-if="request.reason" class="prompt-subtitle">{{ request.reason }}</p>
 
     <div v-if="isMember" class="approval-panel">
       <div class="approval-panel-header">Subagent tool approval · Leader branch: {{ request.branchId }}</div>

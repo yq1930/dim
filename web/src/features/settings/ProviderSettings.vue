@@ -5,14 +5,14 @@ import { useI18n } from "vue-i18n"
 import { ChevronRight, Plus, Search } from "lucide-vue-next"
 import { settingsMessages } from "../../i18n/settings"
 import { useConnectionStore } from "../../stores/connection"
-import { configured, matchesProvider, useProviderManagement } from "./providers"
+import { configured, isAccount, matchesProvider, useProviderManagement } from "./providers"
 
 const { t } = useI18n({ messages: settingsMessages })
 const router = useRouter()
 const connection = useConnectionStore()
 const search = ref("")
 const { view, loading, error, load } = useProviderManagement()
-const providers = computed(() => (view.value?.providers ?? []).filter((provider) => configured(provider) && matchesProvider(provider, search.value)))
+const providers = computed(() => (view.value?.providers ?? []).filter((provider) => !isAccount(provider) && configured(provider) && matchesProvider(provider, search.value)))
 </script>
 
 <template>

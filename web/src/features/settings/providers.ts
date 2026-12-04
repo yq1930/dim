@@ -8,6 +8,11 @@ export function configured(provider: ManagementProvider): boolean {
   return provider.account?.state.authenticated === true || provider.connection?.credentialConfigured === true || (provider.connection?.auth.type === "anonymous" && provider.enabled === true)
 }
 
+/** Whether the provider is the account, which the account page manages rather than the provider pages. */
+export function isAccount(provider: ManagementProvider): boolean {
+  return provider.credentialAuthority === "account"
+}
+
 /** Whether `query` appears in the provider's name or ID, ignoring case. */
 export function matchesProvider(provider: ManagementProvider, query: string): boolean {
   return `${provider.displayName} ${provider.providerId}`.toLowerCase().includes(query.trim().toLowerCase())

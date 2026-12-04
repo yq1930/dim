@@ -9,7 +9,7 @@ import { useConnectionStore } from "../../stores/connection"
 import ProviderConnectionForm from "./ProviderConnectionForm.vue"
 import SettingsSubpageHeader from "./SettingsSubpageHeader.vue"
 import { bindSettingsDirty } from "./context"
-import { configured, matchesProvider, useProviderManagement } from "./providers"
+import { configured, isAccount, matchesProvider, useProviderManagement } from "./providers"
 
 const { t } = useI18n({ messages: settingsMessages })
 const route = useRoute()
@@ -20,7 +20,7 @@ const search = ref("")
 const dirty = ref(false)
 bindSettingsDirty(dirty)
 const { view, loading, error, load } = useProviderManagement(undefined, dirty)
-const available = computed(() => (view.value?.providers ?? []).filter((provider) => !configured(provider) && matchesProvider(provider, search.value)))
+const available = computed(() => (view.value?.providers ?? []).filter((provider) => !isAccount(provider) && !configured(provider) && matchesProvider(provider, search.value)))
 async function saved(provider: ManagementProvider): Promise<void> {
   dirty.value = false
   await router.replace({ name: "settings-provider-detail", params: { providerId: provider.providerId } })

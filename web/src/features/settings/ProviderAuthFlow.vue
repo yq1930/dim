@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
         <QrCode :value="qr" :label="wechat ? s('WeChat sign-in QR code', '微信登录二维码') : s('Sign-in QR code', '登录二维码')" />
         <div class="auth-qr-text">
           <strong role="status">{{ wechat ? s('Scan with WeChat to sign in', '用微信扫一扫登录') : s('Scan with your phone to sign in', '用手机扫码登录') }}</strong>
-          <p v-if="attempt.userCode">{{ s('Code', '验证码') }} <code class="auth-qr-code">{{ attempt.userCode }}</code></p>
+          <p v-if="attempt.userCode">{{ s('Code', wechat ? '验证码' : '配对码') }} <code class="auth-qr-code">{{ attempt.userCode }}</code></p>
           <p class="settings-meta">{{ t("expires") }}: {{ new Date(attempt.expiresAt).toLocaleTimeString() }}</p>
         </div>
       </div>

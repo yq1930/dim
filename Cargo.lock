@@ -2670,11 +2670,13 @@ version = "0.1.0-alpha.18"
 dependencies = [
  "dim-agent-capabilities",
  "dim-agent-runtime",
+ "dim-agent-types",
  "dim-app-server",
  "reqwest 0.12.28",
  "rutis",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-util",
  "url",

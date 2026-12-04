@@ -1,6 +1,6 @@
 # lacus-account
 
-The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user signs in on the Lacus account service's login page with a code sent to their email address; the plugin provides the host's `ManagedProvider` service for that account: the device login, the `lacusAccount` record in `auth.json`, token rotation, and the account's identity, plan and credits. It serves no models, so its catalog is empty, and it offers no web search. See the [design](docs/design.md).
+The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user signs in on the Lacus account service's login page with a code sent to their email address; the plugin provides the host's `ManagedProvider` service for that account: the device login, the `lacusAccount` record in `auth.json`, token rotation, and the account's identity, plan and credits. While an account is signed in, it reports the token count of each model call, so the account page can show the account's usage. It serves no models, so its catalog is empty, and it offers no web search. See the [design](docs/design.md).
 
 ## Lacus build
 

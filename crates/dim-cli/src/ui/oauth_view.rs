@@ -94,7 +94,8 @@ enum Row {
 
 /// One usage bar: its label, used and total, whether the plan grants it
 /// without limit, and when it resets or expires.
-type Meter = (String, Option<(u64, u64)>, bool, Option<String>);
+/// A label, the amount used and its cap if it has one, whether it is unlimited, and when it ends.
+type Meter = (String, Option<(u64, Option<u64>)>, bool, Option<String>);
 
 /// What the host reported about the managed account.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -484,7 +485,9 @@ impl OauthView {
                         .saturating_sub(credits.remaining_units?),
                 )
             });
-            let amount = used.zip(credits.total_units);
+            let amount = used
+                .zip(credits.total_units)
+                .map(|(used, total)| (used, Some(total)));
             let resets = credits
                 .resets_at
                 .as_deref()
@@ -517,7 +520,9 @@ impl OauthView {
             let used = feature
                 .used
                 .or_else(|| Some(feature.allowance?.saturating_sub(feature.remaining?)));
-            let amount = used.zip(feature.allowance);
+            let amount = used
+                .zip(feature.allowance)
+                .map(|(used, allowance)| (used, Some(allowance)));
             let resets = feature
                 .period_end
                 .as_deref()
@@ -546,7 +551,7 @@ impl OauthView {
             rows.push(String::new());
             let label = truncate_cells(&label, label_width);
             let label = format!("{label}{}", " ".repeat(label_width - width_of(&label)));
-            let Some((used, total)) = amount.filter(|_| !unlimited) else {
+            let Some((used, cap)) = amount.filter(|_| !unlimited) else {
                 rows.push(format!(
                     "{}{gap}{}",
                     fg(&label, &p.text),
@@ -554,12 +559,19 @@ impl OauthView {
                 ));
                 continue;
             };
-            let ratio = if total == 0 {
-                0.0
-            } else {
-                (used as f64 / total as f64).clamp(0.0, 1.0)
+            let ratio = cap.map(|total| {
+                if total == 0 {
+                    0.0
+                } else {
+                    (used as f64 / total as f64).clamp(0.0, 1.0)
+                }
+            });
+            let mut tail = match cap.zip(ratio) {
+                Some((total, ratio)) => {
+                    format!("{} / {}  {:.0}%", count(used), count(total), ratio * 100.0)
+                }
+                None => count(used),
             };
-            let mut tail = format!("{} / {}  {:.0}%", count(used), count(total), ratio * 100.0);
             if let Some(when) = when {
                 tail.push_str(" · ");
                 tail.push_str(&when);
@@ -570,6 +582,7 @@ impl OauthView {
                 fg(&label, &p.text),
                 fg(&truncate_cells(&tail, room), &p.muted)
             ));
+            let Some(ratio) = ratio else { continue };
             let bar_width = width.min(40);
             let filled = (ratio * bar_width as f64).round() as usize;
             let tone = if ratio >= 0.9 { &p.danger } else { &p.accent };
@@ -1399,7 +1412,7 @@ mod tests {
             windows: vec![UsageWindow {
                 duration_hours: 5,
                 token_used: 9500,
-                token_cap: 10000,
+                token_cap: Some(10000),
                 expires_at: None,
             }],
             features: vec![

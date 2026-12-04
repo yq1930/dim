@@ -140,7 +140,9 @@ pub struct UsageCredits {
 pub struct UsageWindow {
     pub duration_hours: u64,
     pub token_used: u64,
-    pub token_cap: u64,
+    /// Absent when the window has no cap: only the tokens used are known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_cap: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

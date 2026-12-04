@@ -1,6 +1,6 @@
 //! The Lacus account service's HTTP contract (`lacus-account-server`,
 //! `docs/api.md`), validated where its replies enter the provider.
-use crate::Result;
+use crate::{Result, usage::Call};
 use dim_app_server::managed_provider::{ManagedError, management::Usage};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use serde::Deserialize;
@@ -171,6 +171,26 @@ impl Service {
         match self.send(request, None).await? {
             (status, body) if status.is_success() => Self::parse(body).map(Some),
             (StatusCode::UNAUTHORIZED, _) => Ok(None),
+            _ => Err(ManagedError::InvalidResponse),
+        }
+    }
+
+    /// Sends model calls' token counts; `false`: the service no longer
+    /// accepts the access token. A 400 refuses the batch for good, which
+    /// settles it as much as counting it does.
+    pub async fn report(
+        &self,
+        access_token: &str,
+        calls: &[Call],
+        cancel: &CancellationToken,
+    ) -> Result<bool> {
+        let request = self
+            .post("v1/usage/report")
+            .bearer_auth(access_token)
+            .json(&json!({ "events": calls }));
+        match self.send(request, Some(cancel)).await? {
+            (status, _) if status.is_success() || status == StatusCode::BAD_REQUEST => Ok(true),
+            (StatusCode::UNAUTHORIZED, _) => Ok(false),
             _ => Err(ManagedError::InvalidResponse),
         }
     }

@@ -1,7 +1,7 @@
-//! The `lacusAccount` root field of `auth.json`: the provider's only persisted
-//! state. Other root fields belong to their owners and are preserved as JSON
-//! values. Every write holds the file's lease, so the daemon and a CLI process
-//! never rotate the same refresh token twice.
+//! The `lacusAccount` root field of `auth.json`: the account's session. Other
+//! root fields belong to their owners and are preserved as JSON values. Every
+//! write holds the file's lease, so the daemon and a CLI process never rotate
+//! the same refresh token twice.
 use crate::{
     Result, now,
     service::{Grant, Service},
@@ -86,14 +86,14 @@ impl Record {
     }
 }
 
-fn file_error(error: FileStorageError) -> ManagedError {
+pub(crate) fn file_error(error: FileStorageError) -> ManagedError {
     match error {
         FileStorageError::Closed | FileStorageError::Cancelled => ManagedError::ServiceReloading,
         _ => ManagedError::StorageError,
     }
 }
 
-fn private_permissions() -> Option<std::fs::Permissions> {
+pub(crate) fn private_permissions() -> Option<std::fs::Permissions> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -149,6 +149,12 @@ impl AuthFile {
     }
 }
 
+/// A usable access token and the account it belongs to.
+pub(crate) struct Access {
+    pub subject: String,
+    pub token: String,
+}
+
 pub(crate) struct Store {
     files: Arc<FileStorage>,
     root: usize,
@@ -171,14 +177,16 @@ impl Store {
         self.stopping.cancel();
     }
 
-    async fn open(&self) -> Result<AuthFile> {
-        let path = self.files.path(self.root, AUTH_FILE).map_err(file_error)?;
+    /// The lease of a file under the product root, waiting while another
+    /// process holds it.
+    pub async fn lock(&self, name: &str) -> Result<FileLease> {
+        let path = self.files.path(self.root, name).map_err(file_error)?;
         loop {
             if self.stopping.is_cancelled() {
                 return Err(ManagedError::ServiceReloading);
             }
             match self.files.lock(&path, &self.stopping).await {
-                Ok(lease) => return AuthFile::open(lease).await,
+                Ok(lease) => return Ok(lease),
                 Err(FileStorageError::Locked) => tokio::select! {
                     _ = self.stopping.cancelled() => {}
                     _ = tokio::time::sleep(Duration::from_millis(25)) => {}
@@ -186,6 +194,19 @@ impl Store {
                 Err(error) => return Err(file_error(error)),
             }
         }
+    }
+
+    async fn open(&self) -> Result<AuthFile> {
+        AuthFile::open(self.lock(AUTH_FILE).await?).await
+    }
+
+    /// The signed-in account, if any.
+    pub async fn subject(&self) -> Result<Option<String>> {
+        let file = self.open().await?;
+        Ok(file
+            .record
+            .session(&self.issuer)
+            .map(|session| session.subject.clone()))
     }
 
     pub async fn status(&self) -> Result<AccountSnapshot> {
@@ -223,7 +244,7 @@ impl Store {
     /// A usable access token. One about to expire, or any when `force` is set,
     /// is refreshed under the file lease; a rejected refresh signs the account
     /// out.
-    pub async fn access_token(&self, service: &Service, force: bool) -> Result<String> {
+    pub async fn access_token(&self, service: &Service, force: bool) -> Result<Access> {
         let mut file = self.open().await?;
         let session = file
             .record
@@ -231,14 +252,20 @@ impl Store {
             .cloned()
             .ok_or(ManagedError::TokenMissing)?;
         if !force && session.access_expires_at > now() + FRESH_MS {
-            return Ok(session.access_token);
+            return Ok(Access {
+                subject: session.subject,
+                token: session.access_token,
+            });
         }
         match service.refresh(&session.refresh_token).await? {
             Some(grant) => {
-                let token = grant.access_token.clone();
+                let access = Access {
+                    subject: grant.account.subject.clone(),
+                    token: grant.access_token.clone(),
+                };
                 file.record.store(&self.issuer, grant);
                 file.commit().await?;
-                Ok(token)
+                Ok(access)
             }
             None => {
                 file.record.sign_out();

@@ -873,7 +873,7 @@ pub struct UsageCredits {
 pub struct UsageWindow {
     pub duration_hours: u64,
     pub token_used: u64,
-    pub token_cap: u64,
+    pub token_cap: Option<u64>,
     pub expires_at: Option<String>,
 }
 #[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]

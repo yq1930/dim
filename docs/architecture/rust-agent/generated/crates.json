@@ -297,6 +297,10 @@
   },
   {
     "from": "lacus-account",
+    "to": "dim-agent-types"
+  },
+  {
+    "from": "lacus-account",
     "to": "dim-app-server"
   },
   {

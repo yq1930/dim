@@ -564,7 +564,7 @@ type Usage = {
   resets?: ResetSummary
   plan?: { name?: string; status?: string; priceAmount?: number; priceCurrency?: string; priceInterval?: string; expiresAt?: string; cancelAtPeriodEnd?: boolean; currentTermStart?: string; lastTermStatus?: string; lastTermStart?: string; lastTermEnd?: string }
   credits?: { usedUnits?: number; totalUnits?: number; remainingUnits?: number; unlimited?: boolean; resetsAt?: string }
-  windows: Array<{ durationHours: number; tokenUsed: number; tokenCap: number; startedAt?: string; expiresAt?: string }>
+  windows: Array<{ durationHours: number; tokenUsed: number; tokenCap?: number; startedAt?: string; expiresAt?: string }>
   features: Array<{ key: string; used?: number; allowance?: number; remaining?: number; unit?: string; unlimited?: boolean; periodEnd?: string }>
 }
 type Referral = {

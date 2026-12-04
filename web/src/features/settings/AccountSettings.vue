@@ -43,10 +43,10 @@ const signInTitle = computed(() => !provider.value || provider.value.providerId 
 const meters = computed(() => {
   const current = usage.value
   if (!current) return []
-  const rows: { id: string; label: string; used?: number; total?: number; remaining?: number; unlimited?: boolean; expires?: string }[] = []
+  const rows: { id: string; label: string; used?: number; total?: number; remaining?: number; unit?: string; unlimited?: boolean; expires?: string }[] = []
   if (current.credits) rows.push({ id: "credits", label: t("credits"), used: current.credits.usedUnits, total: current.credits.totalUnits, remaining: current.credits.remainingUnits, unlimited: current.credits.unlimited, expires: current.credits.resetsAt })
-  for (const w of current.windows) rows.push({ id: `window-${w.durationHours}`, label: `${w.durationHours} h`, used: w.tokenUsed, total: w.tokenCap, expires: w.expiresAt })
-  for (const f of current.features) rows.push({ id: f.key, label: f.key, used: f.used, total: f.allowance, remaining: f.remaining, unlimited: f.unlimited, expires: f.periodEnd })
+  for (const w of current.windows) rows.push({ id: `window-${w.durationHours}`, label: w.durationHours % 24 === 0 ? t("windowDays", { n: w.durationHours / 24 }) : t("windowHours", { n: w.durationHours }), used: w.tokenUsed, total: w.tokenCap, unit: "tokens", expires: w.expiresAt })
+  for (const f of current.features) rows.push({ id: f.key, label: f.key, used: f.used, total: f.allowance, remaining: f.remaining, unit: f.unit, unlimited: f.unlimited, expires: f.periodEnd })
   return rows
 })
 watch([() => provider.value?.providerId, () => identity.value?.issuer, () => identity.value?.subject, signedIn], () => {
@@ -184,7 +184,7 @@ onMounted(load)
         <p v-if="usageError" class="ui-banner" data-tone="danger" role="alert">{{ usageError }}</p>
         <div v-if="usage?.plan" class="settings-identity"><div class="settings-identity-text"><strong>{{ usage.plan.name }}</strong><p><template v-if="usage.plan.status">{{ planStatus(usage.plan.status) }}</template><span v-if="usage.plan.expiresAt"> · {{ text("until", "到期") }} {{ new Date(usage.plan.expiresAt).toLocaleDateString(locale) }}</span></p><p v-if="usage.plan.priceAmount !== undefined">{{ price(usage.plan) }}</p><p v-if="usage.plan.cancelAtPeriodEnd">{{ text("Cancels at the end of this term", "将在本期结束后取消") }}</p><p v-if="usage.plan.lastTermStatus">{{ text("Previous term", "上一周期") }}: {{ usage.plan.lastTermStatus }} · {{ usage.plan.lastTermStart }} — {{ usage.plan.lastTermEnd }}</p></div></div>
         <div v-for="meter in meters" :key="meter.id" class="settings-meter">
-          <div class="settings-meter-label"><span>{{ meter.label }}</span><span v-if="meter.unlimited">{{ t("unlimited") }}</span><span v-else><template v-if="meter.used !== undefined">{{ meter.used.toLocaleString() }}</template><template v-if="meter.total !== undefined"> / {{ meter.total.toLocaleString() }}</template><template v-if="meter.remaining !== undefined"> · {{ t("remaining") }} {{ meter.remaining.toLocaleString() }}</template></span></div>
+          <div class="settings-meter-label"><span>{{ meter.label }}</span><span v-if="meter.unlimited">{{ t("unlimited") }}</span><span v-else><template v-if="meter.used !== undefined">{{ meter.used.toLocaleString() }}</template><template v-if="meter.total !== undefined"> / {{ meter.total.toLocaleString() }}</template><template v-if="meter.unit">&nbsp;{{ meter.unit }}</template><template v-if="meter.remaining !== undefined"> · {{ t("remaining") }} {{ meter.remaining.toLocaleString() }}</template></span></div>
           <progress v-if="!meter.unlimited && meter.total !== undefined && meter.total > 0 && meter.used !== undefined" :value="meter.used" :max="meter.total" :aria-label="meter.label" />
           <small v-if="meter.expires" class="settings-meta">{{ t("expires") }}: {{ new Date(meter.expires).toLocaleString() }}</small>
         </div>

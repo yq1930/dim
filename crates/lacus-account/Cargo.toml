@@ -11,6 +11,7 @@ description = "The Lacus account provider (lacus-account): sign-in by emailed co
 dim-app-server.workspace = true
 dim-agent-capabilities.workspace = true
 dim-agent-runtime.workspace = true
+dim-agent-types.workspace = true
 rutis.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
@@ -19,3 +20,4 @@ serde_json.workspace = true
 uuid.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 url = "2"
+sha2 = "0.10.9"

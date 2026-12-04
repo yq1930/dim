@@ -2,14 +2,16 @@
 //! on the Lacus account service's login page, with an emailed code, through
 //! the device flow; the provider owns the `lacusAccount` record in
 //! `auth.json`, rotates its tokens and reports the account's identity and
-//! usage. It serves no models, so its catalog is empty. `dimcode` installs it
-//! through [`row`] when built with `LACUS_ACCOUNT_URL` and without Dim account
-//! client IDs.
+//! usage. While an account is signed in, it also sends the token count of
+//! each model call to the service (see [`usage`]). It serves no models, so its
+//! catalog is empty. `dimcode` installs it through [`row`] when built with
+//! `LACUS_ACCOUNT_URL` and without Dim account client IDs.
 mod service;
 mod store;
+mod usage;
 
 use dim_agent_capabilities::file_storage::FileStorage;
-use dim_agent_runtime::{Names, register_part};
+use dim_agent_runtime::{Names, PartRegistry, PartScope, register_part};
 use dim_app_server::managed_provider::{
     AccountSnapshot, CredentialLease, ManagedCatalog, ManagedError, ManagedFuture, ManagedProvider,
     ManagedProviderRow, ProviderDescriptor, WebSearchRequest, WebSearchResponse,
@@ -31,6 +33,7 @@ use std::{
 use store::Store;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use url::Url;
+use usage::{Reporter, UsagePart};
 use uuid::Uuid;
 
 pub const PROVIDER_ID: &str = "lacus-account";
@@ -64,6 +67,7 @@ struct Attempt {
 struct Inner {
     service: Service,
     store: Store,
+    reporter: Arc<Reporter>,
     closed: Mutex<bool>,
     tasks: TaskTracker,
     attempts: Mutex<HashMap<String, Attempt>>,
@@ -217,13 +221,13 @@ impl Inner {
     /// either recovers it or signs the account out.
     async fn usage(self: Arc<Self>, provider: String) -> Result<Usage> {
         input(&provider)?;
-        let token = self.store.access_token(&self.service, false).await?;
-        if let Some(usage) = self.service.usage(&token).await? {
+        let access = self.store.access_token(&self.service, false).await?;
+        if let Some(usage) = self.service.usage(&access.token).await? {
             return Ok(usage);
         }
-        let token = self.store.access_token(&self.service, true).await?;
+        let access = self.store.access_token(&self.service, true).await?;
         self.service
-            .usage(&token)
+            .usage(&access.token)
             .await?
             .ok_or(ManagedError::RefreshRejected)
     }
@@ -321,16 +325,19 @@ impl ManagedProvider for LacusAccount {
     fn quiesce(&self) -> BoxFuture<'static, ()> {
         *self.0.closed.lock().unwrap() = true;
         self.0.cancel_all();
+        self.0.reporter.stop();
         self.0.store.quiesce();
         Box::pin(std::future::ready(()))
     }
 }
 
-/// Provides the Lacus account service under the product home's file root.
+/// Provides the Lacus account service under the product home's file root,
+/// and mounts the usage part on every branch.
 pub struct LacusAccountPlugin {
     root: usize,
     base: Url,
     files: Key<FileStorage>,
+    parts: Key<PartRegistry>,
 }
 
 impl LacusAccountPlugin {
@@ -339,6 +346,7 @@ impl LacusAccountPlugin {
             root,
             base,
             files: names.key()?,
+            parts: names.key()?,
         })
     }
 }
@@ -381,20 +389,23 @@ impl DynPlugin for LacusAccountPlugin {
         "LacusAccount"
     }
     fn injects(&self) -> Vec<TypeKey> {
-        vec![self.files.erase()]
+        vec![self.files.erase(), self.parts.erase()]
     }
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
         Box::pin(async move {
             let files = ctx.require_at(&self.files)?;
+            let parts = ctx.require_at(&self.parts)?;
             let client = Client::builder()
                 .timeout(Duration::from_secs(15))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .map_err(|e| rutis::Error::from(ErrorKind::PluginFailed(e.to_string().into())))?;
             let issuer = self.base.as_str().trim_end_matches('/').to_owned();
+            let reporter = Arc::new(Reporter::new());
             let service = Arc::new(LacusAccount(Arc::new(Inner {
                 service: Service::new(client, self.base.clone()),
                 store: Store::new(files, self.root, issuer),
+                reporter: reporter.clone(),
                 closed: Mutex::new(false),
                 tasks: TaskTracker::new(),
                 attempts: Mutex::new(HashMap::new()),
@@ -404,7 +415,19 @@ impl DynPlugin for LacusAccountPlugin {
                 closing.close().await;
                 Ok(())
             })?;
+            let reporting = service.0.clone();
+            service.0.tasks.spawn(async move {
+                reporting
+                    .reporter
+                    .run(&reporting.service, &reporting.store)
+                    .await;
+            });
             ctx.provide_as::<dyn ManagedProvider>(service)?;
+            parts.register(ctx, PartScope::Branch, usage::PART, move |mount| {
+                Ok(Some(
+                    Box::new(UsagePart::new(mount.names, reporter.clone())?) as Box<dyn DynPlugin>,
+                ))
+            })?;
             Ok(Effect::Done)
         })
     }

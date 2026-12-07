@@ -93,7 +93,7 @@ impl DynPlugin for AutoReviewPlugin {
     }
 }
 
-/// Serves `session.autoReview.list`: a line's auto-approval records, oldest
+/// Serves `session.auto_review.list`: a line's auto-approval records, oldest
 /// first, for clients, which do not receive extension events.
 struct RecordsPart {
     tree: Key<TreeCommands>,
@@ -121,9 +121,9 @@ impl DynPlugin for RecordsPart {
             let tree = ctx.require_at(&self.tree)?;
             ctx.require_at(&self.methods)?.register(
                 ctx,
-                "session.autoReview",
+                "session.auto_review",
                 vec![MethodDecl::new(
-                    "session.autoReview.list",
+                    "session.auto_review.list",
                     false,
                     Interruption::Report,
                 )],

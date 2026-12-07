@@ -318,7 +318,7 @@ export type MemberApprovalDescriptor = {
   call: { name: string; input: Record<string, unknown> }
   reason: string
 }
-/** A call the auto preset's review model admitted, and why (`session.autoReview.list`). */
+/** A call the auto preset's review model admitted, and why (`session.auto_review.list`). */
 export type AutoReview = { callId: string; reason: string }
 
 export type MemberApprovalDetail = { state: "pending"; approvalId: string; descriptor: MemberApprovalDescriptor } | { state: "ended" }

@@ -208,8 +208,8 @@ export function sessionCalls(deps: {
 
   /** Why the auto preset's review admitted a line's calls; none when the Session serves no such method or the read fails. */
   async function autoReviews(sessionId: string, branchId: string): Promise<AutoReview[]> {
-    if (views[sessionId]?.methods.includes("session.autoReview.list") !== true) return []
-    return client().call("session.autoReview.list", { sessionId, branchId }, readAutoReviews).catch(() => [])
+    if (views[sessionId]?.methods.includes("session.auto_review.list") !== true) return []
+    return client().call("session.auto_review.list", { sessionId, branchId }, readAutoReviews).catch(() => [])
   }
 
   /** The policy of `main`, or undefined when the Session serves no permission method or the read fails. */

@@ -9,7 +9,7 @@ Under the `auto` preset, a tool call that would ask the user goes to a review mo
 | Part | Scope | Depends on | Provides |
 | --- | --- | --- | --- |
 | `AutoReview` | Process | `partRegistry` | Registers the Session part `AutoReviewSession` and the branch part `AutoReviewBranch` |
-| `AutoReviewSession` | Session | `treeCommands`, `sessionMethods` | `session.autoReview.list` |
+| `AutoReviewSession` | Session | `treeCommands`, `sessionMethods` | `session.auto_review.list` |
 | `AutoReviewBranch` | Branch | `permission`, `StateCell<PermissionState>`, `timeline`, `timelineIdentity`, `sessionConfig` | The reviewer `auto-review` registered with Permission |
 
 `AutoReviewBranch` looks up `settings`, `auxiliaryModel` and `hostPlatform` when it reviews a call, not when it loads, so a composition without them loads and reviews nothing. A member Session registers no reviewer: its questions go to its leader ([Collaboration](Collaboration.md)).
@@ -53,7 +53,7 @@ Paths are resolved against the call's `cwd` (or the workspace for `exec`), with 
 
 ### 3.3 Records for clients
 
-Clients do not receive extension events ([ADR 001](../../adr/001-harness-foundation.md)). An attached client learns of an admission from the Session notice `{source: "AutoReview", kind: "allowed", data: {branchId, callId, reason}}`, and reads a line's records with `session.autoReview.list {sessionId, branchId}` → `{records: [{callId, tool, reason, model, at}]}`, oldest first. The Web client marks each admitted call's tool row with its reason.
+Clients do not receive extension events ([ADR 001](../../adr/001-harness-foundation.md)). An attached client learns of an admission from the Session notice `{source: "AutoReview", kind: "allowed", data: {branchId, callId, reason}}`, and reads a line's records with `session.auto_review.list {sessionId, branchId}` → `{records: [{callId, tool, reason, model, at}]}`, oldest first. The Web client marks each admitted call's tool row with its reason.
 
 ## 4. Security
 

@@ -20,7 +20,7 @@ A plugin is split by the owner of its state into parts, each placed in its owner
 | [Pursuit](Pursuit.md) (evaluator judge mode of Goal) | — | `judge` on `session.goal.set` | completion requests decided by evaluator branches; conclusion inputs and Goal's outcomes | M2; #422 |
 | [Web](Web.md) | — | `web_search`, `web_fetch` tools | — | P2; optional package |
 | [Browser](Browser.md) | — | `browser` tool, the Session's headless browser | — | — |
-| [AutoReview](AutoReview.md) | registers its parts | `session.autoReview.list`: a line's auto-approval records | the `auto` preset's reviewer: reserved calls ask, a review model admits low-risk ones and records them | [ADR 023](../../adr/023-the-auto-preset.md) |
+| [AutoReview](AutoReview.md) | registers its parts | `session.auto_review.list`: a line's auto-approval records | the `auto` preset's reviewer: reserved calls ask, a review model admits low-risk ones and records them | [ADR 023](../../adr/023-the-auto-preset.md) |
 | [Computer](Computer.md) | the `computer` Settings source, `computer.status` and `computer.request`, the asked calls | `computer` tool source: the tool while the source is on, the Session's window lists | advice on `computer` admissions: asks for an app not yet allowed | — |
 | [Memory](Memory.md) | the `memory` Settings source, `memory.*` methods, the store of user and project memories; the secret masking rule | `memory` tool source: the tool while the source is on; the `dim/memory/*` prompt sources | — | — |
 | [SideQuestion](SideQuestion.md) | — | `session.btw.ask`: a question beside the work, answered from the main line's newest request; no events | — | — |

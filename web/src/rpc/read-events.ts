@@ -372,7 +372,7 @@ function readApproval(params: Json): ApprovalRequest {
   }
 }
 
-/** `session.autoReview.list`: the calls a line's review model admitted, oldest first. */
+/** `session.auto_review.list`: the calls a line's review model admitted, oldest first. */
 export function readAutoReviews(value: unknown): AutoReview[] {
   return arr(obj(value, "result").records, "result.records").map((item, index) => {
     const at = `result.records[${index}]`

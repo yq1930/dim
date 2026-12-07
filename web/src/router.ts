@@ -26,6 +26,7 @@ export const router = createRouter({
         { path: "providers/new/custom", name: "settings-provider-custom", component: () => import("./features/settings/ProviderAddPage.vue") },
         { path: "providers/:providerId", name: "settings-provider-detail", component: () => import("./features/settings/ProviderDetailPage.vue") },
         { path: "modality", name: "settings-modality", component: () => import("./features/settings/ModalitySettings.vue") },
+        { path: "memory", name: "settings-memory", component: () => import("./features/settings/MemorySettings.vue") },
         { path: "mcp/:serverId?", name: "settings-mcp", component: () => import("./features/settings/McpSettings.vue") },
         { path: "plugins/:pluginId?", name: "settings-plugins", component: () => import("./features/settings/PluginSettings.vue") },
         { path: "skills/:skillId?", name: "settings-skills", component: () => import("./features/settings/SkillSettings.vue") },

@@ -1,5 +1,5 @@
 import type { Component } from "vue"
-import { Activity, Archive, Box, Brain, Cog, Gitlab, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
+import { Activity, Archive, BookMarked, Box, Brain, Cog, Gitlab, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
 import { canChooseWorkspace as inDesktop } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
@@ -15,7 +15,7 @@ import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type Trans
 /** Text in English and Chinese, as the settings pages write it. */
 export type Bilingual = readonly [english: string, chinese: string]
 
-export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "computer" | "gitlab" | "permissions" | "archived" | "diagnostics"
+export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "memory" | "mcp" | "plugins" | "skills" | "web" | "computer" | "gitlab" | "permissions" | "archived" | "diagnostics"
 
 export const SETTINGS_GROUPS = ["groupApp", "groupAgent", "groupExtensions", "groupHistory"] as const
 
@@ -29,6 +29,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "agent", group: "groupAgent", icon: Settings2, keywords: ["default model subagent member", "默认模型 子代理 成员"] },
   { id: "providers", group: "groupAgent", icon: Brain, offline: true, keywords: ["model API key endpoint OpenAI Anthropic", "模型 密钥 接口"] },
   { id: "modality", group: "groupAgent", icon: SlidersHorizontal, keywords: ["image audio vision speech", "图片 语音 视觉"] },
+  { id: "memory", group: "groupAgent", icon: BookMarked, keywords: ["memory remember sessions preferences", "记忆 记住 跨会话 偏好"] },
   { id: "permissions", group: "groupAgent", icon: ShieldCheck, keywords: ["allow deny rules tools sandbox", "允许 拒绝 规则 工具 沙箱"] },
   { id: "mcp", group: "groupExtensions", icon: Wrench, keywords: ["server tools", "服务器 工具"] },
   { id: "plugins", group: "groupExtensions", icon: Plug, keywords: ["extension install", "扩展 安装"] },

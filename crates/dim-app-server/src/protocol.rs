@@ -256,6 +256,11 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
     "modality.configure",
     "computer.status",
     "computer.request",
+    "memory.list",
+    "memory.read",
+    "memory.write",
+    "memory.delete",
+    "memory.clear",
     "host.exec_shell.get",
     "host.exec_shell.update",
     "host.execution.backend",
@@ -313,7 +318,7 @@ pub const WEB_SETTINGS_SOURCES: &[&str] = &["model-log", "execution", "workflow"
 /// Sources the web entry reaches through `settings.view` and `settings.edit`,
 /// which never return a `writeOnly` member.
 pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] =
-    &["model-log", "execution", "web", "computer", "gitlab"];
+    &["model-log", "execution", "web", "computer", "gitlab", "memory"];
 
 pub const LOCAL_EXECUTION_METHODS: [&str; 10] = [
     "session.permission.get",

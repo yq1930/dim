@@ -2520,6 +2520,19 @@
       ]
     },
     {
+      "id": "dim_app_server::memory",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/memory.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "matches",
+        "unreachable",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::methods",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -2854,6 +2867,7 @@
         "include_str",
         "matches",
         "tokio::select",
+        "tracing::info",
         "tracing::warn",
         "unreachable",
         "vec"
@@ -2880,6 +2894,15 @@
         "json",
         "matches",
         "unreachable",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_app_server::secret_mask",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/secret_mask.rs",
+      "unexpandedMacros": [
         "vec"
       ]
     },
@@ -18750,6 +18773,14 @@
     },
     {
       "from": "dim_app_server",
+      "to": "dim_app_server::memory",
+      "references": [
+        "mod memory",
+        "path memory::MemoryPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
       "to": "dim_app_server::methods",
       "references": [
         "mod methods",
@@ -18882,6 +18913,13 @@
       "references": [
         "mod scratch",
         "path scratch::ScratchPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
+      "to": "dim_app_server::secret_mask",
+      "references": [
+        "mod secret_mask"
       ]
     },
     {
@@ -24319,6 +24357,200 @@
       "references": [
         "path contribution",
         "use super::session::contribution"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::context_block",
+      "references": [
+        "path context_block::text",
+        "use dim_agent_capabilities::context_block"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::host",
+      "references": [
+        "path HostError::Cancelled",
+        "path HostFuture",
+        "path LoadPrompt",
+        "path ToolExecutionContext",
+        "use dim_agent_capabilities::host::HostError",
+        "use dim_agent_capabilities::host::HostFuture",
+        "use dim_agent_capabilities::host::LoadPrompt",
+        "use dim_agent_capabilities::host::ToolExecutionContext"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError",
+        "path RpcError::invalid",
+        "path params",
+        "path reply",
+        "use dim_agent_capabilities::methods::Interruption",
+        "use dim_agent_capabilities::methods::MethodDecl",
+        "use dim_agent_capabilities::methods::RpcError",
+        "use dim_agent_capabilities::methods::params",
+        "use dim_agent_capabilities::methods::reply"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::prompt_registry",
+      "references": [
+        "path PromptRegistry",
+        "use dim_agent_capabilities::prompt_registry::PromptRegistry"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsChanged",
+        "path SettingsScope::User",
+        "path settings_changes",
+        "use crate::settings::SettingsChanged",
+        "use crate::settings::SettingsScope",
+        "use crate::settings::settings_changes"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_capabilities::tool_registry",
+      "references": [
+        "path ToolHandler",
+        "path ToolProvider",
+        "path ToolProviderChanged",
+        "path ToolRegistry",
+        "path ToolSourceSet",
+        "path tool_provider_changes",
+        "use dim_agent_capabilities::tool_registry::ToolContribution",
+        "use dim_agent_capabilities::tool_registry::ToolHandler",
+        "use dim_agent_capabilities::tool_registry::ToolProvider",
+        "use dim_agent_capabilities::tool_registry::ToolProviderChanged",
+        "use dim_agent_capabilities::tool_registry::ToolRegistry",
+        "use dim_agent_capabilities::tool_registry::ToolSourceSet",
+        "use dim_agent_capabilities::tool_registry::tool_provider_changes"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_runtime::assembly",
+      "references": [
+        "path SESSION_GROUP",
+        "use dim_agent_runtime::SESSION_GROUP"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_runtime::config",
+      "references": [
+        "path CollaborationRole::Member",
+        "path SessionConfig",
+        "use dim_agent_runtime::CollaborationRole",
+        "use dim_agent_runtime::SessionConfig"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_runtime::contracts",
+      "references": [
+        "path PromptSourceTarget",
+        "use dim_agent_runtime::PromptSourceTarget"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_runtime::parts",
+      "references": [
+        "path PartRegistry",
+        "path PartRegistry::register",
+        "path PartScope::Session",
+        "use dim_agent_runtime::PartRegistry",
+        "use dim_agent_runtime::PartScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_types",
+      "references": [
+        "path JsonObject",
+        "use dim_agent_types::JsonObject"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_types::prompt",
+      "references": [
+        "path PromptDelivery::State",
+        "path PromptDelivery::System",
+        "path PromptEntry",
+        "use dim_agent_types::PromptDelivery",
+        "use dim_agent_types::PromptEntry"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_agent_types::tool",
+      "references": [
+        "path ToolCall",
+        "path ToolResult",
+        "path ToolResult::error",
+        "path ToolResult::text",
+        "use dim_agent_types::ToolCall",
+        "use dim_agent_types::ToolDefinition",
+        "use dim_agent_types::ToolResult",
+        "use dim_agent_types::ToolSource"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_app_server::methods",
+      "references": [
+        "path ManagementMethods",
+        "use crate::methods::ManagementMethods"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_app_server::protocol",
+      "references": [
+        "path Empty",
+        "use crate::protocol::Empty"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_app_server::secret_mask",
+      "references": [
+        "path mask_secrets",
+        "use crate::secret_mask::mask_secrets"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsService",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::memory",
+      "to": "dim_app_server::settings::declared",
+      "references": [
+        "path SourceDeclaration",
+        "use crate::settings::SourceDeclaration"
       ]
     },
     {

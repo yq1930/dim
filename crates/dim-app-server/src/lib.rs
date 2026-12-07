@@ -26,6 +26,7 @@ mod lsp;
 mod managed_oauth;
 pub mod managed_provider;
 pub mod mcp;
+mod memory;
 pub mod methods;
 pub mod modality;
 pub mod model_catalog;
@@ -42,6 +43,7 @@ pub mod protocol;
 pub mod provider;
 pub mod runtime_manager;
 mod scratch;
+pub mod secret_mask;
 pub mod session_grants;
 pub mod session_typescript;
 pub mod settings;
@@ -884,6 +886,18 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
                 collaboration_model_policy::CollaborationModelPolicyPlugin::new(names)?,
             ))
         })?);
+        if let Some(memory_home) = config.product_home.clone() {
+            rows.push(register_part(
+                &mut builtins,
+                builder.catalog(),
+                move |names| {
+                    Ok(Box::new(memory::MemoryPlugin::new(
+                        names,
+                        memory_home.clone(),
+                    )?))
+                },
+            )?);
+        }
     }
     let plugins = match &plugin_home {
         Some(home) => Some(

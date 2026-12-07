@@ -622,7 +622,7 @@ async fn summary_reasoning_comes_from_factory_configuration() {
         let mut client = connect(&server).await;
         let capabilities = dim_agent_types::CatalogCapabilities {
             reasoning: true,
-            ..dim_agent_types::CatalogCapabilities::with_limits(4_000, 200)
+            ..dim_agent_types::CatalogCapabilities::with_limits(4_800, 200)
         };
         assert_ok(&client.rpc("provider.create", json!({"providerId":"018ec73f-0000-7000-8000-000000000005","displayName":"Reasoning","connection":{"driverKind":"openai-compatible","baseUrl":format!("http://{endpoint}/v1"),"auth":{"type":"anonymous"}},"models":[{"modelId":"thinking","displayName":"thinking","status":"active","capabilities":capabilities,"metadata":{"reasoning":{"supported":true,"effortOptions":["low","high"],"off":{"kind":"thinking_type","value":"disabled"}}}}],"enabled":true})).await);
         assert_ok(
@@ -740,12 +740,12 @@ async fn an_automatic_compaction_skips_a_cut_that_removes_no_more_than_its_repla
         .unwrap();
         let mut server = launch_binary(&directory).await;
         let mut client = connect(&server).await;
-        // The fixed request (about 2,660 estimated tokens), the shell-input
-        // guide entry included, crosses the threshold at 83.1% of the window
-        // while the first request (about 2,925) still leaves room for the
-        // requested output, so the turn meets no output-budget recovery and
-        // the threshold skip is what it measures.
-        let (context_window, max_output_tokens) = (3_160, 200);
+        // The fixed request (about 3,310 estimated tokens), the shell-input
+        // and memory guides included, crosses the threshold at 83.1% of the
+        // window while the first request (about 3,575) still leaves room for
+        // the requested output, so the turn meets no output-budget recovery
+        // and the threshold skip is what it measures.
+        let (context_window, max_output_tokens) = (3_870, 200);
         let capabilities = dim_agent_types::CatalogCapabilities::with_limits(
             context_window,
             max_output_tokens,

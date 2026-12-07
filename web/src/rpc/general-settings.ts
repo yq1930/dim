@@ -334,6 +334,34 @@ export function readComputerStatus(value: unknown): ComputerStatus {
   return { supported: boolean(source.supported), accessibility: boolean(source.accessibility), screenRecording: boolean(source.screenRecording) }
 }
 
+export type MemorySettings = { revision: string; document: Record<string, unknown>; enabled: boolean }
+export function readMemorySettings(value: unknown): MemorySettings {
+  const source = object(value)
+  const document = object(source.document)
+  return { revision: string(source.revision), document, enabled: boolean(document.enabled) }
+}
+
+export const MEMORY_TYPES = ["user", "feedback", "project", "reference"] as const
+export type MemoryType = typeof MEMORY_TYPES[number]
+export type MemoryEntry = { name: string; description: string; type?: MemoryType }
+export type Memory = MemoryEntry & { content: string }
+export type MemoryList = { user: MemoryEntry[]; project?: { root: string; entries: MemoryEntry[] } }
+function readMemoryEntry(value: unknown): MemoryEntry {
+  const source = object(value)
+  return { name: string(source.name), description: string(source.description), ...(source.type === undefined ? {} : { type: choice(source.type, MEMORY_TYPES) }) }
+}
+export function readMemoryList(value: unknown): MemoryList {
+  const source = object(value)
+  const project = source.project === undefined ? undefined : object(source.project)
+  return {
+    user: array(source.user, readMemoryEntry),
+    ...(project === undefined ? {} : { project: { root: string(project.root), entries: array(project.entries, readMemoryEntry) } }),
+  }
+}
+export function readMemory(value: unknown): Memory {
+  return { ...readMemoryEntry(value), content: string(object(value).content) }
+}
+
 export type ExecutionSettings = { revision: string; sandbox: boolean; network: boolean }
 export function readExecutionSettings(value: unknown): ExecutionSettings {
   const source = object(value)

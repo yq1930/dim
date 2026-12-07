@@ -61,13 +61,23 @@ static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
 /// URLs and private key blocks. A secret of at least 16 characters keeps its
 /// first 8; every other character but whitespace becomes `*`.
 pub fn mask_secrets(text: &str) -> String {
+    replace(text, false, mask)
+}
+
+/// `text` with each secret replaced by `******` whole, for text sent off this
+/// computer: the same secrets, and any assigned value of 4 or more characters.
+pub fn hide_secrets(text: &str) -> String {
+    replace(text, true, |_, into| into.push_str("******"))
+}
+
+fn replace(text: &str, strict: bool, cover: fn(&str, &mut String)) -> String {
     let mut found: Vec<(usize, usize)> = Vec::new();
     for rule in RULES.iter() {
         for captures in rule.regex.captures_iter(text) {
             let Some(secret) = captures.get(rule.group) else {
                 continue;
             };
-            if secret.is_empty() || (rule.assignment && !assigned(text, &captures)) {
+            if secret.is_empty() || (rule.assignment && !assigned(text, &captures, strict)) {
                 continue;
             }
             found.push((secret.start(), secret.end()));
@@ -84,21 +94,21 @@ pub fn mask_secrets(text: &str) -> String {
             _ => merged.push((start, end)),
         }
     }
-    let mut masked = String::with_capacity(text.len());
+    let mut covered = String::with_capacity(text.len());
     let mut at = 0;
     for (start, end) in merged {
-        masked.push_str(&text[at..start]);
-        mask(&text[start..end], &mut masked);
+        covered.push_str(&text[at..start]);
+        cover(&text[start..end], &mut covered);
         at = end;
     }
-    masked.push_str(&text[at..]);
-    masked
+    covered.push_str(&text[at..]);
+    covered
 }
 
 /// Whether an assignment's value looks like a secret rather than code: not a
-/// reference or a path; quoted, with a digit or at least 12 characters;
-/// unquoted, with a letter and a digit and no `.`.
-fn assigned(text: &str, captures: &Captures<'_>) -> bool {
+/// reference or a path; `strict`, 4 or more characters; quoted, with a digit
+/// or at least 12 characters; unquoted, with a letter and a digit and no `.`.
+fn assigned(text: &str, captures: &Captures<'_>, strict: bool) -> bool {
     let (Some(quote), Some(value)) = (captures.get(1), captures.get(2)) else {
         return false;
     };
@@ -107,6 +117,9 @@ fn assigned(text: &str, captures: &Captures<'_>) -> bool {
         return false;
     }
     let length = value_text.chars().count();
+    if strict {
+        return length >= 4;
+    }
     let digit = value_text.chars().any(|c| c.is_ascii_digit());
     if quote.is_empty() {
         return length >= 6

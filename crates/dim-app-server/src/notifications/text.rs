@@ -1,12 +1,10 @@
 //! What a notification says: a short text in the user's language, with
 //! Session text masked and cut short.
-use regex::Regex;
+use crate::secret_mask::hide_secrets;
 use serde::Deserialize;
-use std::sync::LazyLock;
 
 const TITLE_CHARS: usize = 80;
 const DETAIL_CHARS: usize = 300;
-const MASK: &str = "******";
 
 /// The language of the texts; the web workspace saves its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -64,7 +62,7 @@ impl Notice {
         let title = self
             .title
             .as_deref()
-            .map(|title| shorten(&collapse(&mask(title)), TITLE_CHARS))
+            .map(|title| shorten(&collapse(&hide_secrets(title)), TITLE_CHARS))
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| pick("Untitled session", "未命名会话").to_owned());
         let mut lines = vec![format!("{headline}{}{title}", pick(": ", "："))];
@@ -77,7 +75,7 @@ impl Notice {
         if let Some(detail) = self
             .detail
             .as_deref()
-            .map(|detail| shorten(&mask(detail), DETAIL_CHARS))
+            .map(|detail| shorten(&hide_secrets(detail), DETAIL_CHARS))
             .filter(|detail| !detail.is_empty())
         {
             lines.push(String::new());
@@ -126,48 +124,4 @@ fn shorten(text: &str, limit: usize) -> String {
     cut.truncate(cut.trim_end().len());
     cut.push('…');
     cut
-}
-
-static SECRETS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
-    [
-        (
-            r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)",
-            MASK,
-        ),
-        (
-            r"\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})",
-            MASK,
-        ),
-        (
-            r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
-            MASK,
-        ),
-        (r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/-]{12,}=*", "${1}******"),
-        (
-            r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/:@]+:[^\s/@]+@",
-            "${1}******@",
-        ),
-        (
-            r#"(?i)\b((?:api[_-]?key|access[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|private[_-]?key|password|passwd|secret|token)["']?\s*[:=]\s*["']?)[^\s"'&,;]{4,}"#,
-            "${1}******",
-        ),
-    ]
-    .into_iter()
-    .map(|(pattern, replacement)| {
-        (
-            Regex::new(pattern).expect("valid secret pattern"),
-            replacement,
-        )
-    })
-    .collect()
-});
-
-/// `text` with credentials that commonly leak into replies and commands
-/// (keys, tokens, passwords, private keys) replaced by `******`.
-pub(crate) fn mask(text: &str) -> String {
-    SECRETS
-        .iter()
-        .fold(text.to_owned(), |text, (pattern, replacement)| {
-            pattern.replace_all(&text, *replacement).into_owned()
-        })
 }

@@ -25137,6 +25137,14 @@
       ]
     },
     {
+      "from": "dim_app_server::notifications::text",
+      "to": "dim_app_server::secret_mask",
+      "references": [
+        "path hide_secrets",
+        "use crate::secret_mask::hide_secrets"
+      ]
+    },
+    {
       "from": "dim_app_server::outbound",
       "to": "dim_app_server::protocol",
       "references": [

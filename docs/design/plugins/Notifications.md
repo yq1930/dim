@@ -46,7 +46,7 @@ Scheduler emits `schedule/run-ended` once per settled run ([Scheduler A.6](Sched
 
 ### 3.4 Delivery
 
-Each notice has a key: the Session and the turn, approval or call it is about, or the run. A key handled before is dropped. The text is one headline with the title (at most 80 characters), the duration and, for an approval, the tool, then a blank line and the detail, cut to 300 characters. The title and the detail have credentials masked: API keys, tokens, JWTs, `Bearer` values, passwords in URLs and `key=value` assignments, private keys.
+Each notice has a key: the Session and the turn, approval or call it is about, or the run. A key handled before is dropped. The text is one headline with the title (at most 80 characters), the duration and, for an approval, the tool, then a blank line and the detail, cut to 300 characters. The title and the detail have secrets hidden by the [secret masking rule](Memory.md#6-secret-masking) (`secret_mask::hide_secrets`): each secret becomes `******` whole, and an assigned value counts from 4 characters whatever it holds.
 
 Each enabled bot with a webhook gets the text concurrently. A channel takes at most 20 messages a minute, the bots' own limit; a notice over it is dropped and logged. A network error, HTTP 429 or 5xx, or a platform rate-limit code (WeCom 45009, DingTalk 130101, Feishu 9499 and 11232) is retried after 1 and 4 seconds, three attempts at most; any other failure ends the attempt. Failures are logged with the channel and a reason that never holds the webhook, the secret or the text. Sending never blocks a Session.
 

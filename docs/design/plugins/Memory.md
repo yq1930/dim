@@ -130,7 +130,7 @@ The Web workspace's Memory page ([Web workspace §4.3](../web-workspace.md#43-se
 | Assignments | The value after `=`, `:` or `:=` of a name containing `password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key` or `credential`: quoted, when it has a digit and 6+ characters or has 12+; unquoted, when it has a letter, a digit and 6+ characters and no `.`. A value starting with `$`, `%`, `/`, `~`, `.` or `@` is a reference or a path and stays |
 | Private keys | The body between `-----BEGIN … PRIVATE KEY-----` and its `END` line, or the end of the text |
 
-Overlapping matches merge. A secret of at least 16 non-whitespace characters keeps its first 8; every other non-whitespace character becomes `*`, so line breaks and lengths stay. Word boundaries are ASCII, so a key right after Chinese text is found. The rule masks for display and storage; it is not a guarantee that no secret remains.
+Overlapping matches merge. A secret of at least 16 non-whitespace characters keeps its first 8; every other non-whitespace character becomes `*`, so line breaks and lengths stay. `secret_mask::hide_secrets`, for text sent off the computer ([Notifications](Notifications.md)), finds the same secrets plus any assigned value of 4 or more characters, and replaces each with `******` whole. Word boundaries are ASCII, so a key right after Chinese text is found. The rule masks for display and storage; it is not a guarantee that no secret remains.
 
 Uses:
 

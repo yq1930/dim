@@ -135,6 +135,7 @@ Overlapping matches merge. A secret of at least 16 non-whitespace characters kee
 Uses:
 
 - Memory masks a model's `write` before saving (§3.3).
+- The Web workspace masks user messages, replies, thinking, tool inputs and outputs, error rows and the rail's message previews while the browser preference "Hide secrets in messages" (Appearance, on by default) is on ([Web workspace §4.8](../web-workspace.md#48-transcript-views-and-the-desktop-host)). Markdown is masked with a stand-in character that becomes `*` once parsed, so a mask never reads as emphasis. Copy actions copy the original text.
 - Other outputs that leave the conversation, such as pushed summaries, call `mask_secrets`.
 
 ## 7. Interfaces

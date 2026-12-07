@@ -3,11 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { Check, ChevronDown, Copy, GitBranch, Quote } from "lucide-vue-next"
 import { copyText } from "../../../clipboard"
+import { useSecretMask } from "../../../secret-mask"
 import { formatTimelineTimestamp } from "./timeline-time"
 
 const props = defineProps<{ text: string; skills?: string[]; at: number; quotable: boolean; branchable: boolean }>()
 const emit = defineEmits<{ quote: [text: string]; branch: [text: string] }>()
 const { t, locale } = useI18n()
+const shown = useSecretMask()
 const content = ref<HTMLElement>()
 const overflows = ref(false)
 const expanded = ref(false)
@@ -35,7 +37,7 @@ async function copy(): Promise<void> {
   <article class="user-message" data-role="user">
     <strong class="sr-only">{{ t("chat.you") }}</strong>
     <div class="user-bubble">
-      <div ref="content" class="user-bubble-content" :class="{ 'is-clipped': overflows && !expanded }">{{ text }}</div>
+      <div ref="content" class="user-bubble-content" :class="{ 'is-clipped': overflows && !expanded }">{{ shown(text) }}</div>
       <button v-if="overflows" type="button" class="ui-button user-bubble-expand" data-variant="ghost" data-size="xs" :aria-expanded="expanded" @click="expanded = !expanded">
         <ChevronDown aria-hidden="true" :class="{ 'is-expanded': expanded }" />
         <span>{{ expanded ? t("message.collapse") : t("message.expand") }}</span>

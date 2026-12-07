@@ -85,6 +85,13 @@ export const SETTINGS: readonly Setting[] = [
     set: (value) => { if (TRANSCRIPT_VIEWS.includes(value as TranscriptView)) usePreferencesStore().transcriptView = value as TranscriptView },
   },
   {
+    id: "mask-secrets", page: "appearance", control: "switch", label: ["Hide secrets in messages", "隐藏消息里的密钥"],
+    description: ["Keys, tokens and passwords in messages and tool output show only their first 8 characters. Copying still gives the original.", "消息和工具输出里的密钥、令牌和密码只显示前 8 位，复制时仍是原文。"],
+    keywords: ["mask secret key token password api", "打码 密钥 令牌 密码"],
+    get: () => usePreferencesStore().maskSecrets,
+    set: (value) => { usePreferencesStore().maskSecrets = value },
+  },
+  {
     id: "language", page: "appearance", control: "select", label: ["Language", "语言"], keywords: ["locale English Chinese", "界面语言 英文 中文"],
     options: [{ value: "", label: ["System default", "跟随系统"] }, { value: "en", label: ["English", "English"] }, { value: "zh-CN", label: ["简体中文", "简体中文"] }],
     get: () => useAppearanceStore().language,

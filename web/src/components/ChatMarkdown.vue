@@ -1,25 +1,51 @@
 <script lang="ts">
 import type { Component } from "vue"
+import type { ParseOptions } from "markstream-vue"
 
 // Module scope, not per instance: a per-row cache made every row render its plain
 // text first and swap in the renderer a tick later, so each session switch kept
 // re-measuring the timeline and held the restore cover open.
 let renderer: Component | undefined
+
+/** Stands in for a masked character while the Markdown is parsed, so a mask never reads as emphasis. */
+const HIDDEN = "\uE000"
+
+/** Puts `*` back for the stand-in in every string of the parsed nodes. */
+function reveal(value: unknown): void {
+  if (Array.isArray(value)) {
+    value.forEach(reveal)
+    return
+  }
+  if (value === null || typeof value !== "object") return
+  const node = value as Record<string, unknown>
+  for (const [key, field] of Object.entries(node)) {
+    if (typeof field !== "string") reveal(field)
+    else if (field.includes(HIDDEN)) node[key] = field.replaceAll(HIDDEN, "*")
+  }
+}
+
+const REVEAL: ParseOptions = {
+  postTransformNodes(nodes) {
+    reveal(nodes)
+    return nodes
+  },
+}
 </script>
 
 <script setup lang="ts">
 import { copyText } from "../clipboard"
 import { canChooseWorkspace, openWorkspacePath } from "../desktop"
 import { loadMarkdownRenderer } from "./markdown-renderer"
-import { inject, onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
 import { useI18n } from "vue-i18n"
 import { useFilesStore } from "../stores/files"
 import { localUrl, usePreviewsStore } from "../stores/previews"
 import { useToastStore } from "../stores/toast"
+import { useSecretMask } from "../secret-mask"
 import { LINK_CONTEXT } from "./link-context"
 import { markdownLinkLines, markdownLinkPath } from "./markdown-links"
 
-defineProps<{
+const props = defineProps<{
   content: string
   final: boolean
   messageId: string
@@ -35,6 +61,9 @@ const codeBlockOptions = { fontSize: 13, lineHeight: 20 }
 const MarkdownRender = shallowRef(renderer)
 const isDark = ref(false)
 let observer: MutationObserver | undefined
+const mask = useSecretMask()
+const masked = computed(() => mask.value(props.content, HIDDEN))
+const hiding = computed(() => masked.value !== props.content)
 
 function readTheme(): void {
   isDark.value = document.documentElement.dataset.theme === "dark"
@@ -103,7 +132,8 @@ async function onLinkClick(event: MouseEvent): Promise<void> {
     v-if="MarkdownRender"
     class="chat-markdown"
     :class="{ dark: isDark }"
-    :content="content"
+    :content="masked"
+    :parse-options="hiding ? REVEAL : undefined"
     :final="final"
     :index-key="messageId"
     :is-dark="isDark"
@@ -113,5 +143,5 @@ async function onLinkClick(event: MouseEvent): Promise<void> {
     :node-virtual="false"
     @click="onLinkClick"
   />
-  <div v-else class="chat-markdown chat-markdown--pending">{{ content }}</div>
+  <div v-else class="chat-markdown chat-markdown--pending">{{ masked.replaceAll(HIDDEN, "*") }}</div>
 </template>

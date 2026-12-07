@@ -3,6 +3,7 @@ import { computed, inject } from "vue"
 import { ChevronRight } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import type { TranslationKey } from "../../../i18n"
+import { useSecretMask } from "../../../secret-mask"
 import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
 import { readPaths, thinkingPreview, thinkingTime, type ToolCategory, type WorkItem } from "./work"
 import TimelineWorkItemView from "./TimelineWorkItem.vue"
@@ -21,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: []; toggleItem: [item: WorkItem] }>()
 const { t } = useI18n()
 const now = inject(TIMELINE_NOW, undefined)
+const shown = useSecretMask()
 
 const CATEGORY_KEYS = {
   read: "work.read",
@@ -62,7 +64,7 @@ const preview = computed(() => {
   if (props.expanded) return ""
   for (let index = props.items.length - 1; index >= 0; index--) {
     const item = props.items[index]!
-    if (item.kind === "thinking" && item.running) return thinkingPreview(item.content)
+    if (item.kind === "thinking" && item.running) return thinkingPreview(shown.value(item.content))
   }
   return ""
 })

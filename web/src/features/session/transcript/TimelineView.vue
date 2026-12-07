@@ -12,7 +12,9 @@ import TimelineUserMessage from "./TimelineUserMessage.vue"
 import TimelineWorkRow from "./TimelineWorkRow.vue"
 import TurnDeliverables from "./TurnDeliverables.vue"
 import { groupRows, type WorkItem } from "./work"
+import { SECRET_MASK, maskSecrets } from "../../../secret-mask"
 import { usePanesStore } from "../../../stores/panes"
+import { usePreferencesStore } from "../../../stores/preferences"
 import { useToastStore } from "../../../stores/toast"
 import { RAIL_MIN_MARKERS, railMarkers, timelineMarkers, type RailMarker } from "../../../timeline-markers"
 import { readAloudSupported, speak, speakableText, stopSpeaking } from "./read-aloud"
@@ -65,6 +67,12 @@ const expandedGroups = ref<Record<string, boolean>>({})
 const expandedItems = ref<Record<string, boolean>>({})
 const panes = usePanesStore()
 const view = computed(() => props.sessionId === undefined ? "normal" : panes.transcriptOf(props.sessionId))
+const preferences = usePreferencesStore()
+const masking = computed(() => preferences.maskSecrets)
+provide(SECRET_MASK, masking)
+function shown(text: string): string {
+  return masking.value ? maskSecrets(text) : text
+}
 
 const emptyRows: readonly TimelineRow[] = []
 const settledRows = computed(() => props.transcript?.settled ?? emptyRows)
@@ -395,11 +403,11 @@ onMounted(() => void toEnd())
             </p>
             <p v-else-if="entry.row.kind === 'source-message'" class="timeline-line-notice">
               <span class="timeline-line-from">{{ t("timeline.fromLine", { id: entry.row.from }) }}<template v-if="entry.row.steer"> {{ t("timeline.steer") }}</template><template v-if="entry.row.final">, {{ t("timeline.final") }}</template></span>
-              <span>{{ entry.row.body }}</span>
+              <span>{{ shown(entry.row.body) }}</span>
             </p>
             <p v-else-if="entry.row.kind === 'source-idle'" class="timeline-line-notice">{{ t("timeline.lineWaiting", { id: entry.row.branch, status: entry.row.status }) }}</p>
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
-            <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row" role="alert"><span>{{ entry.row.text }}</span></div>
+            <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row" role="alert"><span>{{ shown(entry.row.text) }}</span></div>
             <div v-else-if="entry.row.kind === 'turn-summary'" class="turn-summary">
               <span v-for="footer in [footerOf(entry.row.key)]" :key="entry.row.key" class="turn-footer">
                 <button v-if="footer.reply !== undefined" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copyMarkdown')" :aria-label="t('message.copyMarkdown')" @click="copyReply(entry.row.key, footer.reply)">
@@ -444,12 +452,12 @@ onMounted(() => void toEnd())
         :data-current="marker.key === currentMarker || undefined"
         :data-chapter="chapters.has(marker.sequence) || undefined"
         :style="{ top: `${position / (markers.length - 1) * 100}%` }"
-        :aria-label="marker.prompt"
+        :aria-label="shown(marker.prompt)"
         @click="jumpToMarker(marker)"
       >
         <span class="timeline-marker-card">
-          <span class="timeline-marker-prompt">{{ marker.prompt }}</span>
-          <span v-if="marker.reply" class="timeline-marker-reply">{{ marker.reply }}</span>
+          <span class="timeline-marker-prompt">{{ shown(marker.prompt) }}</span>
+          <span v-if="marker.reply" class="timeline-marker-reply">{{ shown(marker.reply) }}</span>
         </span>
       </button>
     </nav>

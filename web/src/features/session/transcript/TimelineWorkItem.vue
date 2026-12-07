@@ -5,7 +5,8 @@ import { useI18n } from "vue-i18n"
 import { copyText } from "../../../clipboard"
 import ChatMarkdown from "../../../components/ChatMarkdown.vue"
 import DiffLines from "../../../components/DiffLines.vue"
-import { diffLines, resolveToolDisplay } from "./tool-display"
+import { useSecretMask } from "../../../secret-mask"
+import { diffLines, resolveToolDisplay, type DiffLine } from "./tool-display"
 import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
 import { thinkingPreview, type WorkItem } from "./work"
 
@@ -15,6 +16,7 @@ const props = defineProps<{ item: WorkItem; expanded: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
 const now = inject(TIMELINE_NOW, undefined)
+const shown = useSecretMask()
 
 const tool = computed(() => props.item.kind === "tool" ? props.item : undefined)
 const display = computed(() => tool.value === undefined ? undefined : resolveToolDisplay(tool.value.name, tool.value.input))
@@ -33,7 +35,7 @@ const thinkingTitle = computed(() => {
 })
 const thinkingText = computed(() => props.item.kind === "thinking" ? props.item.content.trim() : "")
 /** Folded, a thought under way shows the end of what it has so far. */
-const preview = computed(() => props.item.kind === "thinking" && props.item.running && !props.expanded ? thinkingPreview(props.item.content) : "")
+const preview = computed(() => props.item.kind === "thinking" && props.item.running && !props.expanded ? thinkingPreview(shown.value(props.item.content)) : "")
 
 function clip(text: string): string {
   return text.length <= MAX_PANEL_CHARS ? text : `${text.slice(0, MAX_PANEL_CHARS)}…`
@@ -50,6 +52,11 @@ const name = computed(() => tool.value?.name.trim().toLowerCase() ?? "")
 /** An edit's diff, or a write's when it replaced a file and reported one. */
 const diff = computed(() => name.value === "edit" || (name.value === "write" && tool.value?.result?.diff !== undefined) ? diffLines(tool.value?.input ?? {}, tool.value?.result?.diff) : [])
 const written = computed(() => name.value === "write" && diff.value.length === 0 ? clip(inputString("content") ?? "") : "")
+/** The diff as shown: masking keeps the line breaks, so each line keeps its sign and number. */
+const shownDiff = computed<DiffLine[]>(() => {
+  const texts = shown.value(diff.value.map((line) => line.text).join("\n")).split("\n")
+  return diff.value.map((line, index) => ({ ...line, text: texts[index] ?? line.text }))
+})
 
 /** An edit's `+N −N` line counts. */
 const stats = computed(() => {
@@ -112,8 +119,8 @@ async function copy(section: PanelSection): Promise<void> {
       @click="hasDetails && emit('toggle')"
     >
       <ChevronRight :size="14" aria-hidden="true" :class="{ 'is-expanded': expanded && hasDetails }" />
-      <span v-if="tool" class="timeline-work-item-summary" :title="[label, tool.primary].filter(Boolean).join(' ')">
-        <span>{{ label }}</span><small v-if="tool.primary">{{ tool.primary }}</small>
+      <span v-if="tool" class="timeline-work-item-summary" :title="[label, tool.primary && shown(tool.primary)].filter(Boolean).join(' ')">
+        <span>{{ label }}</span><small v-if="tool.primary">{{ shown(tool.primary) }}</small>
       </span>
       <span v-else class="timeline-work-item-summary"><span>{{ thinkingTitle }}</span></span>
       <small v-if="preview" class="timeline-thinking-preview" aria-hidden="true"><span>{{ preview }}</span></small>
@@ -134,20 +141,20 @@ async function copy(section: PanelSection): Promise<void> {
             </button>
           </div>
           <div v-if="section.body === 'command'" class="tool-panel-code">
-            <div class="is-strong"><span class="is-muted">$</span> {{ section.copy }}</div>
+            <div class="is-strong"><span class="is-muted">$</span> {{ shown(section.copy) }}</div>
             <div v-if="inputString('cwd')" class="is-faint">  cwd: {{ inputString("cwd") }}</div>
           </div>
           <div v-else-if="section.body === 'search'" class="tool-panel-code">
-            <div class="is-strong">{{ section.copy }}</div>
+            <div class="is-strong">{{ shown(section.copy) }}</div>
             <div v-if="inputString('pattern') && inputString('path')" class="is-faint">  path: {{ inputString("path") }}</div>
           </div>
-          <DiffLines v-else-if="section.body === 'diff'" :lines="diff" />
+          <DiffLines v-else-if="section.body === 'diff'" :lines="shownDiff" />
           <div v-else-if="section.body === 'lines'" class="tool-panel-lines">
-            <template v-for="(line, index) in written.split('\n')" :key="index">
+            <template v-for="(line, index) in shown(written).split('\n')" :key="index">
               <span class="tool-panel-line-number" aria-hidden="true">{{ index + 1 }}</span><span class="tool-panel-line">{{ line }}</span>
             </template>
           </div>
-          <pre v-else class="tool-panel-pre" :class="{ 'is-error': isError && section.id === 'output' }">{{ section.copy }}</pre>
+          <pre v-else class="tool-panel-pre" :class="{ 'is-error': isError && section.id === 'output' }">{{ shown(section.copy) }}</pre>
         </template>
       </div>
     </div>

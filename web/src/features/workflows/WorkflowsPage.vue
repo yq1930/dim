@@ -200,8 +200,10 @@ onBeforeUnmount(() => {
         <template v-else>
           <p v-if="runtime.status === 'off'" class="workflows-note">{{ t("workflows.runtime.size") }}</p>
           <div v-else class="ui-banner" data-tone="danger" role="alert">
-            <p>{{ runtime.status === "down" ? t("workflows.runtime.down") : t("workflows.runtime.failed") }}</p>
-            <p v-for="(line, index) in (runtime.reason ?? '').split('; ').filter(Boolean)" :key="index" class="workflows-reason">{{ line }}</p>
+            <div class="workflows-failure">
+              <p>{{ runtime.status === "down" ? t("workflows.runtime.down") : t("workflows.runtime.failed") }}</p>
+              <p v-for="(line, index) in (runtime.reason ?? '').split('; ').filter(Boolean)" :key="index" class="workflows-reason">{{ line }}</p>
+            </div>
           </div>
           <div>
             <button type="button" class="ui-button" data-variant="primary" data-size="sm" :disabled="busy !== undefined || connection.phase !== 'connected'" @click="install">
@@ -269,6 +271,7 @@ onBeforeUnmount(() => {
 .workflows-runtime { display: grid; gap: var(--space-3); }
 .workflows-runtime h2 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
 .workflows-runtime .ui-banner p { margin: 0; }
+.workflows-failure { display: grid; min-width: 0; flex: 1; gap: 2px; }
 .workflows-reason { color: var(--muted-foreground); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .workflows-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
 .workflows-heading { margin: 0 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); }

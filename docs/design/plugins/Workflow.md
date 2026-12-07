@@ -94,7 +94,10 @@ documents and run records remain untouched. An installed copy retains the user's
 explicit selection and enablement. The base CLI no longer acquires the Node
 runtime on its first start, so an installed Workflow needs `runtime.install`
 (`dimcode runtime install node`) before it runs. External packaging and distribution are
-tracked in [#1091](https://github.com/arcships/dim/issues/1091). An embedding host
+tracked in [#1091](https://github.com/arcships/dim/issues/1091). The desktop app's macOS
+payload is the exception: `build-macos-app.mjs` stages it with `stage-plugins.mjs --with workflow`,
+so it is a default plugin there and stays pending until the Node runtime is installed, which the
+web workspace's Workflows page offers ([Web workspace §4.12](../web-workspace.md#412-workflows)). An embedding host
 may build the row below from the manifest's `code` fields.
 
 | Row field | Process row |
@@ -376,6 +379,7 @@ It follows the collaboration report's entry (`<dim-agent-report>`, order 20, [Co
 | `workflow` (`list`, `start`, `status`, `stop`) | Tool registered with `toolRegistry` (Session), risk category of Collaboration's `agent` tool | Model runs workflows |
 | `workflow.list/save/start/status/stop` | `managementMethods` (process, namespace `workflow`) | Operators manage definitions and runs |
 | CLI entry | [Management surfaces](../cli-commands.md#the-workflow-area) | The client lists, enables, saves and starts definitions over A.3; it adds no method |
+| Web entry | [Web workspace §4.12](../web-workspace.md#412-workflows) | The Workflows page and `/workflow` list, enable and start definitions and follow and stop runs over A.3 and the user `workflow` source; it adds no method and saves no definition |
 | `sessions` | Depended on | Stage Sessions: launch, input, history, lookup, stop, withdraw, delete |
 | `dim.workflow/v1` | Defined here | Definition format (Appendix A) |
 

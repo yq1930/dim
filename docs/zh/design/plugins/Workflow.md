@@ -84,6 +84,9 @@ A17 已确认：在首阶段准入时捕获上限；工具启动与首准入之�
 基础 CLI 首次启动不再获取 Node 运行时，因此已安装的 Workflow 需要先执行 `runtime.install`
 （`dimcode runtime install node`）才能运行。
 外置打包和分发由 [#1091](https://github.com/arcships/dim/issues/1091) 跟踪。
+桌面应用的 macOS 载荷是例外：`build-macos-app.mjs` 用 `stage-plugins.mjs --with workflow` 把它放进载荷，
+所以它在桌面应用里是默认插件，安装 Node 运行时之前保持 pending；Web 工作区的工作流页面提供安装入口
+（[Web workspace §4.12](../../../design/web-workspace.md#412-workflows)）。
 嵌入宿主可从清单的 `code` 字段构造下面这一行。
 
 | row 字段 | 进程行 |
@@ -352,6 +355,7 @@ policy 文本是出厂配置成员：`code.config.report_guidance` 替换报告�
 | `workflow`（`list`、`start`、`status`、`stop`） | 注册到 `toolRegistry` 的工具（Session），风险类别同 Collaboration 的 `agent` 工具 | 模型运行工作流 |
 | `workflow.list/save/start/status/stop` | `managementMethods`（进程，命名空间 `workflow`） | 运维方管理定义和运行 |
 | CLI 入口 | [管理界面](../cli-commands.md#workflow-领域) | 客户端经 A.3 列出、启用、保存并启动定义；它不新增方法 |
+| Web 入口 | [Web workspace §4.12](../../../design/web-workspace.md#412-workflows) | 工作流页面和 `/workflow` 经 A.3 与用户 `workflow` 来源列出、启用、启动定义，跟踪并停止运行；它不新增方法，也不保存定义 |
 | `sessions` | 依赖 | 阶段 Session：launch、input、history、lookup、stop、withdraw、delete |
 | `dim.workflow/v1` | 此处定义 | 定义格式（附录 A） |
 

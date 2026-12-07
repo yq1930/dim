@@ -59,7 +59,7 @@ const protocolVersion = Number(readFileSync(path.join(repo, 'crates/dim-app-serv
   .match(/pub const PROTOCOL_VERSION: u32 = (\d+);/)[1]);
 writeFileSync(path.join(stage, 'web/dimcode-web.json'), `${JSON.stringify({ version, protocolVersion, sourceCommit }, null, 2)}\n`);
 
-run('node', ['scripts/stage-plugins.mjs', path.join(stage, 'plugins-payload')]);
+run('node', ['scripts/stage-plugins.mjs', path.join(stage, 'plugins-payload'), '--with', 'workflow']);
 mkdirSync(path.join(stage, 'boot'));
 writeFileSync(path.join(stage, 'boot/index.html'), readFileSync(path.join(repo, 'web/index.html'), 'utf8')
   .replace(/\s*<script type="module" src="\/src\/main\.ts"><\/script>/, '')

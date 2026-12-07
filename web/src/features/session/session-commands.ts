@@ -14,7 +14,7 @@ import { formatTokens } from "./composer/usage-format"
 
 /**
  * The Session page's own composer commands — /compact, /usage, /fork, /goal,
- * /effort, /review, /rename, /btw, /status, /copy, /diff and /export — each offered only where
+ * /effort, /review, /rename, /btw, /status, /copy, /diff, /export and /workflow — each offered only where
  * the Session serves what it needs, with results and failures reported as
  * notices. `confirm` asks before a fork; `askTitle` opens the rename dialog;
  * `askExport` the export dialog, with the file name typed after /export;
@@ -62,6 +62,7 @@ export function useSessionCommands(options: {
       copy: copyLastReply,
       diff: () => panes.show(sessionId(), "changes"),
       export: (words: string) => askExport(words.trim()),
+      workflow: connection.supports("runtime.list") || connection.supports("workflow.list") ? workflow : undefined,
     }
   })
 
@@ -254,6 +255,12 @@ export function useSessionCommands(options: {
     } catch (cause) {
       failure(cause)
     }
+  }
+
+  /** `/workflow`: the Workflows page for this Session's workspace; a run started there reports to this Session. */
+  function workflow(): void {
+    const cwd = summary.value?.cwd
+    void router.push({ name: "workflows", query: { ...(cwd === undefined || sessions.isScratch(cwd) ? {} : { cwd }), session: sessionId() } })
   }
 
   async function fork(): Promise<void> {

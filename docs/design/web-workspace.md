@@ -102,7 +102,7 @@ For development against the repository checkout, and for a build that must carry
 | Item | Rule |
 | --- | --- |
 | Version | `hello` v3 with `clientKind: "web"`; v1/v2 → `protocol_version` |
-| Methods | Rpc Session built-ins and execution Session methods on every Session of the host, plus the explicit settings methods in §4.3, the terminal methods in §4.4, the Git methods in §4.5, the scheduled-task methods in §4.7 and the scratch-directory methods in §4.11. Other management methods, including `daemon.shutdown` and Web-entry controls, return `-32601 unknown_method` |
+| Methods | Rpc Session built-ins and execution Session methods on every Session of the host, plus the explicit settings methods in §4.3, the terminal methods in §4.4, the Git methods in §4.5, the scheduled-task methods in §4.7, the scratch-directory methods in §4.11 and the runtime and workflow methods in §4.12. Other management methods, including `daemon.shutdown` and Web-entry controls, return `-32601 unknown_method` |
 | Model list | The read-only management methods `provider.list`, `provider.catalog`, `provider.selection` and `account.providers` are also served (decision Q1); their replies carry no credentials (`provider.list` reports only `credentialConfigured` and header names). Managed Provider discovery follows §4.2. Switching uses the Session method `session.model.update` |
 
 Compatibility: the bare `/ws` keeps today's rules (`hello` and `daemon.ping` only in protected profiles). Execution Session methods become reachable from the web entry; this is the same widening RemoteGateway records as E3, limited here to loopback connections authenticated by the local user's token.
@@ -320,8 +320,9 @@ commands are handled locally rather than submitted as model input.
 | `model` | `/permissions` | Open the composer's mode menu (above). Listed where the connection serves `session.permission.get` and `session.permission.update` |
 | `session` | `/lines` | Open the existing Session lines panel |
 | `session` | `/new` | Navigate to the existing new-Session page, seeded with the current Session's working directory |
+| `session` | `/workflow` | Open the Workflows page (§4.12) on the Session's workspace, offering the Session as the one a run reports to; listed where the connection serves `runtime.list` or `workflow.list` |
 
-`/compact`, `/usage`, `/fork`, `/rename`, `/goal`, `/effort`, `/review`, `/diff`, `/status`, `/copy` and `/export` belong to the main Session composer; a line composer does not list them, because the Session-wide cut and compaction are decided on main. Rename is also offered through the sidebar's Session action menu.
+`/compact`, `/usage`, `/fork`, `/rename`, `/goal`, `/effort`, `/review`, `/diff`, `/status`, `/copy`, `/export` and `/workflow` belong to the main Session composer; a line composer does not list them, because the Session-wide cut and compaction are decided on main. Rename is also offered through the sidebar's Session action menu.
 
 The model menu lists the current provider's first nine models, numbered for the keyboard, then two submenus: the
 reasoning effort, when the catalog declares choices for the current model, and the other providers' models with a
@@ -926,6 +927,29 @@ The page names a directory `<local date>-<4 hex digits>` and tells these Session
 | Sidebar | These Sessions form one workspace, "No folder". Its + starts another; it has no path to copy, and like any workspace leaves the recent ones only once empty |
 | Header, details, Files | "No folder" in place of the directory's name; the details panel also shows the path |
 | Scheduled tasks | Not offered as a job's workspace |
+
+### 4.12 Workflows
+
+A workflow runs a definition's stages as Sessions ([Workflow](plugins/Workflow.md)). Its package is a code plugin on the Node runtime; the desktop app's payload carries it, the CLI's does not (Workflow §1.3). The Web entry admits `runtime.list` and `runtime.install` of RuntimeManager ([§5](plugins/RuntimeManager.md#5-interfaces)), the four management methods `workflow.list`, `workflow.start`, `workflow.status` and `workflow.stop` (Workflow A.3), with their replies and errors unchanged, and the `workflow` Settings source, whose user scope holds the enablement of project definitions. `workflow.save` is not admitted: the page edits no definition. A start from the page is a management start, as from the CLI: without a policy in its definition the stages run read-only, and the host's bound caps any (Workflow A17).
+
+```text
+Workflows                                                   [dim ▾]
+  Workflows need Node.js 24.21.0
+  ▓▓▓▓▓▓▓░░░░░░░  Downloading 22.4 / 52.9 MB
+Definitions
+  review-topic   Project   Review a topic                [on] [Run]
+Runs
+  Completed   review-topic   dim · today 10:02            Stages 2/2
+```
+
+| Surface | Behavior |
+| --- | --- |
+| Entry | `/workflow` (§4.2) opens `/workflows` on the Session's workspace; without one the page takes the last Session's workspace, else the first known. A menu in the header switches among the known workspaces |
+| Plugin | Read from `plugin.list`. Absent or off, the page says so and links to the plugins settings; failed, it shows the error; pending, it shows the runtime; running, the definitions and runs. A `service_reloading` reply means the row is still starting |
+| Runtime | `runtime.list`'s `node`. Off offers one download (`runtime.install`) with its size; acquiring shows its step and, while the archive downloads, a bar of the bytes received; failed or down shows the reason and installs again. Read every second while acquiring or starting, then every 2 s until the plugin runs |
+| Definitions | `workflow.list` for the workspace: name, source, description and the issues of an invalid one. A project definition has a switch that writes `projectEnabled[cwd][name]` into the read document with `settings.update` and its revision; a conflict asks to try again. Run is offered for an enabled, valid definition |
+| Start | One field per parameter, filled with its default, and, when opened from a Session, whether the run reports to its main line (`report_to`). A field left at its default is not sent, so the owner applies the whole default rather than the listing's preview |
+| Runs | `workflow.status` without a run, newest first, read every 3 s while one runs and every 30 s otherwise: state, name, workspace, start and stages completed. A run opens to its parameters, its stages with their state, reason, Markdown result and a link to the stage's Session, its log and, while it runs, Stop (`workflow.stop`) |
 
 ## 5. Build and release
 

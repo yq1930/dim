@@ -13,6 +13,7 @@ export const router = createRouter({
     { path: "/chat/:sessionId", name: "chat-session", component: ChatPage, props: (route) => ({ sessionId: route.params.sessionId, message: route.query.message }) },
     { path: "/schedules", name: "schedules", component: () => import("./features/schedules/SchedulesPage.vue") },
     { path: "/stats", name: "stats", component: () => import("./features/stats/StatsPage.vue") },
+    { path: "/workflows", name: "workflows", component: () => import("./features/workflows/WorkflowsPage.vue") },
     {
       path: "/settings", component: () => import("./features/settings/SettingsPage.vue"), children: [
         { path: "", name: "settings-index", component: { render: () => null } },

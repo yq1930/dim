@@ -298,7 +298,7 @@ directory they use and the record they write. Skills states none of them again.
 | Field | Content |
 | --- | --- |
 | Problem | The Web Settings allowlist carries `skills.catalog`, `skills.set_enabled` and `skills.refresh` only, so a manifest-free source cannot be previewed, selectively installed, updated or removed from the browser. The current page offers `plugin.install` instead, which needs `dim-plugin.json`. |
-| Why existing mechanisms do not suffice | `plugin.install` installs a whole package and requires a manifest; the generic `settings.update` path is user-only for the `model-log` and `execution` sources and must not become a JSON editor; a browser-side filesystem or Git write would duplicate an owner. |
+| Why existing mechanisms do not suffice | `plugin.install` installs a whole package and requires a manifest; the generic `settings.update` path is user-only for the `model-log`, `execution` and `workflow` sources and must not become a JSON editor; a browser-side filesystem or Git write would duplicate an owner. |
 | Required capability and ordering | Admission of `skills.preview`, `skills.install`, `skills.update`, `skills.remove` and `skills.installations` on the authenticated local Web entry, filtered by the same list that dispatch uses; the Skills page renders preview, selection, overwrite confirmation, update and confirmed removal from these replies, keeps the draft on failure and refreshes the catalog after success. The Web advertisement must not offer them when the server lacks them. |
 | Owner and issue | Web workspace ([WebEntry](../web-workspace.md)); #740. |
 

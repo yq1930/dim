@@ -40,6 +40,7 @@ type SessionCommands = {
   /** Receives the words after `/export`, a file name; empty names the file after the Session. */
   export?: (words: string) => void
   tasks?: () => void
+  workflow?: () => void
 }
 
 /**
@@ -161,6 +162,7 @@ const { matches, commandMode, open: menuOpen, active: activeIndex, move: moveCom
     { category: "session", name: "review", available: props.sessionCommands?.review !== undefined },
     { category: "session", name: "diff", available: props.sessionCommands?.diff !== undefined },
     { category: "session", name: "tasks", available: props.sessionCommands?.tasks !== undefined },
+    { category: "session", name: "workflow", available: props.sessionCommands?.workflow !== undefined },
     { category: "session", name: "status", available: props.sessionCommands?.status !== undefined },
     { category: "session", name: "copy", available: props.sessionCommands?.copy !== undefined },
     { category: "session", name: "export", available: props.sessionCommands?.export !== undefined },
@@ -357,7 +359,7 @@ async function runCommand(name: string): Promise<void> {
   else if (name === "copy") await copying
   else if (name === "export") props.sessionCommands?.export?.("")
   else if (name === "compact" || name === "usage" || name === "fork") await props.sessionCommands?.[name]?.()
-  else if (name === "status" || name === "diff" || name === "tasks") props.sessionCommands?.[name]?.()
+  else if (name === "status" || name === "diff" || name === "tasks" || name === "workflow") props.sessionCommands?.[name]?.()
 }
 
 function onKeydown(event: KeyboardEvent): void {

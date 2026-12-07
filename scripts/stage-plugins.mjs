@@ -6,7 +6,10 @@ import path from 'node:path';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const defaults = path.join(repo, 'runtime/default-plugins.json');
-const { plugins } = JSON.parse(readFileSync(defaults, 'utf8'));
+const manifest = JSON.parse(readFileSync(defaults, 'utf8'));
+const { plugins } = manifest;
+/** Plugins `--with` stages beside the default list; the list in the repository is unchanged. */
+const added = [];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const registry = process.env.DIMCODE_NPM_REGISTRY ?? 'https://registry.npmjs.org';
 
@@ -100,6 +103,20 @@ const swap = (partial, target, rename) => {
   }
   rmSync(previous, { recursive: true, force: true });
 };
+
+/** Adds `runtime/plugins/NAME` to this stage's list, unless the list already names it. */
+const include = (name) => {
+  if (name in plugins) return;
+  const relative = `plugins/${name}`;
+  assert(existsSync(path.join(path.dirname(defaults), relative, 'dim-plugin.json')), `runtime/${relative} is not a plugin`);
+  plugins[name] = relative;
+  added.push(name);
+};
+
+/** The list the stage carries: the repository's file, or it with the plugins `--with` added. */
+const writeDefaults = (file) => added.length === 0
+  ? cpSync(defaults, file)
+  : writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const writeAtomically = (file, content) => {
   const temporary = `${file}.tmp.${process.pid}`;
@@ -299,7 +316,7 @@ function updateLocked(output, rename) {
   writeRecord();
   const defaultsCopy = path.join(output, 'default-plugins.json');
   const defaultsTemporary = `${defaultsCopy}.tmp.${process.pid}`;
-  copy(defaults, defaultsTemporary);
+  writeDefaults(defaultsTemporary);
   renameSync(defaultsTemporary, defaultsCopy);
   console.log(`Updated ${Object.keys(plugins).length} default plugins (npm ci: ${installed.length ? installed.join(', ') : 'none'}).`);
 }
@@ -309,7 +326,7 @@ function freshStage(destination) {
   assert(!existsSync(output), 'Destination already exists');
   try {
     mkdirSync(output, { recursive: true });
-    cpSync(defaults, path.join(output, 'default-plugins.json'));
+    writeDefaults(path.join(output, 'default-plugins.json'));
     for (const [name, relative] of Object.entries(plugins)) {
       const source = path.join(path.dirname(defaults), relative);
       const target = path.join(output, relative);
@@ -330,9 +347,15 @@ function main() {
   const [destination, ...extra] = process.argv.slice(2);
   const update = extra.includes('--update');
   const portable = extra.includes('--portable');
-  const arguments_ = extra.filter((argument) => argument !== '--update' && argument !== '--portable');
+  const arguments_ = [];
+  for (let index = 0; index < extra.length; index += 1) {
+    const argument = extra[index];
+    if (argument === '--update' || argument === '--portable') continue;
+    if (argument === '--with' && /^[a-z0-9-]+$/.test(extra[index + 1] ?? '')) include(extra[++index]);
+    else arguments_.push(argument);
+  }
   assert(destination && arguments_.length === 0,
-    'Usage: node scripts/stage-plugins.mjs DESTINATION [--update] [--portable]');
+    'Usage: node scripts/stage-plugins.mjs DESTINATION [--update] [--portable] [--with PLUGIN]...');
   if (portable) assertPortable();
   if (update) updateStage(path.resolve(destination));
   else freshStage(path.resolve(destination));

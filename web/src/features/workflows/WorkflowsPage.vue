@@ -1,0 +1,287 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { RouterLink, useRoute } from "vue-router"
+import { useI18n } from "vue-i18n"
+import { LoaderCircle, Menu, Play, Workflow } from "lucide-vue-next"
+import { RpcError } from "../../rpc/client"
+import { readPlugins } from "../../rpc/general-settings"
+import { readAck } from "../../rpc/read"
+import { readInstalledRuntime, readRuntimes, readWorkflowListing, readWorkflowRuns, readWorkflowSettings, runActive, withProjectEnabled, type RuntimeEntry, type WorkflowDefinition, type WorkflowListing, type WorkflowRun } from "../../rpc/workflow"
+import { useConnectionStore } from "../../stores/connection"
+import { useSessionsStore, workspaceName } from "../../stores/sessions"
+import { useToastStore } from "../../stores/toast"
+import { useUiStore } from "../../stores/ui"
+import { formatWhen } from "../schedules/schedule-form"
+import WorkflowRunDialog from "./WorkflowRunDialog.vue"
+import WorkflowStartDialog from "./WorkflowStartDialog.vue"
+import { RUN_TONE, megabytes } from "./workflow-state"
+
+type Phase = "loading" | "missing" | "off" | "failed" | "runtime" | "starting" | "ready"
+
+/** Workflows: definitions a workspace sees, their runs, and the Node runtime they need (Workflow A.3, RuntimeManager §5). */
+const { t, locale } = useI18n()
+const route = useRoute()
+const connection = useConnectionStore()
+const sessions = useSessionsStore()
+const toast = useToastStore()
+const ui = useUiStore()
+const starter = ref<InstanceType<typeof WorkflowStartDialog>>()
+const viewer = ref<InstanceType<typeof WorkflowRunDialog>>()
+const phase = ref<Phase>("loading")
+const pluginError = ref("")
+const runtime = ref<RuntimeEntry>()
+const listing = ref<WorkflowListing>()
+const runs = ref<WorkflowRun[]>([])
+const error = ref("")
+const busy = ref<string>()
+const workspaces = computed(() => sessions.workspaces.flatMap((workspace) => workspace.cwd || []))
+const cwd = ref(initialWorkspace())
+const reportSession = computed(() => typeof route.query.session === "string" ? sessions.byId.get(route.query.session) : undefined)
+const ordered = computed(() => [...runs.value].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+const download = computed(() => {
+  const progress = runtime.value?.status === "acquiring" ? runtime.value.progress : undefined
+  if (progress?.step !== "download" || progress.received === undefined) return undefined
+  return { received: progress.received, total: progress.total }
+})
+let generation = 0
+let soon: ReturnType<typeof setTimeout> | undefined
+
+function initialWorkspace(): string {
+  if (typeof route.query.cwd === "string" && route.query.cwd !== "") return route.query.cwd
+  const last = ui.lastSessionId === undefined ? undefined : sessions.byId.get(ui.lastSessionId)?.cwd
+  return last !== undefined && !sessions.isScratch(last) ? last : workspaces.value[0] ?? ""
+}
+
+function message(cause: unknown): string {
+  return cause instanceof Error && cause.message ? cause.message : String(cause)
+}
+
+function later(milliseconds: number): void {
+  clearTimeout(soon)
+  soon = setTimeout(() => { void refresh() }, milliseconds)
+}
+
+/** Where the Workflow plugin is: absent, off, failed, waiting for its runtime, or running. */
+async function readPlugin(): Promise<{ off: boolean; status?: string; error?: string } | undefined> {
+  if (!connection.supports("plugin.list")) return { off: false, status: "running" }
+  return (await connection.client.call("plugin.list", {}, readPlugins)).find((plugin) => plugin.name === "workflow")
+}
+
+async function refresh(): Promise<void> {
+  if (connection.phase !== "connected") return
+  const request = ++generation
+  clearTimeout(soon)
+  try {
+    const plugin = await readPlugin()
+    if (request !== generation) return
+    if (plugin === undefined || plugin.off || plugin.status === "off") {
+      phase.value = plugin === undefined ? "missing" : "off"
+      return
+    }
+    if (plugin.status === "failed") {
+      phase.value = "failed"
+      pluginError.value = plugin.error ?? ""
+      return
+    }
+    if (plugin.status !== "running") {
+      const node = connection.supports("runtime.list") ? (await connection.client.call("runtime.list", {}, readRuntimes)).find((entry) => entry.name === "node") : undefined
+      if (request !== generation) return
+      runtime.value = node
+      phase.value = node === undefined || node.status === "ready" ? "starting" : "runtime"
+      if (phase.value === "starting") later(2000)
+      else if (node?.status === "acquiring" || node?.status === "starting") later(1000)
+      return
+    }
+    phase.value = "ready"
+    const [found, stored] = await Promise.allSettled([
+      cwd.value === "" ? Promise.resolve(undefined) : connection.client.call("workflow.list", { cwd: cwd.value }, readWorkflowListing),
+      connection.client.call("workflow.status", {}, readWorkflowRuns),
+    ])
+    if (request !== generation) return
+    if (found.status === "fulfilled") listing.value = found.value
+    if (stored.status === "fulfilled") runs.value = stored.value
+    const failure = found.status === "rejected" ? found.reason : stored.status === "rejected" ? stored.reason : undefined
+    // The owner answers this while its row starts or reloads.
+    if (failure instanceof RpcError && failure.appError === "service_reloading") {
+      phase.value = "starting"
+      later(2000)
+      return
+    }
+    error.value = failure === undefined ? "" : message(failure)
+    later(runs.value.some(runActive) ? 3000 : 30_000)
+  } catch (cause) {
+    if (request === generation) error.value = message(cause)
+  }
+}
+
+async function install(): Promise<void> {
+  if (busy.value !== undefined) return
+  busy.value = "runtime"
+  try {
+    runtime.value = await connection.client.call("runtime.install", { name: "node" }, readInstalledRuntime)
+  } catch (cause) {
+    toast.push({ tone: "danger", title: t("workflows.runtime.failed"), description: message(cause) })
+  } finally {
+    busy.value = undefined
+    await refresh()
+  }
+}
+
+async function setEnabled(definition: WorkflowDefinition, enabled: boolean): Promise<void> {
+  if (busy.value !== undefined) return
+  busy.value = definition.name
+  try {
+    const current = await connection.client.call("settings.read", { source: "workflow", scope: "user" }, readWorkflowSettings)
+    await connection.client.call("settings.update", {
+      source: "workflow",
+      scope: "user",
+      expectedRevision: current.revision,
+      document: withProjectEnabled(current.document, cwd.value, definition.name, enabled),
+    }, readAck)
+  } catch (cause) {
+    const changed = cause instanceof RpcError && cause.appError === "settings_conflict"
+    toast.push({ tone: "danger", title: t("workflows.actionFailed"), description: changed ? t("workflows.changed") : message(cause) })
+  } finally {
+    busy.value = undefined
+    await refresh()
+  }
+}
+
+function stagesDone(run: WorkflowRun): string {
+  return `${run.stages.filter((stage) => stage.state === "completed").length}/${run.stages.length}`
+}
+
+function opened(runId: string): void {
+  void refresh()
+  viewer.value?.open(runId)
+}
+
+watch(() => route.query.cwd, (value) => { if (typeof value === "string" && value !== "") cwd.value = value })
+watch(cwd, () => {
+  listing.value = undefined
+  void refresh()
+})
+watch(() => connection.phase, (value) => { if (value === "connected") void refresh() }, { immediate: true })
+onBeforeUnmount(() => {
+  clearTimeout(soon)
+  ++generation
+})
+</script>
+
+<template>
+  <section class="workflows-page">
+    <header class="session-header" data-tauri-drag-region="deep">
+      <button v-if="ui.shellMode === 'compact'" class="ui-icon-button session-nav" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" @click="ui.drawerOpen = true"><Menu aria-hidden="true" /></button>
+      <h1>{{ t("workflows.title") }}</h1>
+      <select v-if="phase === 'ready' && workspaces.length > 0" v-model="cwd" class="ui-field workflows-workspace" data-size="sm" :aria-label="t('workflows.workspace')">
+        <option v-for="path in workspaces" :key="path" :value="path">{{ workspaceName(path) }}</option>
+      </select>
+    </header>
+    <div class="workflows-body app-scroll-viewport">
+      <p v-if="error" class="ui-banner" data-tone="danger" role="alert">{{ error }}</p>
+      <div v-if="phase === 'missing' || phase === 'off'" class="workflows-empty">
+        <Workflow :size="28" aria-hidden="true" />
+        <p>{{ phase === "missing" ? t("workflows.missing") : t("workflows.off") }}</p>
+        <RouterLink class="ui-button" data-variant="secondary" data-size="sm" :to="{ name: 'settings-plugins' }">{{ t("workflows.pluginSettings") }}</RouterLink>
+      </div>
+      <p v-else-if="phase === 'failed'" class="ui-banner" data-tone="danger" role="alert">{{ t("workflows.failed", { error: pluginError }) }}</p>
+      <p v-else-if="phase === 'starting'" class="workflows-waiting"><LoaderCircle class="is-spinning" :size="16" aria-hidden="true" />{{ t("workflows.starting") }}</p>
+      <section v-else-if="phase === 'runtime' && runtime" class="ui-card workflows-runtime" aria-labelledby="workflows-runtime-title">
+        <h2 id="workflows-runtime-title">{{ t("workflows.runtime.title", { version: runtime.version ?? "" }) }}</h2>
+        <template v-if="runtime.status === 'acquiring'">
+          <div v-if="download?.total" class="ui-progress" role="progressbar" :aria-valuenow="download.received" aria-valuemin="0" :aria-valuemax="download.total" :aria-label="t('workflows.runtime.title', { version: runtime.version ?? '' })"><span :style="{ '--value': `${Math.round(download.received * 100 / download.total)}%` }" /></div>
+          <p class="workflows-step" aria-live="polite">
+            <LoaderCircle class="is-spinning" :size="14" aria-hidden="true" />
+            <template v-if="download">{{ download.total ? t("workflows.runtime.download", { received: megabytes(download.received), total: megabytes(download.total) }) : t("workflows.runtime.downloadUnknown", { received: megabytes(download.received) }) }}</template>
+            <template v-else>{{ t(`workflows.runtime.steps.${runtime.progress?.step ?? "checksum"}`) }}</template>
+          </p>
+        </template>
+        <p v-else-if="runtime.status === 'starting'" class="workflows-step"><LoaderCircle class="is-spinning" :size="14" aria-hidden="true" />{{ t("workflows.runtime.starting") }}</p>
+        <template v-else>
+          <p v-if="runtime.status === 'off'" class="workflows-note">{{ t("workflows.runtime.size") }}</p>
+          <div v-else class="ui-banner" data-tone="danger" role="alert">
+            <p>{{ runtime.status === "down" ? t("workflows.runtime.down") : t("workflows.runtime.failed") }}</p>
+            <p v-for="(line, index) in (runtime.reason ?? '').split('; ').filter(Boolean)" :key="index" class="workflows-reason">{{ line }}</p>
+          </div>
+          <div>
+            <button type="button" class="ui-button" data-variant="primary" data-size="sm" :disabled="busy !== undefined || connection.phase !== 'connected'" @click="install">
+              {{ runtime.status === "off" ? t("workflows.runtime.install") : runtime.status === "down" ? t("workflows.runtime.restart") : t("workflows.runtime.retry") }}
+            </button>
+          </div>
+        </template>
+      </section>
+      <template v-else-if="phase === 'ready'">
+        <section aria-labelledby="workflows-definitions">
+          <h2 id="workflows-definitions" class="workflows-heading">{{ t("workflows.definitions") }}</h2>
+          <p v-if="cwd === ''" class="workflows-note">{{ t("workflows.noWorkspace") }}</p>
+          <p v-else-if="listing && listing.definitions.length === 0" class="workflows-note">{{ t("workflows.empty") }}</p>
+          <ul v-else-if="listing" class="workflow-list">
+            <li v-for="definition in listing.definitions" :key="`${definition.source}:${definition.name}`" class="workflow-item" :data-enabled="definition.enabled">
+              <div class="workflow-main">
+                <span class="workflow-title">
+                  <strong>{{ definition.name }}</strong>
+                  <span class="ui-badge" data-size="sm">{{ t(`workflows.sources.${definition.source}`) }}</span>
+                  <span v-if="!definition.valid" class="ui-badge" data-size="sm" data-tone="danger" v-tooltip="definition.issues.join('\n')">{{ t("workflows.invalid") }}</span>
+                </span>
+                <span v-if="definition.description" class="workflow-description">{{ definition.description }}</span>
+              </div>
+              <div class="workflow-actions">
+                <button v-if="definition.source === 'project'" type="button" role="switch" class="ui-switch" :aria-checked="definition.enabled" :aria-label="t('workflows.enabled', { name: definition.name })" v-tooltip="definition.enabled ? t('workflows.disable') : t('workflows.enable')" :disabled="busy !== undefined" @click="setEnabled(definition, !definition.enabled)" />
+                <button type="button" class="ui-button" data-variant="ghost" data-size="sm" :disabled="!definition.enabled || !definition.valid || busy !== undefined" @click="starter?.open(definition, cwd, reportSession)"><Play aria-hidden="true" />{{ t("workflows.run") }}</button>
+              </div>
+            </li>
+          </ul>
+          <p v-if="listing?.truncated" class="workflows-note">{{ t("workflows.truncated") }}</p>
+        </section>
+        <section aria-labelledby="workflows-runs">
+          <h2 id="workflows-runs" class="workflows-heading">{{ t("workflows.runs") }}</h2>
+          <p v-if="ordered.length === 0" class="workflows-note">{{ t("workflows.noRuns") }}</p>
+          <ul v-else class="workflow-list">
+            <li v-for="run in ordered" :key="run.runId">
+              <button type="button" class="workflow-run" @click="viewer?.open(run.runId)">
+                <span class="ui-badge" data-size="sm" :data-tone="RUN_TONE[run.state]">{{ t(`workflows.states.${run.state}`) }}</span>
+                <strong class="workflow-run-name">{{ run.name }}</strong>
+                <span class="workflow-run-meta">
+                  <span :title="run.cwd">{{ workspaceName(run.cwd) }}</span>
+                  <span>{{ formatWhen(new Date(run.createdAt), locale) }}</span>
+                  <span>{{ t("workflows.stagesDone", { done: stagesDone(run) }) }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </div>
+    <WorkflowStartDialog ref="starter" @started="opened" />
+    <WorkflowRunDialog ref="viewer" :runs="runs" @changed="refresh" />
+  </section>
+</template>
+
+<style scoped>
+.workflows-page { display: grid; min-width: 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.workflows-page > .session-header > h1 { grid-area: 1 / 2 / 3 / 4; }
+.workflows-workspace { grid-area: panel; width: auto; max-width: 40%; }
+.workflows-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); overflow-y: auto; padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8)); }
+.workflows-body > * { width: 100%; max-width: 880px; margin: 0 auto; }
+.workflows-empty { display: grid; justify-items: center; gap: var(--space-3); margin-top: 12vh; color: var(--muted-foreground); font-size: var(--text-sm); }
+.workflows-empty p { margin: 0; }
+.workflows-waiting, .workflows-step { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
+.workflows-runtime { display: grid; gap: var(--space-3); }
+.workflows-runtime h2 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
+.workflows-runtime .ui-banner p { margin: 0; }
+.workflows-reason { color: var(--muted-foreground); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.workflows-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
+.workflows-heading { margin: 0 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.workflow-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.workflow-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+.workflow-item[data-enabled="false"] .workflow-main { opacity: .6; }
+.workflow-main { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.workflow-title { display: flex; min-width: 0; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.workflow-title strong { overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.workflow-description { display: -webkit-box; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-xs); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.workflow-actions { display: flex; flex: none; align-items: center; gap: var(--space-2); }
+.workflow-run { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.workflow-run:hover { background: var(--hover); }
+.workflow-run-name { font-weight: var(--weight-medium); }
+.workflow-run-meta { display: flex; min-width: 0; flex-wrap: wrap; gap: 2px var(--space-3); margin-left: auto; color: var(--muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+</style>

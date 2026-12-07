@@ -386,6 +386,30 @@ pub struct RuntimeEntry {
     pub status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// While `acquiring`: what the acquisition is doing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Progress>,
+}
+
+/// An acquisition's step (`checksum`, `download`, `unpack` or `packages`) and,
+/// while the archive downloads, the bytes received of the size its source
+/// announced.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Progress {
+    pub step: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub received: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+}
+impl Progress {
+    fn step(step: &'static str) -> Self {
+        Self {
+            step,
+            received: None,
+            total: None,
+        }
+    }
 }
 
 enum Step {
@@ -421,6 +445,7 @@ pub struct RuntimeService {
     local: Mutex<[ForeignRuntime; 2]>,
     states: Mutex<[State; 2]>,
     versions: Mutex<[Option<String>; 2]>,
+    progress: Mutex<[Option<Progress>; 2]>,
     record: tokio::sync::Mutex<()>,
     ctx: Ctx,
     stop: CancellationToken,
@@ -435,6 +460,7 @@ impl RuntimeService {
         let plans = self.plans.lock().unwrap().clone();
         let states = self.states.lock().unwrap();
         let versions = self.versions.lock().unwrap();
+        let progress = self.progress.lock().unwrap();
         Kind::ALL
             .into_iter()
             .map(|kind| {
@@ -459,6 +485,9 @@ impl RuntimeService {
                     },
                     status,
                     reason,
+                    progress: (status == "acquiring")
+                        .then(|| progress[Self::index(kind)].clone())
+                        .flatten(),
                 }
             })
             .collect()
@@ -624,10 +653,11 @@ impl RuntimeService {
     /// service is stopping, which leaves the runtime as it is.
     async fn acquired(self: &Arc<Self>, kind: Kind) -> Option<State> {
         let result = tokio::select! {
-            result = self.acquire(kind) => result,
-            _ = self.stop.cancelled() => return None,
+            result = self.acquire(kind) => Some(result),
+            _ = self.stop.cancelled() => None,
         };
-        Some(match result {
+        self.progress.lock().unwrap()[Self::index(kind)] = None;
+        Some(match result? {
             Ok(version) => {
                 self.versions.lock().unwrap()[Self::index(kind)] = Some(version);
                 self.provide(kind)
@@ -640,6 +670,8 @@ impl RuntimeService {
     }
 
     async fn acquire(&self, kind: Kind) -> Result<String, String> {
+        let report =
+            |progress: Progress| self.progress.lock().unwrap()[Self::index(kind)] = Some(progress);
         let runtimes = self.runtimes.lock().unwrap().clone();
         let plan = self.plans.lock().unwrap()[Self::index(kind)].clone();
         let version = match plan.source {
@@ -661,9 +693,18 @@ impl RuntimeService {
         let sha256 = match &plan.archive {
             Some((archive, directory)) => {
                 let client = client()?;
+                report(Progress::step("checksum"));
                 let sha256 = checksum(&client, archive).await?;
                 if !directory.is_dir() {
-                    download(&client, &plan.sources, &archive.file, &sha256, directory).await?;
+                    download(
+                        &client,
+                        &plan.sources,
+                        &archive.file,
+                        &sha256,
+                        directory,
+                        &report,
+                    )
+                    .await?;
                 }
                 Some(sha256)
             }
@@ -671,6 +712,7 @@ impl RuntimeService {
         };
         let record = Record::of(&plan, &version, sha256);
         if !plan.packages.is_dir() {
+            report(Progress::step("packages"));
             match kind {
                 Kind::Node => npm_ci(&plan).await?,
                 Kind::Python => pip_install(&plan).await?,
@@ -751,13 +793,14 @@ async fn download(
     file: &str,
     sha256: &str,
     directory: &Path,
+    report: &(dyn Fn(Progress) + Sync),
 ) -> Result<(), String> {
     let partial = sibling(directory, ".partial");
     let archive = sibling(directory, ".download");
     let mut errors = Vec::new();
     for source in sources {
         let url = source.replace("{file}", &file.replace('+', "%2B"));
-        match fetch(client, &url, &archive, sha256).await {
+        match fetch(client, &url, &archive, sha256, report).await {
             Ok(()) => {
                 errors.clear();
                 break;
@@ -770,6 +813,7 @@ async fn download(
         return Err(format!("{file} not acquired: {}", errors.join("; ")));
     }
     let _ = std::fs::remove_dir_all(&partial);
+    report(Progress::step("unpack"));
     let name = file.to_owned();
     let (from, to) = (archive.clone(), partial.clone());
     let unpacked = tokio::task::spawn_blocking(move || unpack(&name, &from, &to))
@@ -788,6 +832,7 @@ async fn fetch(
     url: &str,
     path: &Path,
     expected: &str,
+    report: &(dyn Fn(Progress) + Sync),
 ) -> Result<(), String> {
     let mut response = client
         .get(url)
@@ -799,9 +844,22 @@ async fn fetch(
         .await
         .map_err(|e| e.to_string())?;
     let mut hash = Sha256::new();
+    let total = response.content_length();
+    let mut received = 0;
+    report(Progress {
+        step: "download",
+        received: Some(received),
+        total,
+    });
     while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
         hash.update(&chunk);
         out.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        received += chunk.len() as u64;
+        report(Progress {
+            step: "download",
+            received: Some(received),
+            total,
+        });
     }
     out.flush().await.map_err(|e| e.to_string())?;
     drop(out);
@@ -1155,6 +1213,7 @@ impl DynPlugin for RuntimeManagerPlugin {
                 local: Mutex::new(self.local.clone()),
                 states: Mutex::new([State::Off, State::Off]),
                 versions: Mutex::new([None, None]),
+                progress: Mutex::new([None, None]),
                 record: tokio::sync::Mutex::new(()),
                 ctx: ctx.clone(),
                 stop: CancellationToken::new(),
@@ -1320,6 +1379,7 @@ mod tests {
             "node.tar.gz",
             &published,
             &directory,
+            &|_| {},
         )
         .await
         .unwrap_err();

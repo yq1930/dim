@@ -301,9 +301,15 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
     "plugin.reload",
     "plugin.update",
     "plugin.remove",
+    "runtime.list",
+    "runtime.install",
+    "workflow.list",
+    "workflow.start",
+    "workflow.status",
+    "workflow.stop",
 ];
 
-pub const WEB_SETTINGS_SOURCES: &[&str] = &["model-log", "execution"];
+pub const WEB_SETTINGS_SOURCES: &[&str] = &["model-log", "execution", "workflow"];
 /// Sources the web entry reaches through `settings.view` and `settings.edit`,
 /// which never return a `writeOnly` member.
 pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] =

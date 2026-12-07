@@ -14,6 +14,7 @@
 import { GoalFold, type Goal } from "./goal"
 import { PlanningFold } from "./planning"
 import type { AskQuestion, DeliveredFile, ExecStatus, MemberOutcome, ModelId, ModelProgress, QueuedInput, SessionEvent, ToolResult } from "./rpc/protocol"
+import { parseShellRecord, type ShellRecord } from "./rpc/shell"
 
 export type BackgroundTask = {
   taskId: string
@@ -45,6 +46,8 @@ export type TimelineRow =
   | { kind: "source-idle"; key: string; branch: string; status: string }
   | { kind: "source-ended"; key: string; branch: string }
   | { kind: "error"; key: string; text: string }
+  /** A `!` command the user ran, as its recorded input holds it. */
+  | ({ kind: "shell"; key: string } & ShellRecord)
   | { kind: "stopped"; key: string }
   /** A turn that completed, or that wrote files: its `turn/end` and when it came, how long it took and how many files it wrote. */
   | { kind: "turn-summary"; key: string; turnId: string; sequence: number; at: number; outcome: "completed" | "failed" | "cancelled"; files: number; durationMs?: number; deliveries?: readonly DeliveredFile[] }
@@ -216,6 +219,11 @@ export class Projection {
         this.held.delete(content.inputId)
         break
       case "source-input": {
+        const shell = parseShellRecord(content.text)
+        if (shell !== undefined) {
+          if (visible) this.push({ kind: "shell", key: `shell-${event.sequence}`, ...shell })
+          break
+        }
         const notice = branchNotice(content.text, content.mode) ?? rewindNotice(content.text)
         if (visible && notice !== undefined) this.push({ ...notice, key: `notice-${event.sequence}` })
         break

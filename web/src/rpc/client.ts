@@ -45,6 +45,7 @@ type Pending = {
   resolve(value: unknown): void
   reject(error: Error): void
   timer: ReturnType<typeof setTimeout>
+  progress?: (data: unknown) => void
 }
 
 export class RpcClient {
@@ -77,8 +78,8 @@ export class RpcClient {
     this.open()
   }
 
-  /** Sends one request and decodes its result with `read`. */
-  call<T>(method: string, params: Record<string, unknown>, read: (value: unknown) => T, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+  /** Sends one request and decodes its result with `read`; `progress` receives the call's `management.progress` data until the reply. */
+  call<T>(method: string, params: Record<string, unknown>, read: (value: unknown) => T, timeoutMs = REQUEST_TIMEOUT_MS, progress?: (data: unknown) => void): Promise<T> {
     const socket = this.socket
     if (socket === undefined || socket.readyState !== WebSocket.OPEN) return Promise.reject(new ConnectionLost("Not connected"))
     const id = this.nextId++
@@ -87,7 +88,7 @@ export class RpcClient {
         this.pending.delete(id)
         reject(new ConnectionLost(`${method} timed out`))
       }, timeoutMs)
-      this.pending.set(id, { resolve, reject, timer })
+      this.pending.set(id, { resolve, reject, timer, ...(progress === undefined ? {} : { progress }) })
       socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }))
     }).then(read)
   }
@@ -194,6 +195,11 @@ export class RpcClient {
       return
     }
     if (typeof message.method !== "string") return
+    if (message.method === "management.progress") {
+      const params = message.params !== null && typeof message.params === "object" ? message.params as Record<string, unknown> : {}
+      if (typeof params.id === "number") this.pending.get(params.id)?.progress?.(params.data)
+      return
+    }
     let notification: Notification | undefined
     try {
       notification = readNotification(message.method, message.params)

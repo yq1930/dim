@@ -9,6 +9,8 @@ import { copyText } from "../../../clipboard"
 import MessageContextMenu from "./MessageContextMenu.vue"
 import TimelineAssistantMessage from "./TimelineAssistantMessage.vue"
 import TimelineUserMessage from "./TimelineUserMessage.vue"
+import TimelineShellRun from "./TimelineShellRun.vue"
+import type { ShellRun } from "../shell-runs"
 import TimelineWorkRow from "./TimelineWorkRow.vue"
 import TurnDeliverables from "./TurnDeliverables.vue"
 import { groupRows, type WorkItem } from "./work"
@@ -52,8 +54,10 @@ const props = defineProps<{
   prompts?: readonly SessionPrompt[]
   loadThrough?: (sequence: number) => Promise<boolean>
   forkable?: boolean
+  /** Shell mode runs started here that the timeline does not hold yet, or never will (`!!`). */
+  shellRuns?: readonly ShellRun[]
 }>()
-const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number] }>()
+const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number]; stopShell: [runId: string]; dismissShell: [runId: string] }>()
 const { t, locale } = useI18n()
 const toast = useToastStore()
 const viewport = ref<HTMLElement>()
@@ -340,7 +344,7 @@ function jumpToLatest(): void {
 }
 
 // New rows and rows that grow as they stream keep the end in view while following.
-watch([count, totalSize, () => active.value.at(-1) ?? settled.value.at(-1), () => props.running], () => {
+watch([count, totalSize, () => active.value.at(-1) ?? settled.value.at(-1), () => props.running, () => props.shellRuns?.length, () => props.shellRuns?.at(-1)?.output.length], () => {
   if (following.value) void toEnd()
 })
 onMounted(() => void toEnd())
@@ -408,6 +412,7 @@ onMounted(() => void toEnd())
             <p v-else-if="entry.row.kind === 'source-idle'" class="timeline-line-notice">{{ t("timeline.lineWaiting", { id: entry.row.branch, status: entry.row.status }) }}</p>
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
             <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row" role="alert"><span>{{ shown(entry.row.text) }}</span></div>
+            <TimelineShellRun v-else-if="entry.row.kind === 'shell'" :command="shown(entry.row.command)" :output="shown(entry.row.output)" :outcome="entry.row" />
             <div v-else-if="entry.row.kind === 'turn-summary'" class="turn-summary">
               <span v-for="footer in [footerOf(entry.row.key)]" :key="entry.row.key" class="turn-footer">
                 <button v-if="footer.reply !== undefined" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copyMarkdown')" :aria-label="t('message.copyMarkdown')" @click="copyReply(entry.row.key, footer.reply)">
@@ -440,6 +445,21 @@ onMounted(() => void toEnd())
             <p v-else class="timeline-notice">{{ t("timeline.noticeStopped") }}</p>
           </template>
         </div>
+      </div>
+      <div v-if="shellRuns?.length" class="timeline-shell-runs">
+        <TimelineShellRun
+          v-for="run in shellRuns"
+          :key="run.runId"
+          :command="shown(run.command)"
+          :output="shown(run.output)"
+          :outcome="run.result"
+          :private="run.mode === 'private'"
+          :stopping="run.stopping"
+          :error="run.error ?? (run.result?.recordError === undefined ? undefined : t('shell.notRecorded', { reason: run.result.recordError }))"
+          dismissible
+          @stop="emit('stopShell', run.runId)"
+          @dismiss="emit('dismissShell', run.runId)"
+        />
       </div>
       <div v-if="running" class="processing-row" role="status"><LoaderCircle :size="14" class="is-spinning" aria-hidden="true" /><span>{{ t("work.processing") }}</span><span class="processing-meta" aria-hidden="true">{{ elapsed }}<template v-if="variant !== 'panel'"> · {{ t("work.interruptHint") }}</template></span></div>
     </div>

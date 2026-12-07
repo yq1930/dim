@@ -212,6 +212,7 @@ It follows the exec notification's entry (`<dim-notification>`, order 10, [Works
 | `shell.list` | Same | Running runs of the Session |
 | Marker `dim-shell-input` kind `command` | Input convention | Model-visible recorded result |
 | CLI `!` / `!!` | Client | Maps the prefixes to `shell.run` modes |
+| Web composer `!` / `!!` | Client | The same mapping in the [Web workspace](../web-workspace.md) composer, where the Session lists `shell.run`; it streams the progress and offers `shell.stop` |
 
 ## 7. Security
 

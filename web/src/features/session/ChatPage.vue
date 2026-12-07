@@ -24,8 +24,10 @@ import { useComposerDrafts } from "./composer/composer-drafts"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { unlinkMentions } from "../../mentions"
 import { useSessionCommands } from "./session-commands"
+import { useShellRuns } from "./shell-runs"
 import { MAIN_BRANCH, type ContextUsage, type DraftAttachments, type ModelId, type PermissionPreset, type SessionPrompt } from "../../rpc/protocol"
 import { readSkills } from "../../rpc/general-settings"
+import type { ShellMode } from "../../rpc/shell"
 import { useChatStore } from "../../stores/chat"
 import { useConnectionStore } from "../../stores/connection"
 import { useModelsStore } from "../../stores/models"
@@ -51,6 +53,7 @@ const forkConfirm = ref<InstanceType<typeof ConfirmDialog>>()
 const renameDialog = ref<InstanceType<typeof SessionRenameDialog>>()
 const exportDialog = ref<InstanceType<typeof ExportDialog>>()
 const drafts = useComposerDrafts()
+const shellRuns = useShellRuns()
 
 watch(() => props.sessionId, (id) => chat.open(id), { immediate: true })
 
@@ -99,6 +102,18 @@ const planControl = computed(() => {
   if (session?.status !== "ready" || !session.methods.includes("session.plan.set")) return undefined
   return { active: session.planning, toggle: () => setPlanning(!session.planning) }
 })
+const shellControl = computed(() => {
+  const session = view.value
+  if (session?.status !== "ready" || !session.methods.includes("shell.run")) return undefined
+  return { run: (command: string, mode: ShellMode) => shellRuns.run(props.sessionId, command, mode), busy: shellRuns.busy(props.sessionId) }
+})
+async function stopShell(runId: string): Promise<void> {
+  try {
+    await shellRuns.stop(props.sessionId, runId)
+  } catch (cause) {
+    toast.push({ tone: "danger", title: cause instanceof Error ? cause.message : String(cause) })
+  }
+}
 const rulesAvailable = computed(() => connection.supports("permission.rules") && connection.supports("permission.set_rules"))
 const storesPastes = computed(() => view.value?.methods.includes("attachment.put") === true)
 const searchFiles = computed(() => view.value?.methods.includes("session.files.search") ? (query: string) => chat.searchFiles(props.sessionId, query) : undefined)
@@ -308,6 +323,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :prompts="prompts"
       :load-through="(sequence) => chat.loadOlder(sessionId, sequence)"
       :forkable="connection.supports('session.fork')"
+      :shell-runs="shellRuns.of(sessionId)"
       @fork="forkAt"
       @changes="changesDialog?.open($event)"
       @review="commands?.review('')"
@@ -316,6 +332,8 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       @open-line="openLine"
       @open-member="(requestId) => panes.openMember(sessionId, requestId)"
       @quote="composer?.quote($event)"
+      @stop-shell="stopShell"
+      @dismiss-shell="(runId) => shellRuns.dismiss(sessionId, runId)"
     />
     <QueuedInputs :session-id="sessionId" :items="view.queued" :running="view.running" :editable="view.methods.includes('session.input.edit')" />
     <div v-if="view.todos.length" class="composer-panel">
@@ -357,6 +375,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :show-context="() => panes.show(sessionId, 'details')"
       :plan-mode="planControl"
       :history="sentMessages"
+      :shell="shellControl"
     />
   </section>
 </template>

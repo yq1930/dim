@@ -212,6 +212,7 @@ Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Pr
 | `shell.list` | 同上 | Session 中正在运行的运行 |
 | 标记 `dim-shell-input` kind `command` | 输入约定 | 模型可见的记录结果 |
 | CLI `!` / `!!` | 客户端 | 把前缀映射到 `shell.run` 模式 |
+| Web 输入框 `!` / `!!` | 客户端 | 在 [Web workspace](../../../design/web-workspace.md) 的输入框里做同样的映射（Session 列出 `shell.run` 时）；显示进度输出并提供 `shell.stop` |
 
 ## 7. 安全
 

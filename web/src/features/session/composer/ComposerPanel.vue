@@ -2,8 +2,9 @@
 import { computed, nextTick, onMounted, ref, useId, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ArrowUp, FileSearch, FileText, Paperclip, Plus, Square, X } from "lucide-vue-next"
+import { ArrowUp, FileSearch, FileText, Paperclip, Plus, Square, SquareTerminal, X } from "lucide-vue-next"
 import type { ContextUsage, DraftAttachments, FileCandidate, ModelId, PermissionPreset, PermissionPolicy } from "../../../rpc/protocol"
+import type { ShellMode } from "../../../rpc/shell"
 import { formatTokens } from "./usage-format"
 import { linkMentions } from "../../../mentions"
 import { useModelsStore } from "../../../stores/models"
@@ -48,6 +49,8 @@ type SessionCommands = {
  * that sends, or stops the run while one is in flight. Enter sends,
  * Shift+Enter breaks the line, Escape stops a run, Shift+Tab steps through the
  * work modes and ↑/↓ recall the line's earlier messages into an empty draft.
+ * Where the Session runs shell commands, `!command` runs one for the agent to
+ * see and `!!command` one only the operator sees.
  */
 const props = withDefaults(defineProps<{
   running: boolean
@@ -87,6 +90,8 @@ const props = withDefaults(defineProps<{
   sessionCommands?: SessionCommands
   /** The line's earlier messages, oldest first, as sent. */
   history?: readonly string[]
+  /** Runs a shell mode command; `busy` while one of the Session's runs is running. */
+  shell?: { run: (command: string, mode: ShellMode) => Promise<void>; busy: boolean }
 }>(), { attachments: true })
 const { t } = useI18n()
 const route = useRoute()
@@ -104,6 +109,12 @@ const modelMenu = ref<InstanceType<typeof ComposerModelMenu>>()
 const modeMenu = ref<InstanceType<typeof ComposerModeMenu>>()
 const menuId = useId()
 const text = computed({ get: () => draft.value.text, set: (value) => { draft.value.text = value } })
+/** The draft as a shell command, when it starts with `!`. */
+const shellCommand = computed(() => {
+  if (props.shell === undefined || !text.value.startsWith("!")) return undefined
+  const mode: ShellMode = text.value.startsWith("!!") ? "private" : "record"
+  return { mode, command: text.value.slice(mode === "private" ? 2 : 1) }
+})
 const sending = computed({ get: () => draft.value.sending, set: (value) => { draft.value.sending = value } })
 const changingModel = ref(false)
 const changingEffort = ref(false)
@@ -133,7 +144,7 @@ function showImage(id: number): void {
   previewId.value = id
   imageDialog.value?.showModal()
 }
-const { candidates, active: candidateActive, open: mentionOpen, shown: mentionShown, update: updateMention, accept: acceptCandidate, insert: insertFile, move: moveCandidate, dismiss: dismissMention, reset: resetMention } = useMentionPicker({ field, draft, focused, search: () => props.searchFiles, resize })
+const { candidates, active: candidateActive, open: mentionOpen, shown: mentionShown, update: updateMention, accept: acceptCandidate, insert: insertFile, move: moveCandidate, dismiss: dismissMention, reset: resetMention } = useMentionPicker({ field, draft, focused, search: () => shellCommand.value === undefined ? props.searchFiles : undefined, resize })
 const { recall, forget: forgetRecall } = useHistoryRecall({ field, draft, history: () => props.history ?? [], resize })
 const mentionMenuId = useId()
 watch(() => props.draftKey, () => {
@@ -187,7 +198,7 @@ const contextNearLimit = computed(() => {
   return reading !== undefined && reading.thresholdTokens > 0 && reading.estimatedInputTokens >= reading.thresholdTokens * 0.9
 })
 const showStop = computed(() => props.running && props.stop !== undefined && text.value.trim() === "" && noAttachments.value)
-const canSend = computed(() => (text.value.trim() !== "" || !noAttachments.value) && !sending.value && !draft.value.reading && !changingModel.value && !changingEffort.value && !changingMode.value)
+const canSend = computed(() => (shellCommand.value === undefined ? text.value.trim() !== "" || !noAttachments.value : shellCommand.value.command.trim() !== "" && props.shell?.busy !== true) && !sending.value && !draft.value.reading && !changingModel.value && !changingEffort.value && !changingMode.value)
 
 function resize(): void {
   const element = field.value
@@ -199,6 +210,16 @@ function resize(): void {
 async function submit(): Promise<void> {
   if (!canSend.value || composing.value) return
   const target = draft.value
+  const shell = shellCommand.value
+  if (shell !== undefined && props.shell !== undefined) {
+    target.text = ""
+    target.error = ""
+    forgetRecall()
+    await nextTick()
+    resize()
+    void props.shell.run(shell.command, shell.mode)
+    return
+  }
   if (commandMode.value) {
     const entry = matches.value[activeIndex.value]
     if (entry !== undefined) await runMenuEntry(entry)
@@ -451,7 +472,7 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
 <template>
   <section class="composer-panel" :data-variant="variant ?? 'main'" :aria-label="t('chat.composer')">
     <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
-    <div class="composer-surface" @click.self="field?.focus()" @dragover.prevent @drop="onDrop">
+    <div class="composer-surface" :data-shell="shellCommand ? '' : undefined" @click.self="field?.focus()" @dragover.prevent @drop="onDrop">
       <div v-if="images.length > 0 || pastes.length > 0 || files.length > 0" class="draft-attachments">
         <span v-for="image in images" :key="image.id" class="draft-chip">
           <button type="button" class="draft-thumb-trigger" :aria-label="t('composer.previewImage')" aria-haspopup="dialog" v-tooltip="t('composer.previewImage')" @click="showImage(image.id)">
@@ -503,6 +524,7 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
         </button>
         <p class="command-keys">{{ t("composer.mentionKeys") }}</p>
       </div>
+      <p v-if="shellCommand" class="composer-shell-hint"><span class="ui-badge" data-tone="info"><SquareTerminal :size="13" aria-hidden="true" />{{ t(shellCommand.mode === "private" ? "composer.shellPrivate" : "composer.shellRecord") }}</span></p>
       <div class="composer-input-row">
         <input v-if="attachments" ref="upload" type="file" class="sr-only" tabindex="-1" :aria-label="t('composer.attachFiles')" :accept="FILE_ACCEPT" multiple @change="chooseFiles" />
         <RowActionMenu v-if="attachments || searchFiles" :label="t('composer.add')" :icon="Plus">
@@ -596,6 +618,8 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
 .draft-preview-body { display: grid; min-width: var(--space-12); justify-items: center; gap: var(--space-2); }
 .draft-preview-body img { display: block; max-width: calc(100vw - var(--space-12)); max-height: calc(100dvh - var(--space-12) - var(--control-sm) - var(--space-2)); object-fit: contain; border-radius: var(--control-xs-radius); }
 .draft-preview-close { justify-self: end; }
+.composer-surface[data-shell] { border-color: color-mix(in oklab, var(--info) 55%, var(--border)); }
+.composer-shell-hint { display: flex; margin: 0; padding: var(--space-1) var(--space-1) 0; }
 .command-keys { margin: var(--space-1) 0 0; padding: var(--space-2); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-xs); }
 
 </style>

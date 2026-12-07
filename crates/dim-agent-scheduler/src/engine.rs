@@ -5,7 +5,7 @@
 use crate::{
     document::{Job, Mode, Origin, Schedule, canonical_instant},
     methods::{Binding, Shared, bind_job, host_bound, read_document, session_policy, window_after},
-    runs::{self, ReportTo, Run, RunState, SchedulerError, SessionOrigin, stamp},
+    runs::{self, ReportTo, Run, RunEnded, RunState, SchedulerError, SessionOrigin, stamp},
 };
 use chrono::{DateTime, Duration, Utc};
 use dim_agent_capabilities::settings::SettingsScope;
@@ -308,10 +308,39 @@ async fn finish(
         shared.reporting.lock().unwrap().remove(&marked);
         return Ok(());
     };
+    announce(shared, &run).await;
     let outcome = report(shared, run).await;
     shared.reporting.lock().unwrap().remove(&marked);
     shared.spawn(prune(shared.clone()));
     outcome
+}
+
+async fn announce(shared: &Shared, run: &Run) {
+    let job_name = read_document(shared, &shared.stop)
+        .await
+        .ok()
+        .and_then(|snapshot| {
+            snapshot
+                .document
+                .jobs
+                .into_iter()
+                .find(|job| job.id == run.job_id)
+                .map(|job| job.name)
+        });
+    let duration_ms = canonical_instant(&run.created_at)
+        .zip(run.ended_at.as_deref().and_then(canonical_instant))
+        .and_then(|(created, ended)| u64::try_from((ended - created).num_milliseconds()).ok());
+    let ended = RunEnded {
+        run_id: run.run_id.clone(),
+        job_id: run.job_id.clone(),
+        job_name,
+        session_id: run.session_id.clone(),
+        state: run.state,
+        duration_ms,
+    };
+    if let Err(error) = shared.ctx.emit(ended) {
+        tracing::warn!(%error, run_id = %run.run_id, "failed to announce a run's end");
+    }
 }
 
 /// Steers a tool-saved run's outcome into the branch that saved the job, once.

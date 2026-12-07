@@ -2596,6 +2596,52 @@
       ]
     },
     {
+      "id": "dim_app_server::notifications",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/notifications.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "matches",
+        "tokio::select",
+        "tracing::warn",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_app_server::notifications::delivery",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::notifications",
+      "file": "crates/dim-app-server/src/notifications/delivery.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "matches"
+      ]
+    },
+    {
+      "id": "dim_app_server::notifications::session",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::notifications",
+      "file": "crates/dim-app-server/src/notifications/session.rs",
+      "unexpandedMacros": [
+        "format",
+        "tokio::select",
+        "vec"
+      ]
+    },
+    {
+      "id": "dim_app_server::notifications::text",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::notifications",
+      "file": "crates/dim-app-server/src/notifications/text.rs",
+      "unexpandedMacros": [
+        "format",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::outbound",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -17452,6 +17498,7 @@
       "references": [
         "mod runs",
         "use runs::RUNS_FILE",
+        "use runs::RunEnded",
         "use runs::SchedulerError"
       ]
     },
@@ -17564,6 +17611,7 @@
       "references": [
         "path ReportTo",
         "path Run",
+        "path RunEnded",
         "path RunState",
         "path RunState::Cancelled",
         "path RunState::Completed",
@@ -17588,6 +17636,7 @@
         "use crate::runs",
         "use crate::runs::ReportTo",
         "use crate::runs::Run",
+        "use crate::runs::RunEnded",
         "use crate::runs::RunState",
         "use crate::runs::SchedulerError",
         "use crate::runs::SessionOrigin",
@@ -18811,6 +18860,14 @@
       "references": [
         "mod model_log",
         "path model_log::ModelLogPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
+      "to": "dim_app_server::notifications",
+      "references": [
+        "mod notifications",
+        "path notifications::NotificationsPlugin::new"
       ]
     },
     {
@@ -24841,6 +24898,239 @@
       "references": [
         "path SourceDeclaration",
         "use crate::settings::SourceDeclaration"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError",
+        "path RpcError::app",
+        "path RpcError::invalid",
+        "path params",
+        "path reply",
+        "use dim_agent_capabilities::methods::Interruption",
+        "use dim_agent_capabilities::methods::MethodDecl",
+        "use dim_agent_capabilities::methods::RpcError",
+        "use dim_agent_capabilities::methods::params",
+        "use dim_agent_capabilities::methods::reply"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsChanged",
+        "path SettingsScope::User",
+        "path settings_changes",
+        "use crate::settings::SettingsChanged",
+        "use crate::settings::SettingsScope",
+        "use crate::settings::settings_changes"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_runtime::parts",
+      "references": [
+        "path PartRegistry",
+        "path PartRegistry::register",
+        "path PartScope::Session",
+        "use dim_agent_runtime::PartRegistry",
+        "use dim_agent_runtime::PartScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_types::content",
+      "references": [
+        "path MessagePart::Text",
+        "use dim_agent_types::MessagePart"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_agent_types::events",
+      "references": [
+        "path AgentEvent",
+        "path EventKind::ModelContent",
+        "use dim_agent_types::AgentEvent",
+        "use dim_agent_types::EventKind"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::methods",
+      "references": [
+        "path ManagementMethods",
+        "use crate::methods::ManagementMethods"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::notifications::delivery",
+      "references": [
+        "mod delivery",
+        "path Bot",
+        "path Channel",
+        "path Channel::ALL",
+        "path Channel::Dingtalk",
+        "path Channel::Feishu",
+        "path Channel::Wecom",
+        "path post",
+        "use delivery::Bot",
+        "use delivery::Channel",
+        "use delivery::post"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::notifications::session",
+      "references": [
+        "mod session",
+        "path session",
+        "path session::NotificationsSession::new"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::notifications::text",
+      "references": [
+        "mod text",
+        "path Language",
+        "path Notice",
+        "path NoticeKind",
+        "path NoticeKind::ApprovalPending",
+        "path NoticeKind::PlanPending",
+        "path NoticeKind::QuestionPending",
+        "path NoticeKind::ScheduleEnded",
+        "path NoticeKind::TurnCompleted",
+        "path NoticeKind::TurnFailed",
+        "path test_text",
+        "path text",
+        "use text::Language",
+        "use text::Notice",
+        "use text::NoticeKind",
+        "use text::test_text"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsService",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications",
+      "to": "dim_app_server::settings::declared",
+      "references": [
+        "path SourceDeclaration",
+        "use crate::settings::SourceDeclaration"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_agent_capabilities::session_broadcast",
+      "references": [
+        "path SessionBroadcast",
+        "path SessionBroadcastEvent::Event",
+        "path session_channel",
+        "use dim_agent_capabilities::session_broadcast::SessionBroadcast",
+        "use dim_agent_capabilities::session_broadcast::SessionBroadcastEvent",
+        "use dim_agent_capabilities::session_broadcast::session_channel"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_agent_runtime::config",
+      "references": [
+        "path CollaborationRole::Leader",
+        "path SessionConfig",
+        "path SessionIdentity",
+        "path SessionLifecycle",
+        "use dim_agent_runtime::CollaborationRole",
+        "use dim_agent_runtime::SessionConfig",
+        "use dim_agent_runtime::SessionIdentity",
+        "use dim_agent_runtime::SessionLifecycle"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_agent_types",
+      "references": [
+        "path JsonObject",
+        "use dim_agent_types::JsonObject"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_agent_types::events",
+      "references": [
+        "path AgentEvent",
+        "path EventKind::ApprovalCancelled",
+        "path EventKind::ApprovalRequest",
+        "path EventKind::ApprovalRespond",
+        "path EventKind::ModelContent",
+        "path EventKind::ToolCall",
+        "path EventKind::ToolCompleted",
+        "path EventKind::ToolResult",
+        "path EventKind::TurnEnd",
+        "path EventKind::TurnStart",
+        "path TurnOutcome::Cancelled",
+        "path TurnOutcome::Completed",
+        "path TurnOutcome::Failed",
+        "use dim_agent_types::AgentEvent",
+        "use dim_agent_types::EventKind",
+        "use dim_agent_types::TurnOutcome"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_app_server::notifications",
+      "references": [
+        "path Notifier",
+        "path reply_text",
+        "use super::Notifier",
+        "use super::reply_text"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_app_server::notifications::text",
+      "references": [
+        "path Notice",
+        "path NoticeKind::ApprovalPending",
+        "path NoticeKind::PlanPending",
+        "path NoticeKind::QuestionPending",
+        "path NoticeKind::TurnCompleted",
+        "path NoticeKind::TurnFailed",
+        "use super::text::Notice",
+        "use super::text::NoticeKind"
+      ]
+    },
+    {
+      "from": "dim_app_server::notifications::session",
+      "to": "dim_app_server::storage::timeline",
+      "references": [
+        "path SessionStore",
+        "use crate::storage::SessionStore"
       ]
     },
     {

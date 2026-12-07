@@ -289,7 +289,7 @@ None. Every mechanism Questions uses is implemented (§1). Considered and not ra
 | `dimcode` CLI | Render questions of every branch from `session.event` (today only `main` events are shown), answer them, and extend exit code 3 to "interactive approval or answer required" (A.5) | The client side of the feature |
 | [Overview](../overview.md), [plugin index](README.md) | Questions is a Session part only | §1 |
 | [Hooks](Hooks.md) | No longer names `question/asked`; a notification for a pending question would observe the `ask_user` call and is an open question there (Hooks Appendix F) | Hooks design (#143) |
-| [Notifications](Notifications.md) (withdrawn) | Still names `question/asked`; a "question pending" trigger becomes the `ask_user` `step/tool-call` | Withdrawn design, not updated |
+| [Notifications](Notifications.md) | A "question pending" notice starts from the `ask_user` `step/tool-call` and ends with its result | Updated |
 
 ## 11. Ablation review
 

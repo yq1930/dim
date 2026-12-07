@@ -166,7 +166,7 @@ Index of plugin design documents: [plugins/README.md](plugins/README.md).
 | Hooks | Process + Session + branch | Command hooks in Dim's own configuration, with a Claude Code / Codex compatible document shape and script protocol, attached to business owners: Permission (pre-tool advice), Approval (permission requests), the operator-input entries (prompt check), branch inputs (post-tool, Stop, Session start) | M1 | Rust | [Hooks](plugins/Hooks.md) |
 | Scheduler | Process + Session | Scheduled jobs; `schedule` tool; run-outcome report | P2 | TypeScript first | [Scheduler](plugins/Scheduler.md) |
 | Workflow | Process + Session | Multi-stage runs across Sessions; `workflow` tool | P2 | TypeScript first | [Workflow](plugins/Workflow.md) |
-| Notifications | Session | Delivery to channels; `notify` tool | P2 | TypeScript first | [Notifications](plugins/Notifications.md) (withdrawn) |
+| Notifications | Process + Session | Pushes task results, waiting approvals and questions, and scheduled run results to WeCom, Feishu and DingTalk group bots | P2 | Rust | [Notifications](plugins/Notifications.md) |
 | ExternalAgent | Process | External agents as Collaboration sub-agents (a member kind) | P3 | TypeScript first | [ExternalAgent](plugins/ExternalAgent.md) |
 | AcpGateway | client host process | ACP over existing local RPC; disposable native MCP bindings | Supported subset implemented, unreleased (PR #441) | Rust | [AcpGateway](plugins/AcpGateway.md), [acceptance](acp-gateway-acceptance.md) |
 | RemoteGateway | Process | Remote entry, pairing, devices | P3 | Rust | [RemoteGateway](plugins/RemoteGateway.md) |

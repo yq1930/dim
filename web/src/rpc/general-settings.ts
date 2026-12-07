@@ -427,3 +427,31 @@ export function readModalitySnapshot(value: unknown): ModalitySnapshot {
     }),
   }
 }
+
+export const NOTIFICATION_CHANNELS = ["wecom", "feishu", "dingtalk"] as const
+export type NotificationChannel = typeof NOTIFICATION_CHANNELS[number]
+export const NOTIFICATION_EVENTS = ["turnCompleted", "turnFailed", "approvalPending", "questionPending", "scheduleEnded"] as const
+export type NotificationEvent = typeof NOTIFICATION_EVENTS[number]
+export type NotificationSettings = {
+  revision: string
+  document: Record<string, unknown>
+  channels: Record<NotificationChannel, { enabled: boolean; webhookSet: boolean; secretSet: boolean }>
+  events: Record<NotificationEvent, boolean>
+}
+export function readNotificationSettings(value: unknown): NotificationSettings {
+  const source = object(value)
+  const document = object(source.document)
+  const set = array(source.writeOnlySet, string)
+  const channels = object(document.channels)
+  const events = object(document.events)
+  return {
+    revision: string(source.revision),
+    document,
+    channels: Object.fromEntries(NOTIFICATION_CHANNELS.map((id) => [id, {
+      enabled: boolean(object(channels[id]).enabled),
+      webhookSet: set.includes(`/channels/${id}/webhook`),
+      secretSet: set.includes(`/channels/${id}/secret`),
+    }])) as NotificationSettings["channels"],
+    events: Object.fromEntries(NOTIFICATION_EVENTS.map((id) => [id, boolean(events[id])])) as NotificationSettings["events"],
+  }
+}

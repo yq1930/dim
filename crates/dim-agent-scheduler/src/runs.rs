@@ -41,6 +41,26 @@ impl From<PluginFileError> for SchedulerError {
     }
 }
 
+/// Emitted once, under `schedule/run-ended`, when a run settles to a
+/// terminal state. Listeners hear it by name; Scheduler depends on none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunEnded {
+    pub run_id: String,
+    pub job_id: String,
+    /// Absent when the job was deleted before the run settled.
+    pub job_name: Option<String>,
+    pub session_id: Option<String>,
+    pub state: RunState,
+    /// From the run's record to its settlement.
+    pub duration_ms: Option<u64>,
+}
+
+impl rutis::Event for RunEnded {
+    const NAME: &'static str = "schedule/run-ended";
+    type Value = ();
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunState {

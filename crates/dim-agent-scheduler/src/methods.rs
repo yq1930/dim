@@ -80,6 +80,7 @@ impl DynPlugin for SchedulerPlugin {
             let sessions = ctx.require_at(&self.sessions)?;
             settings.register::<ScheduleDocument>(ctx)?;
             let shared = Arc::new(Shared {
+                ctx: ctx.clone(),
                 sessions,
                 settings,
                 files,
@@ -158,6 +159,8 @@ impl DynPlugin for SchedulerPlugin {
 }
 
 pub(crate) struct Shared {
+    /// Announces settled runs ([`crate::RunEnded`]).
+    pub(crate) ctx: Ctx,
     pub(crate) sessions: Arc<dyn HostDispatch>,
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) files: Arc<PluginFileTransactions>,

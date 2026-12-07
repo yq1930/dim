@@ -504,6 +504,7 @@ optional account feature must not prevent identity or usage from loading.
 | Memory | The `memory` source's switch through `settings.view` and `settings.edit`; the user's memories and those of one project, chosen among the workspaces and starting with the one of the Session last open, from `memory.list`; a memory opens in a dialog to read or edit its description, type and content (`memory.read`, `memory.write`); deleting one and clearing all (`memory.delete`, `memory.clear`) are confirmed first ([Memory](plugins/Memory.md)) |
 | Computer use | The `computer` source through `settings.view` and `settings.edit`: the on/off switch and the allowed apps, each removable; the macOS Accessibility and Screen Recording permissions from `computer.status`, each with a button that calls `computer.request` ([Computer](plugins/Computer.md)) |
 | GitLab | The `gitlab` source through `settings.view` and `settings.edit` (§4.5): the instance's address and the write-only token, shown only as set and kept when left empty while the address stays on the same origin; another origin, or an empty address, removes it |
+| Notifications | The `notifications` source through `settings.view` and `settings.edit`: a switch, the webhook and, for Feishu and DingTalk, the signing secret for each of the WeCom, Feishu and DingTalk group bots, both write-only (shown only as set, kept when left empty, removed only when asked); the events to push; the page's language for the messages; a test message for each saved bot through `notifications.test` ([Notifications](plugins/Notifications.md)) |
 | Permissions | The default execution/network settings as the TUI's single [Process isolation](host-platform-isolation.md#process-isolation) choice (Off, Sandboxed · No network, Sandboxed · Network allowed), written when chosen and confirmed first when the boundary widens; and user-scope command-rule management (exact/prefix allow/deny; project scope, patterns and per-rule ask are rejected, [§10.1](appserver/permission-command-rules.md#101-legacy-rule-kinds)), confirmed before saving an Allow rule. The isolation row reads `host.execution.backend` and shows the owner's sandbox-backend reason when the host has none; the browser never infers the platform |
 | Archived sessions | `session.archive` commits the classification before the sidebar refreshes; `session.catalog {archived:true}` searches archived rows, restore clears the classification, and permanent deletion keeps its confirmation. Older servers without archive support display saved history. |
 | Diagnostics | Safe version, protocol, connection and metadata with refresh, the model-request recording switch, and the start-up rule for process logs instead of a log-mode control ([logging controls](#diagnostics-the-legacy-logging-controls)) |
@@ -717,7 +718,8 @@ WebSocket clients gain no management access. Advertised methods must use the sam
 filter as dispatch so the UI cannot mistake a blocked method for an available one.
 Only `modality.capabilities` and `modality.configure` are admitted from the
 `modality` namespace; task and realtime methods remain unavailable. `computer.status`
-and `computer.request` are the `computer` namespace's only methods. All five
+and `computer.request` are the `computer` namespace's only methods, and `notifications.test`
+is the `notifications` namespace's only one. All five
 `memory.*` methods are admitted: they reach only the memory store.
 
 Audit every added read for secret-bearing fields before enabling it. Return only

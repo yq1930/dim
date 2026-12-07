@@ -29,7 +29,7 @@ A plugin is split by the owner of its state into parts, each placed in its owner
 | [PromptSources](PromptSources.md) | — | the named sources, their policy texts at the factory configuration, and the state and rule entries | — | #548 |
 | [Recall](Recall.md) | — | `recall` tool (tells the model its branch's history: turns, a turn, one thing in full, search) | — | M2; #129 |
 | [Hooks](Hooks.md) | `HooksSettings` in App Server: sources `hooks` (user), `hooks-projects` and `hooks-plugins`, the project file `.dimcode/hooks.json` read through FileStorage, `hooks.*` methods and plugin registration | hook catalog, runner, a submit check registered with `submitChecks` for the user-input entries (`UserPromptSubmit`) | tool advice, permission requests, post-tool (`PostToolUse`, `PostToolUseFailure`), Stop and Session-start hooks | M1; #755, #756, #757, #758 |
-| [Notifications](Notifications.md) | — | Session observer, `notify` tool | — | Withdrawn |
+| [Notifications](Notifications.md) | the `notifications` Settings source, `notifications.test`, delivery to WeCom, Feishu and DingTalk group bots, scheduled run results | watches an interactive leader Session: task ended, approval, question or plan review waiting | — | Implemented |
 | [Scheduler](Scheduler.md) | triggers, run history (jobs in Settings) | `schedule` tool | — | P2 |
 | [Workflow](Workflow.md) | runs (definitions in Settings or project files) | `workflow` tool | — | P2 |
 | [Collaboration](Collaboration.md) | member relations and temporary agents | `agent` tool, including the `models` action that lists the models a new member can run; reports and messages; the two markers' guide entries | the delegation's facts, wake inputs and settlement | #551 |
@@ -47,6 +47,6 @@ A plugin is split by the owner of its state into parts, each placed in its owner
 
 | Scope | Parts |
 | --- | --- |
-| Process parts | Provider (management supplement), Scheduler, Workflow, ExternalAgent, Modality, PluginManager, RuntimeManager, RemoteGateway, Skills (installation), PromptSuggestion (the Settings source), Lsp (the Settings source), Computer (the Settings source and the asked calls), Memory (the Settings source and the store) in the daemon; AcpGateway in its client host process |
-| Session parts | Questions, Planning, ShellInput, Attachments, SessionTitle, PromptSuggestion, SideQuestion, Goal, Web, Browser, Computer, Memory, Lsp, Recall, Hooks, Scheduler, Workflow, PromptSources, Prompt (the entries table) |
+| Process parts | Provider (management supplement), Scheduler, Workflow, ExternalAgent, Modality, PluginManager, RuntimeManager, RemoteGateway, Skills (installation), PromptSuggestion (the Settings source), Lsp (the Settings source), Computer (the Settings source and the asked calls), Memory (the Settings source and the store), Notifications (the Settings source and delivery) in the daemon; AcpGateway in its client host process |
+| Session parts | Questions, Planning, ShellInput, Attachments, SessionTitle, PromptSuggestion, SideQuestion, Goal, Web, Browser, Computer, Memory, Notifications, Lsp, Recall, Hooks, Scheduler, Workflow, PromptSources, Prompt (the entries table) |
 | Branch parts | Goal (with Pursuit), Hooks, Prompt, Computer (the advice) |

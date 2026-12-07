@@ -1,5 +1,5 @@
 import type { Component } from "vue"
-import { Activity, Archive, BookMarked, Box, Brain, Cog, Gitlab, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
+import { Activity, Archive, Bell, BookMarked, Box, Brain, Cog, Gitlab, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
 import { canChooseWorkspace as inDesktop } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
@@ -15,7 +15,7 @@ import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type Trans
 /** Text in English and Chinese, as the settings pages write it. */
 export type Bilingual = readonly [english: string, chinese: string]
 
-export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "memory" | "mcp" | "plugins" | "skills" | "web" | "computer" | "gitlab" | "permissions" | "archived" | "diagnostics"
+export type SettingsPageId = "account" | "appearance" | "general" | "notifications" | "agent" | "providers" | "modality" | "memory" | "mcp" | "plugins" | "skills" | "web" | "computer" | "gitlab" | "permissions" | "archived" | "diagnostics"
 
 export const SETTINGS_GROUPS = ["groupApp", "groupAgent", "groupExtensions", "groupHistory"] as const
 
@@ -26,6 +26,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "account", group: "groupApp", icon: UserCircle, offline: true, keywords: ["sign in sign out plan usage credits", "登录 退出 套餐 用量 额度"] },
   { id: "appearance", group: "groupApp", icon: Palette, offline: true, keywords: ["theme dark light font size language transcript", "主题 深色 浅色 字号 语言 对话视图"] },
   { id: "general", group: "groupApp", icon: Cog, offline: true, keywords: ["keep awake sleep archive pull request", "休眠 归档 PR"] },
+  { id: "notifications", group: "groupApp", icon: Bell, keywords: ["notifications push WeCom Feishu Lark DingTalk webhook bot", "通知 推送 企业微信 飞书 钉钉 群机器人 Webhook"] },
   { id: "agent", group: "groupAgent", icon: Settings2, keywords: ["default model subagent member", "默认模型 子代理 成员"] },
   { id: "providers", group: "groupAgent", icon: Brain, offline: true, keywords: ["model API key endpoint OpenAI Anthropic", "模型 密钥 接口"] },
   { id: "modality", group: "groupAgent", icon: SlidersHorizontal, keywords: ["image audio vision speech", "图片 语音 视觉"] },

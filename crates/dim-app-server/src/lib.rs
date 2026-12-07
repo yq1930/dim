@@ -31,6 +31,7 @@ pub mod methods;
 pub mod modality;
 pub mod model_catalog;
 pub mod model_log;
+mod notifications;
 mod outbound;
 pub mod permission_rules;
 #[cfg(windows)]
@@ -770,6 +771,11 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
         rows.push(register_part(&mut builtins, builder.catalog(), |names| {
             Ok(Box::new(computer::ComputerPlugin::new(names)?))
         })?);
+        if config.database_path.is_some() {
+            rows.push(register_part(&mut builtins, builder.catalog(), |names| {
+                Ok(Box::new(notifications::NotificationsPlugin::new(names)?))
+            })?);
+        }
         if config.model_catalog.is_some() || product_root.is_some() {
             rows.push(register_part(
                 &mut builtins,

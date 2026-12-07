@@ -24,7 +24,7 @@ use rutis::host::DynPlugin;
 
 pub use document::ScheduleDocument;
 pub use methods::{ScheduleJobs, SchedulerPlugin};
-pub use runs::{RUNS_FILE, SchedulerError};
+pub use runs::{RUNS_FILE, RunEnded, SchedulerError};
 pub use session::SchedulerSession;
 
 /// Installs the scheduler as an optional feature: the process owner and the

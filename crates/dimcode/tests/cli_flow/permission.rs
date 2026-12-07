@@ -237,7 +237,7 @@ fn tui_home_remembers_permissions_without_login_and_applies_them_to_the_first_me
             let mark = terminal.transcript.len();
             terminal.write(b"/permissions\r");
             terminal.until("Full access");
-            terminal.write(b"\x1b[B\r");
+            terminal.write(b"\x1b[B\x1b[B\r");
             terminal.until("Permission: full-access (also for new sessions)");
             let config: Value =
                 serde_json::from_str(&fs::read_to_string(home.0.join("config.json")).unwrap())
@@ -1643,8 +1643,8 @@ fn rules_drain(wire: &mut Wire) {
 fn open_command_rules(terminal: &mut Terminal) {
     terminal.write(b"/permissions\r");
     terminal.until("Workspace write");
-    terminal.until("Command rules");
-    for _ in 0..2 {
+    terminal.until("Full access");
+    for _ in 0..3 {
         terminal.raw(b"\x1b[B");
     }
     terminal.raw(b"\r");

@@ -8729,7 +8729,7 @@ fn tui_permissions_keep_pending_file_and_member_questions_and_save_command_rules
     terminal.until("test / model");
     terminal.write(b"/approvals\r");
     terminal.until("Full access");
-    terminal.write(b"\x1b[B\r");
+    terminal.write(b"\x1b[B\x1b[B\r");
     terminal.until("Permission: full-access (also for new sessions)");
     terminal.until("Permission required");
     terminal.until("Allow always");
@@ -8844,11 +8844,11 @@ fn tui_approval_alias_selects_presets_and_remembers_them() {
     terminal.until("test / model");
     terminal.write(b"/approval\r");
     terminal.until("Full access");
-    terminal.write(b"\x1b[B\r");
+    terminal.write(b"\x1b[B\x1b[B\r");
     terminal.until("Permission: full-access (also for new sessions)");
     terminal.write(b"/approval\r");
     terminal.until("Full access");
-    terminal.write(b"\x1b[A\r");
+    terminal.write(b"\x1b[A\x1b[A\r");
     terminal.until("Permission: workspace-write");
     home.kill(&terminal);
     terminal.wait();

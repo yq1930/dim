@@ -7,7 +7,9 @@ import BrandMark from "../../components/BrandMark.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
 import EnvironmentDialog from "./EnvironmentDialog.vue"
 import EnvironmentMenu from "./EnvironmentMenu.vue"
+import SshHostDialog from "./SshHostDialog.vue"
 import { useSessionState } from "../sidebar/session-state"
+import { canChooseWorkspace } from "../../desktop"
 import { readSkills } from "../../rpc/general-settings"
 import { MAIN_BRANCH, type DraftAttachments, type ModelId, type PermissionPreset } from "../../rpc/protocol"
 import { useChatStore } from "../../stores/chat"
@@ -43,6 +45,7 @@ const permissionControl = computed(() => connection.supports("session.permission
   : undefined)
 const environments = ref<InstanceType<typeof EnvironmentMenu>>()
 const environmentDialog = ref<InstanceType<typeof EnvironmentDialog>>()
+const sshDialog = ref<InstanceType<typeof SshHostDialog>>()
 const composer = ref<InstanceType<typeof ComposerPanel>>()
 const ui = useUiStore()
 const stateOf = useSessionState()
@@ -121,7 +124,7 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
   // A worktree Session is listed under its main repository, which replaces a typed alias of it.
   if (directory !== chosen) sessions.rememberWorkspace(git.places[chosen]?.main ?? chosen, chosen)
   const selected = picked.value ?? (reasoningEffort.value === undefined ? undefined : model.value)
-  const sessionId = await sessions.create(directory, selected, reasoningEffort.value)
+  const sessionId = await sessions.create(directory, selected, reasoningEffort.value, chosen)
   chat.open(sessionId)
   // A window the model cannot take is left out: its own compacts earlier anyway.
   if (preferences.autoCompactWindow > 0) await chat.setAutoCompact(sessionId, preferences.autoCompactWindow).catch(() => undefined)
@@ -166,7 +169,7 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
     </div>
     <ComposerPanel ref="composer" :placeholder="t('composer.describeTask')" :draft-key="`new:${cwd}`" :running="false" :model="model" :model-selectable="true" :send="send" :stores-pastes="true" :select-model="(next) => { picked = next }" :reasoning-effort="reasoningEffort" :select-effort="(value) => { reasoningEffort = value }" :list-skills="listSkills" :permission="permissionControl" :plan-mode="{ active: planning, toggle: () => { planning = !planning } }">
       <template #status>
-        <EnvironmentMenu ref="environments" :cwd="cwd" @select="choose" @create="environmentDialog?.open()" />
+        <EnvironmentMenu ref="environments" :cwd="cwd" @select="choose" @create="environmentDialog?.open()" @edit="(folder) => environmentDialog?.open(folder)" @add-host="sshDialog?.open()" @edit-host="(host) => sshDialog?.open(host)" />
         <template v-if="inRepository">
           <label class="worktree-toggle" v-tooltip="t('git.newWorktreeHint')">
             <input v-model="worktree" type="checkbox">
@@ -177,6 +180,7 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
       </template>
     </ComposerPanel>
     <EnvironmentDialog ref="environmentDialog" @created="choose" />
+    <SshHostDialog v-if="canChooseWorkspace" ref="sshDialog" />
   </section>
 </template>
 

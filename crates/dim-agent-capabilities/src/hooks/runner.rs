@@ -358,6 +358,7 @@ impl HooksRuntime {
                 return result;
             }
         };
+        spec.overlay_env(&self.config.env);
         spec.env = hook_env(spec.env, &self.environment(handler));
         let mut tree = match self.platform.spawn_with_stdin(spec, stdin) {
             Ok(tree) => tree,

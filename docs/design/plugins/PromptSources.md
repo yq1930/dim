@@ -28,13 +28,13 @@ Both are replaceable at PromptSources' factory configuration (§2); the product 
 
 ### 1.2 Facts, and the report on the environment source
 
-The environment source states facts: the working directory, the home directory, the shell's executable and edition, its output encoding, the platform, and the time zone. The date source states the date, in the process's local time zone.
+The environment source states facts: the working directory, each of the Session's additional directories (`<additional_directory>`, [environments §2.4](../environments.md#24-what-a-session-does-with-them)), the home directory, the shell's executable and edition, its output encoding, the platform, and the time zone. The date source states the date, in the process's local time zone.
 
 **Two texts in the environment source are guidance, not facts**: `shell_guidance` and `file_encoding_guidance`. They tell the model how to work; the runtime would behave identically if they said something else, and they are false of nothing. They stay where they are — inside the environment block, as the model reads them today — and they become policy members of the factory configuration. Moving them out of the state block would change what every request carries, which is a text change this issue does not make.
 
 ### 1.3 Content
 
-`dim/session` is the host's or the profile's system prompt: carried, never edited. The user's and the project's `AGENTS.md` are the instruction bodies: read as files, escaped with the context-block escape rule so their text cannot forge a marker, and carried verbatim — the project's with a one-line header naming its path and that it applies to that directory and below, the user's with a header naming it as `~/AGENTS.md`. Neither is summarized, rewritten or trimmed beyond the surrounding whitespace. A missing or unreadable file produces no entry rather than an empty one.
+`dim/session` is the host's or the profile's system prompt: carried, never edited. The user's and the project's `AGENTS.md` are the instruction bodies: read as files, escaped with the context-block escape rule so their text cannot forge a marker, and carried verbatim — the project's with a one-line header naming its path and that it applies to that directory and below, the user's with a header naming it as `~/AGENTS.md`. The project body is the nearest `AGENTS.md` of the working directory followed by the nearest one of each additional directory, each with its own header; a file already carried and the user's own `AGENTS.md` are not carried again. Neither is summarized, rewritten or trimmed beyond the surrounding whitespace. A missing or unreadable file produces no entry rather than an empty one.
 
 ## 2. Policy at the factory configuration
 

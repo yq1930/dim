@@ -106,13 +106,19 @@ impl ReadFileAccessFacts for Facts {
         let path = path.to_path_buf();
         let session_id = session_id.to_owned();
         Box::pin(async move {
-            let cwd = PathBuf::from(&self.config.cwd);
-            let workspace = tokio::task::spawn_blocking(move || canonical_prefix(cwd))
-                .await
-                .map_err(|error| {
-                    HostError::failed(format!("file access facts task failed: {error}"))
-                })?
-                .map_err(HostError::failed)?;
+            let roots: Vec<PathBuf> = std::iter::once(&self.config.cwd)
+                .chain(&self.config.additional_directories)
+                .map(PathBuf::from)
+                .collect();
+            let workspaces = tokio::task::spawn_blocking(move || {
+                roots
+                    .into_iter()
+                    .map(canonical_prefix)
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .await
+            .map_err(|error| HostError::failed(format!("file access facts task failed: {error}")))?
+            .map_err(HostError::failed)?;
             let owned = self
                 .files
                 .0
@@ -121,7 +127,9 @@ impl ReadFileAccessFacts for Facts {
                 .map_err(|error| HostError::failed(error.to_string()))?;
             let grants = self.grants.0.grants(cancel.clone()).await?;
             let mut facts = FileFacts {
-                workspace: path.starts_with(&workspace),
+                workspace: workspaces
+                    .iter()
+                    .any(|workspace| path.starts_with(workspace)),
                 system: self
                     .platform
                     .platform_roots
@@ -207,6 +215,11 @@ impl DynPlugin for FileAccessFactsPlugin {
                 ctx.require_at(&self.lifecycle)?,
                 ctx.require_at(&self.identity)?.session_id.clone(),
                 PathBuf::from(&config.cwd),
+                config
+                    .additional_directories
+                    .iter()
+                    .map(PathBuf::from)
+                    .collect(),
             );
             let owner = worktrees.clone();
             ctx.effect(move || async move {
@@ -261,6 +274,8 @@ struct Worktrees {
     lifecycle: Arc<SessionLifecycle>,
     session: String,
     workspace: PathBuf,
+    /// The Session's additional directories, workspace roots as `workspace` is.
+    additional: Vec<PathBuf>,
     source: Mutex<Option<(WorktreeDirectory, PathBuf)>>,
     state: Mutex<State>,
     stopping: CancellationToken,
@@ -273,6 +288,7 @@ impl Worktrees {
         lifecycle: Arc<SessionLifecycle>,
         session: String,
         workspace: PathBuf,
+        additional: Vec<PathBuf>,
     ) -> Arc<Self> {
         let stopping = ctx.cancellation_token().child_token();
         Arc::new(Self {
@@ -281,6 +297,7 @@ impl Worktrees {
             lifecycle,
             session,
             workspace,
+            additional,
             source: Mutex::new(None),
             state: Mutex::new(State::default()),
             stopping,
@@ -410,14 +427,23 @@ impl Worktrees {
     ) -> Result<Vec<PathBuf>, HostError> {
         let cwd = cwd.to_path_buf();
         let workspace = self.workspace.clone();
-        let (cwd, workspace) = blocking(move || {
+        let additional = self.additional.clone();
+        let (cwd, workspace, additional) = blocking(move || {
+            let additional = additional
+                .into_iter()
+                .map(|root| canonical_prefix(root).map_err(HostError::failed))
+                .collect::<Result<Vec<_>, _>>()?;
             Ok((
                 canonical_prefix(cwd).map_err(HostError::failed)?,
                 canonical_prefix(workspace).map_err(HostError::failed)?,
+                additional
+                    .into_iter()
+                    .filter(|root| root.is_dir())
+                    .collect::<Vec<_>>(),
             ))
         })
         .await?;
-        if !cwd.starts_with(&workspace) {
+        if !cwd.starts_with(&workspace) && !additional.iter().any(|root| cwd.starts_with(root)) {
             self.contains(&cwd, cancel.clone()).await?;
         }
         tokio::select! {
@@ -429,6 +455,7 @@ impl Worktrees {
                 let mut state = self.state.lock().await;
                 self.refresh(&mut state).await?;
                 Ok(std::iter::once(workspace)
+                    .chain(additional)
                     .chain(state.roots.iter().map(|root| root.subtree.clone()))
                     .collect())
             } => result,

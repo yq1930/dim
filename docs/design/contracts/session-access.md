@@ -310,6 +310,14 @@ Implemented (C2): `session.create` sets the field, and the native store writes i
 
 `tools` is the Session's optional mount list, fixed at creation. `session.create {tools?}` sets it; without the parameter the Session takes its Agent profile's optional `tools`, and a profile without one gives none (the product default). A profile's or member's list limits what that agent sees; a Collaboration member with a list always mounts `agent`. Without a mount list the Session declares every host tool, in the host's order, and every tool a part registers with `toolRegistry`, by name. With one it declares exactly the host and registered tools the list names, in its order; `[]` declares none of them. Other sources' tools (MCP) follow in both cases and are governed by their own configuration. A named tool that nothing has registered is not declared and is reported once; it is declared once something registers it. Duplicate names fail Session creation. Permission decides whether a declared tool's call runs and never changes the declarations ([session-boundary A.5](session-boundary.md#a5-tool-contribution)). The native store writes `tools` only when the Session has a mount list.
 
+`env` and `additionalDirectories` are the variables the Session's processes get and the folders that are its workspace besides `cwd`, fixed at creation:
+
+```text
+{ "env": {"NAME": "value"}, "additionalDirectories": ["/canonical/folder"] }   // absent: none
+```
+
+`session.create {env?, additionalDirectories?}` sets them after the checks of [environments §2.3](../environments.md#23-session-creation); `hello` lists `session.create.env` and `session.create.additionalDirectories`, and a client sends each only to a daemon that lists it. A Collaboration member gets its leader's, and a fork copies them with the rest of the config. The native store writes each only when it is not empty, so a record without them keeps its earlier form; an older daemon ignores them and runs the Session with `cwd` only and without the variables. What the Session does with them is [environments §2.4](../environments.md#24-what-a-session-does-with-them).
+
 Not in this contract: `createdBy` (the Session's origin) and the `client` parameter of `session.create` are added when something decides with them. The resource node is a P3 addition (overview §6.3): an additive optional `SessionConfig` field, where a missing value means the control node.
 
 ### A.4 Withdrawal
@@ -426,7 +434,8 @@ impl AgentIndex {
     pub async fn launch(&self, request: LaunchRequest) -> Result<LaunchReply, SessionsError>;
 }
 pub struct SessionConfig {
-    // existing: permission_policy, cwd, model, system_prompt, tools, collaboration_role
+    // existing: permission_policy, cwd, model, system_prompt, tools, collaboration_role,
+    // env, additional_directories (written only when not empty)
     // absent in stored records: true; only false is written
     #[serde(default = "default_interactive", skip_serializing_if = "is_interactive")]
     pub interactive: bool,

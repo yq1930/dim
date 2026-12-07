@@ -92,6 +92,8 @@ pub(crate) struct WorkspaceTools {
     facts: Key<crate::file_access::FileAccessFacts>,
     platform: Arc<HostPlatform>,
     cwd: PathBuf,
+    /// The Session's environment variables, set over every command's.
+    env: std::collections::BTreeMap<String, String>,
     output_dir: PathBuf,
     /// SessionStore's output ownership (ADR 013); absent in hosts without
     /// native storage, where no output has an owner.
@@ -509,6 +511,7 @@ impl DynPlugin for WorkspaceToolsPlugin {
                 session_id: identity.session_id.clone(),
                 member: config.collaboration_role == CollaborationRole::Member,
                 cwd,
+                env: config.env.clone(),
                 platform,
                 tree,
                 lifecycle: CancellationToken::new(),

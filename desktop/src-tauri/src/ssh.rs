@@ -1,0 +1,968 @@
+//! SSH hosts: Lacus copies its `dimcode` to another computer over the system
+//! `ssh`, holds the Web workspace there, forwards its port to this Mac and
+//! shows it in a window of its own. That window's page gets no native
+//! commands: its paths are on the other computer.
+
+use crate::{Desktop, commands::in_local_workspace, service, window};
+use std::{
+    collections::{HashMap, HashSet},
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
+use tauri::{AppHandle, Manager, Url, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+/// The label prefix of a host's window; the host's id follows it.
+pub const PREFIX: &str = "ssh-";
+const HOSTS_FILE: &str = "ssh-hosts.json";
+/// How long the remote service may take to say where its workspace is.
+const START_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long the forwarded port may take to answer.
+const FORWARD_TIMEOUT: Duration = Duration::from_secs(20);
+const STOP_TIMEOUT: Duration = Duration::from_secs(35);
+/// How much of `ssh`'s stderr an error quotes.
+const STDERR_TAIL: usize = 600;
+const NAME_MAX: usize = 80;
+
+/// A computer Lacus reaches with `ssh`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Host {
+    pub id: String,
+    pub name: String,
+    /// What `ssh` connects to: `user@host`, a host name or a `~/.ssh/config` alias.
+    pub destination: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_file: Option<String>,
+}
+
+/// A host as the page lists it.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostState {
+    #[serde(flatten)]
+    host: Host,
+    connected: bool,
+}
+
+/// A host as the page saves it; no id adds one.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostInput {
+    id: Option<String>,
+    name: String,
+    destination: String,
+    port: Option<u16>,
+    identity_file: Option<String>,
+}
+
+/// One host's workspace while its window is open: the `ssh` holding the
+/// remote service and the one forwarding its port.
+struct Link {
+    run: u64,
+    holder: Child,
+    forward: Child,
+    build: String,
+    /// The forwarded workspace's origin, the one place the window may go.
+    origin: String,
+}
+
+#[derive(Default)]
+pub struct Ssh {
+    hosts: Mutex<Option<Vec<Host>>>,
+    links: Mutex<HashMap<String, Link>>,
+    connecting: Mutex<HashSet<String>>,
+    /// Origins the window permissions are already granted to.
+    granted: Mutex<HashSet<String>>,
+    runs: AtomicU64,
+}
+
+type Failure = String;
+
+impl Ssh {
+    fn file(app: &AppHandle) -> PathBuf {
+        app.state::<Arc<Desktop>>().service.home().join(HOSTS_FILE)
+    }
+
+    fn list(&self, app: &AppHandle) -> Vec<Host> {
+        let mut hosts = self.hosts.lock().unwrap();
+        hosts
+            .get_or_insert_with(|| {
+                std::fs::read(Self::file(app))
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                    .unwrap_or_default()
+            })
+            .clone()
+    }
+
+    fn store(&self, app: &AppHandle, hosts: Vec<Host>) -> Result<(), Failure> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = Self::file(app);
+        let staged = file.with_extension("json.tmp");
+        let bytes = serde_json::to_vec_pretty(&hosts).map_err(|error| error.to_string())?;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&staged)
+            .and_then(|mut out| {
+                out.write_all(&bytes)?;
+                out.sync_all()
+            })
+            .and_then(|()| std::fs::rename(&staged, &file))
+            .map_err(|error| format!("无法保存 SSH 主机：{error}"))?;
+        *self.hosts.lock().unwrap() = Some(hosts);
+        Ok(())
+    }
+
+    fn host(&self, app: &AppHandle, id: &str) -> Result<Host, Failure> {
+        self.list(app)
+            .into_iter()
+            .find(|host| host.id == id)
+            .ok_or_else(|| "没有这台 SSH 主机。".to_owned())
+    }
+
+    /// Ends a host's link: the forward and the holder stop, then the remote
+    /// service is asked to stop in the background.
+    fn disconnect(&self, host: &Host) {
+        let link = self.links.lock().unwrap().remove(&host.id);
+        if let Some(link) = link {
+            stop_link(host, link);
+        }
+    }
+
+    /// Whether the host window `label` may show `url`: its workspace's origin only.
+    pub fn allows(&self, label: &str, url: &Url) -> bool {
+        let Some(id) = label.strip_prefix(PREFIX) else {
+            return false;
+        };
+        let origin = url.origin().ascii_serialization();
+        self.links
+            .lock()
+            .unwrap()
+            .get(id)
+            .is_some_and(|link| link.origin == origin)
+    }
+
+    /// Stops every link and waits for the remote services; Lacus is quitting.
+    pub fn quit(&self, app: &AppHandle) {
+        let hosts = self.list(app);
+        let links: Vec<(String, Link)> = self.links.lock().unwrap().drain().collect();
+        let stops: Vec<_> = links
+            .into_iter()
+            .filter_map(|(id, link)| {
+                let host = hosts.iter().find(|host| host.id == id)?.clone();
+                let Link {
+                    mut holder,
+                    mut forward,
+                    build,
+                    ..
+                } = link;
+                stop_children([&mut forward, &mut holder]);
+                Some(std::thread::spawn(move || stop_remote(&host, &build)))
+            })
+            .collect();
+        for stop in stops {
+            let _ = stop.join();
+        }
+    }
+}
+
+fn require_local(app: &AppHandle, window: &WebviewWindow) -> Result<(), Failure> {
+    if in_local_workspace(app, window)? {
+        Ok(())
+    } else {
+        Err("SSH hosts are only available in the local workspace".into())
+    }
+}
+
+fn ssh(app: &AppHandle) -> Arc<Ssh> {
+    app.state::<Arc<Desktop>>().ssh.clone()
+}
+
+/// The saved hosts and whether each one's window is connected.
+#[tauri::command]
+pub fn ssh_hosts(app: AppHandle, window: WebviewWindow) -> Result<Vec<HostState>, Failure> {
+    require_local(&app, &window)?;
+    let ssh = ssh(&app);
+    let links = ssh.links.lock().unwrap();
+    let mut hosts: Vec<HostState> = ssh
+        .list(&app)
+        .into_iter()
+        .map(|host| HostState {
+            connected: links.contains_key(&host.id),
+            host,
+        })
+        .collect();
+    hosts.sort_by_key(|state| state.host.name.to_lowercase());
+    Ok(hosts)
+}
+
+/// Adds a host, or changes the one `input.id` names; a changed host's open
+/// window is closed, since it reached the old address.
+#[tauri::command]
+pub fn save_ssh_host(
+    app: AppHandle,
+    window: WebviewWindow,
+    input: HostInput,
+) -> Result<Host, Failure> {
+    require_local(&app, &window)?;
+    let host = validate(input)?;
+    let ssh = ssh(&app);
+    let mut hosts = ssh.list(&app);
+    if hosts
+        .iter()
+        .any(|other| other.id != host.id && other.name.eq_ignore_ascii_case(&host.name))
+    {
+        return Err(format!("已有名为“{}”的 SSH 主机。", host.name));
+    }
+    match hosts.iter_mut().find(|other| other.id == host.id) {
+        Some(existing) => {
+            let changed = existing.destination != host.destination
+                || existing.port != host.port
+                || existing.identity_file != host.identity_file;
+            if changed {
+                close_window(&app, existing);
+            }
+            *existing = host.clone();
+        }
+        None => hosts.push(host.clone()),
+    }
+    ssh.store(&app, hosts)?;
+    Ok(host)
+}
+
+/// Forgets a host and closes its window.
+#[tauri::command]
+pub async fn remove_ssh_host(
+    app: AppHandle,
+    window: WebviewWindow,
+    id: String,
+) -> Result<(), Failure> {
+    require_local(&app, &window)?;
+    let ssh = ssh(&app);
+    let host = ssh.host(&app, &id)?;
+    close_window(&app, &host);
+    let hosts = ssh
+        .list(&app)
+        .into_iter()
+        .filter(|other| other.id != id)
+        .collect();
+    ssh.store(&app, hosts)
+}
+
+/// Connects to a host and opens its window, or brings the open one forward.
+/// The first connection of a Lacus build copies that build's `dimcode` over.
+#[tauri::command]
+pub async fn open_ssh_host(
+    app: AppHandle,
+    window: WebviewWindow,
+    id: String,
+) -> Result<(), Failure> {
+    require_local(&app, &window)?;
+    let ssh = ssh(&app);
+    let host = ssh.host(&app, &id)?;
+    let label = format!("{PREFIX}{}", host.id);
+    if let Some(window) = app.get_webview_window(&label)
+        && ssh.links.lock().unwrap().contains_key(&host.id)
+    {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    if !ssh.connecting.lock().unwrap().insert(host.id.clone()) {
+        return Err(format!("正在连接 {}，请稍候。", host.name));
+    }
+    let result = connect_and_show(&app, &ssh, &host).await;
+    ssh.connecting.lock().unwrap().remove(&host.id);
+    result
+}
+
+async fn connect_and_show(app: &AppHandle, ssh: &Arc<Ssh>, host: &Host) -> Result<(), Failure> {
+    let payload = Payload::new(app)?;
+    let run = ssh.runs.fetch_add(1, Ordering::AcqRel) + 1;
+    let (connected, url) = {
+        let host = host.clone();
+        tauri::async_runtime::spawn_blocking(move || connect(&host, &payload, run))
+            .await
+            .map_err(|error| error.to_string())??
+    };
+    let origin = connected.origin.clone();
+    let label = format!("{PREFIX}{}", host.id);
+    if let Err(error) = grant(app, ssh, &label, &origin) {
+        stop_link(host, connected);
+        return Err(error);
+    }
+    ssh.links.lock().unwrap().insert(host.id.clone(), connected);
+    watch(app, ssh, host, run);
+    if let Err(error) = show(app, host, &label, url) {
+        ssh.disconnect(host);
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// Lets the host's window drag and zoom itself, nothing else.
+fn grant(app: &AppHandle, ssh: &Ssh, label: &str, origin: &str) -> Result<(), Failure> {
+    let key = format!("{label} {origin}");
+    if ssh.granted.lock().unwrap().contains(&key) {
+        return Ok(());
+    }
+    let port = Url::parse(origin)
+        .ok()
+        .and_then(|url| url.port())
+        .unwrap_or(0);
+    app.add_capability(
+        tauri::ipc::CapabilityBuilder::new(format!("{label}-{port}"))
+            .window(label)
+            .local(false)
+            .remote(format!("{origin}/*"))
+            .permission("core:window:allow-start-dragging")
+            .permission("core:window:allow-internal-toggle-maximize"),
+    )
+    .map_err(|error| error.to_string())?;
+    ssh.granted.lock().unwrap().insert(key);
+    Ok(())
+}
+
+fn show(app: &AppHandle, host: &Host, label: &str, url: Url) -> Result<(), Failure> {
+    if let Some(window) = app.get_webview_window(label) {
+        window.navigate(url).map_err(|error| error.to_string())?;
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let store = *uuid::Uuid::parse_str(&host.id)
+        .map_err(|error| error.to_string())?
+        .as_bytes();
+    let remote = serde_json::json!({ "name": host.name });
+    window::open_remote(
+        app,
+        label,
+        &format!("{} — Lacus", host.name),
+        url,
+        store,
+        &format!("window.__LACUS_REMOTE__ = Object.freeze({remote});"),
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn close_window(app: &AppHandle, host: &Host) {
+    match app.get_webview_window(&format!("{PREFIX}{}", host.id)) {
+        Some(window) => {
+            let _ = window.destroy();
+        }
+        None => ssh(app).disconnect(host),
+    }
+}
+
+/// The host's window closed: its link ends.
+pub fn closed(app: &AppHandle, label: &str) {
+    let Some(id) = label.strip_prefix(PREFIX) else {
+        return;
+    };
+    let ssh = ssh(app);
+    if let Ok(host) = ssh.host(app, id) {
+        ssh.disconnect(&host);
+    }
+}
+
+/// When the link ends without Lacus asking, says so in the host's window and
+/// offers to connect again.
+fn watch(app: &AppHandle, ssh: &Arc<Ssh>, host: &Host, run: u64) {
+    let (app, ssh, host) = (app.clone(), ssh.clone(), host.clone());
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let mut links = ssh.links.lock().unwrap();
+            let Some(link) = links.get_mut(&host.id).filter(|link| link.run == run) else {
+                return;
+            };
+            let ended = matches!(link.holder.try_wait(), Ok(Some(_)) | Err(_))
+                || matches!(link.forward.try_wait(), Ok(Some(_)) | Err(_));
+            if !ended {
+                continue;
+            }
+            let link = links.remove(&host.id).expect("the link is listed");
+            drop(links);
+            stop_link(&host, link);
+            lost(&app, &host);
+            return;
+        }
+    });
+}
+
+fn lost(app: &AppHandle, host: &Host) {
+    const RECONNECT: &str = "重新连接";
+    let label = format!("{PREFIX}{}", host.id);
+    let Some(window) = app.get_webview_window(&label) else {
+        return;
+    };
+    let (handle, id) = (app.clone(), host.id.clone());
+    app.dialog()
+        .message(format!("与 {} 的连接已断开。", host.name))
+        .title("SSH 连接已断开")
+        .kind(MessageDialogKind::Warning)
+        .parent(&window)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            RECONNECT.into(),
+            "关闭窗口".into(),
+        ))
+        .show(move |reconnect| {
+            let label = format!("{PREFIX}{id}");
+            if !reconnect {
+                if let Some(window) = handle.get_webview_window(&label) {
+                    let _ = window.destroy();
+                }
+                return;
+            }
+            let app = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                let ssh = ssh(&app);
+                let Ok(host) = ssh.host(&app, &id) else {
+                    return;
+                };
+                if !ssh.connecting.lock().unwrap().insert(host.id.clone()) {
+                    return;
+                }
+                let result = connect_and_show(&app, &ssh, &host).await;
+                ssh.connecting.lock().unwrap().remove(&host.id);
+                if let Err(error) = result
+                    && let Some(window) = app.get_webview_window(&label)
+                {
+                    app.dialog()
+                        .message(error)
+                        .title(format!("无法连接 {}", host.name))
+                        .kind(MessageDialogKind::Error)
+                        .parent(&window)
+                        .show(|_| {});
+                }
+            });
+        });
+}
+
+fn stop_link(host: &Host, link: Link) {
+    let Link {
+        mut holder,
+        mut forward,
+        build,
+        ..
+    } = link;
+    stop_children([&mut forward, &mut holder]);
+    end_remote(host, build);
+}
+
+fn stop_children<const N: usize>(children: [&mut Child; N]) {
+    for child in children {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// Asks the host's service to stop, in the background.
+fn end_remote(host: &Host, build: String) {
+    let host = host.clone();
+    std::thread::spawn(move || stop_remote(&host, &build));
+}
+
+fn validate(input: HostInput) -> Result<Host, Failure> {
+    let name = input.name.trim().to_owned();
+    if name.is_empty() || name.chars().count() > NAME_MAX || name.chars().any(char::is_control) {
+        return Err("请填写名称，最多 80 个字符。".into());
+    }
+    let destination = input.destination.trim().to_owned();
+    if destination.is_empty()
+        || destination.len() > 255
+        || destination.starts_with('-')
+        || destination
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
+        return Err("SSH 主机写成 user@host、主机名或 ~/.ssh/config 里的别名。".into());
+    }
+    if input.port == Some(0) {
+        return Err("端口在 1 到 65535 之间。".into());
+    }
+    let identity_file = input
+        .identity_file
+        .map(|path| path.trim().to_owned())
+        .filter(|path| !path.is_empty());
+    if let Some(path) = &identity_file
+        && (!(path.starts_with('/') || path.starts_with("~/"))
+            || path.len() > 1024
+            || path.chars().any(char::is_control))
+    {
+        return Err("身份文件写绝对路径，或以 ~/ 开头。".into());
+    }
+    let id = match input.id {
+        Some(id) => uuid::Uuid::parse_str(&id)
+            .map_err(|_| "Not an SSH host id".to_owned())?
+            .to_string(),
+        None => uuid::Uuid::new_v4().to_string(),
+    };
+    Ok(Host {
+        id,
+        name,
+        destination,
+        port: input.port,
+        identity_file,
+    })
+}
+
+/// `ssh` with the host's options; no prompt can block it, and a host it
+/// has never seen is remembered rather than asked about.
+fn command(host: &Host) -> Command {
+    let mut command = Command::new("/usr/bin/ssh");
+    command.args([
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-o",
+        "ConnectTimeout=15",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=3",
+    ]);
+    if let Some(port) = host.port {
+        command.args(["-p", &port.to_string()]);
+    }
+    if let Some(path) = &host.identity_file {
+        command.args(["-i", path]);
+    }
+    command.stdin(Stdio::null());
+    command
+}
+
+/// Runs `script` with the remote `/bin/sh`, whatever the account's shell is.
+/// A script holds no single quote.
+fn remote(host: &Host, script: &str) -> Command {
+    debug_assert!(!script.contains('\''));
+    let mut command = command(host);
+    command.args(["--", &host.destination, &format!("/bin/sh -c '{script}'")]);
+    command
+}
+
+/// What the remote computer is and whether this build is already there.
+struct Probe {
+    os: String,
+    arch: String,
+    installed: bool,
+}
+
+/// What Lacus copies to a remote computer: `dimcode`, the frontend and the
+/// default plugins, as a gzip tar.
+struct Payload {
+    /// Names the copy on the remote computer; another Lacus build replaces it.
+    build: String,
+    resources: PathBuf,
+    /// The bundled backend, for a Mac like this one.
+    local_backend: PathBuf,
+}
+
+impl Payload {
+    fn new(app: &AppHandle) -> Result<Self, Failure> {
+        let resources = app
+            .path()
+            .resource_dir()
+            .map_err(|error| error.to_string())?;
+        let local_backend = std::env::current_exe()
+            .map_err(|error| error.to_string())?
+            .with_file_name("dimcode");
+        let info = crate::update::BuildInfo::read(app);
+        let build = match (&info.version, &info.source_commit, info.stamp()) {
+            (Some(version), Some(commit), Some(stamp)) => {
+                format!("{version}-{}-{stamp}", &commit[..commit.len().min(9)])
+            }
+            _ => {
+                let meta = std::fs::metadata(&local_backend).map_err(|error| error.to_string())?;
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |time| time.as_secs());
+                format!("dev-{modified}-{}", meta.len())
+            }
+        };
+        if !build.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_')
+        }) {
+            return Err(format!("Unexpected build name {build}"));
+        }
+        Ok(Self {
+            build,
+            resources,
+            local_backend,
+        })
+    }
+
+    /// The local process whose stdout is the payload for `probe`'s system.
+    fn source(&self, probe: &Probe) -> Result<Command, Failure> {
+        let platform = match (probe.os.as_str(), probe.arch.as_str()) {
+            ("Linux", "x86_64" | "amd64") => "linux-x64",
+            ("Linux", "aarch64" | "arm64") => "linux-arm64",
+            ("Darwin", "arm64") => {
+                let mut tar = Command::new("/usr/bin/tar");
+                tar.env("COPYFILE_DISABLE", "1")
+                    .args([
+                        "--no-mac-metadata",
+                        "--no-xattrs",
+                        "--no-acls",
+                        "--no-fflags",
+                    ])
+                    .arg("-czf")
+                    .arg("-")
+                    .arg("-C")
+                    .arg(self.local_backend.parent().ok_or("No backend directory")?)
+                    .arg("dimcode")
+                    .arg("-C")
+                    .arg(&self.resources)
+                    .args(["web", "plugins-payload"]);
+                return Ok(tar);
+            }
+            (os, arch) => return Err(format!("Lacus 暂不支持 {os} {arch} 的远程主机。")),
+        };
+        let archive = self.resources.join(format!("remote/{platform}.tar.gz"));
+        if !archive.is_file() {
+            return Err(format!(
+                "这个 Lacus 构建没有带 {platform} 的后端，请用构建脚本重新打包。"
+            ));
+        }
+        let mut cat = Command::new("/bin/cat");
+        cat.arg(archive);
+        Ok(cat)
+    }
+}
+
+/// The remote copy of `build` and the product home it serves.
+fn remote_paths(build: &str) -> String {
+    format!("d=\"$HOME/.lacus/server/{build}\"; h=\"$HOME/.lacus/home\"")
+}
+
+fn probe(host: &Host, build: &str) -> Result<Probe, Failure> {
+    let output = remote(
+        host,
+        &format!(
+            "{}; uname -s; uname -m; if test -x \"$d/dimcode\" && test -f \"$d/.complete\"; then echo installed; else echo missing; fi",
+            remote_paths(build)
+        ),
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .output()
+    .map_err(|error| format!("无法运行 ssh：{error}"))?;
+    if !output.status.success() {
+        return Err(ssh_failure(host, &output.stderr));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    match lines.as_slice() {
+        [.., os, arch, state] => Ok(Probe {
+            os: (*os).to_owned(),
+            arch: (*arch).to_owned(),
+            installed: *state == "installed",
+        }),
+        _ => Err(format!("{} 的回答看不懂：{text}", host.name)),
+    }
+}
+
+/// Streams the payload into a fresh directory, swaps it in and drops the
+/// copies of other builds.
+fn install(host: &Host, payload: &Payload, probe: &Probe) -> Result<(), Failure> {
+    let build = &payload.build;
+    let script = format!(
+        "set -e; umask 077; {}; r=\"$HOME/.lacus/server\"; t=\"$d.part\"; mkdir -p \"$r\"; rm -rf \"$t\"; mkdir \"$t\"; tar -xzf - -C \"$t\"; test -x \"$t/dimcode\"; touch \"$t/.complete\"; rm -rf \"$d\"; mv \"$t\" \"$d\"; for o in \"$r\"/*; do if test \"$o\" != \"$d\"; then rm -rf \"$o\"; fi; done",
+        remote_paths(build)
+    );
+    let mut source = payload
+        .source(probe)?
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("无法读取要复制的后端：{error}"))?;
+    let stdout = source.stdout.take().expect("piped stdout");
+    let output = remote(host, &script)
+        .stdin(Stdio::from(stdout))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output();
+    let source_status = source.wait();
+    let output = output.map_err(|error| format!("无法运行 ssh：{error}"))?;
+    if !matches!(source_status, Ok(status) if status.success()) {
+        let mut stderr = String::new();
+        if let Some(mut pipe) = source.stderr.take() {
+            let _ = pipe.read_to_string(&mut stderr);
+        }
+        return Err(format!("无法打包要复制的后端：{}", stderr.trim()));
+    }
+    if !output.status.success() {
+        return Err(format!(
+            "复制后端到 {} 失败：{}",
+            host.name,
+            tail(&output.stderr)
+        ));
+    }
+    Ok(())
+}
+
+/// The holder runs under the account's login shell, so the tools its
+/// sessions run find what that shell's profile puts on `PATH`.
+fn hold(host: &Host, build: &str, port: u16) -> Result<Child, Failure> {
+    let inner = format!(
+        "{}; if test -d \"$d/web\"; then export DIMCODE_WEB_ASSETS=\"$d/web\"; fi; if test -f \"$d/plugins-payload/default-plugins.json\"; then export DIMCODE_DEFAULT_PLUGINS=\"$d/plugins-payload/default-plugins.json\"; fi; export NO_COLOR=1; cd \"$HOME\" && exec \"$d/dimcode\" --home \"$h\" web --no-open --port {port}",
+        remote_paths(build)
+    );
+    let outer = "case \"${SHELL##*/}\" in bash|zsh|ksh|dash|sh) s=\"$SHELL\";; *) s=/bin/sh;; esac; exec \"$s\" -l -c \"$0\"";
+    let mut command = command(host);
+    command
+        .args([
+            "--",
+            &host.destination,
+            &format!("/bin/sh -c '{outer}' '{inner}'"),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+        .spawn()
+        .map_err(|error| format!("无法运行 ssh：{error}"))
+}
+
+fn forward(host: &Host, port: u16) -> Result<Child, Failure> {
+    let mut command = command(host);
+    command
+        .args([
+            "-N",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-L",
+            &format!("127.0.0.1:{port}:127.0.0.1:{port}"),
+            "--",
+            &host.destination,
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    command
+        .spawn()
+        .map_err(|error| format!("无法运行 ssh：{error}"))
+}
+
+fn stop_remote(host: &Host, build: &str) {
+    let script = format!(
+        "{}; if test -x \"$d/dimcode\"; then exec \"$d/dimcode\" --home \"$h\" daemon stop; fi",
+        remote_paths(build)
+    );
+    let Ok(mut child) = remote(host, &script)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return;
+    };
+    let deadline = Instant::now() + STOP_TIMEOUT;
+    while Instant::now() < deadline {
+        if !matches!(child.try_wait(), Ok(None)) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Probes the host, copies the backend when this build is not there yet,
+/// holds the remote workspace and forwards its port to the same number here.
+fn connect(host: &Host, payload: &Payload, run: u64) -> Result<(Link, Url), Failure> {
+    let probe = probe(host, &payload.build)?;
+    if !probe.installed {
+        install(host, payload, &probe)?;
+    }
+    let requested = free_port().map_err(|error| format!("本机没有空闲端口：{error}"))?;
+    let mut holder = hold(host, &payload.build, requested)?;
+    let url = match started(&mut holder) {
+        Ok(url) => url,
+        Err(error) => {
+            stop_children([&mut holder]);
+            end_remote(host, payload.build.clone());
+            return Err(format!("{} 上的服务没有启动：{error}", host.name));
+        }
+    };
+    let port = url.port().expect("a workspace URL has a port");
+    let forwarded = if TcpListener::bind(("127.0.0.1", port)).is_err() {
+        Err(format!(
+            "{} 的服务在端口 {port}，这台 Mac 上这个端口已被占用。",
+            host.name
+        ))
+    } else {
+        forward(host, port).and_then(|mut forward| match answering(&mut forward, port) {
+            Ok(()) => Ok(forward),
+            Err(error) => {
+                stop_children([&mut forward]);
+                Err(format!("无法转发 {} 的端口：{error}", host.name))
+            }
+        })
+    };
+    match forwarded {
+        Ok(forward) => Ok((
+            Link {
+                run,
+                holder,
+                forward,
+                build: payload.build.clone(),
+                origin: url.origin().ascii_serialization(),
+            },
+            url,
+        )),
+        Err(error) => {
+            stop_children([&mut holder]);
+            end_remote(host, payload.build.clone());
+            Err(error)
+        }
+    }
+}
+
+/// The workspace URL the holder prints; its stdout is drained afterwards so
+/// it never blocks on a full pipe.
+fn started(holder: &mut Child) -> Result<Url, String> {
+    let stdout = holder.stdout.take().expect("piped stdout");
+    let stderr = holder.stderr.take().expect("piped stderr");
+    let errors = Arc::new(Mutex::new(Vec::new()));
+    {
+        let errors = errors.clone();
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stderr);
+            let mut line = Vec::new();
+            while reader
+                .read_until(b'\n', &mut line)
+                .is_ok_and(|read| read > 0)
+            {
+                let mut errors = errors.lock().unwrap();
+                errors.extend_from_slice(&line);
+                let excess = errors.len().saturating_sub(STDERR_TAIL * 4);
+                errors.drain(..excess);
+                line.clear();
+            }
+        });
+    }
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut sent = false;
+        for line in BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            if !sent && let Some(url) = service::workspace_url(&line) {
+                sent = sender.send(url).is_ok();
+            }
+        }
+    });
+    let deadline = Instant::now() + START_TIMEOUT;
+    loop {
+        if let Ok(url) = receiver.recv_timeout(Duration::from_millis(200)) {
+            return Ok(url);
+        }
+        if let Ok(Some(_)) = holder.try_wait() {
+            std::thread::sleep(Duration::from_millis(200));
+            if let Ok(url) = receiver.try_recv() {
+                return Ok(url);
+            }
+            return Err(tail(&errors.lock().unwrap()));
+        }
+        if Instant::now() >= deadline {
+            return Err("启动超时".into());
+        }
+    }
+}
+
+/// Waits until the forwarded port answers HTTP, or the forward gives up.
+fn answering(forward: &mut Child, port: u16) -> Result<(), String> {
+    let deadline = Instant::now() + FORWARD_TIMEOUT;
+    while Instant::now() < deadline {
+        if let Ok(Some(_)) = forward.try_wait() {
+            let mut stderr = Vec::new();
+            if let Some(mut pipe) = forward.stderr.take() {
+                let _ = pipe.read_to_end(&mut stderr);
+            }
+            return Err(tail(&stderr));
+        }
+        if http_answers(port) {
+            if let Some(stderr) = forward.stderr.take() {
+                std::thread::spawn(move || {
+                    let _ = std::io::copy(&mut BufReader::new(stderr), &mut std::io::sink());
+                });
+            }
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    Err("超时".into())
+}
+
+fn http_answers(port: u16) -> bool {
+    let Ok(mut stream) = TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        Duration::from_secs(2),
+    ) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    if stream
+        .write_all(format!("HEAD / HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes())
+        .is_err()
+    {
+        return false;
+    }
+    let mut head = [0u8; 8];
+    stream.read_exact(&mut head).is_ok() && head.starts_with(b"HTTP/1.")
+}
+
+fn free_port() -> std::io::Result<u16> {
+    Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
+}
+
+/// The last lines `ssh` or the remote command printed.
+fn tail(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let text = text.trim();
+    let start = text
+        .char_indices()
+        .rev()
+        .nth(STDERR_TAIL)
+        .map_or(0, |(index, _)| index);
+    let tail = text[start..].trim();
+    if tail.is_empty() {
+        "没有输出".to_owned()
+    } else {
+        tail.to_owned()
+    }
+}
+
+fn ssh_failure(host: &Host, stderr: &[u8]) -> String {
+    let message = tail(stderr);
+    let hint = if message.contains("Permission denied") {
+        "\n请先配置密钥登录（ssh-copy-id），Lacus 不会询问密码。"
+    } else if message.contains("Host key verification failed")
+        || message.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
+    {
+        "\n这台主机的指纹和 ~/.ssh/known_hosts 里记下的不一致，请先在终端确认。"
+    } else {
+        ""
+    };
+    format!("无法连接 {}：{message}{hint}", host.name)
+}

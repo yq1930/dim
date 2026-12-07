@@ -31,6 +31,7 @@
     "resources": {
       "../../staging/macos-app/web/": "web/",
       "../../staging/macos-app/plugins-payload/": "plugins-payload/",
+      "../../staging/macos-app/remote/": "remote/",
       "../../staging/macos-app/licenses/": "licenses/",
       "../../staging/macos-app/build-info.json": "build-info.json"
     },

@@ -1,4 +1,4 @@
-import { canChooseWorkspace as inDesktop } from "../desktop"
+import { inDesktopShell as inDesktop } from "../desktop"
 import type { TranslationKey } from "../i18n"
 
 /**

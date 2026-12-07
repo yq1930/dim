@@ -8,6 +8,7 @@ mod environment;
 mod menu;
 mod preview;
 mod service;
+mod ssh;
 mod update;
 mod window;
 
@@ -36,6 +37,7 @@ pub struct Desktop {
     icons: Mutex<HashMap<PathBuf, Option<String>>>,
     awake: awake::KeepAwake,
     previews: preview::Previews,
+    ssh: Arc<ssh::Ssh>,
     /// The WebKit store every workspace window shares (see `window::webview_store_id`).
     store: [u8; 16],
 }
@@ -60,6 +62,10 @@ fn main() {
             commands::open_workspace_path,
             commands::save_file,
             preview::show_preview,
+            ssh::open_ssh_host,
+            ssh::remove_ssh_host,
+            ssh::save_ssh_host,
+            ssh::ssh_hosts,
             commands::workspace_boot_failed
         ])
         .on_menu_event(menu::handle)
@@ -85,6 +91,7 @@ fn main() {
                 icons: Mutex::default(),
                 awake: awake::KeepAwake::default(),
                 previews: preview::Previews::default(),
+                ssh: Arc::default(),
                 store,
             });
             app.manage(desktop.clone());
@@ -111,10 +118,16 @@ fn main() {
             event: WindowEvent::Focused(true),
             ..
         } if window::shows_workspace(&label) => commands::clear_attention(app),
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Destroyed,
+            ..
+        } if label.starts_with(ssh::PREFIX) => ssh::closed(app, &label),
         RunEvent::Reopen { .. } => window::show(app),
         RunEvent::Exit => {
             window::remember(app);
             let _ = app.state::<Arc<Desktop>>().awake.set(false);
+            app.state::<Arc<Desktop>>().ssh.quit(app);
             let service = app.state::<Arc<Desktop>>().service.clone();
             if let Err(error) = tauri::async_runtime::block_on(service.quit(app)) {
                 eprintln!("Lacus shutdown: {error}");

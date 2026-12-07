@@ -735,6 +735,8 @@ async fn run_connection(
                                             "session.methods",
                                             "session.branch_end",
                                             "session.create.origin",
+                                            "session.create.env",
+                                            "session.create.additionalDirectories",
                                         ]);
                                         if local && hub.config().product_home.is_some() {
                                             features.push("session.create.modelFromSession");

@@ -5,6 +5,7 @@ import { obj, str } from "../rpc/read-core"
 import { translate } from "../i18n"
 import type { ModelId, SessionSummary } from "../rpc/protocol"
 import { useConnectionStore } from "./connection"
+import { useEnvironmentsStore } from "./environments"
 import { useGitStore } from "./git"
 
 /**
@@ -21,23 +22,11 @@ function readRecentWorkspaces(): string[] {
   } catch { return [] }
 }
 
-/** The names given to environments, by folder; a folder without one goes by its last segment. */
-const NAMES_KEY = "dim-web.environment-names.v1"
-function readEnvironmentNames(): Record<string, string> {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}")
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return {}
-    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => entry[0] !== "" && typeof entry[1] === "string" && entry[1].trim() !== ""))
-  } catch { return {} }
-}
-
 /** The session directory (`session.summaries`) and session creation. */
 export const useSessionsStore = defineStore("sessions", () => {
   const summaries = ref<SessionSummary[]>([])
   const recentWorkspaces = ref(readRecentWorkspaces())
   watch(recentWorkspaces, (value) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(value)) } catch {} })
-  const environmentNames = ref(readEnvironmentNames())
-  watch(environmentNames, (value) => { try { localStorage.setItem(NAMES_KEY, JSON.stringify(value)) } catch {} })
   /** False until the first directory reply. */
   const loaded = ref(false)
   const error = ref("")
@@ -53,7 +42,7 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   const byId = computed(() => new Map(summaries.value.map((session) => [session.sessionId, session])))
 
-  /** Workspaces by latest activity; sessions in each by latest activity. */
+  /** Workspaces by latest activity, then the environments kept without one; sessions in each by latest activity. */
   const workspaces = computed<Workspace[]>(() => {
     const git = useGitStore()
     const workspaceOf = (cwd: string) => isScratch(cwd) ? "" : git.linkedMain(cwd) ?? cwd
@@ -70,7 +59,11 @@ export const useSessionsStore = defineStore("sessions", () => {
     }).sort((left, right) => right.updatedAt - left.updatedAt)
     const recentPaths = [...new Set(recentWorkspaces.value.map(workspaceOf))]
     const recent = recentPaths.map((cwd) => saved.find((workspace) => workspace.cwd === cwd) ?? { cwd, name: workspaceName(cwd), sessions: [], updatedAt: 0 })
-    return [...recent, ...saved.filter((workspace) => !recentPaths.includes(workspace.cwd))]
+    const listed = new Set([...recentPaths, ...groups.keys()])
+    const kept = useEnvironmentsStore().list.filter((environment) => !listed.has(environment.folder))
+      .map((environment) => ({ cwd: environment.folder, name: environment.name, sessions: [], updatedAt: 0 }))
+      .sort((left, right) => left.name.localeCompare(right.name))
+    return [...recent, ...saved.filter((workspace) => !recentPaths.includes(workspace.cwd)), ...kept]
   })
 
   /** Asks for the scratch root until the service names one. */
@@ -109,13 +102,17 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   /**
    * Creates a session in `cwd` (an absolute directory), or with an empty `cwd` in a new scratch directory;
-   * `model` overrides the directory's default.
+   * `model` overrides the directory's default. It starts in the environment of `environment`, by default
+   * `cwd`'s: with that environment's variables and additional directories.
    */
-  async function create(cwd: string, model: ModelId | undefined, reasoningEffort?: string): Promise<string> {
+  async function create(cwd: string, model: ModelId | undefined, reasoningEffort?: string, environment = cwd): Promise<string> {
     const connection = useConnectionStore()
     const params: Record<string, unknown> = { cwd: cwd !== "" ? cwd : await connection.client.call("scratch.create", { name: datedName() }, (value) => str(obj(value, "scratch.create"), "path", "scratch.create")) }
     if (model !== undefined) params.model = { provider: model.providerId, modelId: model.modelId }
     if (reasoningEffort !== undefined) params.modelPreferences = { reasoningEffort }
+    const chosen = useEnvironmentsStore().forWorkspace(environment)
+    if (chosen !== undefined && Object.keys(chosen.env).length > 0 && connection.supports("session.create.env")) params.env = chosen.env
+    if (chosen !== undefined && chosen.additionalDirectories.length > 0 && connection.supports("session.create.additionalDirectories")) params.additionalDirectories = chosen.additionalDirectories
     const created = await connection.client.call("session.create", params, readCreate)
     void refresh().then(() => rememberWorkspace(byId.value.get(created.sessionId)?.cwd ?? cwd, cwd))
     return created.sessionId
@@ -139,13 +136,6 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   function forgetWorkspace(cwd: string): void {
     recentWorkspaces.value = recentWorkspaces.value.filter((path) => path !== cwd)
-  }
-
-  /** Names the environment of folder `cwd`; an empty name, or the folder's own, drops the given one. */
-  function nameEnvironment(cwd: string, name: string): void {
-    const trimmed = name.trim()
-    const { [cwd]: _, ...rest } = environmentNames.value
-    environmentNames.value = trimmed === "" || trimmed === folderName(cwd) ? rest : { ...rest, [cwd]: trimmed }
   }
 
   function applyTitle(sessionId: string, change: { title: string | undefined; titleRevision: number }): void {
@@ -175,7 +165,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     await refresh()
   }
 
-  return { summaries, loaded, error, byId, workspaces, scratchRoot, environmentNames, isScratch, refresh, create, setRunning, forget, setArchived, rememberWorkspace, forgetWorkspace, nameEnvironment, applyTitle, rename, remove }
+  return { summaries, loaded, error, byId, workspaces, scratchRoot, isScratch, refresh, create, setRunning, forget, setArchived, rememberWorkspace, forgetWorkspace, applyTitle, rename, remove }
 })
 
 /**
@@ -185,7 +175,7 @@ export const useSessionsStore = defineStore("sessions", () => {
 export function workspaceName(cwd: string): string {
   const sessions = useSessionsStore()
   if (cwd === "" || sessions.isScratch(cwd)) return translate("workspace.none")
-  return sessions.environmentNames[cwd] ?? folderName(cwd)
+  return useEnvironmentsStore().byFolder.get(cwd)?.name ?? folderName(cwd)
 }
 
 /** A folder's last segment, the name its environment has until it is given another. */

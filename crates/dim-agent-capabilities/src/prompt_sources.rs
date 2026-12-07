@@ -198,6 +198,7 @@ fn environment(
     platform: &HostPlatform,
     shell: &ShellStatus,
     cwd: &str,
+    additional_directories: &[String],
     policy: &PromptSourcesConfig,
 ) -> String {
     let os = match platform.os {
@@ -205,10 +206,13 @@ fn environment(
         Os::Linux => "linux",
         Os::Windows => "win32",
     };
-    let mut entries = vec![
-        xml_tag("cwd", cwd),
-        xml_tag("home", &platform.home.to_string_lossy()),
-    ];
+    let mut entries = vec![xml_tag("cwd", cwd)];
+    entries.extend(
+        additional_directories
+            .iter()
+            .map(|directory| xml_tag("additional_directory", directory)),
+    );
+    entries.push(xml_tag("home", &platform.home.to_string_lossy()));
     match shell {
         ShellStatus::Available(ExecShellRuntime {
             executable_path,
@@ -266,30 +270,53 @@ fn read_project_instructions(path: &Path) -> Result<String, HostError> {
 /// The project and user rule bodies, escaped. Mirrors TS `manager.ts`: the nearest
 /// `AGENTS.md` from cwd upwards fails the load when unreadable;
 /// `~/AGENTS.md` is ignored when unreadable or when it is the project file.
+/// The nearest `AGENTS.md` of each additional directory joins the project
+/// body the same way, unless it is a file already read or `~/AGENTS.md`.
 #[derive(PartialEq)]
 struct Instructions {
     project: Option<String>,
     user: Option<String>,
 }
 
-fn read_instructions(cwd: &Path, home: &Path) -> Result<Instructions, HostError> {
-    let project_path = cwd
-        .ancestors()
+fn nearest_instructions(dir: &Path) -> Option<PathBuf> {
+    dir.ancestors()
         .map(|dir| dir.join("AGENTS.md"))
-        .find(|candidate| candidate.exists());
-    let mut project = None;
-    if let Some(path) = &project_path {
-        let content = read_project_instructions(path)?;
+        .find(|candidate| candidate.exists())
+}
+
+fn read_instructions(
+    cwd: &Path,
+    additional_directories: &[PathBuf],
+    home: &Path,
+) -> Result<Instructions, HostError> {
+    let project_path = nearest_instructions(cwd);
+    let user_path = home.join("AGENTS.md");
+    let user_file = user_path.canonicalize().ok();
+    let mut read: Vec<Option<PathBuf>> = Vec::new();
+    let mut sections = Vec::new();
+    let candidates = project_path.iter().cloned().chain(
+        additional_directories
+            .iter()
+            .filter_map(|dir| nearest_instructions(dir))
+            .filter(|path| user_file.is_none() || path.canonicalize().ok() != user_file),
+    );
+    for path in candidates {
+        let file = path.canonicalize().ok();
+        if file.is_some() && read.contains(&file) {
+            continue;
+        }
+        read.push(file);
+        let content = read_project_instructions(&path)?;
         let content = content.trim();
         if !content.is_empty() {
-            project = Some(format!(
+            sections.push(format!(
                 "# Project instructions ({}; applies to this directory and below)\n{}",
                 context_block::text(&path.display().to_string()),
                 context_block::text(content)
             ));
         }
     }
-    let user_path = home.join("AGENTS.md");
+    let project = (!sections.is_empty()).then(|| sections.join("\n\n"));
     let same = project_path.as_ref().is_some_and(|project| {
         matches!(
             (project.canonicalize(), user_path.canonicalize()),
@@ -308,9 +335,14 @@ fn read_instructions(cwd: &Path, home: &Path) -> Result<Instructions, HostError>
     Ok(Instructions { project, user })
 }
 
-async fn load_instructions(cwd: &str, home: &Path) -> Result<Instructions, HostError> {
+async fn load_instructions(
+    cwd: &str,
+    additional_directories: &[String],
+    home: &Path,
+) -> Result<Instructions, HostError> {
     let (cwd, home) = (PathBuf::from(cwd), home.to_owned());
-    tokio::task::spawn_blocking(move || read_instructions(&cwd, &home))
+    let additional: Vec<PathBuf> = additional_directories.iter().map(PathBuf::from).collect();
+    tokio::task::spawn_blocking(move || read_instructions(&cwd, &additional, &home))
         .await
         .map_err(|_| HostError::failed("AGENTS.md read task failed"))?
 }
@@ -358,8 +390,12 @@ impl LoadPrompt for Sources {
                     0,
                 ),
                 PROJECT_INSTRUCTIONS | USER_INSTRUCTIONS => {
-                    let instructions =
-                        load_instructions(&self.config.cwd, &self.platform.home).await?;
+                    let instructions = load_instructions(
+                        &self.config.cwd,
+                        &self.config.additional_directories,
+                        &self.platform.home,
+                    )
+                    .await?;
                     let body = if target.source == PROJECT_INSTRUCTIONS {
                         instructions.project
                     } else {
@@ -377,6 +413,7 @@ impl LoadPrompt for Sources {
                         &self.platform,
                         &self.platform.exec_shell().await,
                         &self.config.cwd,
+                        &self.config.additional_directories,
                         &self.policy,
                     )),
                     PromptDelivery::State,

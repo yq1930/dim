@@ -97,7 +97,8 @@ pub enum Call {
     },
     Ping,
     Shutdown(Shutdown),
-    Create(Create),
+    /// Boxed: it is far larger than the other calls.
+    Create(Box<Create>),
     Summaries(Summaries),
     Catalog(Catalog),
     CatalogCancel(CatalogCancel),
@@ -279,6 +280,11 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
     "git.worktree.remove",
     "scratch.root",
     "scratch.create",
+    "environment.list",
+    "environment.save",
+    "environment.delete",
+    "environment.inspect",
+    "environment.instructions.create",
     "schedule.list",
     "schedule.save",
     "schedule.delete",
@@ -592,6 +598,14 @@ pub struct Create {
     /// `acp` from an editor (#557). Any other value is refused at the boundary.
     #[serde(default, deserialize_with = "optional_non_null")]
     pub origin: Option<SessionOrigin>,
+    /// Variables the Session's processes get; sent only when the daemon
+    /// advertises `session.create.env`.
+    #[serde(default, deserialize_with = "optional_non_null")]
+    pub env: Option<std::collections::BTreeMap<String, String>>,
+    /// Folders that are the Session's workspace as `cwd` is; sent only when
+    /// the daemon advertises `session.create.additionalDirectories`.
+    #[serde(default, deserialize_with = "optional_non_null")]
+    pub additional_directories: Option<Vec<String>>,
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

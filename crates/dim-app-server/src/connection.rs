@@ -771,7 +771,7 @@ impl Connection {
                 rpc.control.shutdown().cancel();
                 return None;
             }
-            Call::Create(params) => self.create(rpc, params).await,
+            Call::Create(params) => self.create(rpc, *params).await,
             Call::CatalogCancel(params) => {
                 if let Some(Some(cancel)) = self
                     .ids
@@ -1447,6 +1447,16 @@ impl Connection {
             None
         };
         let cwd = session_cwd(&params.cwd).await?;
+        let env = params
+            .env
+            .map(crate::environments::checked_env)
+            .transpose()?;
+        let additional_directories = match params.additional_directories {
+            Some(directories) => {
+                Some(crate::environments::checked_directories(&cwd, directories).await?)
+            }
+            None => None,
+        };
         if params
             .tools
             .as_ref()
@@ -1602,6 +1612,12 @@ impl Connection {
         }
         if let Some(interactive) = params.interactive {
             config.interactive = interactive;
+        }
+        if let Some(env) = env {
+            config.env = env;
+        }
+        if let Some(directories) = additional_directories {
+            config.additional_directories = directories;
         }
         let origin = match params.origin {
             None | Some(SessionOrigin::Client) => SessionOrigin::Client,

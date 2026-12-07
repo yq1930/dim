@@ -189,6 +189,10 @@ export interface SessionConfig {
   readonly collaborationRole: 'leader' | 'member';
   /** Native serde omits true; absence means interactive. */
   readonly interactive?: false;
+  /** Variables the Session's processes get; absent when there are none. */
+  readonly env?: Readonly<Record<string, string>>;
+  /** Folders that are the workspace as `cwd` is; absent when there are none. */
+  readonly additionalDirectories?: readonly string[];
 }
 
 /**

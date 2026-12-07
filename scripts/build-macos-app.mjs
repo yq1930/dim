@@ -14,11 +14,19 @@ const desktop = path.join(repo, 'desktop');
 const stage = path.join(repo, 'staging/macos-app');
 const profile = args.includes('--debug') ? 'debug' : 'release';
 const target = 'aarch64-apple-darwin';
+/** The backends an SSH host running Linux gets, as `remote/<name>.tar.gz`; glibc 2.28 or newer. */
+const linuxTargets = [['linux-x64', 'x86_64-unknown-linux-gnu', 'x86-64'], ['linux-arm64', 'aarch64-unknown-linux-gnu', 'ARM aarch64']];
+/** cargo-zigbuild and Zig, pinned to these wheels, in a venv kept across builds. */
+const zigbuild = path.join(repo, 'staging/zigbuild');
+const zigbuildWheels = [
+  'cargo-zigbuild==0.24.1 --hash=sha256:7b832d824bbf852b9a99b02a0dfa2166a00462fc237c2387d15a67c385755795',
+  'ziglang==0.14.1 --hash=sha256:eae7d46746b8e80a4d1a8369b09f7a6aace973ee39207b1b63cfb6bb086e84dc',
+];
 const env = { ...process.env, CARGO_INCREMENTAL: '0' };
 delete env.RUSTC_WRAPPER;
 
-function run(command, parameters, cwd = repo) {
-  const result = spawnSync(command, parameters, { cwd, env, stdio: 'inherit' });
+function run(command, parameters, cwd = repo, environment = env) {
+  const result = spawnSync(command, parameters, { cwd, env: environment, stdio: 'inherit' });
   assert.ifError(result.error);
   assert.equal(result.status, 0, `${command} ${parameters.join(' ')} failed`);
 }
@@ -76,6 +84,26 @@ run('cargo', ['build', '--locked', '-p', 'dimcode', ...(profile === 'release' ? 
 assert.equal(read('lipo', ['-archs', binary]), 'arm64', 'The backend must be Apple Silicon native.');
 copyFileSync(binary, path.join(stage, `dimcode-${target}`));
 chmodSync(path.join(stage, `dimcode-${target}`), 0o755);
+
+if (!existsSync(path.join(zigbuild, 'bin/cargo-zigbuild'))) {
+  run('python3', ['-m', 'venv', zigbuild]);
+  writeFileSync(path.join(zigbuild, 'requirements.txt'), `${zigbuildWheels.join('\n')}\n`);
+  run(path.join(zigbuild, 'bin/pip'), ['install', '--disable-pip-version-check', '--only-binary', ':all:',
+    '--require-hashes', '-r', path.join(zigbuild, 'requirements.txt')]);
+}
+run('rustup', ['target', 'add', ...linuxTargets.map(([, triple]) => triple)]);
+const crossEnv = { ...env, PATH: `${path.join(zigbuild, 'bin')}${path.delimiter}${env.PATH}` };
+const tarEnv = { ...env, COPYFILE_DISABLE: '1' };
+mkdirSync(path.join(stage, 'remote'));
+for (const [name, triple, machine] of linuxTargets) {
+  run('cargo', ['zigbuild', '--locked', '-p', 'dimcode', '--target', `${triple}.2.28`,
+    ...(profile === 'release' ? ['--release'] : [])], repo, crossEnv);
+  const linuxBinary = path.join(repo, 'target', triple, profile, 'dimcode');
+  assert.match(read('file', ['-b', linuxBinary]), new RegExp(`^ELF 64-bit LSB .*, ${machine},`), `${name} backend`);
+  run('tar', ['--no-mac-metadata', '--no-xattrs', '--no-acls', '--no-fflags', '-czf',
+    path.join(stage, 'remote', `${name}.tar.gz`), '-C', path.dirname(linuxBinary), 'dimcode',
+    '-C', stage, 'web', 'plugins-payload'], repo, tarEnv);
+}
 verifySource();
 writeFileSync(path.join(stage, 'build-info.json'), `${JSON.stringify({
   version, sourceCommit, sourceBranch, sourceRemote: 'origin', sourceRef: 'refs/heads/master', sourceDirty: false,

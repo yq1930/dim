@@ -1,16 +1,30 @@
 declare global {
   interface Window {
     __TAURI__?: { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } }
+    /** Set by the desktop app in a window that shows an SSH host's workspace. */
+    __LACUS_REMOTE__?: { name: string }
   }
 }
 
-export const canChooseWorkspace = typeof window !== "undefined" && window.__TAURI__ !== undefined
+/**
+ * The SSH host whose workspace this desktop window shows: its folders are on that computer,
+ * so none of the desktop app's commands are offered here.
+ */
+export const remoteHost = typeof window !== "undefined" ? window.__LACUS_REMOTE__?.name : undefined
+
+/** Whether the page is in a desktop app window, its own workspace's or an SSH host's. */
+export const inDesktopShell = typeof window !== "undefined" && window.__TAURI__ !== undefined
+
+/** The desktop app's commands, in its own workspace's windows only. */
+const shell = inDesktopShell && remoteHost === undefined ? window.__TAURI__ : undefined
+
+export const canChooseWorkspace = shell !== undefined
 
 /**
  * The desktop window on macOS draws no title bar: the page runs under the window
  * controls, leaves them room at its top-left and drags the window from its top bars.
  */
-export const overlayTitleBar = canChooseWorkspace && navigator.userAgent.includes("Mac")
+export const overlayTitleBar = inDesktopShell && navigator.userAgent.includes("Mac")
 
 /**
  * This window shows one Session, opened from the main window's menu. It has
@@ -21,8 +35,8 @@ export const soloWindow = canChooseWorkspace && new URLSearchParams(window.locat
 
 /** Opens a Session in a desktop window of its own, or brings that window forward. */
 export async function openSessionWindow(sessionId: string): Promise<void> {
-  if (!window.__TAURI__) throw new Error("Session windows need the desktop app")
-  await window.__TAURI__.core.invoke("open_session_window", { sessionId })
+  if (!shell) throw new Error("Session windows need the desktop app")
+  await shell.core.invoke("open_session_window", { sessionId })
 }
 
 /**
@@ -31,7 +45,7 @@ export async function openSessionWindow(sessionId: string): Promise<void> {
  * user cancels; a browser downloads it and answers its name.
  */
 export async function saveFile(name: string, data: string | Blob): Promise<string | undefined> {
-  const tauri = window.__TAURI__
+  const tauri = shell
   if (tauri === undefined) {
     const url = URL.createObjectURL(typeof data === "string" ? new Blob([data], { type: "text/markdown;charset=utf-8" }) : data)
     const link = document.createElement("a")
@@ -53,8 +67,8 @@ async function base64Of(blob: Blob): Promise<string> {
 }
 
 export async function chooseWorkspace(initialDirectory: string): Promise<string | null> {
-  if (!window.__TAURI__) throw new Error("The native folder picker is unavailable")
-  return window.__TAURI__.core.invoke<string | null>("choose_workspace", { initialDirectory: initialDirectory || null })
+  if (!shell) throw new Error("The native folder picker is unavailable")
+  return shell.core.invoke<string | null>("choose_workspace", { initialDirectory: initialDirectory || null })
 }
 
 /**
@@ -62,13 +76,13 @@ export async function chooseWorkspace(initialDirectory: string): Promise<string 
  * (`reveal`, and whatever the shell will not open).
  */
 export async function openWorkspacePath(path: string, reveal: boolean): Promise<void> {
-  if (!window.__TAURI__) throw new Error("Opening files needs the desktop app")
-  await window.__TAURI__.core.invoke("open_workspace_path", { path, reveal })
+  if (!shell) throw new Error("Opening files needs the desktop app")
+  await shell.core.invoke("open_workspace_path", { path, reveal })
 }
 
 /** Alerts the user through the system. The desktop shell drops it while its window is in front. */
 export function notifyDesktop(title: string, body: string): void {
-  void window.__TAURI__?.core.invoke("notify_attention", { title, body }).catch(() => undefined)
+  void shell?.core.invoke("notify_attention", { title, body }).catch(() => undefined)
 }
 
 /** An application the desktop app opens a folder in: an editor, a terminal or Finder. */
@@ -78,7 +92,7 @@ let installed: Promise<DesktopApp[]> | undefined
 
 /** The editors, terminals and Finder installed, asked for once per page load; none outside the desktop app. */
 export function installedApps(): Promise<DesktopApp[]> {
-  const tauri = window.__TAURI__
+  const tauri = shell
   if (tauri === undefined) return Promise.resolve([])
   installed ??= tauri.core.invoke<DesktopApp[]>("installed_apps").catch(() => {
     installed = undefined
@@ -89,16 +103,46 @@ export function installedApps(): Promise<DesktopApp[]> {
 
 /** Opens an absolute path in one of the installed applications. */
 export async function openInApp(id: string, path: string): Promise<void> {
-  if (!window.__TAURI__) throw new Error("Opening a folder in another app needs the desktop app")
-  await window.__TAURI__.core.invoke("open_in_app", { id, path })
+  if (!shell) throw new Error("Opening a folder in another app needs the desktop app")
+  await shell.core.invoke("open_in_app", { id, path })
 }
 
 /** Keeps the computer from idle-sleeping while `active`; a browser has no such control. */
 export function keepAwake(active: boolean): void {
-  void window.__TAURI__?.core.invoke("keep_awake", { active }).catch(() => undefined)
+  void shell?.core.invoke("keep_awake", { active }).catch(() => undefined)
 }
 
 /** Lets the desktop window's preview frame show a dev server on this computer; a browser needs nothing. */
 export async function showPreview(url: string): Promise<void> {
-  await window.__TAURI__?.core.invoke("show_preview", { url })
+  await shell?.core.invoke("show_preview", { url })
+}
+
+/** A computer the desktop app opens a workspace window on over `ssh`. */
+export type SshHost = { id: string; name: string; destination: string; port?: number; identityFile?: string; connected: boolean }
+
+/** A host as saved: no id adds one. */
+export type SshHostInput = { id?: string; name: string; destination: string; port?: number; identityFile?: string }
+
+/** The SSH hosts the desktop app keeps; none elsewhere. */
+export async function sshHosts(): Promise<SshHost[]> {
+  return await shell?.core.invoke<SshHost[]>("ssh_hosts") ?? []
+}
+
+export async function saveSshHost(input: SshHostInput): Promise<SshHost> {
+  if (!shell) throw new Error("SSH hosts need the desktop app")
+  return { ...await shell.core.invoke<Omit<SshHost, "connected">>("save_ssh_host", { input }), connected: false }
+}
+
+export async function removeSshHost(id: string): Promise<void> {
+  if (!shell) throw new Error("SSH hosts need the desktop app")
+  await shell.core.invoke("remove_ssh_host", { id })
+}
+
+/**
+ * Opens the host's workspace in a window of its own, or brings that window forward: the first
+ * time it copies Lacus there, then starts it and forwards its port, which may take a while.
+ */
+export async function openSshHost(id: string): Promise<void> {
+  if (!shell) throw new Error("SSH hosts need the desktop app")
+  await shell.core.invoke("open_ssh_host", { id })
 }

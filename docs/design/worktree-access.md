@@ -150,6 +150,8 @@ Session 关闭保留关联。Session 删除解除它的使用关联，目录记�
 文件工具在首次访问时按需确认目标目录。新启动的进程以其显式 cwd 触发同一识别；
 已经确认的 Session 目录范围提供给隔离边界的所有者，而不是从进程命令字符串推导权限。
 命令审批、网络开关与 [HostPlatform 隔离契约](host-platform-isolation.md) 继续独立生效。
+SessionConfig 的附加目录（[环境](environments.md)）与 cwd 一样是创建时确定的工作区根，不经识别，
+也不进入本节的已确认范围。
 
 ```text
 Permission: workspace-write

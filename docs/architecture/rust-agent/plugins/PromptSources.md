@@ -75,7 +75,8 @@ No Timeline subscriptions/production or background tasks in this Session plugin.
 Each source shares a generation cancellation token and checks it on load.
 Reload publishes new source handles; PromptSourcesBranch checks mutable sources.
 Instructions come from the public AGENTS.md search logic, not private agent
-documentation. Sources must be loaded then adopted by Prompt before reaching
+documentation: the nearest file of `cwd`, then of each of the Session's
+`additionalDirectories`, skipping a file already read and `~/AGENTS.md`. Sources must be loaded then adopted by Prompt before reaching
 model context. Polling does not guarantee immediate visibility of file changes.
 The environment source reads `HostPlatform::exec_shell()` on each load, so the
 existing refresh/adoption flow also picks up exec shell preference changes.

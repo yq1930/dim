@@ -67,7 +67,7 @@ impl BuildInfo {
     }
 
     /// The build time in the form a release version carries after `+`.
-    fn stamp(&self) -> Option<String> {
+    pub fn stamp(&self) -> Option<String> {
         let digits: String = self
             .built_at
             .as_deref()?

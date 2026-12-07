@@ -240,6 +240,8 @@ impl Collaboration {
         let mut config =
             crate::agents::session_config(&host.profile, self.index.session_defaults());
         config.cwd = leader.config().cwd.clone();
+        config.env = leader.config().env.clone();
+        config.additional_directories = leader.config().additional_directories.clone();
         config.permission_policy = permission;
         config.collaboration_role = CollaborationRole::Member;
         if let Some(model) = inherited {

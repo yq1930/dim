@@ -193,6 +193,62 @@ pub fn open_session(app: &AppHandle, session_id: &str, url: Url) -> Result<()> {
     Ok(())
 }
 
+/// Opens an SSH host's workspace, forwarded to `url`, in a window of its own.
+/// It keeps its own WebKit store, may only show that workspace's origin
+/// (other web links open in the default browser) and runs `script` before
+/// every page.
+pub fn open_remote(
+    app: &AppHandle,
+    label: &str,
+    title: &str,
+    url: Url,
+    store: [u8; 16],
+    script: &str,
+) -> Result<()> {
+    let navigation = app.clone();
+    let popups = app.clone();
+    let window_label = label.to_owned();
+    let zoom = app
+        .state::<Arc<Desktop>>()
+        .window_state
+        .lock()
+        .unwrap()
+        .zoom_factor();
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(title)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(
+            TRAFFIC_LIGHTS.0,
+            TRAFFIC_LIGHTS.1,
+        ))
+        .data_store_identifier(store)
+        .disable_drag_drop_handler()
+        .initialization_script(script)
+        .on_navigation(move |url| {
+            if navigation
+                .state::<Arc<Desktop>>()
+                .ssh
+                .allows(&window_label, url)
+            {
+                return true;
+            }
+            open_external(&navigation, url);
+            false
+        })
+        .on_new_window(move |url, _| {
+            open_external(&popups, &url);
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+        .center()
+        .build()?;
+    let _ = window.set_zoom(zoom);
+    let _ = window.set_focus();
+    Ok(())
+}
+
 /// Closes every Session window: a restarted service serves another address.
 pub fn close_sessions(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
@@ -216,11 +272,22 @@ pub fn show(app: &AppHandle) {
     }
 }
 
-/// Brings the main window forward and has its page run one of its own
-/// commands (`lacus:command`), as the command's keys would there.
+/// Has a page run one of its own commands (`lacus:command`), as the
+/// command's keys would there: the SSH host window in front, else the main
+/// window, brought forward.
 pub fn page_command(app: &AppHandle, command: &str) {
-    show(app);
-    if let Some(window) = app.get_webview_window(MAIN)
+    let remote = app
+        .webview_windows()
+        .into_iter()
+        .find(|(label, window)| {
+            label.starts_with(crate::ssh::PREFIX) && window.is_focused().unwrap_or(false)
+        })
+        .map(|(_, window)| window);
+    let target = remote.or_else(|| {
+        show(app);
+        app.get_webview_window(MAIN)
+    });
+    if let Some(window) = target
         && let Ok(detail) = serde_json::to_string(command)
     {
         let _ = window.eval(format!(
@@ -276,7 +343,7 @@ pub fn zoom(app: &AppHandle, zoom: Zoom) {
     };
     *state = state.normalized();
     for (label, window) in app.webview_windows() {
-        if shows_workspace(&label) {
+        if shows_workspace(&label) || label.starts_with(crate::ssh::PREFIX) {
             let _ = window.set_zoom(state.zoom_factor());
         }
     }

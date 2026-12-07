@@ -2198,6 +2198,18 @@
       ]
     },
     {
+      "id": "dim_app_server::environments",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/environments.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "unreachable",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::exec_shell_settings",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -18738,6 +18750,14 @@
     },
     {
       "from": "dim_app_server",
+      "to": "dim_app_server::environments",
+      "references": [
+        "mod environments",
+        "path environments::EnvironmentsPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
       "to": "dim_app_server::exec_shell_settings",
       "references": [
         "mod exec_shell_settings",
@@ -21713,6 +21733,14 @@
     },
     {
       "from": "dim_app_server::connection",
+      "to": "dim_app_server::environments",
+      "references": [
+        "path crate::environments::checked_directories",
+        "path crate::environments::checked_env"
+      ]
+    },
+    {
+      "from": "dim_app_server::connection",
       "to": "dim_app_server::mcp::management",
       "references": [
         "path mcp::error"
@@ -22337,6 +22365,82 @@
       "references": [
         "path ServerError",
         "use crate::ServerError"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_agent_capabilities::host_platform",
+      "references": [
+        "path holds_system_root",
+        "path reserved_env_name",
+        "use dim_agent_capabilities::host_platform::holds_system_root",
+        "use dim_agent_capabilities::host_platform::reserved_env_name"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError",
+        "path RpcError::app",
+        "path RpcError::invalid",
+        "path RpcError::reloading",
+        "path params",
+        "path reply",
+        "use dim_agent_capabilities::methods::Interruption",
+        "use dim_agent_capabilities::methods::MethodDecl",
+        "use dim_agent_capabilities::methods::RpcError",
+        "use dim_agent_capabilities::methods::params",
+        "use dim_agent_capabilities::methods::reply"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsScope::User",
+        "use crate::settings::SettingsScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_app_server::methods",
+      "references": [
+        "path ManagementMethods",
+        "use crate::methods::ManagementMethods"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_app_server::protocol",
+      "references": [
+        "path session_cwd",
+        "use crate::protocol::session_cwd"
+      ]
+    },
+    {
+      "from": "dim_app_server::environments",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path BusinessDocument",
+        "path SettingsError",
+        "path SettingsError::Cancelled",
+        "path SettingsError::Closed",
+        "path SettingsError::Conflict",
+        "path SettingsError::Invalid",
+        "path SettingsService",
+        "path crate::settings::Result",
+        "use crate::settings::BusinessDocument",
+        "use crate::settings::SettingsError",
+        "use crate::settings::SettingsService"
       ]
     },
     {
@@ -43931,6 +44035,10 @@
     {
       "module": "dim_app_server::connection",
       "path": "ClientChannel::Tui"
+    },
+    {
+      "module": "dim_app_server::environments",
+      "path": "char::is_control"
     },
     {
       "module": "dim_app_server::managed_oauth",

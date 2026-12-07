@@ -53,6 +53,8 @@ pub struct ShellSessionConfig {
     /// Collaboration members never run background jobs and interrupt on timeout.
     pub member: bool,
     pub output_dir: PathBuf,
+    /// The Session's environment variables, set over the shell's.
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -411,11 +413,12 @@ impl ShellSession {
             }
             None => vec![self.config.cwd.clone()],
         };
-        let (spec, temporary, _) = self
+        let (mut spec, temporary, _) = self
             .host
             .prepare_isolated_process(spec, &roots, Some(&self.config.output_dir))
             .await
             .map_err(|error| HostError::failed(format!("{}: {}", error.code, error.reason)))?;
+        spec.overlay_env(&self.config.env);
         let mut pty = self
             .host
             .spawn_pty(
@@ -1387,6 +1390,7 @@ impl DynPlugin for ShellSessionPlugin {
                         .join(".dim/exec")
                         .join(&identity.session_id)
                         .join(&identity.branch_id),
+                    env: config.env.clone(),
                 }),
                 host,
                 timeline,

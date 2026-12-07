@@ -10,6 +10,7 @@ use dim_agent_runtime::Names;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, ErrorKind, Key, TypeKey};
 use std::{
+    collections::BTreeMap,
     ffi::{OsStr, OsString},
     io,
     path::{Path, PathBuf},
@@ -235,6 +236,48 @@ pub struct ProcessSpec {
     pub cwd: PathBuf,
     /// The complete child environment; nothing is inherited.
     pub env: Vec<(OsString, OsString)>,
+}
+
+impl ProcessSpec {
+    /// Sets a Session's environment variables over the child's, each
+    /// replacing the variable of its name (in any case on Windows). Callers
+    /// apply it after process isolation, which keeps only its own names.
+    pub fn overlay_env(&mut self, variables: &BTreeMap<String, String>) {
+        for (name, value) in variables {
+            self.env.retain(|(key, _)| {
+                if cfg!(windows) {
+                    !key.to_str()
+                        .is_some_and(|key| key.eq_ignore_ascii_case(name))
+                } else {
+                    key != name.as_str()
+                }
+            });
+            self.env.push((name.into(), value.into()));
+        }
+    }
+}
+
+/// Whether a Session's environment may not set `name`: the variables the
+/// host forces on every process (see [`build_env`]), the isolated temporary
+/// directory, and Dim's own `DIM_` and `DIMCODE_` names.
+pub fn reserved_env_name(name: &str) -> bool {
+    const FORCED: [&str; 7] = [
+        "TERM",
+        "NO_COLOR",
+        "FORCE_COLOR",
+        "PAGER",
+        "GIT_PAGER",
+        "GH_PAGER",
+        "TMPDIR",
+    ];
+    let upper = name.to_ascii_uppercase();
+    FORCED.contains(&upper.as_str()) || upper.starts_with("DIM_") || upper.starts_with("DIMCODE_")
+}
+
+/// Whether a writable root at `path` would equal or hold one of the fixed
+/// read-only system roots, which process isolation refuses.
+pub fn holds_system_root(path: &Path) -> bool {
+    platform_roots().iter().any(|root| root.starts_with(path))
 }
 
 #[derive(Debug)]

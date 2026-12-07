@@ -14,6 +14,7 @@ import NewLineDialog from "../features/panes/lines/NewLineDialog.vue"
 import { overlayTitleBar, soloWindow } from "../desktop"
 import { settingsMessages } from "../i18n/settings"
 import { useConnectionStore } from "../stores/connection"
+import { useEnvironmentsStore } from "../stores/environments"
 import { useFilesStore } from "../stores/files"
 import { usePanesStore, type DetailView, type PaneCommand } from "../stores/panes"
 import { useSessionsStore, workspaceName } from "../stores/sessions"
@@ -238,7 +239,9 @@ function onKey(event: KeyboardEvent): void {
 
 /** The directory has no change notification; coming back to the tab refreshes it. */
 function onFocus(): void {
-  if (connection.phase === "connected") void sessions.refresh()
+  if (connection.phase !== "connected") return
+  void sessions.refresh()
+  void useEnvironmentsStore().refresh()
 }
 
 onMounted(() => {

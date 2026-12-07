@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue"
 import { useI18n } from "vue-i18n"
-import { Check, ChevronDown, ChevronRight, Laptop, Plus, Search } from "lucide-vue-next"
+import { Check, ChevronDown, ChevronRight, Laptop, LoaderCircle, Plus, Search, Server, Settings2 } from "lucide-vue-next"
+import { canChooseWorkspace, remoteHost, type SshHost } from "../../desktop"
 import { useSessionsStore, workspaceName, type Workspace } from "../../stores/sessions"
+import { useSshHostsStore } from "../../stores/ssh-hosts"
 
 /**
  * The environments a new Session can start in, opened from the composer as Claude Code lists
- * them: a search, no folder and the latest three, the rest under More, then New environment.
+ * them: a search, no folder and the latest three, the rest under More, then New environment;
+ * in the desktop app the SSH hosts after them, each opening a window of its own.
  */
 const props = defineProps<{
   /** The folder chosen; empty for no folder. */
   cwd: string
 }>()
-const emit = defineEmits<{ select: [cwd: string]; create: [] }>()
+const emit = defineEmits<{ select: [cwd: string]; create: []; edit: [cwd: string]; addHost: []; editHost: [host: SshHost] }>()
 const { t } = useI18n()
 const sessions = useSessionsStore()
+const ssh = useSshHostsStore()
 const id = useId()
 const details = ref<HTMLDetailsElement>()
 const content = ref<HTMLElement>()
@@ -45,6 +49,7 @@ function matches(workspace: Workspace): boolean {
 const shown = computed(() => needle.value === "" ? environments.value.slice(0, SHOWN) : environments.value.filter(matches))
 const more = computed(() => needle.value === "" ? environments.value.slice(SHOWN) : [])
 const noneShown = computed(() => offersNone.value && (needle.value === "" || t("workspace.none").toLocaleLowerCase().includes(needle.value)))
+const hosts = computed(() => ssh.hosts.filter((host) => needle.value === "" || host.name.toLocaleLowerCase().includes(needle.value) || host.destination.toLocaleLowerCase().includes(needle.value)))
 const label = computed(() => props.cwd !== "" || offersNone.value ? workspaceName(props.cwd) : t("newThread.selectEnvironment"))
 
 const onResize = () => { moreOpen.value = false }
@@ -66,6 +71,27 @@ function create(): void {
   emit("create")
 }
 
+function edit(cwd: string): void {
+  close()
+  emit("edit", cwd)
+}
+
+function addHost(): void {
+  close()
+  emit("addHost")
+}
+
+function editHost(host: SshHost): void {
+  close()
+  emit("editHost", host)
+}
+
+/** A host opens in its own window, so the menu closes and this composer keeps its folder. */
+function openHost(host: SshHost): void {
+  close()
+  void ssh.open(host.id)
+}
+
 /** Enter in the search field takes the first folder that matches, else no folder. */
 function chooseFirst(): void {
   const first = shown.value[0]?.cwd ?? (noneShown.value ? "" : undefined)
@@ -76,6 +102,7 @@ async function onToggle(): Promise<void> {
   moreOpen.value = false
   query.value = ""
   if (details.value?.open !== true) return
+  void ssh.refresh()
   await nextTick()
   if (!matchMedia("(pointer: coarse)").matches) search.value?.focus()
 }
@@ -132,16 +159,19 @@ defineExpose({ open: () => { if (details.value) details.value.open = true } })
         <Search aria-hidden="true" />
         <input ref="search" v-model="query" type="text" spellcheck="false" autocapitalize="off" :placeholder="t('environment.search')" :aria-label="t('environment.search')" @input="moreOpen = false" @keydown.enter.prevent="chooseFirst">
       </label>
-      <p class="ui-menu-label">{{ t("environment.local") }}</p>
+      <p class="ui-menu-label">{{ remoteHost ?? t("environment.local") }}</p>
       <div class="environment-list">
         <button v-if="noneShown" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="cwd === ''" @mouseenter="moreOpen = false" @click="choose('')">
           <span>{{ t("workspace.none") }}</span>
           <Check v-if="cwd === ''" class="ui-menu-check" aria-hidden="true" />
         </button>
-        <button v-for="workspace in shown" :key="workspace.cwd" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @mouseenter="moreOpen = false" @click="choose(workspace.cwd)">
-          <span>{{ workspace.name }}</span>
-          <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
-        </button>
+        <div v-for="workspace in shown" :key="workspace.cwd" class="environment-option" role="none" @mouseenter="moreOpen = false">
+          <button type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
+            <span>{{ workspace.name }}</span>
+            <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+          </button>
+          <button type="button" role="menuitem" class="ui-icon-button environment-edit" data-variant="ghost" data-size="xs" :aria-label="t('environment.editNamed', { name: workspace.name })" @click="edit(workspace.cwd)"><Settings2 aria-hidden="true" /></button>
+        </div>
         <p v-if="!noneShown && !shown.length" class="menu-empty">{{ t("newThread.noMatch") }}</p>
       </div>
       <div v-if="more.length" class="environment-more">
@@ -173,13 +203,34 @@ defineExpose({ open: () => { if (details.value) details.value.open = true } })
             @keydown.esc.prevent.stop="closeMore"
             @keydown.left.prevent="closeMore"
           >
-            <button v-for="workspace in more" :key="workspace.cwd" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
-              <span>{{ workspace.name }}</span>
-              <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
-            </button>
+            <div v-for="workspace in more" :key="workspace.cwd" class="environment-option" role="none">
+              <button type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
+                <span>{{ workspace.name }}</span>
+                <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+              </button>
+              <button type="button" role="menuitem" class="ui-icon-button environment-edit" data-variant="ghost" data-size="xs" :aria-label="t('environment.editNamed', { name: workspace.name })" @click="edit(workspace.cwd)"><Settings2 aria-hidden="true" /></button>
+            </div>
           </div>
         </Teleport>
       </div>
+      <template v-if="canChooseWorkspace && (needle === '' || hosts.length)">
+        <p class="ui-menu-label" @mouseenter="moreOpen = false">{{ t("ssh.section") }}</p>
+        <div class="environment-list">
+          <div v-for="host in hosts" :key="host.id" class="environment-option" role="none" @mouseenter="moreOpen = false">
+            <button type="button" role="menuitem" class="ui-menu-item" :title="ssh.failures[host.id] ?? host.destination" :aria-busy="ssh.connecting.includes(host.id)" @click="openHost(host)">
+              <Server aria-hidden="true" />
+              <span>{{ host.name }}</span>
+              <LoaderCircle v-if="ssh.connecting.includes(host.id)" class="is-spinning environment-host-state" :aria-label="t('ssh.connecting')" />
+              <span v-else-if="host.connected" class="environment-host-state environment-host-dot" :aria-label="t('ssh.connected')" />
+            </button>
+            <button type="button" role="menuitem" class="ui-icon-button environment-edit" data-variant="ghost" data-size="xs" :aria-label="t('ssh.editNamed', { name: host.name })" @click="editHost(host)"><Settings2 aria-hidden="true" /></button>
+          </div>
+          <button v-if="needle === ''" type="button" class="ui-menu-item" @mouseenter="moreOpen = false" @click="addHost">
+            <Plus aria-hidden="true" />
+            <span>{{ t("ssh.add") }}</span>
+          </button>
+        </div>
+      </template>
       <hr class="ui-menu-separator">
       <button type="button" class="ui-menu-item" @mouseenter="moreOpen = false" @click="create">
         <Plus aria-hidden="true" />
@@ -199,6 +250,15 @@ defineExpose({ open: () => { if (details.value) details.value.open = true } })
 .environment-content .ui-menu-label { text-transform: none; letter-spacing: 0; }
 .environment-content .ui-menu-check, .environment-more-panel .ui-menu-check { color: var(--info); }
 .environment-list { display: flex; max-height: min(240px, 36dvh); flex-direction: column; gap: 2px; overflow-y: auto; }
+/* A row's edit button shows on hover, over the row's end. */
+.environment-option { position: relative; display: flex; min-width: 0; }
+.environment-option > .ui-menu-item { min-width: 0; flex: 1; }
+.environment-option:is(:hover, :focus-within) > .ui-menu-item { padding-right: calc(var(--control-xs) + var(--space-2)); }
+.environment-edit { position: absolute; top: 50%; right: var(--space-1); opacity: 0; transform: translateY(-50%); }
+.environment-option:is(:hover, :focus-within) .environment-edit { opacity: 1; }
+.environment-option:is(:hover, :focus-within) :is(.ui-menu-check, .environment-host-state) { visibility: hidden; }
+.environment-host-state { width: 14px; height: 14px; flex: none; margin-left: auto; color: var(--muted-foreground); }
+.environment-host-dot { width: 7px; height: 7px; margin-right: 4px; border-radius: var(--radius-pill); background: var(--success); }
 .environment-more-row > :first-child { flex: 1; }
 .environment-more-count { flex: none; color: var(--muted-foreground); font-size: var(--text-sm); }
 /* With the submenu inside it, the menu scrolls rather than run off the window. */

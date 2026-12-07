@@ -18,6 +18,7 @@ mod collaboration_model_policy;
 mod computer;
 mod connection;
 mod control;
+mod environments;
 mod exec_shell_settings;
 mod execution_settings;
 mod git_workspace;
@@ -898,6 +899,17 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
                 collaboration_model_policy::CollaborationModelPolicyPlugin::new(names)?,
             ))
         })?);
+        let platform_home = config.platform_home.clone();
+        rows.push(register_part(
+            &mut builtins,
+            builder.catalog(),
+            move |names| {
+                Ok(Box::new(environments::EnvironmentsPlugin::new(
+                    names,
+                    platform_home.clone(),
+                )?))
+            },
+        )?);
         if let Some(memory_home) = config.product_home.clone() {
             rows.push(register_part(
                 &mut builtins,

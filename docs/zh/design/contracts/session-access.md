@@ -309,6 +309,14 @@ fork 复制源 Session 的整个 `SessionConfig`；权限预设随复制过来�
 
 `tools` 是 Session 可选的挂载列表，创建时确定。`session.create {tools?}` 设置它；不带该参数时 Session 取其 Agent profile 可选的 `tools`，profile 没有列表时 Session 也没有（产品默认如此）。profile 或成员的列表限定该 agent 能看到的工具；有列表的 Collaboration 成员总是挂载 `agent`。没有挂载列表时，Session 按宿主的顺序声明全部宿主工具，再按名称声明部件经 `toolRegistry` 注册的全部工具。有挂载列表时，Session 按列表顺序只声明其中列出的宿主工具与注册工具；`[]` 不声明其中任何一个。两种情况下其他来源（MCP）的工具都排在其后，由来源自己的配置决定。列出但没有任何部件注册的工具不声明，并报告一次；有部件注册后即声明。重复名称使 Session 创建失败。已声明工具的调用是否执行由 Permission 决定，Permission 从不改变工具声明（[session-boundary A.5](session-boundary.md#a5-工具贡献)）。原生存储只在 Session 有挂载列表时写入 `tools`。
 
+`env` 和 `additionalDirectories` 是 Session 的进程拿到的环境变量，以及 `cwd` 之外同样属于其工作区的文件夹，创建时确定：
+
+```text
+{ "env": {"NAME": "value"}, "additionalDirectories": ["/canonical/folder"] }   // 缺省：没有
+```
+
+`session.create {env?, additionalDirectories?}` 按[环境 §2.3](../../../design/environments.md#23-session-creation) 的规则检查后设置它们；`hello` 列出 `session.create.env` 和 `session.create.additionalDirectories`，客户端只向列出相应特性的守护进程发送对应参数。Collaboration 成员沿用其 leader 的值，fork 随其余配置一并复制。原生存储只在非空时写入，因此不含它们的记录保持原有形式；旧版守护进程忽略这两个字段，Session 只用 `cwd` 运行，也没有这些环境变量。Session 如何使用它们见[环境 §2.4](../../../design/environments.md#24-what-a-session-does-with-them)。
+
 不在本合同中：`createdBy`（Session 来源）和 `session.create` 的 `client` 参数，等到有功能依据它们做决定时再加入。资源节点在 P3 加入（总览 §6.3）：一个增量的可选 `SessionConfig` 字段，缺省表示控制节点。
 
 ### A.4 撤回
@@ -418,7 +426,8 @@ impl AgentIndex {
     pub async fn launch(&self, request: LaunchRequest) -> Result<LaunchReply, SessionsError>;
 }
 pub struct SessionConfig {
-    // 已有：permission_policy, cwd, model, system_prompt, tools, collaboration_role
+    // 已有：permission_policy, cwd, model, system_prompt, tools, collaboration_role,
+    // env, additional_directories（只在非空时写入）
     // 已存储记录中缺省：true；只写入 false
     #[serde(default = "default_interactive", skip_serializing_if = "is_interactive")]
     pub interactive: bool,

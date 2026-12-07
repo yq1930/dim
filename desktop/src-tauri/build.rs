@@ -7,9 +7,13 @@ fn main() {
             "notify_attention",
             "open_in_app",
             "open_session_window",
+            "open_ssh_host",
             "open_workspace_path",
+            "remove_ssh_host",
             "save_file",
+            "save_ssh_host",
             "show_preview",
+            "ssh_hosts",
             "workspace_boot_failed",
         ]),
     ))

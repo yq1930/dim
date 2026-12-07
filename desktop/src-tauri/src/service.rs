@@ -310,9 +310,13 @@ impl Service {
                 .permission("allow-notify-attention")
                 .permission("allow-open-in-app")
                 .permission("allow-open-session-window")
+                .permission("allow-open-ssh-host")
                 .permission("allow-open-workspace-path")
+                .permission("allow-remove-ssh-host")
                 .permission("allow-save-file")
+                .permission("allow-save-ssh-host")
                 .permission("allow-show-preview")
+                .permission("allow-ssh-hosts")
                 .permission("allow-workspace-boot-failed")
                 .permission("core:window:allow-start-dragging")
                 .permission("core:window:allow-internal-toggle-maximize"),
@@ -469,7 +473,7 @@ impl Service {
 
 /// The workspace URL `web --no-open` prints: the service's loopback root
 /// with a one-time bootstrap fragment and nothing else.
-fn workspace_url(line: &str) -> Option<Url> {
+pub(crate) fn workspace_url(line: &str) -> Option<Url> {
     line.split_whitespace().find_map(|part| {
         let url = Url::parse(part).ok()?;
         (url.scheme() == "http"

@@ -134,6 +134,8 @@ struct Registry {
 struct ShellInput {
     platform: Arc<HostPlatform>,
     cwd: PathBuf,
+    /// The Session's environment variables, set over every run's.
+    env: std::collections::BTreeMap<String, String>,
     tree: Arc<TreeCommands>,
     lifecycle: Arc<SessionLifecycle>,
     identity: Arc<SessionIdentity>,
@@ -230,7 +232,7 @@ impl ShellInput {
                 .build_process_spec(&p.command, &self.cwd)
                 .await
         };
-        let (spec, _) = tokio::select! {
+        let (mut spec, _) = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(RpcError::interrupted()),
             built = built => built.map_err(|error| {
@@ -240,6 +242,7 @@ impl ShellInput {
                 )
             })?,
         };
+        spec.overlay_env(&self.env);
         let (send, reply) = oneshot::channel();
         {
             let mut registry = self.registry.lock().unwrap();
@@ -601,6 +604,7 @@ impl DynPlugin for ShellInputPlugin {
             let shell = Arc::new(ShellInput {
                 platform,
                 cwd: PathBuf::from(&config.cwd),
+                env: config.env.clone(),
                 tree,
                 lifecycle,
                 identity,

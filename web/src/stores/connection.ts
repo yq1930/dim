@@ -3,6 +3,7 @@ import { defineStore } from "pinia"
 import { RpcClient, type ConnectionPhase } from "../rpc/client"
 import type { HelloResult } from "../rpc/protocol"
 import { useChatStore } from "./chat"
+import { useEnvironmentsStore } from "./environments"
 import { useSessionsStore } from "./sessions"
 import { useToastStore } from "./toast"
 import { translate } from "../i18n"
@@ -21,6 +22,7 @@ export const useConnectionStore = defineStore("connection", () => {
       hello.value = result
       everConnected.value = true
       void useSessionsStore().refresh()
+      void useEnvironmentsStore().refresh()
       if (reconnected) useChatStore().resync()
     },
     notification(notification) {

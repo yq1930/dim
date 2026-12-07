@@ -2,9 +2,12 @@ pub use dim_agent_types::ModelId;
 use dim_agent_types::ModelSelection;
 use rutis::service;
 use serde::{Deserialize, Serialize};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicUsize, Ordering},
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +59,16 @@ pub struct SessionConfig {
         skip_serializing_if = "is_interactive"
     )]
     pub interactive: bool,
+    /// Fixed at creation from the Session's environment: variables every
+    /// process the Session runs for it gets over the service's environment.
+    /// Only a non-empty map is written, so other records keep their form.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env: BTreeMap<String, String>,
+    /// Fixed at creation from the Session's environment: canonical absolute
+    /// folders that are the Session's workspace as `cwd` is. Only a
+    /// non-empty list is written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub additional_directories: Vec<String>,
 }
 fn default_interactive() -> bool {
     true
@@ -95,6 +108,8 @@ impl Default for SessionConfig {
             tools: Some(vec!["echo".into(), "wait".into(), "branch".into()]),
             collaboration_role: CollaborationRole::Leader,
             interactive: default_interactive(),
+            env: BTreeMap::new(),
+            additional_directories: Vec::new(),
         }
     }
 }

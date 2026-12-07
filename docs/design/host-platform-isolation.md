@@ -230,6 +230,19 @@ the host reads it for previews. That log is written inside the grant above, so a
 always write it and the rest of the home stays unwritable. Stdio and PTY remain runtime channels,
 not grants.
 
+## Session folders and variables
+
+A Session's `additionalDirectories` ([environments](environments.md)) are workspace roots alongside
+`cwd`. WorkspaceTools and ShellSession pass them to `prepare_isolated_process` with the workspace,
+so a process may start in one and write there as it does in the workspace. A folder that is or
+holds a system root is refused when the Session is created, before any overlap validation.
+
+A Session's `env` is set on the prepared process after isolation built its environment
+(`ProcessSpec::overlay_env`), each variable replacing the one of its name, so an isolated process
+still gets nothing else from the host. The names isolation sets itself (`TERM`, `TMPDIR`, the
+pagers, `NO_COLOR`, `FORCE_COLOR`) cannot be among them. ShellInput's `!` commands and Hook commands
+get the same variables.
+
 ## Temporary directory
 
 On macOS, when the sandbox is on, preparation creates one empty directory for the process tree,

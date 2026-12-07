@@ -2368,11 +2368,12 @@ pub(super) async fn execute(
         Some(facts) => facts.0.workspace_roots(&cwd, cancel.clone()).await?,
         None => vec![tools.cwd.clone()],
     };
-    let (spec, temporary, isolation) =
+    let (mut spec, temporary, isolation) =
         match platform.prepare_isolated_process(spec, &roots, None).await {
             Ok(prepared) => prepared,
             Err(error) => return Ok(failed(error.reason, error.code)),
         };
+    spec.overlay_env(&tools.env);
     let tree = match platform.spawn(spec) {
         Ok(tree) => tree,
         Err(error) => {

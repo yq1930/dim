@@ -145,7 +145,7 @@ async function onMenuToggle(): Promise<void> {
 function storedPreset(): PermissionPreset | undefined {
   try {
     const value = localStorage.getItem(PRESET_KEY)
-    return value === "read-only" || value === "ask" || value === "workspace-write" || value === "full-access" ? value : undefined
+    return value === "read-only" || value === "ask" || value === "workspace-write" || value === "auto" || value === "full-access" ? value : undefined
   } catch { return undefined }
 }
 

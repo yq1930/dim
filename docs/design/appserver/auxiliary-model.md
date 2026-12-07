@@ -219,6 +219,7 @@ still holds no policy: a consumer reads the source when it runs and passes the m
 | --- | --- |
 | SessionTitle | Its own `model`, else this source, else its routing ([SessionTitle §3.3](../plugins/SessionTitle.md#33-generation-routing-and-optional-service)) |
 | PromptSuggestion | Not a consumer: it clones the turn's request to read the cached prefix ([PromptSuggestion §5](../plugins/PromptSuggestion.md#5-the-request-and-the-cache)), which another model cannot read |
+| AutoReview | This source, else the model the branch adopted last ([AutoReview §2](../plugins/AutoReview.md#2-data-and-state)); it looks up `auxiliaryModel` when it reviews, so it is optional |
 
 ## 9. Rule check
 

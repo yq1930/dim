@@ -344,6 +344,26 @@
     "to": "dim-client"
   },
   {
+    "from": "dim-auto-review",
+    "to": "dim-agent-capabilities"
+  },
+  {
+    "from": "dim-auto-review",
+    "to": "dim-agent-runtime"
+  },
+  {
+    "from": "dim-auto-review",
+    "to": "dim-agent-types"
+  },
+  {
+    "from": "dim-auto-review",
+    "to": "dim-app-server"
+  },
+  {
+    "from": "dim-auto-review",
+    "to": "rutis"
+  },
+  {
     "from": "dimcode",
     "to": "dim-agent-runtime"
   },
@@ -354,6 +374,10 @@
   {
     "from": "dimcode",
     "to": "dim-app-server"
+  },
+  {
+    "from": "dimcode",
+    "to": "dim-auto-review"
   },
   {
     "from": "dimcode",

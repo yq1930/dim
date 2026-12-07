@@ -1,5 +1,5 @@
 /** Readers for Session events and notifications, the facts the timeline folds. */
-import type { ApprovalRequest, AskCall, AskQuestion, PlanCall, MemberApprovalDetail, BranchSource, EventContent, Notification, QueueEditResult, RawBlock, SessionEvent, ToolResult, UserInput, WithdrawResult } from "./protocol"
+import type { ApprovalRequest, AskCall, AutoReview, AskQuestion, PlanCall, MemberApprovalDetail, BranchSource, EventContent, Notification, QueueEditResult, RawBlock, SessionEvent, ToolResult, UserInput, WithdrawResult } from "./protocol"
 import { fail, obj, arr, str, optStr, num, bool, modelId, readPermissionPolicy, type Json } from "./read-core"
 
 /** A user message's content blocks, kept as the server wrote them so a steer can resend them unchanged. */
@@ -372,6 +372,15 @@ function readApproval(params: Json): ApprovalRequest {
   }
 }
 
+/** `session.autoReview.list`: the calls a line's review model admitted, oldest first. */
+export function readAutoReviews(value: unknown): AutoReview[] {
+  return arr(obj(value, "result").records, "result.records").map((item, index) => {
+    const at = `result.records[${index}]`
+    const record = obj(item, at)
+    return { callId: str(record, "callId", at), reason: str(record, "reason", at) }
+  })
+}
+
 export function readMemberApproval(value: unknown): MemberApprovalDetail {
   const at = "session.collaboration.approval.get"
   const source = obj(value, at)
@@ -435,6 +444,10 @@ export function readNotification(method: string, value: unknown): Notification |
       if (params.source === "SessionStore" && params.kind === "title") {
         const data = obj(params.data, method)
         return { method: "sessionTitleChanged", sessionId: str(params, "sessionId", method), title: optStr(data, "title", method), titleRevision: num(data, "titleRevision", method) }
+      }
+      if (params.source === "AutoReview" && params.kind === "allowed") {
+        const data = obj(params.data, method)
+        return { method: "autoReviewAllowed", sessionId: str(params, "sessionId", method), branchId: str(data, "branchId", method), callId: str(data, "callId", method), reason: str(data, "reason", method) }
       }
       if (params.source !== "Collaboration" || params.kind !== "memberApprovalEnded") return undefined
       const data = obj(params.data, method)

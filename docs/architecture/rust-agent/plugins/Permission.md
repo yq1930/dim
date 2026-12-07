@@ -22,7 +22,7 @@ The policy is the preset and two tool-name lists:
 
 | Field | Values |
 | --- | --- |
-| `preset` | `read-only`, `ask`, `workspace-write`, `full-access` |
+| `preset` | `read-only`, `ask`, `workspace-write`, `auto`, `full-access` |
 | `allowedTools` | tool names that run without the preset's question |
 | `disallowedTools` | tool names that always deny; a deny wins over any allow |
 
@@ -30,8 +30,9 @@ The policy is the preset and two tool-name lists:
 ([ADR 018](../../../adr/018-permission-is-the-preset.md)): `read-only` denies writes and
 process/network/unclassified risks, `ask` allows reads and Session tools and asks for every
 other call, workspace writes included ([ADR 022](../../../adr/022-the-ask-preset.md)),
-`workspace-write` allows workspace writes and Session tools, asking for the rest, and
-`full-access` runs every call without asking. The presets rank in that order, which caps and
+`workspace-write` allows workspace writes and Session tools, asking for the rest, `auto` decides
+as `workspace-write` and puts its questions to the reviewers first ([ADR 023](../../../adr/023-the-auto-preset.md)),
+and `full-access` runs every call without asking. The presets rank in that order, which caps and
 containment compare. Tool lists refine that,
 one name at a time; they never lift an explicit deny, a file check or process isolation.
 
@@ -83,6 +84,22 @@ pending has that advice dropped and counted as none, so Permission decides
 alone. ToolExecutor and the event formats are unchanged: a denied call's error
 text is the advisor's, written by ToolExecutor in its existing batch result.
 
+### Ask review
+
+A branch part may register a reviewer with `Permission::register_review(ctx, name, review)`,
+withdrawn when the part unloads like an advisor; a second reviewer of the same name fails.
+AutoReview's `AutoReviewBranch` registers `auto-review`
+([AutoReview](../../../design/plugins/AutoReview.md), [ADR 023](../../../adr/023-the-auto-preset.md)).
+
+When `admit_decision`'s own decision is an ask and no advisor answered, it puts the ask to the
+reviewers registered at that moment, in name order, each with the call, its source, its
+risk and the reason the user would see, until one answers: `Allow` admits the call, `Ask` keeps
+the question with the reviewer's reason. A reviewer cannot deny. An error, `None` or a withdrawal
+is no answer, and without an answer the ask stands with its reason. A call Permission or an
+advisor allowed or denied is not reviewed, nor an advisor's ask, which is that advisor's question
+for the user, and `decide`, the recheck after an answer, asks no
+reviewer. Cancellation drops a pending review as it drops advice.
+
 ### Events and lifetime
 
 Produces and consumes `permission/changed`. Updates become effective when
@@ -125,7 +142,7 @@ rules below. The path check runs before tool allows, so an
 allowed tool does not bypass a path fact; a resolution failure refuses the call.
 
 File access follows the preset:
-`read-only` → Read only, `ask` and `workspace-write` → Workspace read/write, `full-access` →
+`read-only` → Read only, `ask`, `workspace-write` and `auto` → Workspace read/write, `full-access` →
 Unrestricted. Under `ask` a write that the scope admits is still asked, by the preset.
 The fixed facts themselves do not depend on tool approval or sandbox state.
 
@@ -229,7 +246,8 @@ the reason and a Session-scoped grant action for file tools:
   reads metadata and performs no file mutation or process execution.
 - ADR 002 D4–D5: the language-neutral policy is a preset and tool lists under ADR 018;
   approval request/reply formats stay unchanged. No structural configuration changes.
-- §4 rule 8: no new Timeline, Dispatcher, loader or rutis mechanism is required.
+- §4 rule 8: no new Timeline, Dispatcher, loader or rutis mechanism is required. The ask review
+  stage is Permission's own, raised by AutoReview.
 
 ### Requirements raised to mechanism owners
 

@@ -26,10 +26,11 @@ use dim_agent_types::{
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-pub const PRESETS: [PermissionPreset; 4] = [
+pub const PRESETS: [PermissionPreset; 5] = [
     PermissionPreset::ReadOnly,
     PermissionPreset::Ask,
     PermissionPreset::WorkspaceWrite,
+    PermissionPreset::Auto,
     PermissionPreset::FullAccess,
 ];
 pub const PRESET_METHODS: [&str; 2] = ["session.permission.get", "session.permission.update"];
@@ -76,7 +77,8 @@ pub fn parse_preset(value: &str) -> Result<PermissionPreset> {
         .into_iter()
         .find(|preset| name(*preset) == value)
         .ok_or_else(|| {
-            "Unknown permission preset; use read-only, ask, workspace-write or full-access".into()
+            "Unknown permission preset; use read-only, ask, workspace-write, auto or full-access"
+                .into()
         })
 }
 

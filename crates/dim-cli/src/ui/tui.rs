@@ -135,6 +135,7 @@ fn permission_label(preset: dim_agent_types::PermissionPreset) -> &'static str {
         dim_agent_types::PermissionPreset::ReadOnly => "Read only",
         dim_agent_types::PermissionPreset::Ask => "Ask",
         dim_agent_types::PermissionPreset::WorkspaceWrite => "Workspace write",
+        dim_agent_types::PermissionPreset::Auto => "Auto",
         dim_agent_types::PermissionPreset::FullAccess => "Full access",
     }
 }

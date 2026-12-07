@@ -6,7 +6,7 @@ import { ConnectionLost, RpcError } from "../rpc/client"
 import type { Goal } from "../goal"
 import { canChooseWorkspace as inDesktopShell, notifyDesktop, soloWindow } from "../desktop"
 import { translate, type TranslationKey } from "../i18n"
-import { MAIN_BRANCH, type ApprovalRequest, type ModelId, type ModelProgress, type Notification, type PendingPlan, type PendingQuestion, type PermissionPolicy, type QueuedInput, type SessionEvent, type TodoItem } from "../rpc/protocol"
+import { MAIN_BRANCH, type ApprovalRequest, type AutoReview, type ModelId, type ModelProgress, type Notification, type PendingPlan, type PendingQuestion, type PermissionPolicy, type QueuedInput, type SessionEvent, type TodoItem } from "../rpc/protocol"
 import { ProtocolError, readAck, readHistory } from "../rpc/read"
 import { removeApproval, sessionCalls } from "./session-calls"
 import { useConnectionStore } from "./connection"
@@ -157,7 +157,7 @@ export const useChatStore = defineStore("chat", () => {
       publish(channel)
     },
   })
-  const { sessionMethods, sessionPermission } = calls
+  const { sessionMethods, sessionPermission, autoReviews } = calls
 
   /** Attaches the session (once) and loads its main history. */
   function open(sessionId: string): void {
@@ -259,6 +259,7 @@ export const useChatStore = defineStore("chat", () => {
       channel.syncing = false
       for (const notification of queued) receive(notification)
       if (view.status !== "closed") view.permission = await sessionPermission(view.sessionId)
+      if (view.status !== "closed") applyReviews(channel, MAIN_BRANCH, await autoReviews(view.sessionId, MAIN_BRANCH))
       if (view.status !== "closed") {
         view.status = "ready"
         view.error = ""
@@ -351,6 +352,9 @@ export const useChatStore = defineStore("chat", () => {
       case "approval.resolved":
       case "approval.cancelled":
         if (view.approvals.some((approval) => approval.branchId === notification.branchId && approval.requestId === notification.requestId)) removeApproval(view, notification.branchId, notification.requestId)
+        break
+      case "autoReviewAllowed":
+        applyReviews(channel, notification.branchId, [notification])
         break
       case "memberApprovalEnded": {
         const ended = view.approvals.filter((approval) => approval.branchId === notification.branchId && approval.call.name === "member_approval_allow" && approval.call.input.approvalId === notification.approvalId)
@@ -502,6 +506,7 @@ export const useChatStore = defineStore("chat", () => {
       const events = pages.reverse().flat().concat(history.events)
       const state = history.state.filter((event) => event.sequence < before)
       const projection = new Projection()
+      projection.autoReviews = main.projection.autoReviews
       for (const event of state) projection.apply(event, false)
       for (const event of events) projection.apply(event)
       if (main.progress !== undefined) projection.restoreProgress(main.progress)
@@ -570,6 +575,7 @@ export const useChatStore = defineStore("chat", () => {
         branch.done = true
         branch.syncing = false
         changed(channel)
+        if (branchId !== MAIN_BRANCH) void autoReviews(channel.view.sessionId, branchId).then((records) => applyReviews(channel, branchId, records))
         return "ok"
       } catch (error) {
         if (branchId !== MAIN_BRANCH && attempt < 10 && transientBranch(error)) {
@@ -590,6 +596,15 @@ export const useChatStore = defineStore("chat", () => {
         return "failed"
       }
     }
+  }
+
+  /** Marks the calls the auto preset's review admitted on one line. */
+  function applyReviews(channel: Channel, branchId: string, records: readonly AutoReview[]): void {
+    const branch = branchId === MAIN_BRANCH ? channel.main : channel.branches.get(branchId)
+    if (branch === undefined) return
+    let shown = false
+    for (const record of records) shown = branch.projection.applyReview(record.callId, record.reason) || shown
+    if (shown) changed(channel)
   }
 
   /** A line is published just after `branch/create`; its first history read can lose the race. */

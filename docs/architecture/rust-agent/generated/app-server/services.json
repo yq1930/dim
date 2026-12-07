@@ -23,7 +23,7 @@
         "reads": []
       },
       {
-        "id": 73,
+        "id": 74,
         "parent": 2,
         "name": "Attachments",
         "state": "Active",
@@ -39,21 +39,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 72,
+        "id": 73,
         "parent": 2,
         "name": "goal",
         "state": "Active",
@@ -74,7 +74,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -87,7 +87,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -100,7 +100,7 @@
         ]
       },
       {
-        "id": 71,
+        "id": 72,
         "parent": 2,
         "name": "Questions",
         "state": "Active",
@@ -116,21 +116,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 70,
+        "id": 71,
         "parent": 2,
         "name": "PromptSuggestion",
         "state": "Active",
@@ -146,21 +146,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 69,
+        "id": 70,
         "parent": 2,
         "name": "PrepareModelHost",
         "state": "Active",
@@ -176,21 +176,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 68,
+        "id": 69,
         "parent": 2,
         "name": "ContextCompaction",
         "state": "Active",
@@ -206,21 +206,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 67,
+        "id": 68,
         "parent": 2,
         "name": "CommandRules",
         "state": "Active",
@@ -236,21 +236,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 66,
+        "id": 67,
         "parent": 2,
         "name": "PromptSources",
         "state": "Active",
@@ -266,21 +266,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 65,
+        "id": 66,
         "parent": 2,
         "name": "ShellInput",
         "state": "Active",
@@ -296,21 +296,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 64,
+        "id": 65,
         "parent": 2,
         "name": "Recall",
         "state": "Active",
@@ -326,21 +326,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 63,
+        "id": 64,
         "parent": 2,
         "name": "Wait",
         "state": "Active",
@@ -356,21 +356,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 62,
+        "id": 63,
         "parent": 2,
         "name": "WorkspaceTools",
         "state": "Active",
@@ -386,21 +386,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 61,
+        "id": 62,
         "parent": 2,
         "name": "BranchTool",
         "state": "Active",
@@ -416,21 +416,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 60,
+        "id": 61,
         "parent": 2,
         "name": "ToolExecution",
         "state": "Active",
@@ -446,21 +446,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 59,
+        "id": 60,
         "parent": 2,
         "name": "Permission",
         "state": "Active",
@@ -476,21 +476,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 58,
+        "id": 59,
         "parent": 2,
         "name": "ModelProvider",
         "state": "Active",
@@ -506,21 +506,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 57,
+        "id": 58,
         "parent": 2,
         "name": "Loop",
         "state": "Active",
@@ -536,21 +536,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 56,
+        "id": 57,
         "parent": 2,
         "name": "Prompt",
         "state": "Active",
@@ -566,21 +566,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 55,
+        "id": 56,
         "parent": 2,
         "name": "ContextPreparation",
         "state": "Active",
@@ -596,21 +596,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 54,
+        "id": 55,
         "parent": 2,
         "name": "ToolRegistry",
         "state": "Active",
@@ -626,21 +626,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 53,
+        "id": 54,
         "parent": 2,
         "name": "InputQueue",
         "state": "Active",
@@ -656,21 +656,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 52,
+        "id": 53,
         "parent": 2,
         "name": "SessionMethods",
         "state": "Active",
@@ -686,21 +686,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 51,
+        "id": 52,
         "parent": 2,
         "name": "TimelineTree",
         "state": "Active",
@@ -716,21 +716,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 50,
+        "id": 51,
         "parent": 2,
         "name": "SessionBroadcast",
         "state": "Active",
@@ -746,21 +746,21 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 49,
+        "id": 50,
         "parent": 2,
         "name": "session-title",
         "state": "Active",
@@ -781,7 +781,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -794,7 +794,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -807,7 +807,7 @@
         ]
       },
       {
-        "id": 48,
+        "id": 49,
         "parent": 2,
         "name": "PartRegistry",
         "state": "Active",
@@ -817,7 +817,7 @@
         "reads": []
       },
       {
-        "id": 47,
+        "id": 48,
         "parent": 2,
         "name": "Transport",
         "state": "Active",
@@ -843,7 +843,7 @@
           {
             "service": "dim_app_server::connection::ConnectionHub",
             "scope": null,
-            "provider": 45,
+            "provider": 46,
             "generation": 1
           },
           {
@@ -862,7 +862,7 @@
         "reads": [
           {
             "service": "dim_app_server::connection::ConnectionHub",
-            "provider": 45,
+            "provider": 46,
             "declared": true,
             "external": true
           },
@@ -875,7 +875,7 @@
         ]
       },
       {
-        "id": 46,
+        "id": 47,
         "parent": 2,
         "name": "Rpc",
         "state": "Active",
@@ -916,19 +916,19 @@
           {
             "service": "dim_app_server::agents::AgentIndex",
             "scope": null,
-            "provider": 42,
+            "provider": 43,
             "generation": 1
           },
           {
             "service": "dim_app_server::collaboration::Collaboration",
             "scope": null,
-            "provider": 43,
+            "provider": 44,
             "generation": 1
           },
           {
             "service": "dim_app_server::connection::ConnectionHub",
             "scope": null,
-            "provider": 45,
+            "provider": 46,
             "generation": 1
           },
           {
@@ -953,13 +953,13 @@
         "reads": [
           {
             "service": "dim_app_server::agents::AgentIndex",
-            "provider": 42,
+            "provider": 43,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_app_server::connection::ConnectionHub",
-            "provider": 45,
+            "provider": 46,
             "declared": true,
             "external": true
           },
@@ -984,7 +984,7 @@
         ]
       },
       {
-        "id": 45,
+        "id": 46,
         "parent": 2,
         "name": "Connection",
         "state": "Active",
@@ -1010,7 +1010,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -1022,14 +1022,14 @@
           {
             "service": "dim_app_server::ui_host::UiHost",
             "scope": null,
-            "provider": 44,
+            "provider": 45,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -1041,14 +1041,14 @@
           },
           {
             "service": "dim_app_server::ui_host::UiHost",
-            "provider": 44,
+            "provider": 45,
             "declared": true,
             "external": true
           }
         ]
       },
       {
-        "id": 44,
+        "id": 45,
         "parent": 2,
         "name": "UiHost",
         "state": "Active",
@@ -1058,7 +1058,7 @@
         "reads": []
       },
       {
-        "id": 43,
+        "id": 44,
         "parent": 2,
         "name": "Collaboration",
         "state": "Active",
@@ -1089,19 +1089,19 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
             "service": "dim_app_server::agents::AgentIndex",
             "scope": null,
-            "provider": 42,
+            "provider": 43,
             "generation": 1
           },
           {
             "service": "dim_app_server::collaboration::CollaborationDirectory",
             "scope": null,
-            "provider": 41,
+            "provider": 42,
             "generation": 1
           },
           {
@@ -1114,19 +1114,19 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_app_server::agents::AgentIndex",
-            "provider": 42,
+            "provider": 43,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_app_server::collaboration::CollaborationDirectory",
-            "provider": 41,
+            "provider": 42,
             "declared": true,
             "external": true
           },
@@ -1139,7 +1139,7 @@
         ]
       },
       {
-        "id": 42,
+        "id": 43,
         "parent": 2,
         "name": "Agents",
         "state": "Active",
@@ -1180,13 +1180,13 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
             "service": "dim_app_server::agents::AgentDirectory",
             "scope": null,
-            "provider": 40,
+            "provider": 41,
             "generation": 1
           },
           {
@@ -1217,13 +1217,13 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_app_server::agents::AgentDirectory",
-            "provider": 40,
+            "provider": 41,
             "declared": true,
             "external": true
           },
@@ -1254,7 +1254,7 @@
         ]
       },
       {
-        "id": 41,
+        "id": 42,
         "parent": 2,
         "name": "CollaborationDirectory",
         "state": "Active",
@@ -1264,7 +1264,7 @@
         "reads": []
       },
       {
-        "id": 40,
+        "id": 41,
         "parent": 2,
         "name": "AgentDirectory",
         "state": "Active",
@@ -1274,7 +1274,7 @@
         "reads": []
       },
       {
-        "id": 39,
+        "id": 40,
         "parent": 2,
         "name": "PluginManager",
         "state": "Active",
@@ -1300,7 +1300,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -1319,7 +1319,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -1338,7 +1338,7 @@
         ]
       },
       {
-        "id": 38,
+        "id": 39,
         "parent": 2,
         "name": "memory",
         "state": "Active",
@@ -1364,7 +1364,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -1383,7 +1383,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -1402,7 +1402,7 @@
         ]
       },
       {
-        "id": 37,
+        "id": 38,
         "parent": 2,
         "name": "CollaborationModelPolicy",
         "state": "Active",
@@ -1449,7 +1449,7 @@
         ]
       },
       {
-        "id": 36,
+        "id": 37,
         "parent": 2,
         "name": "HooksSettings",
         "state": "Active",
@@ -1513,7 +1513,7 @@
         ]
       },
       {
-        "id": 35,
+        "id": 36,
         "parent": 2,
         "name": "PermissionRules",
         "state": "Active",
@@ -1560,7 +1560,7 @@
         ]
       },
       {
-        "id": 34,
+        "id": 35,
         "parent": 2,
         "name": "SkillsCatalog",
         "state": "Active",
@@ -1591,13 +1591,13 @@
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
-            "provider": 28,
+            "provider": 29,
             "generation": 1
           },
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -1616,13 +1616,13 @@
         "reads": [
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
-            "provider": 28,
+            "provider": 29,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -1641,7 +1641,7 @@
         ]
       },
       {
-        "id": 33,
+        "id": 34,
         "parent": 2,
         "name": "ExecutionBackend",
         "state": "Active",
@@ -1662,7 +1662,7 @@
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
-            "provider": 28,
+            "provider": 29,
             "generation": 1
           },
           {
@@ -1675,7 +1675,7 @@
         "reads": [
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
-            "provider": 28,
+            "provider": 29,
             "declared": true,
             "external": true
           },
@@ -1688,7 +1688,7 @@
         ]
       },
       {
-        "id": 32,
+        "id": 33,
         "parent": 2,
         "name": "Scratch",
         "state": "Active",
@@ -1718,7 +1718,7 @@
         ]
       },
       {
-        "id": 31,
+        "id": 32,
         "parent": 2,
         "name": "GitWorkspace",
         "state": "Active",
@@ -1765,7 +1765,7 @@
         ]
       },
       {
-        "id": 30,
+        "id": 31,
         "parent": 2,
         "name": "Terminals",
         "state": "Active",
@@ -1786,7 +1786,7 @@
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
-            "provider": 28,
+            "provider": 29,
             "generation": 1
           },
           {
@@ -1799,7 +1799,7 @@
         "reads": [
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
-            "provider": 28,
+            "provider": 29,
             "declared": true,
             "external": true
           },
@@ -1812,7 +1812,7 @@
         ]
       },
       {
-        "id": 29,
+        "id": 30,
         "parent": 2,
         "name": "ExecShellSettings",
         "state": "Active",
@@ -1833,7 +1833,7 @@
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
-            "provider": 28,
+            "provider": 29,
             "generation": 1
           },
           {
@@ -1846,7 +1846,7 @@
         "reads": [
           {
             "service": "dim_agent_capabilities::host_platform::HostPlatform",
-            "provider": 28,
+            "provider": 29,
             "declared": true,
             "external": true
           },
@@ -1859,7 +1859,7 @@
         ]
       },
       {
-        "id": 28,
+        "id": 29,
         "parent": 2,
         "name": "HostPlatform",
         "state": "Active",
@@ -1880,7 +1880,7 @@
           {
             "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
             "scope": null,
-            "provider": 26,
+            "provider": 27,
             "generation": 1
           },
           {
@@ -1893,7 +1893,7 @@
         "reads": [
           {
             "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
-            "provider": 26,
+            "provider": 27,
             "declared": true,
             "external": true
           },
@@ -1906,7 +1906,7 @@
         ]
       },
       {
-        "id": 27,
+        "id": 28,
         "parent": 2,
         "name": "PromptSuggestionSettings",
         "state": "Active",
@@ -1936,7 +1936,7 @@
         ]
       },
       {
-        "id": 26,
+        "id": 27,
         "parent": 2,
         "name": "ExecutionSettings",
         "state": "Active",
@@ -1957,7 +1957,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -1970,7 +1970,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -1983,7 +1983,7 @@
         ]
       },
       {
-        "id": 25,
+        "id": 26,
         "parent": 2,
         "name": "lsp",
         "state": "Active",
@@ -2004,7 +2004,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -2017,7 +2017,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -2030,7 +2030,7 @@
         ]
       },
       {
-        "id": 24,
+        "id": 25,
         "parent": 2,
         "name": "Mcp",
         "state": "Active",
@@ -2083,13 +2083,13 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
             "service": "dim_app_server::mcp::publication::Publication",
             "scope": null,
-            "provider": 23,
+            "provider": 24,
             "generation": 1
           },
           {
@@ -2120,13 +2120,13 @@
           },
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
           {
             "service": "dim_app_server::mcp::publication::Publication",
-            "provider": 23,
+            "provider": 24,
             "declared": true,
             "external": true
           },
@@ -2145,7 +2145,7 @@
         ]
       },
       {
-        "id": 23,
+        "id": 24,
         "parent": 2,
         "name": "McpPublication",
         "state": "Active",
@@ -2183,6 +2183,36 @@
             "declared": true,
             "external": false
           },
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "provider": 16,
+            "declared": true,
+            "external": true
+          }
+        ]
+      },
+      {
+        "id": 23,
+        "parent": 2,
+        "name": "AuxiliaryModelSettings",
+        "state": "Active",
+        "generation": 1,
+        "injects": [
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "scope": null,
+            "status": "Ready"
+          }
+        ],
+        "resolved": [
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "scope": null,
+            "provider": 16,
+            "generation": 1
+          }
+        ],
+        "reads": [
           {
             "service": "dim_app_server::settings::SettingsService",
             "provider": 16,
@@ -2270,7 +2300,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -2288,14 +2318,14 @@
           {
             "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
             "scope": null,
-            "provider": 40,
+            "provider": 41,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -2313,7 +2343,7 @@
           },
           {
             "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
-            "provider": 40,
+            "provider": 41,
             "declared": true,
             "external": true
           }
@@ -2346,7 +2376,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -2365,7 +2395,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -2400,14 +2430,14 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           }
@@ -2435,7 +2465,7 @@
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
             "scope": null,
-            "provider": 48,
+            "provider": 49,
             "generation": 1
           },
           {
@@ -2448,7 +2478,7 @@
         "reads": [
           {
             "service": "dim_agent_runtime::parts::PartRegistry",
-            "provider": 48,
+            "provider": 49,
             "declared": true,
             "external": true
           },
@@ -2688,7 +2718,7 @@
           {
             "service": "dim_app_server::agents::AgentIndex",
             "scope": null,
-            "provider": 42,
+            "provider": 43,
             "generation": 1
           },
           {
@@ -2731,7 +2761,7 @@
           },
           {
             "service": "dim_app_server::agents::AgentIndex",
-            "provider": 42,
+            "provider": 43,
             "declared": true,
             "external": true
           },
@@ -3032,13 +3062,13 @@
     "bindings": [
       {
         "service": "dim_agent_capabilities::environment_clients::SessionClientsHost",
-        "provider": 45,
+        "provider": 46,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
-        "provider": 26,
+        "provider": 27,
         "generation": 1,
         "removing": false
       },
@@ -3098,43 +3128,43 @@
       },
       {
         "service": "dim_agent_capabilities::host_platform::HostPlatform",
-        "provider": 28,
+        "provider": 29,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_agent_capabilities::prompt_suggestion::PromptSuggestionSettingsHost",
-        "provider": 27,
+        "provider": 28,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_agent_capabilities::skills::catalog::SkillsCatalog",
-        "provider": 34,
+        "provider": 35,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_agent_runtime::parts::PartRegistry",
-        "provider": 48,
+        "provider": 49,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::agents::AgentDirectory",
-        "provider": 40,
+        "provider": 41,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::agents::AgentIndex",
-        "provider": 42,
+        "provider": 43,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::agents::sessions::SessionPermissions",
-        "provider": 40,
+        "provider": 41,
         "generation": 1,
         "removing": false
       },
@@ -3146,19 +3176,19 @@
       },
       {
         "service": "dim_app_server::collaboration::Collaboration",
-        "provider": 43,
+        "provider": 44,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::collaboration::CollaborationDirectory",
-        "provider": 41,
+        "provider": 42,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::connection::ConnectionHub",
-        "provider": 45,
+        "provider": 46,
         "generation": 1,
         "removing": false
       },
@@ -3176,7 +3206,7 @@
       },
       {
         "service": "dim_app_server::hooks_settings::HooksService",
-        "provider": 36,
+        "provider": 37,
         "generation": 1,
         "removing": false
       },
@@ -3188,19 +3218,19 @@
       },
       {
         "service": "dim_app_server::mcp::McpService",
-        "provider": 24,
+        "provider": 25,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::mcp::auth::McpAuth",
-        "provider": 24,
+        "provider": 25,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::mcp::publication::Publication",
-        "provider": 23,
+        "provider": 24,
         "generation": 1,
         "removing": false
       },
@@ -3248,13 +3278,13 @@
       },
       {
         "service": "dim_app_server::transport::ListenAddresses",
-        "provider": 47,
+        "provider": 48,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dim_app_server::ui_host::UiHost",
-        "provider": 44,
+        "provider": 45,
         "generation": 1,
         "removing": false
       },
@@ -3284,7 +3314,7 @@
       },
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#partRegistry",
-        "provider": 48,
+        "provider": 49,
         "generation": 1,
         "removing": false
       },
@@ -3308,13 +3338,13 @@
       },
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#sessionPermissions",
-        "provider": 40,
+        "provider": 41,
         "generation": 1,
         "removing": false
       },
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
-        "provider": 40,
+        "provider": 41,
         "generation": 1,
         "removing": false
       },

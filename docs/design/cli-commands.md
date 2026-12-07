@@ -1999,7 +1999,7 @@ Sessions with `workspace-write`; that default is unchanged.
 
 ### Startup selection
 
-`--permission read-only|ask|workspace-write|full-access` applies to `dimcode`, `tui`, `exec` and
+`--permission read-only|ask|workspace-write|auto|full-access` applies to `dimcode`, `tui`, `exec` and
 `exec resume`, before or after the command. Another value, a repeated flag or the flag on any
 other command is an argument error before the daemon starts.
 

@@ -9,7 +9,7 @@ export type WorkMode = PermissionPreset | "plan"
 import { computed, nextTick, ref, type Component } from "vue"
 import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Check, ChevronDown, Eye, Hand, ListChecks, PencilLine, Zap } from "lucide-vue-next"
+import { Check, ChevronDown, Eye, Hand, ListChecks, PencilLine, ShieldCheck, Zap } from "lucide-vue-next"
 import ConfirmDialog from "../../../components/ConfirmDialog.vue"
 import { withKeys } from "../../../app/shortcuts"
 import type { PermissionPolicy } from "../../../rpc/protocol"
@@ -31,6 +31,7 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const ICONS: Record<WorkMode, Component> = {
   "ask": Hand,
   "workspace-write": PencilLine,
+  "auto": ShieldCheck,
   "full-access": Zap,
   "plan": ListChecks,
   "read-only": Eye,
@@ -41,7 +42,7 @@ const cycles = computed(() => props.modes.filter((mode) => mode === "ask" || mod
 
 /** The confirmation lives inside the menu, so the menu closes only once it is answered. */
 async function choose(mode: WorkMode): Promise<void> {
-  const confirmed = mode === props.current || mode !== "full-access" || await confirm.value?.open(t("composer.mode.autoConfirm"))
+  const confirmed = mode === props.current || mode !== "full-access" || await confirm.value?.open(t("composer.mode.fullAccessConfirm"))
   if (details.value) details.value.open = false
   if (confirmed && mode !== props.current) emit("select", mode)
 }

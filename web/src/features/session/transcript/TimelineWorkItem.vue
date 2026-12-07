@@ -129,6 +129,7 @@ async function copy(section: PanelSection): Promise<void> {
         <span v-if="stats.removed" class="timeline-work-stat" data-tone="danger">−{{ stats.removed }}</span>
       </template>
     </button>
+    <p v-if="tool?.review" class="timeline-work-review" :title="tool.review">{{ t("work.autoApproved", { reason: tool.review }) }}</p>
 
     <div v-if="expanded && hasDetails" class="timeline-work-item-details">
       <div v-if="item.kind === 'thinking'" class="timeline-thinking-quote"><ChatMarkdown :content="thinkingText" :final="!item.running" :message-id="item.id" /></div>
@@ -162,6 +163,7 @@ async function copy(section: PanelSection): Promise<void> {
 </template>
 
 <style scoped>
+.timeline-work-review { margin: 0; padding-left: calc(14px + var(--space-2)); overflow: hidden; color: var(--muted-foreground); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .timeline-work-stat { flex: none; font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .timeline-work-stat[data-tone="success"] { color: var(--success); }
 .timeline-work-stat[data-tone="danger"] { color: var(--danger); }

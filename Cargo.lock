@@ -1262,6 +1262,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "dim-auto-review"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "dim-agent-capabilities",
+ "dim-agent-runtime",
+ "dim-agent-types",
+ "dim-app-server",
+ "rutis",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "dim-cli"
 version = "0.1.0-alpha.18"
 dependencies = [
@@ -1427,6 +1443,7 @@ dependencies = [
  "dim-agent-scheduler",
  "dim-agent-types",
  "dim-app-server",
+ "dim-auto-review",
  "dim-cli",
  "dim-goal",
  "dim-oauth",

@@ -1,9 +1,9 @@
 import { alwaysCommand, alwaysRule, fileGrant, sameRule } from "../approvals"
 import { RpcError } from "../rpc/client"
 import type { GoalCall } from "../goal"
-import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
+import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type AutoReview, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
 import { readRevision, readRules } from "../rpc/general-settings"
-import { readAck, readAttachmentPath, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readSideAnswer, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
+import { readAck, readAttachmentPath, readAutoReviews, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readSideAnswer, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
 import type { PermissionOutcome, SessionView } from "./chat"
 
 /** The part of the connection's client the calls use. */
@@ -206,6 +206,12 @@ export function sessionCalls(deps: {
     return client().call("session.input.edit", { sessionId, branchId: MAIN_BRANCH, inputId, user }, readQueueEditResult)
   }
 
+  /** Why the auto preset's review admitted a line's calls; none when the Session serves no such method or the read fails. */
+  async function autoReviews(sessionId: string, branchId: string): Promise<AutoReview[]> {
+    if (views[sessionId]?.methods.includes("session.autoReview.list") !== true) return []
+    return client().call("session.autoReview.list", { sessionId, branchId }, readAutoReviews).catch(() => [])
+  }
+
   /** The policy of `main`, or undefined when the Session serves no permission method or the read fails. */
   async function sessionPermission(sessionId: string): Promise<PermissionPolicy | undefined> {
     if (!supports("session.permission.get")) return undefined
@@ -257,5 +263,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
+  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, autoReviews, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
 }

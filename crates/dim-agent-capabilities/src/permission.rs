@@ -10,6 +10,9 @@
 //! The admission decision also asks the advisors registered with it (Hooks
 //! A.6.1): a branch part registers one with [`Permission::register_advice`]
 //! while it runs, and the advice is folded with Permission's own decision.
+//! Its own ask that no advisor answered goes first to the reviewers
+//! registered with [`Permission::register_review`], which may admit it or
+//! explain it.
 //! [`Permission::decide`] stays the plain decision, for the admission's
 //! recheck after an answer.
 use crate::{
@@ -86,6 +89,37 @@ pub trait AdviseTool: Send + Sync + 'static {
     ) -> HostFuture<'_, ToolAdviceReply>;
 }
 
+/// An ask the admission is about to put to the user, put first to the
+/// branch's reviewers.
+#[derive(Clone, Debug)]
+pub struct AskReviewRequest {
+    pub source: BranchSource,
+    pub call: ApprovalCallData,
+    pub risk: Option<String>,
+    /// The reason the user would be shown.
+    pub reason: String,
+}
+
+/// What one reviewer answers: it admits the call or leaves the ask to the
+/// user with its own reason, and never denies.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AskReview {
+    None,
+    Allow,
+    Ask { reason: String },
+}
+
+/// A reviewer registered with the branch's Permission: asked, in name order,
+/// when an admission would ask the user, until one answers. An error counts
+/// as no answer.
+pub trait ReviewAsk: Send + Sync + 'static {
+    fn review(
+        &self,
+        request: AskReviewRequest,
+        cancel: CancellationToken,
+    ) -> HostFuture<'_, AskReview>;
+}
+
 /// The dispatched policy; `version` is the local sequence of the last
 /// `permission/changed` of this branch, 0 when there is none.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -142,8 +176,20 @@ pub struct Permission {
     cwd: PathBuf,
     inner: Mutex<Inner>,
     advisors: Arc<Registrations<Arc<dyn AdviseTool>>>,
+    reviewers: Arc<Registrations<Arc<dyn ReviewAsk>>>,
 }
 impl Permission {
+    /// Registers `review` under `name` on behalf of the part that owns `ctx`,
+    /// until that part unloads. A second reviewer of the same name fails.
+    pub fn register_review(
+        &self,
+        ctx: &Ctx,
+        name: &str,
+        review: Arc<dyn ReviewAsk>,
+    ) -> Result<(), Error> {
+        self.reviewers.register(ctx, name, review).map(|_| ())
+    }
+
     /// Registers `advise` under `name` on behalf of the part that owns `ctx`,
     /// until that part unloads (Hooks A.6.1). A second advisor of the same
     /// name fails.
@@ -208,12 +254,58 @@ impl Permission {
                 Some(Ok(ToolAdviceReply::Allow)) => allow = true,
             }
         }
-        Ok(match (deny, ask) {
-            (Some(reason), _) => Decision::Deny { reason },
-            (None, Some(reason)) => Decision::Ask { reason },
-            (None, None) if allow => Decision::Allow,
-            (None, None) => decision,
-        })
+        match (deny, ask) {
+            (Some(reason), _) => Ok(Decision::Deny { reason }),
+            (None, Some(reason)) => Ok(Decision::Ask { reason }),
+            (None, None) if allow => Ok(Decision::Allow),
+            (None, None) => match decision {
+                Decision::Ask { reason } => self.review(call, source, risk, reason, cancel).await,
+                decision => Ok(decision),
+            },
+        }
+    }
+
+    /// Puts Permission's own ask, which no advisor answered, to the reviewers
+    /// registered now, in name order, until one answers: an allow admits the
+    /// call and an ask replaces the reason.
+    /// Without an answer the ask stands. Cancellation and withdrawal behave
+    /// as they do for advice.
+    async fn review(
+        &self,
+        call: &ApprovalCallData,
+        source: &BranchSource,
+        risk: Option<&str>,
+        reason: String,
+        cancel: &CancellationToken,
+    ) -> Result<Decision, HostError> {
+        for registration in self.reviewers.all() {
+            if cancel.is_cancelled() {
+                return Err(HostError::Cancelled(CANCELLED.into()));
+            }
+            let request = AskReviewRequest {
+                source: source.clone(),
+                call: call.clone(),
+                risk: risk.map(str::to_owned),
+                reason: reason.clone(),
+            };
+            let reviewed = tokio::select! {
+                biased;
+                reviewed = registration.value.review(request, cancel.clone()) => Some(reviewed),
+                _ = withdrawn(&self.reviewers, &registration) => None,
+                _ = cancel.cancelled() => {
+                    return Err(HostError::Cancelled(CANCELLED.into()));
+                }
+            };
+            if cancel.is_cancelled() {
+                return Err(HostError::Cancelled(CANCELLED.into()));
+            }
+            match reviewed {
+                Some(Ok(AskReview::Allow)) => return Ok(Decision::Allow),
+                Some(Ok(AskReview::Ask { reason })) => return Ok(Decision::Ask { reason }),
+                None | Some(Err(_)) | Some(Ok(AskReview::None)) => {}
+            }
+        }
+        Ok(Decision::Ask { reason })
     }
 
     /// Decides with the policy dispatched when the decision is made and, for a
@@ -619,15 +711,15 @@ impl Permission {
     }
 }
 
-/// Resolves when `registration` is no longer the advisor of its name, which
-/// is how its part's unload appears to an admission in flight (Hooks A.6.1).
-async fn withdrawn(
-    advisors: &Registrations<Arc<dyn AdviseTool>>,
-    registration: &Arc<Registration<Arc<dyn AdviseTool>>>,
+/// Resolves when `registration` is no longer the one of its name, which is
+/// how its part's unload appears to an admission in flight (Hooks A.6.1).
+async fn withdrawn<T: Send + Sync + 'static>(
+    registrations: &Registrations<T>,
+    registration: &Arc<Registration<T>>,
 ) {
-    let mut changes = advisors.changes();
+    let mut changes = registrations.changes();
     loop {
-        if !advisors
+        if !registrations
             .get(&registration.name)
             .is_some_and(|current| Arc::ptr_eq(&current, registration))
         {
@@ -704,8 +796,8 @@ fn decide(policy: &PermissionPolicy, name: &str, risk: Option<&str>) -> Decision
                 _ => true,
             },
         ),
-        PermissionPreset::WorkspaceWrite => (
-            "workspace-write",
+        PermissionPreset::WorkspaceWrite | PermissionPreset::Auto => (
+            policy.preset.name(),
             match risk {
                 Risk::Read | Risk::Write | Risk::Session => return Decision::Allow,
                 _ => true,
@@ -784,6 +876,7 @@ impl DynPlugin for PermissionPlugin {
                 cwd: PathBuf::from(&config.cwd),
                 inner: Mutex::new(Inner::default()),
                 advisors: Arc::new(Registrations::default()),
+                reviewers: Arc::new(Registrations::default()),
             });
             let closing = service.clone();
             ctx.effect(move || async move {

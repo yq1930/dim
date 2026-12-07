@@ -34,6 +34,7 @@ fn install(builder: &mut dim_agent_runtime::AgentBuilder) {
     dim_session_title::install(builder);
     dim_agent_scheduler::install(builder);
     dim_goal::install(builder);
+    dim_auto_review::install(builder);
 }
 
 fn main() {

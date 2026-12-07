@@ -1346,7 +1346,7 @@ deny 规则在任何预设下都生效。allow 规则只把简单命令的询问
 
 ### 启动时选择
 
-`--permission read-only|ask|workspace-write|full-access` 适用于 `dimcode`、`tui`、`exec` 和
+`--permission read-only|ask|workspace-write|auto|full-access` 适用于 `dimcode`、`tui`、`exec` 和
 `exec resume`，放在命令前后都可以。其他取值、重复给出或用在其他命令上，都是守护进程启动前的
 参数错误。
 

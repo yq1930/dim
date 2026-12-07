@@ -39,7 +39,8 @@ export type TimelineRow =
   | { kind: "assistant"; key: string; text: string; streaming: boolean; sequence?: number }
   /** `startedAt` is when the request began, which a thought under way counts from; `elapsedMs` is the time from it to the written thought. */
   | { kind: "thinking"; key: string; text: string; streaming: boolean; startedAt?: number; elapsedMs?: number }
-  | { kind: "tool"; key: string; callId: string; name: string; input: Record<string, unknown>; pending: boolean; result?: ToolResult }
+  /** `review`: why the auto preset's review model admitted the call. */
+  | { kind: "tool"; key: string; callId: string; name: string; input: Record<string, unknown>; pending: boolean; result?: ToolResult; review?: string }
   | { kind: "line"; key: string; branchId: string; purpose: string; before?: string; failed?: boolean }
   | { kind: "line-ended"; key: string; issuer: "itself" | "operation" | "ancestor"; ancestor?: string }
   | { kind: "source-message"; key: string; from: string; steer: boolean; final: boolean; body: string }
@@ -96,6 +97,8 @@ export class Projection {
   private answerParts = new Map<string, number>()
   private thoughtParts = new Map<string, number>()
   private tools = new Map<string, number>()
+  /** Why the review model admitted a call, by call id; kept when older history rebuilds the projection. */
+  autoReviews = new Map<string, string>()
   /** The files `write` and `edit` changed in the turn under way. */
   private turnWrites = new Set<string>()
   private turnDeliveries = new Map<string, DeliveredFile>()
@@ -280,7 +283,10 @@ export class Projection {
         this.closeThinking(content.requestId)
         this.closeAnswer(content.requestId)
         this.requestStarts.delete(content.requestId)
-        this.tools.set(content.callId, this.push({ kind: "tool", key: `tool-${content.callId}`, callId: content.callId, name: content.name, input: content.input, pending: true }))
+        {
+          const review = this.autoReviews.get(content.callId)
+          this.tools.set(content.callId, this.push({ kind: "tool", key: `tool-${content.callId}`, callId: content.callId, name: content.name, input: content.input, pending: true, ...(review === undefined ? {} : { review }) }))
+        }
         if (content.name === "present") this.presentCalls.add(content.callId)
         break
       case "tool-call":
@@ -368,6 +374,16 @@ export class Projection {
 
   restoreProgress(progress: ModelProgress): void {
     if (progress.requestId !== undefined && this.requestStarts.has(progress.requestId)) this.progress(progress)
+  }
+
+  /** Records why the review model admitted `callId`; true when a shown row changed. */
+  applyReview(callId: string, reason: string): boolean {
+    if (this.autoReviews.get(callId) === reason) return false
+    this.autoReviews.set(callId, reason)
+    const index = this.tools.get(callId) ?? this.rows.findIndex((row) => row.kind === "tool" && row.callId === callId)
+    if (index < 0) return false
+    this.update(index, { review: reason })
+    return true
   }
 
   private push(row: TimelineRow): number {

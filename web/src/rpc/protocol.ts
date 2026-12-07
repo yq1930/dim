@@ -136,7 +136,7 @@ export type FileView = {
 )
 
 /** The session permission presets, named as the server's `PermissionPreset` serializes them. */
-export type PermissionPreset = "read-only" | "ask" | "workspace-write" | "full-access"
+export type PermissionPreset = "read-only" | "ask" | "workspace-write" | "auto" | "full-access"
 
 /** The preset and explicit tool exceptions of `main`. */
 export type PermissionPolicy = {
@@ -318,6 +318,9 @@ export type MemberApprovalDescriptor = {
   call: { name: string; input: Record<string, unknown> }
   reason: string
 }
+/** A call the auto preset's review model admitted, and why (`session.autoReview.list`). */
+export type AutoReview = { callId: string; reason: string }
+
 export type MemberApprovalDetail = { state: "pending"; approvalId: string; descriptor: MemberApprovalDescriptor } | { state: "ended" }
 
 export type Notification =
@@ -327,5 +330,6 @@ export type Notification =
   | { method: "approval.request"; request: ApprovalRequest }
   | { method: "approval.cancelled" | "approval.resolved"; sessionId: string; branchId: string; requestId: string }
   | { method: "memberApprovalEnded"; sessionId: string; branchId: string; approvalId: string }
+  | { method: "autoReviewAllowed"; sessionId: string; branchId: string } & AutoReview
   | { method: "sessionTitleChanged"; sessionId: string; title: string | undefined; titleRevision: number }
   | { method: "session.closed"; sessionId: string; reason?: string }

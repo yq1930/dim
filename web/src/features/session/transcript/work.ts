@@ -26,6 +26,7 @@ export type WorkItem =
     status: "running" | "complete" | "error"
     input: Record<string, unknown>
     result?: ToolResult
+    review?: string
   }
 
 export type DisplayRow =
@@ -65,6 +66,7 @@ export function groupRows(rows: readonly TimelineRow[], view: TranscriptView = "
         status: row.pending ? "running" : row.result?.isError === true ? "error" : "complete",
         input: row.input,
         ...(row.result === undefined ? {} : { result: row.result }),
+        ...(row.review === undefined ? {} : { review: row.review }),
       })
     } else {
       flush()

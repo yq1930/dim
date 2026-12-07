@@ -194,6 +194,7 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 | --- | --- |
 | SessionTitle | 自己的 `model`，否则本来源，否则按其分流（[SessionTitle §3.3](../plugins/SessionTitle.md#33-生成分流与可选服务)） |
 | PromptSuggestion | 不是使用者：它克隆本轮请求以读取已缓存的前缀（[PromptSuggestion §5](../plugins/PromptSuggestion.md#5-请求与缓存)），换一个模型就读不到 |
+| AutoReview | 本来源，否则用该分支最近采用的模型（[AutoReview §2](../../../design/plugins/AutoReview.md#2-data-and-state)）；审查时才查找 `auxiliaryModel`，所以是可选的 |
 
 ## 9. 规则检查
 

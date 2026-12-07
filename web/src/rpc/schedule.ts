@@ -43,7 +43,7 @@ export type ScheduleJob = {
 }
 
 const STATES: readonly ScheduleRunState[] = ["skipped", "missed", "launching", "submitted", "running", "completed", "failed", "cancelled", "timed_out", "lost"]
-const PRESETS: readonly PermissionPreset[] = ["read-only", "ask", "workspace-write", "full-access"]
+const PRESETS: readonly PermissionPreset[] = ["read-only", "ask", "workspace-write", "auto", "full-access"]
 
 function readSpec(value: unknown, at: string): ScheduleSpec {
   const source = obj(value, at)

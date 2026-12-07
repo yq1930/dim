@@ -3,7 +3,9 @@
 //! ```text
 //! Permissions
 //! > Read only        reads only; writes and commands are refused
+//!   Ask              asks before every write and command
 //!   Workspace write  writes inside the workspace; asks outside it
+//!   Auto             as workspace write; a review model answers its questions first
 //!   Full access      no path limits; tools run without asking
 //!   Command rules    ›
 //!   Process isolation  Settings ›
@@ -106,6 +108,7 @@ fn preset_label(preset: PermissionPreset) -> &'static str {
         PermissionPreset::ReadOnly => "Read only",
         PermissionPreset::Ask => "Ask",
         PermissionPreset::WorkspaceWrite => "Workspace write",
+        PermissionPreset::Auto => "Auto",
         PermissionPreset::FullAccess => "Full access",
     }
 }
@@ -115,6 +118,7 @@ fn consequence(preset: PermissionPreset) -> &'static str {
         PermissionPreset::ReadOnly => "reads only; writes and commands are refused",
         PermissionPreset::Ask => "asks before every write and command",
         PermissionPreset::WorkspaceWrite => "writes inside the workspace; asks outside it",
+        PermissionPreset::Auto => "as workspace write; a review model answers its questions first",
         PermissionPreset::FullAccess => "no path limits; tools run without asking",
     }
 }

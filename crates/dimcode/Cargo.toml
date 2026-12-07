@@ -19,6 +19,7 @@ dim-cli = { path = "../dim-cli" }
 dim-app-server.workspace = true
 dim-session-title.workspace = true
 dim-goal.workspace = true
+dim-auto-review.workspace = true
 dim-oauth = { path = "../dim-oauth" }
 lacus-account = { path = "../lacus-account" }
 dim-agent-scheduler = { path = "../dim-agent-scheduler" }

@@ -119,14 +119,14 @@ const sending = computed({ get: () => draft.value.sending, set: (value) => { dra
 const changingModel = ref(false)
 const changingEffort = ref(false)
 const changingMode = ref(false)
-/** Claude Code's order: Auto, Ask, Accept edits and Plan, then Read only. */
+/** Claude Code's order: Auto, Ask, Accept edits and Plan, then Read only; Full access last, as its bypass mode. */
 const workModes = computed<WorkMode[]>(() => [
-  ...(props.permission === undefined ? [] : ["full-access", "ask", "workspace-write"] as const),
+  ...(props.permission === undefined ? [] : ["auto", "ask", "workspace-write"] as const),
   ...(props.planMode === undefined ? [] : ["plan"] as const),
-  ...(props.permission === undefined ? [] : ["read-only"] as const),
+  ...(props.permission === undefined ? [] : ["read-only", "full-access"] as const),
 ])
 const workMode = computed<WorkMode | undefined>(() => props.planMode?.active ? "plan" : props.permission?.policy?.preset)
-/** Shift+Tab steps through these, as the CLI cycles its permission modes; Auto and Read only are chosen in the menu. */
+/** Shift+Tab steps through these, as the CLI cycles its permission modes; Auto, Read only and Full access are chosen in the menu. */
 const cycleModes = computed<WorkMode[]>(() => workModes.value.filter((mode) => mode === "ask" || mode === "workspace-write" || mode === "plan"))
 /** Read out once a mode changes by keyboard. */
 const announcement = ref("")

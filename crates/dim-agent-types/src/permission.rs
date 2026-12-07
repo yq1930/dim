@@ -9,6 +9,9 @@ pub enum PermissionPreset {
     /// writes included ([ADR 022](../../../docs/adr/022-the-ask-preset.md)).
     Ask,
     WorkspaceWrite,
+    /// The workspace-write boundary whose questions go to a review model
+    /// first ([ADR 023](../../../docs/adr/023-the-auto-preset.md)).
+    Auto,
     FullAccess,
 }
 
@@ -77,20 +80,21 @@ impl PermissionPolicy {
 }
 
 impl PermissionPreset {
-    /// The order `read-only < ask < workspace-write < full-access`.
+    /// The order `read-only < ask < workspace-write < auto < full-access`.
     pub fn rank(self) -> u8 {
         match self {
             PermissionPreset::ReadOnly => 0,
             PermissionPreset::Ask => 1,
             PermissionPreset::WorkspaceWrite => 2,
-            PermissionPreset::FullAccess => 3,
+            PermissionPreset::Auto => 3,
+            PermissionPreset::FullAccess => 4,
         }
     }
 
     pub fn file_access(self) -> FileAccess {
         match self {
             PermissionPreset::ReadOnly => FileAccess::ReadOnly,
-            PermissionPreset::Ask | PermissionPreset::WorkspaceWrite => {
+            PermissionPreset::Ask | PermissionPreset::WorkspaceWrite | PermissionPreset::Auto => {
                 FileAccess::WorkspaceReadWrite
             }
             PermissionPreset::FullAccess => FileAccess::Unrestricted,
@@ -103,6 +107,7 @@ impl PermissionPreset {
             PermissionPreset::ReadOnly => "read-only",
             PermissionPreset::Ask => "ask",
             PermissionPreset::WorkspaceWrite => "workspace-write",
+            PermissionPreset::Auto => "auto",
             PermissionPreset::FullAccess => "full-access",
         }
     }

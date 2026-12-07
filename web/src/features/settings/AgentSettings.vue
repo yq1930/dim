@@ -137,7 +137,7 @@ onMounted(load)
         <section v-if="auxiliary" class="settings-control-line" aria-labelledby="agent-auxiliary-model">
           <div class="settings-control-label">
             <h3 id="agent-auxiliary-model">{{ s('Auxiliary model', '辅助模型') }}</h3>
-            <p id="agent-auxiliary-note">{{ s('Writes session titles.', '用于生成会话标题。') }}</p>
+            <p id="agent-auxiliary-note">{{ s('Session titles and auto review.', '用于会话标题和自动审批。') }}</p>
           </div>
           <select v-model="auxiliaryModel" class="ui-field" data-size="md" aria-labelledby="agent-auxiliary-model" aria-describedby="agent-auxiliary-note" :disabled="busy || !connection.supports('settings.edit')">
             <option value="">{{ s('Same as the session', '跟随会话模型') }}</option>

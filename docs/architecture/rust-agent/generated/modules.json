@@ -2015,6 +2015,16 @@
       "unexpandedMacros": []
     },
     {
+      "id": "dim_app_server::auxiliary_model_settings",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server",
+      "file": "crates/dim-app-server/src/auxiliary_model_settings.rs",
+      "unexpandedMacros": [
+        "json",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::browser",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -11609,6 +11619,7 @@
         "path PermissionChangedData",
         "path PermissionPolicy",
         "path PermissionPreset::Ask",
+        "path PermissionPreset::Auto",
         "path PermissionPreset::FullAccess",
         "path PermissionPreset::ReadOnly",
         "path PermissionPreset::WorkspaceWrite",
@@ -18641,6 +18652,14 @@
     },
     {
       "from": "dim_app_server",
+      "to": "dim_app_server::auxiliary_model_settings",
+      "references": [
+        "mod auxiliary_model_settings",
+        "path auxiliary_model_settings::AuxiliaryModelSettingsPlugin::new"
+      ]
+    },
+    {
+      "from": "dim_app_server",
       "to": "dim_app_server::browser",
       "references": [
         "mod browser",
@@ -19997,6 +20016,46 @@
         "path ApprovalRequestData",
         "use crate::protocol::ApprovalDecision",
         "use dim_agent_types::ApprovalRequestData"
+      ]
+    },
+    {
+      "from": "dim_app_server::auxiliary_model_settings",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsScope::User",
+        "use crate::settings::SettingsScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::auxiliary_model_settings",
+      "to": "dim_agent_runtime::names",
+      "references": [
+        "path Names",
+        "use dim_agent_runtime::Names"
+      ]
+    },
+    {
+      "from": "dim_app_server::auxiliary_model_settings",
+      "to": "dim_agent_types::profile",
+      "references": [
+        "path ModelId",
+        "use dim_agent_types::ModelId"
+      ]
+    },
+    {
+      "from": "dim_app_server::auxiliary_model_settings",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsService",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::auxiliary_model_settings",
+      "to": "dim_app_server::settings::declared",
+      "references": [
+        "path SourceDeclaration",
+        "use crate::settings::SourceDeclaration"
       ]
     },
     {
@@ -32336,6 +32395,7 @@
         "path PermissionPolicy",
         "path PermissionPreset",
         "path PermissionPreset::Ask",
+        "path PermissionPreset::Auto",
         "path PermissionPreset::FullAccess",
         "path PermissionPreset::ReadOnly",
         "path PermissionPreset::WorkspaceWrite",
@@ -34449,6 +34509,7 @@
         "path PermissionPolicy",
         "path PermissionPreset",
         "path PermissionPreset::Ask",
+        "path PermissionPreset::Auto",
         "path PermissionPreset::FullAccess",
         "path PermissionPreset::ReadOnly",
         "path PermissionPreset::WorkspaceWrite",
@@ -40077,6 +40138,7 @@
         "path dim_agent_types::PermissionPolicy",
         "path dim_agent_types::PermissionPreset",
         "path dim_agent_types::PermissionPreset::Ask",
+        "path dim_agent_types::PermissionPreset::Auto",
         "path dim_agent_types::PermissionPreset::FullAccess",
         "path dim_agent_types::PermissionPreset::ReadOnly",
         "path dim_agent_types::PermissionPreset::WorkspaceWrite"
@@ -43518,6 +43580,14 @@
       "references": [
         "path ModelId",
         "use dim_agent_types::ModelId"
+      ]
+    },
+    {
+      "from": "dim_session_title",
+      "to": "dim_app_server::auxiliary_model_settings",
+      "references": [
+        "path auxiliary_model_settings::configured",
+        "use dim_app_server::auxiliary_model_settings"
       ]
     },
     {

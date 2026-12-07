@@ -21,11 +21,23 @@ function readRecentWorkspaces(): string[] {
   } catch { return [] }
 }
 
+/** The names given to environments, by folder; a folder without one goes by its last segment. */
+const NAMES_KEY = "dim-web.environment-names.v1"
+function readEnvironmentNames(): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}")
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return {}
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => entry[0] !== "" && typeof entry[1] === "string" && entry[1].trim() !== ""))
+  } catch { return {} }
+}
+
 /** The session directory (`session.summaries`) and session creation. */
 export const useSessionsStore = defineStore("sessions", () => {
   const summaries = ref<SessionSummary[]>([])
   const recentWorkspaces = ref(readRecentWorkspaces())
   watch(recentWorkspaces, (value) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(value)) } catch {} })
+  const environmentNames = ref(readEnvironmentNames())
+  watch(environmentNames, (value) => { try { localStorage.setItem(NAMES_KEY, JSON.stringify(value)) } catch {} })
   /** False until the first directory reply. */
   const loaded = ref(false)
   const error = ref("")
@@ -129,6 +141,13 @@ export const useSessionsStore = defineStore("sessions", () => {
     recentWorkspaces.value = recentWorkspaces.value.filter((path) => path !== cwd)
   }
 
+  /** Names the environment of folder `cwd`; an empty name, or the folder's own, drops the given one. */
+  function nameEnvironment(cwd: string, name: string): void {
+    const trimmed = name.trim()
+    const { [cwd]: _, ...rest } = environmentNames.value
+    environmentNames.value = trimmed === "" || trimmed === folderName(cwd) ? rest : { ...rest, [cwd]: trimmed }
+  }
+
   function applyTitle(sessionId: string, change: { title: string | undefined; titleRevision: number }): void {
     const session = byId.value.get(sessionId)
     if (session && change.titleRevision > (session.titleRevision ?? -1)) {
@@ -156,12 +175,21 @@ export const useSessionsStore = defineStore("sessions", () => {
     await refresh()
   }
 
-  return { summaries, loaded, error, byId, workspaces, scratchRoot, isScratch, refresh, create, setRunning, forget, setArchived, rememberWorkspace, forgetWorkspace, applyTitle, rename, remove }
+  return { summaries, loaded, error, byId, workspaces, scratchRoot, environmentNames, isScratch, refresh, create, setRunning, forget, setArchived, rememberWorkspace, forgetWorkspace, nameEnvironment, applyTitle, rename, remove }
 })
 
-/** What a working directory is shown as: its last segment, or "No folder" for none and for a scratch directory. */
+/**
+ * What a working directory is shown as: the name given to its environment, else its last segment;
+ * "No folder" for none and for a scratch directory.
+ */
 export function workspaceName(cwd: string): string {
-  if (cwd === "" || useSessionsStore().isScratch(cwd)) return translate("workspace.none")
+  const sessions = useSessionsStore()
+  if (cwd === "" || sessions.isScratch(cwd)) return translate("workspace.none")
+  return sessions.environmentNames[cwd] ?? folderName(cwd)
+}
+
+/** A folder's last segment, the name its environment has until it is given another. */
+export function folderName(cwd: string): string {
   const trimmed = cwd.replace(/[\\/]+$/, "")
   return trimmed.split(/[\\/]/).at(-1) || cwd
 }

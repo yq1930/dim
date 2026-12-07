@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 import { X } from "lucide-vue-next"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
@@ -7,7 +8,7 @@ import { MEMORY_TYPES, readMemory, readMemoryList, readMemorySettings, type Memo
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
 import { useGitStore } from "../../stores/git"
-import { useSessionsStore } from "../../stores/sessions"
+import { useSessionsStore, workspaceName } from "../../stores/sessions"
 import { useUiStore } from "../../stores/ui"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
 import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./context"
@@ -31,7 +32,13 @@ const draft = ref<Draft>()
 const original = ref("")
 const dialogError = ref("")
 
-const projects = computed(() => sessions.workspaces.filter((workspace) => workspace.cwd !== ""))
+/** The folder `?cwd=` asks for, as New environment links to it: chosen first, and listed though no Session ran there yet. */
+const query = useRoute().query
+const requested = typeof query.cwd === "string" && query.cwd !== "" ? query.cwd : undefined
+const projects = computed(() => {
+  const known = sessions.workspaces.filter((workspace) => workspace.cwd !== "").map(({ cwd, name }) => ({ cwd, name }))
+  return requested === undefined || known.some((project) => project.cwd === requested) ? known : [{ cwd: requested, name: workspaceName(requested) }, ...known]
+})
 const dirty = computed(() => draft.value !== undefined && JSON.stringify(draft.value) !== original.value)
 bindSettingsDirty(dirty)
 
@@ -64,7 +71,7 @@ async function load(): Promise<void> {
   try {
     if (!connection.supports("memory.list") || !connection.supports("settings.view")) throw new Error(s("This server has no memory.", "此服务器不支持记忆。"))
     if (!sessions.loaded) await sessions.refresh()
-    if (cwd.value === "") cwd.value = currentProject()
+    if (cwd.value === "") cwd.value = requested ?? currentProject()
     const [next] = await Promise.all([connection.client.call("settings.view", { source: "memory", scope: "user" }, readMemorySettings), readList()])
     snapshot.value = next
   } catch (cause) { error.value = messageFrom(cause) }

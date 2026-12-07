@@ -1,0 +1,210 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue"
+import { useI18n } from "vue-i18n"
+import { Check, ChevronDown, ChevronRight, Laptop, Plus, Search } from "lucide-vue-next"
+import { useSessionsStore, workspaceName, type Workspace } from "../../stores/sessions"
+
+/**
+ * The environments a new Session can start in, opened from the composer as Claude Code lists
+ * them: a search, no folder and the latest three, the rest under More, then New environment.
+ */
+const props = defineProps<{
+  /** The folder chosen; empty for no folder. */
+  cwd: string
+}>()
+const emit = defineEmits<{ select: [cwd: string]; create: [] }>()
+const { t } = useI18n()
+const sessions = useSessionsStore()
+const id = useId()
+const details = ref<HTMLDetailsElement>()
+const content = ref<HTMLElement>()
+const search = ref<HTMLInputElement>()
+const query = ref("")
+
+/** How many environments the menu lists before More. */
+const SHOWN = 3
+const MORE_WIDTH = 260
+const MORE_GAP = 3
+const MORE_MAX_HEIGHT = 320
+/** The submenu keeps this far from the window's edges. */
+const VIEWPORT_MARGIN = 8
+const moreOpen = ref(false)
+/** Beside the menu with its bottom level with its row; in the menu on a window too narrow for either side. */
+const morePlacement = ref<{ side: "left" | "right" | "inline"; left: number; bottom: number; maxHeight: number }>({ side: "right", left: 0, bottom: 0, maxHeight: MORE_MAX_HEIGHT })
+const moreStyle = computed(() => morePlacement.value.side === "inline"
+  ? undefined
+  : { left: `${morePlacement.value.left}px`, bottom: `${morePlacement.value.bottom}px`, maxHeight: `${morePlacement.value.maxHeight}px` })
+
+const offersNone = computed(() => sessions.scratchRoot !== undefined)
+const environments = computed(() => sessions.workspaces.filter((workspace) => workspace.cwd !== ""))
+const needle = computed(() => query.value.trim().toLocaleLowerCase())
+function matches(workspace: Workspace): boolean {
+  return workspace.name.toLocaleLowerCase().includes(needle.value) || workspace.cwd.toLocaleLowerCase().includes(needle.value)
+}
+/** The latest three; every match while searching. */
+const shown = computed(() => needle.value === "" ? environments.value.slice(0, SHOWN) : environments.value.filter(matches))
+const more = computed(() => needle.value === "" ? environments.value.slice(SHOWN) : [])
+const noneShown = computed(() => offersNone.value && (needle.value === "" || t("workspace.none").toLocaleLowerCase().includes(needle.value)))
+const label = computed(() => props.cwd !== "" || offersNone.value ? workspaceName(props.cwd) : t("newThread.selectEnvironment"))
+
+const onResize = () => { moreOpen.value = false }
+onMounted(() => window.addEventListener("resize", onResize))
+onBeforeUnmount(() => window.removeEventListener("resize", onResize))
+
+function close(): void {
+  moreOpen.value = false
+  if (details.value) details.value.open = false
+}
+
+function choose(cwd: string): void {
+  close()
+  emit("select", cwd)
+}
+
+function create(): void {
+  close()
+  emit("create")
+}
+
+/** Enter in the search field takes the first folder that matches, else no folder. */
+function chooseFirst(): void {
+  const first = shown.value[0]?.cwd ?? (noneShown.value ? "" : undefined)
+  if (first !== undefined) choose(first)
+}
+
+async function onToggle(): Promise<void> {
+  moreOpen.value = false
+  query.value = ""
+  if (details.value?.open !== true) return
+  await nextTick()
+  if (!matchMedia("(pointer: coarse)").matches) search.value?.focus()
+}
+
+/** Escape closes the open menu; with it closed, the key goes on. */
+function dismiss(event: KeyboardEvent): void {
+  if (details.value?.open !== true) return
+  event.preventDefault()
+  event.stopPropagation()
+  close()
+  details.value.querySelector("summary")?.focus()
+}
+
+async function openMore(row: EventTarget | null, focus = false): Promise<void> {
+  const box = content.value?.getBoundingClientRect()
+  const rect = row instanceof HTMLElement ? row.getBoundingClientRect() : undefined
+  if (box !== undefined && rect !== undefined) {
+    const right = box.right + MORE_GAP
+    const left = box.left - MORE_GAP - MORE_WIDTH
+    const side = window.innerWidth < 720 ? "inline"
+      : right + MORE_WIDTH <= window.innerWidth - VIEWPORT_MARGIN ? "right"
+        : left >= VIEWPORT_MARGIN ? "left" : "inline"
+    morePlacement.value = {
+      side,
+      left: side === "left" ? left : right,
+      bottom: window.innerHeight - rect.bottom,
+      maxHeight: Math.min(MORE_MAX_HEIGHT, rect.bottom - VIEWPORT_MARGIN),
+    }
+  }
+  moreOpen.value = true
+  if (!focus) return
+  await nextTick()
+  const panel = document.getElementById(`${id}-more`)
+  ;(panel?.querySelector<HTMLElement>('[aria-checked="true"]') ?? panel?.querySelector<HTMLElement>("button"))?.focus()
+}
+
+function closeMore(): void {
+  moreOpen.value = false
+  content.value?.querySelector<HTMLElement>(".environment-more-row")?.focus()
+}
+
+defineExpose({ open: () => { if (details.value) details.value.open = true } })
+</script>
+
+<template>
+  <details ref="details" class="composer-popover environment-menu" @toggle="onToggle" @keydown.esc="dismiss">
+    <summary class="ui-button environment-trigger" data-variant="ghost" data-size="sm" :title="cwd || undefined">
+      <Laptop aria-hidden="true" />
+      <span class="environment-trigger-label">{{ label }}</span>
+      <ChevronDown class="environment-chevron" aria-hidden="true" />
+    </summary>
+    <div ref="content" class="composer-popover-content ui-popover environment-content" role="menu" :aria-label="t('newThread.selectEnvironment')">
+      <label class="ui-menu-search">
+        <Search aria-hidden="true" />
+        <input ref="search" v-model="query" type="text" spellcheck="false" autocapitalize="off" :placeholder="t('environment.search')" :aria-label="t('environment.search')" @input="moreOpen = false" @keydown.enter.prevent="chooseFirst">
+      </label>
+      <p class="ui-menu-label">{{ t("environment.local") }}</p>
+      <div class="environment-list">
+        <button v-if="noneShown" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="cwd === ''" @mouseenter="moreOpen = false" @click="choose('')">
+          <span>{{ t("workspace.none") }}</span>
+          <Check v-if="cwd === ''" class="ui-menu-check" aria-hidden="true" />
+        </button>
+        <button v-for="workspace in shown" :key="workspace.cwd" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @mouseenter="moreOpen = false" @click="choose(workspace.cwd)">
+          <span>{{ workspace.name }}</span>
+          <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+        </button>
+        <p v-if="!noneShown && !shown.length" class="menu-empty">{{ t("newThread.noMatch") }}</p>
+      </div>
+      <div v-if="more.length" class="environment-more">
+        <button
+          type="button"
+          class="ui-menu-item environment-more-row"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          :data-highlighted="moreOpen ? '' : undefined"
+          :aria-controls="moreOpen ? `${id}-more` : undefined"
+          @mouseenter="openMore($event.currentTarget)"
+          @click="openMore($event.currentTarget, true)"
+          @keydown.right.prevent="openMore($event.currentTarget, true)"
+        >
+          <span>{{ t("environment.more") }}</span>
+          <span class="environment-more-count">{{ more.length }}</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <Teleport to="body" :disabled="morePlacement.side === 'inline'">
+          <div
+            v-if="moreOpen"
+            :id="`${id}-more`"
+            class="ui-popover environment-more-panel"
+            role="menu"
+            :aria-label="t('environment.more')"
+            :data-side="morePlacement.side"
+            :style="moreStyle"
+            data-popover-part
+            @keydown.esc.prevent.stop="closeMore"
+            @keydown.left.prevent="closeMore"
+          >
+            <button v-for="workspace in more" :key="workspace.cwd" type="button" role="menuitemradio" class="ui-menu-item" :aria-checked="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
+              <span>{{ workspace.name }}</span>
+              <Check v-if="workspace.cwd === cwd" class="ui-menu-check" aria-hidden="true" />
+            </button>
+          </div>
+        </Teleport>
+      </div>
+      <hr class="ui-menu-separator">
+      <button type="button" class="ui-menu-item" @mouseenter="moreOpen = false" @click="create">
+        <Plus aria-hidden="true" />
+        <span>{{ t("environment.new") }}</span>
+      </button>
+    </div>
+  </details>
+</template>
+
+<style scoped>
+.environment-trigger { gap: var(--space-1); }
+.environment-trigger-label { max-width: clamp(70px, 16vw, 200px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.environment-chevron { transition: transform var(--duration-press) var(--ease-out); }
+.environment-menu[open] .environment-chevron { transform: rotate(180deg); }
+.environment-menu[open] .environment-trigger { background: var(--press); color: var(--foreground); }
+.environment-content { border-radius: var(--radius-xl); padding: var(--space-1) var(--space-2); }
+.environment-content .ui-menu-label { text-transform: none; letter-spacing: 0; }
+.environment-content .ui-menu-check, .environment-more-panel .ui-menu-check { color: var(--info); }
+.environment-list { display: flex; max-height: min(240px, 36dvh); flex-direction: column; gap: 2px; overflow-y: auto; }
+.environment-more-row > :first-child { flex: 1; }
+.environment-more-count { flex: none; color: var(--muted-foreground); font-size: var(--text-sm); }
+/* With the submenu inside it, the menu scrolls rather than run off the window. */
+.environment-content:has(.environment-more-panel[data-side="inline"]) { max-height: calc(100dvh - 84px); overflow-y: auto; }
+/* Beside the menu the submenu is in <body>, placed in the window, so no pane clips it. */
+.environment-more-panel { position: fixed; display: flex; width: 260px; flex-direction: column; gap: 2px; overflow-y: auto; border-radius: var(--radius-xl); padding: var(--space-1) var(--space-2); transform-origin: bottom left; --popover-enter-y: 0px; }
+.environment-more-panel[data-side="left"] { transform-origin: bottom right; }
+.environment-more-panel[data-side="inline"] { position: static; width: auto; max-height: 220px; margin: 2px 0 var(--space-1) var(--space-3); border: 0; box-shadow: none; padding: 0; }
+</style>

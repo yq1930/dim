@@ -132,6 +132,16 @@ queued or withdrawn is not one. The daemon offers it with a store, as the
 Session's history loads, so it lists the messages the history window has not
 loaded yet.
 
+`session.stats` reports model usage across the Sessions in the native store:
+`{today, days: [{date, tokens}], longestTurnMs?}`. Each `model/usage` fact
+counts once, since a forked Session's copy keeps the fact's id, as its total,
+or its prompt and completion tokens when the provider reports no total. `days`
+lists the daemon's local dates (`YYYY-MM-DD`) that had usage, oldest first,
+and `today` is the local date of the read. `longestTurnMs` is the longest time
+from a `turn/start` to its completed `turn/end`; a cancelled or failed turn
+does not count. The daemon offers it with a store, as the `session.stats`
+feature of `hello`. The Stats page reads it.
+
 ## 3. CLI
 
 `dimcode web [--port N] [--no-open]` connects to (or spawns) the daemon, calls `web.open`, prints where the workspace is in the welcome panel's box and opens the sign-in URL with `browser::open`. With `--no-open`, `DIMCODE_OAUTH_MANUAL=1` or no browser, it prints the full sign-in URL under the box instead; it is the local user's own terminal. It then stays in the foreground holding the entry until Ctrl+C or SIGTERM; its exit removes that holder and closes the entry only when the daemon switch is also off (§2.1). If the daemon stops first, it reports that and exits. Piped output is plain lines. `dimcode web --off` clears the daemon switch and exits; it does not disconnect a foreground holder.

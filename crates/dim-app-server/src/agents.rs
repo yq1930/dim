@@ -952,6 +952,17 @@ impl AgentIndex {
         store.search_transcripts(visible, query, 30, cancel).await
     }
 
+    pub(crate) async fn session_stats(
+        &self,
+        cancel: CancellationToken,
+    ) -> dim_agent_runtime::Result<crate::protocol::SessionStats> {
+        self.session_store
+            .as_ref()
+            .ok_or_else(|| AgentError::InvalidInput("Session stats need native storage".into()))?
+            .stats(cancel)
+            .await
+    }
+
     fn catalog_scope(&self) -> (Vec<String>, HashSet<String>) {
         let hosts = self
             .hosts()

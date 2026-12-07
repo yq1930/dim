@@ -3108,6 +3108,13 @@
       ]
     },
     {
+      "id": "dim_app_server::storage::stats",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::storage",
+      "file": "crates/dim-app-server/src/storage/stats.rs",
+      "unexpandedMacros": []
+    },
+    {
       "id": "dim_app_server::storage::timeline",
       "crate": "dim_app_server",
       "parent": "dim_app_server::storage",
@@ -19247,6 +19254,7 @@
         "path crate::protocol::CatalogResult",
         "path crate::protocol::SessionInfo",
         "path crate::protocol::SessionSearchHit",
+        "path crate::protocol::SessionStats",
         "use crate::protocol::AgentInfo",
         "use crate::protocol::SessionOrigin"
       ]
@@ -21612,6 +21620,7 @@
         "path Call::SessionMethods",
         "path Call::SessionSearch",
         "path Call::SessionSkills",
+        "path Call::SessionStats",
         "path Call::Shutdown",
         "path Call::Stop",
         "path Call::Submit",
@@ -21660,6 +21669,7 @@
         "path Reply::SessionMethods",
         "path Reply::SessionSearch",
         "path Reply::SessionSkills",
+        "path Reply::SessionStats",
         "path Reply::Summaries",
         "path Reply::UiAttached",
         "path Reply::UiOpened",
@@ -27469,6 +27479,13 @@
     },
     {
       "from": "dim_app_server::storage",
+      "to": "dim_app_server::storage::stats",
+      "references": [
+        "mod stats"
+      ]
+    },
+    {
+      "from": "dim_app_server::storage",
       "to": "dim_app_server::storage::timeline",
       "references": [
         "mod timeline",
@@ -28083,6 +28100,40 @@
       "to": "dim_app_server::storage::catalog",
       "references": [
         "path super::catalog::backfill"
+      ]
+    },
+    {
+      "from": "dim_app_server::storage::stats",
+      "to": "dim_agent_runtime::error",
+      "references": [
+        "path Result",
+        "use dim_agent_runtime::Result"
+      ]
+    },
+    {
+      "from": "dim_app_server::storage::stats",
+      "to": "dim_app_server::protocol",
+      "references": [
+        "path SessionStats",
+        "path UsageDay",
+        "use crate::protocol::SessionStats",
+        "use crate::protocol::UsageDay"
+      ]
+    },
+    {
+      "from": "dim_app_server::storage::stats",
+      "to": "dim_app_server::storage::sqlite",
+      "references": [
+        "path error",
+        "use super::sqlite::error"
+      ]
+    },
+    {
+      "from": "dim_app_server::storage::stats",
+      "to": "dim_app_server::storage::timeline",
+      "references": [
+        "path SessionStore",
+        "use super::SessionStore"
       ]
     },
     {

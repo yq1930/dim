@@ -5,6 +5,7 @@ mod files;
 mod metadata;
 mod search;
 mod sqlite;
+mod stats;
 mod timeline;
 
 pub use catalog::initialize_session_catalog;

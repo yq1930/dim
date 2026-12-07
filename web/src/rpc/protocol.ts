@@ -52,6 +52,10 @@ export type HistoryPage = {
 
 export type SessionSearchHit = { sessionId: string; sequence: number; snippet: string }
 
+/** `session.stats`: model usage across the store's Sessions by local day, oldest first, and its longest completed turn. */
+export type SessionStats = { today: string; days: UsageDay[]; longestTurnMs?: number }
+export type UsageDay = { date: string; tokens: number }
+
 /** `session.prompts`: an operator message the main line took, by its `input/message` sequence, with the start of its text. */
 export type SessionPrompt = { sequence: number; createAt: number; preview: string }
 

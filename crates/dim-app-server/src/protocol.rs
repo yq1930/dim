@@ -102,6 +102,7 @@ pub enum Call {
     Catalog(Catalog),
     CatalogCancel(CatalogCancel),
     SessionSearch(SessionSearch),
+    SessionStats,
     Attach(Attach),
     Detach(SessionId),
     Submit(Submit),
@@ -630,6 +631,24 @@ pub struct SessionSearchHit {
     pub snippet: String,
 }
 
+/// The `session.stats` reply: model usage across the store's Sessions, by
+/// local day, oldest first, with `today` the local date it was read on.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionStats {
+    pub today: String,
+    pub days: Vec<UsageDay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub longest_turn_ms: Option<u64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageDay {
+    pub date: String,
+    pub tokens: u64,
+}
+
 /// The workspaces a catalog read selects: one workspace, or any of a set.
 /// Its serialized form is the deduplicated set in path order, so a single
 /// workspace, a one-element list and a reordered list are one filter.
@@ -834,6 +853,7 @@ const BUILTIN_METHODS: &[&str] = &[
     "session.catalog",
     "session.catalog.cancel",
     "session.search",
+    "session.stats",
     "session.attach",
     "session.detach",
     "session.submit",
@@ -905,6 +925,10 @@ pub fn decode(bytes: &[u8]) -> Result<Request, (Option<RequestId>, RpcError)> {
             "session.catalog" => Call::Catalog(params(raw_params)?),
             "session.catalog.cancel" => Call::CatalogCancel(params(raw_params)?),
             "session.search" => Call::SessionSearch(params(raw_params)?),
+            "session.stats" => {
+                let _: Empty = params(raw_params)?;
+                Call::SessionStats
+            }
             "session.attach" => Call::Attach(params(raw_params)?),
             "session.detach" => Call::Detach(params(raw_params)?),
             "session.submit" => Call::Submit(params(raw_params)?),
@@ -1288,6 +1312,7 @@ pub enum Reply {
     Summaries(Vec<SessionSummary>),
     Catalog(CatalogResult),
     SessionSearch(Vec<SessionSearchHit>),
+    SessionStats(SessionStats),
     Submit(SubmitResult),
     InputLookup(InputLookupResult),
     History(crate::tree_protocol::HistoryResult),

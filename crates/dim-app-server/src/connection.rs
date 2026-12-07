@@ -377,7 +377,7 @@ impl Connection {
         }
         let cancel = matches!(
             request.call,
-            Call::Catalog(_) | Call::Summaries(_) | Call::SessionSearch(_)
+            Call::Catalog(_) | Call::Summaries(_) | Call::SessionSearch(_) | Call::SessionStats
         )
         .then(|| self.closed.child_token());
         ids.insert(request.id.clone(), cancel);
@@ -448,6 +448,7 @@ impl Connection {
                     | Call::Summaries(_)
                     | Call::Catalog(_)
                     | Call::CatalogCancel(_)
+                    | Call::SessionStats
                     | Call::AgentList
             )
         {
@@ -462,6 +463,7 @@ impl Connection {
                     | Call::Summaries(_)
                     | Call::Catalog(_)
                     | Call::CatalogCancel(_)
+                    | Call::SessionStats
                     | Call::SessionMethods(_)
                     | Call::Delete(_)
                     | Call::Archive(_)
@@ -563,6 +565,16 @@ impl Connection {
                     ));
                 }
                 (Some(&p.session_id), None)
+            }
+            Call::SessionStats => {
+                if rpc.config.database_path.is_none() {
+                    return Err(RpcError::app(
+                        -32601,
+                        "unknown_method",
+                        "Method requires native storage",
+                    ));
+                }
+                (None, None)
             }
             Call::AgentCreate(_) | Call::AgentList | Call::AgentClose(_) => {
                 if self.protocol_version() < 3 {
@@ -826,6 +838,20 @@ impl Connection {
                     .await
                     .map(Reply::SessionSearch)
                     .map_err(RpcError::from)
+            }
+            Call::SessionStats => {
+                let cancel = self.ids.lock().expect("request identities")[&id]
+                    .clone()
+                    .expect("stats reads have cancellation");
+                match rpc.index.session_stats(cancel).await {
+                    Ok(stats) => Ok(Reply::SessionStats(stats)),
+                    Err(AgentError::Cancelled(_)) => Err(RpcError::app(
+                        -32000,
+                        "cancelled",
+                        "Session stats read cancelled",
+                    )),
+                    Err(error) => Err(RpcError::from(error)),
+                }
             }
             Call::Summaries(Summaries {
                 agent_id, archived, ..

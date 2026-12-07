@@ -67,7 +67,7 @@ session-node / py：启动进程、握手、挂载会话、维护 RuntimeStatus
 
 - Dim 固定版本号和每个平台的压缩包文件名（`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64`、`windows-x64`、`windows-arm64`）。压缩包的 SHA-256 在获取时从 `checksums` 读取，即发布方自己的校验文件（nodejs.org 的 `SHASUMS256.txt`，python-build-standalone Release 的 `SHA256SUMS`），通过 HTTPS 从这个固定地址取。Dim 信任官方发布方；环境变量和镜像都不能替换这个地址。拦截这个地址的网络是用户自己的网络。
 - 运行时的包沿用已有的固定位置：`runtime/package.json` 和 `runtime/package-lock.json`（`@arcships/rutis-runtime`，与宿主的 rutis 版本一致，每个包都有 npm `integrity`），以及 `runtime/python-requirements.txt`（`rutis`，带 `--hash`）。它们都编译进 Dim；升级宿主的 rutis 版本时在同一个提交里一起改。
-- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`DIMCODE_NODE_MIRROR` 和 `DIMCODE_PYTHON_MIRROR`（基础 URL，后面接文件名），`DIMCODE_NPM_REGISTRY`（CLI 已在用）和 `DIMCODE_PYTHON_INDEX`。
+- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。某个源 20 秒内下不到 2 MiB（约 100 KiB/s）就让给下一个源；最后一个源再慢也下完，后面的源都失败时回到第一个慢源下完。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`DIMCODE_NODE_MIRROR` 和 `DIMCODE_PYTHON_MIRROR`（基础 URL，后面接文件名），`DIMCODE_NPM_REGISTRY`（CLI 已在用）和 `DIMCODE_PYTHON_INDEX`。
 
 ### 2.2 配置：默认配置文件的 `runtimes` 一节
 

@@ -17,7 +17,7 @@ use std::{
     path::{Component, Path, PathBuf},
     process::Stdio,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
@@ -755,6 +755,10 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
 }
 
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// A source that delivers less than `SLOW_BYTES` in a `SLOW_WINDOW` gives way
+/// to the next one (about 100 KiB/s).
+const SLOW_WINDOW: Duration = Duration::from_secs(20);
+const SLOW_BYTES: u64 = 2 << 20;
 
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
@@ -797,18 +801,46 @@ async fn download(
 ) -> Result<(), String> {
     let partial = sibling(directory, ".partial");
     let archive = sibling(directory, ".download");
+    let urls: Vec<String> = sources
+        .iter()
+        .map(|source| source.replace("{file}", &file.replace('+', "%2B")))
+        .collect();
     let mut errors = Vec::new();
-    for source in sources {
-        let url = source.replace("{file}", &file.replace('+', "%2B"));
-        match fetch(client, &url, &archive, sha256, report).await {
-            Ok(()) => {
-                errors.clear();
+    let mut slow = None;
+    let mut acquired = false;
+    for (index, url) in urls.iter().enumerate() {
+        match fetch(
+            client,
+            url,
+            &archive,
+            sha256,
+            index + 1 < urls.len(),
+            report,
+        )
+        .await
+        {
+            Ok(true) => {
+                acquired = true;
                 break;
+            }
+            Ok(false) => {
+                tracing::info!(%url, "runtime download too slow, trying the next source");
+                slow.get_or_insert(url);
+                errors.push(format!(
+                    "{url}: under {} KiB/s",
+                    SLOW_BYTES / 1024 / SLOW_WINDOW.as_secs()
+                ));
             }
             Err(error) => errors.push(format!("{url}: {error}")),
         }
     }
-    if !errors.is_empty() || sources.is_empty() {
+    if let Some(url) = slow.filter(|_| !acquired) {
+        match fetch(client, url, &archive, sha256, false, report).await {
+            Ok(fetched) => acquired = fetched,
+            Err(error) => errors.push(format!("{url}: {error}")),
+        }
+    }
+    if !acquired {
         let _ = std::fs::remove_file(&archive);
         return Err(format!("{file} not acquired: {}", errors.join("; ")));
     }
@@ -827,13 +859,16 @@ async fn download(
     std::fs::rename(&partial, directory).map_err(|e| format!("{}: {e}", directory.display()))
 }
 
+/// `false` when `hurry` and `url` turned out too slow (`SLOW_BYTES`), with
+/// nothing kept.
 async fn fetch(
     client: &reqwest::Client,
     url: &str,
     path: &Path,
     expected: &str,
+    hurry: bool,
     report: &(dyn Fn(Progress) + Sync),
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let mut response = client
         .get(url)
         .send()
@@ -851,15 +886,25 @@ async fn fetch(
         received: Some(received),
         total,
     });
+    let (mut since, mut recent) = (Instant::now(), 0);
     while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
         hash.update(&chunk);
         out.write_all(&chunk).await.map_err(|e| e.to_string())?;
         received += chunk.len() as u64;
+        recent += chunk.len() as u64;
         report(Progress {
             step: "download",
             received: Some(received),
             total,
         });
+        if since.elapsed() >= SLOW_WINDOW {
+            if hurry && recent < SLOW_BYTES {
+                drop(out);
+                let _ = std::fs::remove_file(path);
+                return Ok(false);
+            }
+            (since, recent) = (Instant::now(), 0);
+        }
     }
     out.flush().await.map_err(|e| e.to_string())?;
     drop(out);
@@ -870,7 +915,7 @@ async fn fetch(
             "SHA-256 {actual} does not match the published {expected}"
         ));
     }
-    Ok(())
+    Ok(true)
 }
 
 fn unpack(name: &str, archive: &Path, into: &Path) -> Result<(), String> {

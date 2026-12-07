@@ -331,23 +331,49 @@ impl Notifier {
     }
 }
 
-fn reply_text(event: &AgentEvent) -> Option<String> {
-    let EventKind::ModelContent(content) = &event.kind else {
-        return None;
-    };
-    let text: String = content
-        .content
-        .iter()
-        .filter_map(|part| match part {
-            MessagePart::Text { text, .. } => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
-    (!text.trim().is_empty()).then_some(text)
+/// The model's latest answer: the text of the newest model request that
+/// wrote any, from its `step/text` deltas or its `step/model-content`.
+#[derive(Default)]
+pub(crate) struct Reply {
+    request: String,
+    text: String,
+}
+
+impl Reply {
+    pub(crate) fn observe(&mut self, event: &AgentEvent) {
+        match &event.kind {
+            EventKind::Text(delta) => {
+                if self.request != delta.request_id {
+                    self.request.clone_from(&delta.request_id);
+                    self.text.clear();
+                }
+                self.text.push_str(&delta.delta);
+            }
+            EventKind::ModelContent(content) => {
+                let text: String = content
+                    .content
+                    .iter()
+                    .filter_map(|part| match part {
+                        MessagePart::Text { text, .. } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                if !text.is_empty() {
+                    self.request.clone_from(&content.request_id);
+                    self.text = text;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn text(self) -> Option<String> {
+        (!self.text.trim().is_empty()).then_some(self.text)
+    }
 }
 
 async fn last_reply(sessions: &dyn HostDispatch, session_id: &str) -> Option<String> {
-    let (mut after, mut through, mut reply) = (None::<u64>, None::<u64>, None);
+    let (mut after, mut through, mut reply) = (None::<u64>, None::<u64>, Reply::default());
     loop {
         let call = sessions
             .invoke(
@@ -357,16 +383,18 @@ async fn last_reply(sessions: &dyn HostDispatch, session_id: &str) -> Option<Str
             .ok()?;
         let mut page: Value = settle(call).await.ok()?.json().ok()?;
         if page["ok"] != true {
-            return reply;
+            return reply.text();
         }
         let page = page.get_mut("value")?;
         let head = page["through"].as_u64()?;
         let events: Vec<AgentEvent> = serde_json::from_value(page["events"].take()).ok()?;
         through = Some(head);
-        reply = events.iter().rev().find_map(reply_text).or(reply);
+        for event in &events {
+            reply.observe(event);
+        }
         match events.last() {
             Some(last) if last.sequence < head => after = Some(last.sequence),
-            _ => return reply,
+            _ => return reply.text(),
         }
     }
 }

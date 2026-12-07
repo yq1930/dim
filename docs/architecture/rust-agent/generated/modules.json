@@ -24961,6 +24961,7 @@
       "references": [
         "path AgentEvent",
         "path EventKind::ModelContent",
+        "path EventKind::Text",
         "use dim_agent_types::AgentEvent",
         "use dim_agent_types::EventKind"
       ]
@@ -25088,6 +25089,7 @@
         "path EventKind::ApprovalRequest",
         "path EventKind::ApprovalRespond",
         "path EventKind::ModelContent",
+        "path EventKind::Text",
         "path EventKind::ToolCall",
         "path EventKind::ToolCompleted",
         "path EventKind::ToolResult",
@@ -25106,9 +25108,10 @@
       "to": "dim_app_server::notifications",
       "references": [
         "path Notifier",
-        "path reply_text",
+        "path Reply",
+        "path Reply::text",
         "use super::Notifier",
-        "use super::reply_text"
+        "use super::Reply"
       ]
     },
     {

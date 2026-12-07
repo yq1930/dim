@@ -3,7 +3,7 @@
 //! it still holds: the agent stayed idle after a turn, or the approval or
 //! question is still unanswered.
 use super::{
-    Notifier, reply_text,
+    Notifier, Reply,
     text::{Notice, NoticeKind},
 };
 use crate::storage::SessionStore;
@@ -110,7 +110,7 @@ struct Watch {
     /// When each open turn on `main` started.
     started: HashMap<String, u64>,
     /// The latest answer of each open turn on `main`.
-    replies: HashMap<String, String>,
+    replies: HashMap<String, Reply>,
     /// The sequence of the latest `turn/start` on `main`.
     latest_start: u64,
     /// Approvals and `ask_user` or `exit_plan_mode` calls not yet answered.
@@ -136,14 +136,23 @@ impl Watcher {
                 watch.started.insert(start.turn_id.clone(), event.create_at);
                 watch.latest_start = event.sequence;
             }
+            EventKind::Text(delta) if main => {
+                watch
+                    .replies
+                    .entry(delta.turn_id.clone())
+                    .or_default()
+                    .observe(event);
+            }
             EventKind::ModelContent(content) if main => {
-                if let Some(text) = reply_text(event) {
-                    watch.replies.insert(content.turn_id.clone(), text);
-                }
+                watch
+                    .replies
+                    .entry(content.turn_id.clone())
+                    .or_default()
+                    .observe(event);
             }
             EventKind::TurnEnd(end) if main => {
                 let started = watch.started.remove(&end.turn_id);
-                let reply = watch.replies.remove(&end.turn_id);
+                let reply = watch.replies.remove(&end.turn_id).and_then(Reply::text);
                 let (kind, detail) = match &end.outcome {
                     TurnOutcome::Completed { .. } => (NoticeKind::TurnCompleted, reply),
                     TurnOutcome::Failed { error } => (NoticeKind::TurnFailed, Some(error.clone())),

@@ -64,7 +64,7 @@ impl Notice {
         let title = self
             .title
             .as_deref()
-            .map(|title| shorten(&collapse(title), TITLE_CHARS))
+            .map(|title| shorten(&collapse(&mask(title)), TITLE_CHARS))
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| pick("Untitled session", "未命名会话").to_owned());
         let mut lines = vec![format!("{headline}{}{title}", pick(": ", "："))];

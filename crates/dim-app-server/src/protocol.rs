@@ -326,6 +326,7 @@ pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] = &[
     "gitlab",
     "memory",
     "notifications",
+    "auxiliary-model",
 ];
 
 pub const LOCAL_EXECUTION_METHODS: [&str; 10] = [

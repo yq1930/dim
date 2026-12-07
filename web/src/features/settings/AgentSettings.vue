@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
-import { readDefaultSelection, readExecShell, readModelPolicy, readRevision, readSelectedModel, type DefaultSelection, type ExecShellView, type ModelPolicyView } from "../../rpc/general-settings"
+import { readAuxiliaryModelSettings, readDefaultSelection, readExecShell, readModelPolicy, readRevision, readSelectedModel, type AuxiliaryModelSettings, type DefaultSelection, type ExecShellView, type ModelPolicyView } from "../../rpc/general-settings"
 import { useConnectionStore } from "../../stores/connection"
 import { useModelsStore } from "../../stores/models"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
@@ -17,6 +17,8 @@ const policy = ref<ModelPolicyView>()
 const memberModel = ref("agent")
 const shell = ref<ExecShellView>()
 const shellPath = ref("")
+const auxiliary = ref<AuxiliaryModelSettings>()
+const auxiliaryModel = ref("")
 const loaded = ref(false)
 const cwd = ref("")
 const loadedCwd = ref("")
@@ -26,8 +28,9 @@ const error = ref("")
 const saved = ref(false)
 const options = computed(() => models.providers?.flatMap((provider) => provider.models.map((model) => ({ key: JSON.stringify([provider.providerId, model.id]), providerId: provider.providerId, modelId: model.id, label: `${provider.name} / ${model.name}` }))) ?? [])
 const current = computed(() => snapshot.value ? JSON.stringify([snapshot.value.providerId, snapshot.value.modelId]) : "")
+const currentAuxiliary = computed(() => auxiliary.value?.model ? JSON.stringify([auxiliary.value.model.providerId, auxiliary.value.model.modelId]) : "")
 const currentPolicy = computed(() => policy.value?.policy.mode === "fixed" ? JSON.stringify([policy.value.policy.model.providerId, policy.value.policy.model.modelId]) : policy.value?.policy.mode ?? "agent")
-const dirty = computed(() => loaded.value && (selected.value !== current.value || memberModel.value !== currentPolicy.value || (shell.value !== undefined && shellPath.value !== (shell.value.executablePath ?? ""))))
+const dirty = computed(() => loaded.value && (selected.value !== current.value || memberModel.value !== currentPolicy.value || (auxiliary.value !== undefined && auxiliaryModel.value !== currentAuxiliary.value) || (shell.value !== undefined && shellPath.value !== (shell.value.executablePath ?? ""))))
 bindSettingsDirty(dirty)
 async function load(): Promise<void> {
   if (busy.value) return
@@ -38,12 +41,14 @@ async function load(): Promise<void> {
   try {
     if (!connection.supports("provider.selection")) throw new Error(s('Default model selection is not available on this server.', '此服务器不支持默认模型选择。'))
     const path = cwd.value.trim()
-    const [next, nextPolicy, nextShell] = await Promise.all([connection.client.call("provider.selection", path ? { cwd: path } : {}, readDefaultSelection), connection.supports("collaboration.model_policy") ? connection.client.call("collaboration.model_policy", {}, readModelPolicy) : undefined, connection.supports("host.exec_shell.get") ? connection.client.call("host.exec_shell.get", {}, readExecShell) : undefined, models.load()])
+    const [next, nextPolicy, nextShell, nextAuxiliary] = await Promise.all([connection.client.call("provider.selection", path ? { cwd: path } : {}, readDefaultSelection), connection.supports("collaboration.model_policy") ? connection.client.call("collaboration.model_policy", {}, readModelPolicy) : undefined, connection.supports("host.exec_shell.get") ? connection.client.call("host.exec_shell.get", {}, readExecShell) : undefined, connection.supports("settings.view") ? connection.client.call("settings.view", { source: "auxiliary-model", scope: "user" }, readAuxiliaryModelSettings).catch(() => undefined) : undefined, models.load()])
     snapshot.value = next
     policy.value = nextPolicy
     shell.value = nextShell
     shellPath.value = nextShell?.executablePath ?? ""
     memberModel.value = currentPolicy.value
+    auxiliary.value = nextAuxiliary
+    auxiliaryModel.value = currentAuxiliary.value
     loadedCwd.value = path
     selected.value = current.value
     loaded.value = true
@@ -68,6 +73,12 @@ async function save(): Promise<void> {
       if (!next) throw new Error(s('Choose an available subagent model.', '请选择可用的子代理模型。'))
       const revision = await connection.client.call("collaboration.set_model_policy", { expectedRevision: policy.value.revision, policy: next }, readRevision)
       policy.value = { revision, policy: next }
+    }
+    if (auxiliary.value && auxiliaryModel.value !== currentAuxiliary.value) {
+      const fixed = options.value.find((option) => option.key === auxiliaryModel.value)
+      const document = fixed ? { model: { providerId: fixed.providerId, modelId: fixed.modelId } } : {}
+      auxiliary.value = await connection.client.call("settings.edit", { source: "auxiliary-model", scope: "user", expectedRevision: auxiliary.value.revision, document, clear: [] }, readAuxiliaryModelSettings)
+      auxiliaryModel.value = currentAuxiliary.value
     }
     if (shell.value && shellPath.value !== (shell.value.executablePath ?? "")) {
       shell.value = await connection.client.call("host.exec_shell.update", { expectedRevision: shell.value.revision, ...(shellPath.value ? { executablePath: shellPath.value } : {}) }, readExecShell)
@@ -120,6 +131,17 @@ onMounted(load)
             <option value="agent">{{ s('Agent decides (profile / workspace defaults)', '由代理决定（配置 / 工作区默认值）') }}</option>
             <option value="inherit">{{ s('Inherit requesting branch model', '继承请求分支的模型') }}</option>
             <option v-if="currentPolicy !== 'agent' && currentPolicy !== 'inherit' && !options.some((option) => option.key === currentPolicy)" :value="currentPolicy" disabled>{{ s('Configured model unavailable', '已配置模型不可用') }}</option>
+            <option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option>
+          </select>
+        </section>
+        <section v-if="auxiliary" class="settings-control-line" aria-labelledby="agent-auxiliary-model">
+          <div class="settings-control-label">
+            <h3 id="agent-auxiliary-model">{{ s('Auxiliary model', '辅助模型') }}</h3>
+            <p id="agent-auxiliary-note">{{ s('Writes session titles.', '用于生成会话标题。') }}</p>
+          </div>
+          <select v-model="auxiliaryModel" class="ui-field" data-size="md" aria-labelledby="agent-auxiliary-model" aria-describedby="agent-auxiliary-note" :disabled="busy || !connection.supports('settings.edit')">
+            <option value="">{{ s('Same as the session', '跟随会话模型') }}</option>
+            <option v-if="currentAuxiliary && !options.some((option) => option.key === currentAuxiliary)" :value="currentAuxiliary" disabled>{{ auxiliary.model?.providerId }} / {{ auxiliary.model?.modelId }} ({{ s('unavailable', '不可用') }})</option>
             <option v-for="option in options" :key="option.key" :value="option.key">{{ option.label }}</option>
           </select>
         </section>

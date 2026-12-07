@@ -56,7 +56,8 @@ more than the need:
                                                 | complete(model, request)
  Session scope                                  |
    SessionTitle (Deps: AuxiliaryModelHost) -----'
-     model = its Settings source `session-title`.model, else the Session's model
+     model = its Settings source `session-title`.model, else `auxiliary-model`.model (§8.1),
+             else the Session's model
 ```
 
 Dependencies point to the core: both owners gain a hard dependency on Aimux's `ModelHost`
@@ -198,12 +199,26 @@ written anywhere.
 | Part | Relationship |
 | --- | --- |
 | Default selection (`provider.select`) | Unchanged. `complete` does not consult it |
-| SessionTitle (P4) | The Rust part (`dim-session-title`) requires `AuxiliaryModelHost` and calls `complete`; `model` is the optional `model` of its Settings source `session-title`, else the model of the latest `context/configured` in the prefix. Without an owner that provides the operation, its required dependency keeps the part Pending; native Sessions do not depend on that row. The named `auxiliaryModel` HostDispatch binding stays for TypeScript Session parts. SessionTitle's own Ready decisions and implementation remain separate |
+| SessionTitle (P4) | The Rust part (`dim-session-title`) requires `AuxiliaryModelHost` and calls `complete`; `model` is the optional `model` of its Settings source `session-title`, else the user's auxiliary model (§8.1), else the model of the latest `context/configured` in the prefix. Without an owner that provides the operation, its required dependency keeps the part Pending; native Sessions do not depend on that row. The named `auxiliaryModel` HostDispatch binding stays for TypeScript Session parts. SessionTitle's own Ready decisions and implementation remain separate |
 | Compaction host (F1) | Does not use this service. Implements `ResolveContextModel`; how it picks the model and reads the context window is F1's design |
 | Collaboration | No change from S4. A member's model is its profile's model, else the default selection; a separate member default, if ever wanted, is Collaboration's own setting |
 | Modality | Keeps its default model per category in its own `modality` Settings source and passes the model explicitly. Non-conversational connection resolution is a separate Provider supplement, not S4 |
 | Workflow | `stage.model` > profile model > the Agents default already covers model choice; the operation has no stage default |
 | `--model-config` profile (ConfiguredModels, no Provider plugin) | Provides `auxiliaryModel` from the configured catalog and the connection its provider names, through the same shared run; SessionTitle's required dependency resolves in this profile too |
+
+### 8.1 The user's auxiliary model
+
+The settings page offers one model for auxiliary tasks: the App Server's `auxiliary-model`
+Settings source, user file `auxiliary-model.json`, `{model: {providerId, modelId} | null}`, default
+`null`. A built-in row declares it wherever a model catalog exists (product and model-config
+profiles), and the web entry reaches it through `settings.view` and `settings.edit`. The operation
+still holds no policy: a consumer reads the source when it runs and passes the model explicitly.
+`null`, an unreadable source or a profile without the row leaves the consumer's own fallback.
+
+| Consumer | Model |
+| --- | --- |
+| SessionTitle | Its own `model`, else this source, else its routing ([SessionTitle §3.3](../plugins/SessionTitle.md#33-generation-routing-and-optional-service)) |
+| PromptSuggestion | Not a consumer: it clones the turn's request to read the cached prefix ([PromptSuggestion §5](../plugins/PromptSuggestion.md#5-the-request-and-the-cache)), which another model cannot read |
 
 ## 9. Rule check
 
@@ -215,7 +230,7 @@ written anywhere.
 | §4 rule 9 (only needed facts in Timeline) | Auxiliary calls write no event. |
 | ADR 002 D2 (no wiring modules) | No new plugin; the shared run is capability code and the existing model-selection owners provide it. |
 | ADR 002 D3 (dependencies) | No core part hard-depends on an optional plugin; SessionTitle (optional) may depend on this service. |
-| ADR 002 D4 (configuration) | The operation adds no configuration; each consumer's model choice is its own business configuration. |
+| ADR 002 D4 (configuration) | The operation adds no configuration. Each consumer's model choice is its own business configuration; the user's auxiliary model (§8.1) is a Settings source the consumers read, not a policy of the operation. |
 | ADR 002 D5 (language-neutral contracts) | §4.1 is the contract; §4.2 is one binding. |
 
 ## 10. Open questions

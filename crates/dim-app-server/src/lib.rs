@@ -1,6 +1,7 @@
 mod agent_records;
 mod agents;
 mod approval;
+pub mod auxiliary_model_settings;
 mod browser;
 
 /// Records the process umask for the files the agent creates. Call it from
@@ -782,6 +783,11 @@ pub async fn serve(mut builder: AgentBuilder, mut config: ServerConfig) -> Resul
                 builder.catalog(),
                 move |names| Ok(Box::new(model_log::ModelLogPlugin::new(names, home_root)?)),
             )?);
+            rows.push(register_part(&mut builtins, builder.catalog(), |names| {
+                Ok(Box::new(
+                    auxiliary_model_settings::AuxiliaryModelSettingsPlugin::new(names)?,
+                ))
+            })?);
         }
     }
     if let Some(home_root) = execution_root {

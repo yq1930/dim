@@ -312,6 +312,16 @@ export function readGitLabSettings(value: unknown): GitLabSettings {
   }
 }
 
+/** The `auxiliary-model` source: the model titles and auto review use; absent follows each Session's model. */
+export type AuxiliaryModelSettings = { revision: string; model?: ModelId }
+export function readAuxiliaryModelSettings(value: unknown): AuxiliaryModelSettings {
+  const source = object(value)
+  const model = object(source.document).model
+  if (model === undefined || model === null) return { revision: string(source.revision) }
+  const id = object(model)
+  return { revision: string(source.revision), model: { providerId: string(id.providerId), modelId: string(id.modelId) } }
+}
+
 export type ComputerApp = { bundleId: string; name: string }
 export type ComputerSettings = { revision: string; document: Record<string, unknown>; enabled: boolean; apps: ComputerApp[] }
 export function readComputerSettings(value: unknown): ComputerSettings {

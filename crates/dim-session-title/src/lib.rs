@@ -9,6 +9,7 @@ use dim_agent_runtime::{
 };
 use dim_agent_types::{AgentEvent, ContentBlock, EventKind, Message, ModelId, Role, UserInput};
 use dim_app_server::{
+    auxiliary_model_settings,
     settings::{SettingsScope, SettingsService, SourceDeclaration},
     storage::{MetadataError, SessionStore, Title, TitleSource},
 };
@@ -351,7 +352,11 @@ impl Owner {
                 return Ok("skipped");
             }
             let cancel = self.stop.child_token();
-            let call = self.generate(document.model, model, &text, document.max_length, cancel.clone());
+            let explicit = match document.model {
+                Some(model) => Some(model),
+                None => auxiliary_model_settings::configured(&self.settings, &cancel).await,
+            };
+            let call = self.generate(explicit, model, &text, document.max_length, cancel.clone());
             tokio::pin!(call);
             let completed = tokio::select! {
                 result = &mut call => result,

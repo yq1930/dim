@@ -187,10 +187,13 @@ Rpc resolves the Session as for any Session method, loading it if needed. On `co
 
 ### 3.3 Generation routing and optional service
 
-SessionTitle owns routing. An explicit Settings `model` goes directly to `auxiliaryModel`.
-Otherwise it reads the process service `sessionTitleGenerator` at use time, without a required
-dependency, and passes the provider of the latest adopted model in the fixed history prefix.
-It never routes from a global default or from the existence of account credentials. A missing,
+SessionTitle owns routing. An explicit title model goes directly to `auxiliaryModel`: the
+Settings `model`, else the user's auxiliary model (the App Server's `auxiliary-model` source,
+[AuxiliaryModel §8.1](../appserver/auxiliary-model.md#81-the-users-auxiliary-model)), both read at
+each decision. Otherwise it reads the process service `sessionTitleGenerator` at use time, without
+a required dependency, and passes the provider of the latest adopted model in the fixed history
+prefix. It never routes from the default model selection or from the existence of account
+credentials. A missing,
 failed or reloading optional provider does not gate SessionTitle or manual rename.
 
 The service contract belongs to SessionTitle; a provider implements only generation, not Session
@@ -423,7 +426,7 @@ A1–A12 are the policies for the first implementation.
 
 | # | Assumption | Basis | Effect if rejected |
 | --- | --- | --- | --- |
-| A1 | Explicit title model first; otherwise optional service then the adopted model (§3.3) | Maintainer decision | Different routing |
+| A1 | Explicit title model first (the source's `model`, else the user's auxiliary model); otherwise optional service then the adopted model (§3.3) | Maintainer decision | Different routing |
 | A2 | Instruction text, 8-word target, 2000-character excerpt | Judgment | Different prompt or excerpt |
 | A3 | Title length default 80 (10..=200), single line | Judgment | Other limits |
 | A4 | 30 s generation budget | Judgment | Other timeout |

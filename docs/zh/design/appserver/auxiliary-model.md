@@ -48,7 +48,8 @@ S4 完成标准里只有一个使用者：SessionTitle（P4），它需要在自
                                                 | complete(model, request)
  Session 作用域                                 |
    SessionTitle（Deps：AuxiliaryModelHost） ----'
-     model = 其 Settings 来源 `session-title` 的 model，否则为 Session 的模型
+     model = 其 Settings 来源 `session-title` 的 model，否则为 `auxiliary-model` 的 model（§8.1），
+             否则为 Session 的模型
 ```
 
 依赖指向核心：两个所有者都新增对 Aimux `ModelHost` 的硬依赖，并使用 `dim-agent-capabilities`
@@ -174,12 +175,25 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 | 部件 | 关系 |
 | --- | --- |
 | 默认选择（`provider.select`） | 不变。`complete` 不使用它 |
-| SessionTitle（P4） | Rust 部分（`dim-session-title`）要求 `AuxiliaryModelHost` 并调用 `complete`；`model` 取其 Settings 来源 `session-title` 中可选的 `model`，否则取前缀中最新 `context/configured` 的模型。没有提供该操作的所有者时，必需依赖让该部分保持 Pending；原生 Session 不依赖该行。具名 `auxiliaryModel` HostDispatch 绑定仍供 TypeScript Session 部分使用。SessionTitle 自身的 Ready 决策和实现仍单独处理 |
+| SessionTitle（P4） | Rust 部分（`dim-session-title`）要求 `AuxiliaryModelHost` 并调用 `complete`；`model` 取其 Settings 来源 `session-title` 中可选的 `model`，否则取用户的辅助模型（§8.1），否则取前缀中最新 `context/configured` 的模型。没有提供该操作的所有者时，必需依赖让该部分保持 Pending；原生 Session 不依赖该行。具名 `auxiliaryModel` HostDispatch 绑定仍供 TypeScript Session 部分使用。SessionTitle 自身的 Ready 决策和实现仍单独处理 |
 | 压缩宿主（F1） | 不使用本服务。实现 `ResolveContextModel`；如何选模型、如何读上下文窗口由 F1 设计 |
 | Collaboration | S4 不带来变化。成员模型 = profile 的模型，否则为默认选择；如果以后需要单独的成员默认值，那是 Collaboration 自己的设置 |
 | Modality | 把每个类别的默认模型保存在自己的 Settings 来源 `modality` 中，并显式传入模型。非对话型连接解析是另一项 Provider 补充，不在 S4 内 |
 | Workflow | `stage.model` > profile 模型 > Agents 默认选择已经覆盖模型选择；该操作没有阶段默认值 |
 | `--model-config` 配置（ConfiguredModels，没有 Provider 插件） | 用配置的目录及其 provider 声明的连接提供 `auxiliaryModel`，走同一份共享运行；SessionTitle 的必需依赖在该配置中同样满足 |
+
+### 8.1 用户的辅助模型
+
+设置页为辅助任务提供一个模型：App Server 的 `auxiliary-model` Settings 来源，用户文件
+`auxiliary-model.json`，`{model: {providerId, modelId} | null}`，默认 `null`。有模型目录的配置
+（产品配置和 model-config 配置）由一个内置行声明它，Web 入口经 `settings.view` 和 `settings.edit`
+读写。操作本身仍不持有策略：使用者在运行时读取来源，显式传入模型。`null`、来源读不出或配置里
+没有该行时，使用者沿用自己的兜底。
+
+| 使用者 | 模型 |
+| --- | --- |
+| SessionTitle | 自己的 `model`，否则本来源，否则按其分流（[SessionTitle §3.3](../plugins/SessionTitle.md#33-生成分流与可选服务)） |
+| PromptSuggestion | 不是使用者：它克隆本轮请求以读取已缓存的前缀（[PromptSuggestion §5](../plugins/PromptSuggestion.md#5-请求与缓存)），换一个模型就读不到 |
 
 ## 9. 规则检查
 
@@ -191,7 +205,7 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 | §4 规则 9（只有需要的事实进 Timeline） | 辅助调用不写事件。 |
 | ADR 002 D2（无接线模块） | 不新增插件；共享运行是能力代码，由现有的模型选择所有者提供。 |
 | ADR 002 D3（依赖） | 核心不硬依赖可选插件；SessionTitle（可选）可以依赖本服务。 |
-| ADR 002 D4（配置） | 该操作不新增配置；每个使用者的模型选择是它自己的业务配置。 |
+| ADR 002 D4（配置） | 该操作不新增配置。每个使用者的模型选择是它自己的业务配置；用户的辅助模型（§8.1）是使用者读取的 Settings 来源，不是该操作的策略。 |
 | ADR 002 D5（语言中立契约） | §4.1 是契约；§4.2 是一种绑定。 |
 
 ## 10. 开放问题

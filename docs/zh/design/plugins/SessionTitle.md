@@ -171,9 +171,12 @@ Rpc 与处理任何 Session 方法一样解析 Session，必要时加载它。�
 
 ### 3.3 生成分流与可选服务
 
-SessionTitle 拥有分流与降级策略。显式配置的标题模型直接走 `auxiliaryModel`；否则在使用时读取
-进程级可选服务 `sessionTitleGenerator`，传入固定历史前缀中已采纳模型的 providerId 和首条输入文本。
-服务缺失、失败或重载不阻塞 SessionTitle 装载和手动改名，不根据全局默认模型或已有登录凭据分流。
+SessionTitle 拥有分流与降级策略。显式的标题模型直接走 `auxiliaryModel`：先取本来源的 `model`，
+未设置时取用户的辅助模型（App Server 的 `auxiliary-model` 来源，见
+[AuxiliaryModel §8.1](../appserver/auxiliary-model.md#81-用户的辅助模型)），两者都在每次决定时读取。
+否则在使用时读取进程级可选服务 `sessionTitleGenerator`，传入固定历史前缀中已采纳模型的 providerId
+和首条输入文本。服务缺失、失败或重载不阻塞 SessionTitle 装载和手动改名，不根据默认模型选择或已有
+登录凭据分流。
 
 服务契约由 SessionTitle 定义：异步 `generate({providerId, text}, cancelled?)`。文本非空且至多
 2000 个 Unicode 码点；结果区分 generated（非空 title）、unavailable（明确原因）、failed 和 cancelled。
@@ -391,7 +394,7 @@ A1–A12 是首版实现采用的策略。
 
 | # | 假设 | 依据 | 若被否决的影响 |
 | --- | --- | --- | --- |
-| A1 | 显式标题模型优先；否则先可选服务，再已采纳模型（§3.3） | 维护者决定 | 不同分流策略 |
+| A1 | 显式标题模型优先（本来源的 `model`，否则用户的辅助模型）；否则先可选服务，再已采纳模型（§3.3） | 维护者决定 | 不同分流策略 |
 | A2 | 指令文本、8 个词的目标、2000 个字符的摘录 | 判断 | 不同的提示词或摘录 |
 | A3 | 标题长度默认 80（10..=200），单行 | 判断 | 其他限制 |
 | A4 | 30 s 生成预算 | 判断 | 其他超时 |

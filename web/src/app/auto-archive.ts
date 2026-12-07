@@ -117,7 +117,8 @@ export function useAutoArchive(shown: () => readonly (string | undefined)[]): vo
         const archived = await archive(cwd, merged)
         if (archived === "later") continue
         updateSeen(cwd, undefined)
-        if (archived > 0) toast.push({ tone: "success", title: t(merged ? "autoArchive.merged" : "autoArchive.closed", { number: pullRequest.number, count: archived }, archived) })
+        const done = pullRequest.provider === "gitlab" ? (merged ? "autoArchive.mergedMr" : "autoArchive.closedMr") : merged ? "autoArchive.merged" : "autoArchive.closed"
+        if (archived > 0) toast.push({ tone: "success", title: t(done, { number: pullRequest.number, count: archived }, archived) })
       }
     } finally {
       busy = false

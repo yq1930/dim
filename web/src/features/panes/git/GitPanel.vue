@@ -41,6 +41,7 @@ const cwd = computed(() => sessions.byId.get(props.sessionId)?.cwd)
 const view = computed(() => chat.views[props.sessionId])
 const running = computed(() => view.value?.sessionRunning === true || view.value?.running === true)
 const worktree = computed(() => status.value !== undefined && status.value.root !== status.value.main)
+const gitlab = computed(() => pullRequest.value?.provider === "gitlab")
 const checks = computed(() => pullRequest.value?.available === true ? pullRequest.value.pullRequest?.checks ?? [] : [])
 /** The checks that failed once all of them finished. */
 const failed = computed(() => pullRequest.value?.available === true && pullRequest.value.pullRequest ? failedChecks(pullRequest.value.pullRequest) : undefined)
@@ -103,7 +104,7 @@ async function copyPath(path: string): Promise<void> {
 
 async function createPullRequest(): Promise<void> {
   try {
-    await chat.submit(props.sessionId, MAIN_BRANCH, t("git.createPrPrompt"))
+    await chat.submit(props.sessionId, MAIN_BRANCH, t(gitlab.value ? "git.createMrPrompt" : "git.createPrPrompt"))
   } catch (cause) {
     toast.push({ tone: "danger", title: t("command.failed"), description: message(cause) })
   }
@@ -178,13 +179,13 @@ async function removeWorktree(): Promise<void> {
     <section v-if="status" class="git-card">
       <header class="git-card-header">
         <GitPullRequest :size="14" aria-hidden="true" />
-        <strong>{{ t("git.pullRequest") }}</strong>
+        <strong>{{ t(gitlab ? "git.mergeRequest" : "git.pullRequest") }}</strong>
       </header>
       <p v-if="pullRequest === undefined" class="git-note" role="status">{{ t("common.loading") }}</p>
       <p v-else-if="!pullRequest.available" class="git-note">{{ pullRequest.reason === "failed" ? pullRequest.message : t(`git.unavailable.${pullRequest.reason}`) }}</p>
       <template v-else-if="pullRequest.pullRequest">
         <a class="git-pr-title" :href="pullRequest.pullRequest.url" target="_blank" rel="noopener noreferrer">
-          <span>#{{ pullRequest.pullRequest.number }} {{ pullRequest.pullRequest.title }}</span><ExternalLink :size="12" aria-hidden="true" />
+          <span>{{ gitlab ? "!" : "#" }}{{ pullRequest.pullRequest.number }} {{ pullRequest.pullRequest.title }}</span><ExternalLink :size="12" aria-hidden="true" />
         </a>
         <div class="git-pr-meta">
           <span class="ui-badge" data-size="sm" :data-tone="prTone(pullRequest.pullRequest.state, pullRequest.pullRequest.draft)">{{ pullRequest.pullRequest.draft && pullRequest.pullRequest.state === "open" ? t("git.prState.draft") : t(`git.prState.${pullRequest.pullRequest.state}`) }}</span>
@@ -206,8 +207,8 @@ async function removeWorktree(): Promise<void> {
         </div>
       </template>
       <template v-else>
-        <p class="git-note">{{ t("git.noPullRequest") }}</p>
-        <button v-if="status.branch" type="button" class="ui-button git-action" data-variant="secondary" data-size="sm" :disabled="running || connection.phase !== 'connected'" @click="createPullRequest">{{ t("git.createPr") }}</button>
+        <p class="git-note">{{ t(gitlab ? "git.noMergeRequest" : "git.noPullRequest") }}</p>
+        <button v-if="status.branch" type="button" class="ui-button git-action" data-variant="secondary" data-size="sm" :disabled="running || connection.phase !== 'connected'" @click="createPullRequest">{{ t(gitlab ? "git.createMr" : "git.createPr") }}</button>
       </template>
     </section>
 

@@ -1,5 +1,5 @@
 import type { Component } from "vue"
-import { Activity, Archive, Box, Brain, Cog, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
+import { Activity, Archive, Box, Brain, Cog, Gitlab, Globe, Monitor, Moon, MousePointerClick, Palette, Plug, Settings2, ShieldCheck, SlidersHorizontal, Sun, UserCircle, Wrench } from "lucide-vue-next"
 import { canChooseWorkspace as inDesktop } from "../../desktop"
 import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
@@ -15,7 +15,7 @@ import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type Trans
 /** Text in English and Chinese, as the settings pages write it. */
 export type Bilingual = readonly [english: string, chinese: string]
 
-export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "computer" | "permissions" | "archived" | "diagnostics"
+export type SettingsPageId = "account" | "appearance" | "general" | "agent" | "providers" | "modality" | "mcp" | "plugins" | "skills" | "web" | "computer" | "gitlab" | "permissions" | "archived" | "diagnostics"
 
 export const SETTINGS_GROUPS = ["groupApp", "groupAgent", "groupExtensions", "groupHistory"] as const
 
@@ -35,6 +35,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "skills", group: "groupExtensions", icon: Box, keywords: ["skill instructions", "技能 指令"] },
   { id: "web", group: "groupExtensions", icon: Globe, keywords: ["search fetch browse", "搜索 抓取 联网"] },
   { id: "computer", group: "groupExtensions", icon: MousePointerClick, keywords: ["computer use desktop apps control accessibility screen recording mac", "电脑操作 桌面 应用 控制 辅助功能 屏幕录制"] },
+  { id: "gitlab", group: "groupExtensions", icon: Gitlab, keywords: ["merge request pipeline CI token", "合并请求 流水线 令牌"] },
   { id: "archived", group: "groupHistory", icon: Archive, keywords: ["archive restore sessions", "归档 恢复 会话"] },
   { id: "diagnostics", group: "groupHistory", icon: Activity, keywords: ["logs logging debug", "日志 调试"] },
 ]
@@ -97,9 +98,9 @@ export const SETTINGS: readonly Setting[] = [
     set: (value) => { usePreferencesStore().keepAwake = value },
   },
   {
-    id: "auto-archive", page: "general", control: "switch", label: ["Archive sessions when their pull request merges or closes", "PR 合并或关闭后自动归档"],
-    description: ["Archives the sessions on a branch once its open pull request merges or closes; after a merge, a worktree Lacus created is removed and its branch kept. Sessions with uncommitted changes stay.", "分支上打开的 PR 合并或关闭后，归档在该分支上工作的会话；合并后还会移除 Lacus 创建的工作树，分支保留。有未提交改动的会话不会归档。"],
-    keywords: ["pull request merge worktree", "拉取请求 合并 工作树"],
+    id: "auto-archive", page: "general", control: "switch", label: ["Archive sessions when their pull request or merge request merges or closes", "PR 或合并请求合并、关闭后自动归档"],
+    description: ["Archives the sessions on a branch once its open pull request (or GitLab merge request) merges or closes; after a merge, a worktree Lacus created is removed and its branch kept. Sessions with uncommitted changes stay.", "分支上打开的 PR（或 GitLab 合并请求）合并或关闭后，归档在该分支上工作的会话；合并后还会移除 Lacus 创建的工作树，分支保留。有未提交改动的会话不会归档。"],
+    keywords: ["pull request merge request worktree", "拉取请求 合并请求 合并 工作树"],
     available: () => ["git.pr", "git.status", "session.archive"].every((method) => useConnectionStore().supports(method)),
     get: () => usePreferencesStore().autoArchive,
     set: (value) => { usePreferencesStore().autoArchive = value },

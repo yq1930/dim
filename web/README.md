@@ -52,7 +52,8 @@ command** asks for confirmation before stopping that command. Leaving the tab
 leaves commands running. The **Terminal** tab runs shells in the Session's
 workspace through the App Server's `terminal.*` methods; Ctrl+` shows or hides it. The
 **Git** tab shows the Session's branch, its pull request and CI checks
-(`git.*` methods, with the GitHub CLI); a new Session in a Git repository can
+(`git.*` methods, with the GitHub CLI, or for a merge request and its pipeline
+jobs the REST API of the GitLab instance in Settings); a new Session in a Git repository can
 start in a worktree of its own. Reopening the Session rebuilds the
 list from recorded history. Failed history reads and unavailable live output are
 shown explicitly, and output is rendered as text.

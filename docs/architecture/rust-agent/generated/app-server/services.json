@@ -1664,6 +1664,11 @@
             "service": "dim_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
+          },
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "scope": null,
+            "status": "Ready"
           }
         ],
         "resolved": [
@@ -1672,12 +1677,24 @@
             "scope": null,
             "provider": 8,
             "generation": 1
+          },
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "scope": null,
+            "provider": 16,
+            "generation": 1
           }
         ],
         "reads": [
           {
             "service": "dim_app_server::methods::ManagementMethods",
             "provider": 8,
+            "declared": true,
+            "external": true
+          },
+          {
+            "service": "dim_app_server::settings::SettingsService",
+            "provider": 16,
             "declared": true,
             "external": true
           }

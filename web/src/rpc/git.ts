@@ -8,9 +8,13 @@ export type GitStatus = { root: string; main: string; branch?: string; upstream?
 
 export type GitCheckState = "success" | "failure" | "pending" | "skipped" | "neutral"
 export type GitCheck = { name: string; state: GitCheckState; url?: string }
-export type GitPullRequest = { number: number; title: string; state: string; draft: boolean; url: string; base: string; head: string; review?: string; checks: GitCheck[] }
-/** The branch's pull request; `null` when it has none, absent when `gh` cannot tell. */
-export type GitPullRequestView = { available: true; pullRequest: GitPullRequest | null } | { available: false; reason: string; message: string }
+/** Who hosts the branch: GitHub through `gh`, or the GitLab instance in Settings, whose merge requests take this shape. */
+export type GitProvider = "github" | "gitlab"
+export type GitPullRequest = { provider: GitProvider; number: number; title: string; state: string; draft: boolean; url: string; base: string; head: string; review?: string; checks: GitCheck[] }
+/** The branch's pull request; `null` when it has none, absent when the host cannot tell. */
+export type GitPullRequestView = { provider: GitProvider } & ({ available: true; pullRequest: GitPullRequest | null } | { available: false; reason: string; message: string })
+/** The end of a failed GitLab job's log, read by the service with its token. */
+export type GitJobLog = { name: string; url?: string; log: string; error?: string }
 
 export type CreatedWorktree = { path: string; branch: string }
 
@@ -53,8 +57,9 @@ function check(value: unknown, at: string): GitCheck {
   return found
 }
 
-function pullRequest(source: Json, at: string): GitPullRequest {
+function pullRequest(source: Json, at: string, provider: GitProvider): GitPullRequest {
   const found: GitPullRequest = {
+    provider,
     number: num(source, "number", at),
     title: str(source, "title", at),
     state: str(source, "state", at),
@@ -72,8 +77,23 @@ function pullRequest(source: Json, at: string): GitPullRequest {
 export function readPullRequest(value: unknown): GitPullRequestView {
   const at = "git.pr"
   const source = obj(value, at)
-  if (!bool(source, "available", at)) return { available: false, reason: str(source, "reason", at), message: str(source, "message", at) }
-  return { available: true, pullRequest: source.pullRequest === null ? null : pullRequest(obj(source.pullRequest, `${at}.pullRequest`), `${at}.pullRequest`) }
+  const provider: GitProvider = optStr(source, "provider", at) === "gitlab" ? "gitlab" : "github"
+  if (!bool(source, "available", at)) return { provider, available: false, reason: str(source, "reason", at), message: str(source, "message", at) }
+  return { provider, available: true, pullRequest: source.pullRequest === null ? null : pullRequest(obj(source.pullRequest, `${at}.pullRequest`), `${at}.pullRequest`, provider) }
+}
+
+export function readJobLogs(value: unknown): GitJobLog[] {
+  const at = "git.pr.logs"
+  return arr(obj(value, at).logs, `${at}.logs`).map((item, index) => {
+    const where = `${at}.logs[${index}]`
+    const source = obj(item, where)
+    const found: GitJobLog = { name: str(source, "name", where), log: str(source, "log", where) }
+    const url = optStr(source, "url", where)
+    const error = optStr(source, "error", where)
+    if (url !== undefined) found.url = url
+    if (error !== undefined) found.error = error
+    return found
+  })
 }
 
 export function readCreatedWorktree(value: unknown): CreatedWorktree {

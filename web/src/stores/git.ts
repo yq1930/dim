@@ -1,7 +1,7 @@
 import { computed, ref } from "vue"
 import { defineStore } from "pinia"
 import { readAck } from "../rpc/read"
-import { readCreatedWorktree, readGitStatus, readPlaces, readPullRequest, type CreatedWorktree, type GitPlace, type GitPullRequestView, type GitStatus } from "../rpc/git"
+import { readCreatedWorktree, readGitStatus, readJobLogs, readPlaces, readPullRequest, type CreatedWorktree, type GitJobLog, type GitPlace, type GitPullRequestView, type GitStatus } from "../rpc/git"
 import { useConnectionStore } from "./connection"
 
 /** What Git says about the directories Sessions run in, and the worktrees new Sessions start in. */
@@ -45,6 +45,11 @@ export const useGitStore = defineStore("git", () => {
     return connection.client.call("git.pr", { cwd }, readPullRequest, 45_000)
   }
 
+  /** The end of each failed job's log of the branch's GitLab merge request. */
+  function jobLogs(cwd: string): Promise<GitJobLog[]> {
+    return connection.client.call("git.pr.logs", { cwd }, readJobLogs, 90_000)
+  }
+
   async function createWorktree(cwd: string, branch: string): Promise<CreatedWorktree> {
     const created = await connection.client.call("git.worktree.create", { cwd, branch }, readCreatedWorktree, 60_000)
     places.value = { ...places.value, [created.path]: { path: created.path, root: created.path, main: places.value[cwd]?.main ?? cwd, branch: created.branch } }
@@ -57,5 +62,5 @@ export const useGitStore = defineStore("git", () => {
     places.value = rest
   }
 
-  return { places, available, inspect, linkedMain, status, pullRequest, createWorktree, removeWorktree }
+  return { places, available, inspect, linkedMain, status, pullRequest, jobLogs, createWorktree, removeWorktree }
 })

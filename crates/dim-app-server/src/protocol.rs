@@ -268,6 +268,7 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
     "git.inspect",
     "git.status",
     "git.pr",
+    "git.pr.logs",
     "git.worktree.create",
     "git.worktree.remove",
     "scratch.root",
@@ -305,7 +306,8 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
 pub const WEB_SETTINGS_SOURCES: &[&str] = &["model-log", "execution"];
 /// Sources the web entry reaches through `settings.view` and `settings.edit`,
 /// which never return a `writeOnly` member.
-pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] = &["model-log", "execution", "web", "computer"];
+pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] =
+    &["model-log", "execution", "web", "computer", "gitlab"];
 
 pub const LOCAL_EXECUTION_METHODS: [&str; 10] = [
     "session.permission.get",

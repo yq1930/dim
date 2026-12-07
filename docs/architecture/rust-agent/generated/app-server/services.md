@@ -145,6 +145,7 @@ flowchart LR
   p8 -->|"dim_app_server::methods::ManagementMethods"| p32
   p8 -->|"dim_app_server::methods::ManagementMethods"| p31
   p8 -->|"dim_app_server::methods::ManagementMethods"| p30
+  p16 -->|"dim_app_server::settings::SettingsService"| p30
   p27 -->|"dim_agent_capabilities::host_platform::HostPlatform"| p29
   p8 -->|"dim_app_server::methods::ManagementMethods"| p29
   p27 -->|"dim_agent_capabilities::host_platform::HostPlatform"| p28

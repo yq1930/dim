@@ -1,10 +1,13 @@
 //! `git.*` management methods: what Git says about a Session's directory
-//! (its repository, main worktree, branch, pull request and checks), and the
-//! worktrees the Web workspace starts Sessions in
-//! ([web workspace §4.5](../../../docs/design/web-workspace.md#45-git)).
+//! (its repository, main worktree, branch, pull request or GitLab merge
+//! request and checks), and the worktrees the Web workspace starts Sessions
+//! in ([web workspace §4.5](../../../docs/design/web-workspace.md#45-git)).
 //! Worktrees are created under `<product home>/worktrees`; only those can be
 //! removed here.
+mod gitlab;
+
 use crate::methods::ManagementMethods;
+use crate::settings::SettingsService;
 use dim_agent_capabilities::methods::{Interruption, MethodDecl, RpcError, params, reply};
 use dim_agent_runtime::Names;
 use rutis::Ctx;
@@ -19,11 +22,13 @@ use std::{
     time::Duration,
 };
 use tokio::process::Command;
+use tokio_util::sync::CancellationToken;
 
 const NAMESPACE: &str = "git";
 const INSPECT: &str = "git.inspect";
 const STATUS: &str = "git.status";
 const PULL_REQUEST: &str = "git.pr";
+const PULL_REQUEST_LOGS: &str = "git.pr.logs";
 const WORKTREE_CREATE: &str = "git.worktree.create";
 const WORKTREE_REMOVE: &str = "git.worktree.remove";
 const GIT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -150,21 +155,27 @@ async fn place(path: &str) -> Place {
         _ => None,
     }
     .unwrap_or_else(|| PathBuf::from(root));
-    let mut command = git(dir);
-    command.args(["symbolic-ref", "--short", "-q", "HEAD"]);
-    place.branch = run(command, GIT_TIMEOUT)
-        .await
-        .ok()
-        .map(|branch| branch.trim().to_owned())
-        .filter(|branch| !branch.is_empty());
+    place.branch = branch(dir).await;
     place.root = Some(root.to_owned());
     place.main = Some(main.to_string_lossy().into_owned());
     place
 }
 
+/// The branch checked out in `dir`; none on a detached HEAD.
+async fn branch(dir: &Path) -> Option<String> {
+    let mut command = git(dir);
+    command.args(["symbolic-ref", "--short", "-q", "HEAD"]);
+    run(command, GIT_TIMEOUT)
+        .await
+        .ok()
+        .map(|branch| branch.trim().to_owned())
+        .filter(|branch| !branch.is_empty())
+}
+
 struct GitWorkspace {
     /// `<product home>/worktrees`; absent without a product home.
     worktrees: Option<PathBuf>,
+    settings: Arc<SettingsService>,
 }
 
 impl GitWorkspace {
@@ -225,7 +236,34 @@ impl GitWorkspace {
         }))
     }
 
-    async fn pull_request(&self, request: CwdRequest) -> Result<Value, RpcError> {
+    /// The GitLab instance in Settings when it hosts `cwd`'s `origin`, and
+    /// the project's path there.
+    async fn gitlab(
+        &self,
+        cwd: &str,
+        cancel: &CancellationToken,
+    ) -> Option<(gitlab::Instance, String)> {
+        let dir = Path::new(cwd);
+        if !dir.is_absolute() {
+            return None;
+        }
+        let instance = gitlab::Instance::read(&self.settings, cancel).await?;
+        let mut command = git(dir);
+        command.args(["remote", "get-url", "origin"]);
+        let origin = run(command, GIT_TIMEOUT).await.ok()?;
+        let project = instance.project(&origin)?;
+        Some((instance, project))
+    }
+
+    async fn pull_request(
+        &self,
+        request: CwdRequest,
+        cancel: CancellationToken,
+    ) -> Result<Value, RpcError> {
+        if let Some((instance, project)) = self.gitlab(&request.cwd, &cancel).await {
+            let branch = branch(Path::new(&request.cwd)).await;
+            return reply(instance.pull_request(&project, branch.as_deref()).await);
+        }
         let mut command = Command::new("gh");
         command
             .current_dir(&request.cwd)
@@ -242,7 +280,12 @@ impl GitWorkspace {
             .stdin(Stdio::null())
             .kill_on_drop(true);
         let unavailable = |reason: &str, message: &str| {
-            reply(json!({ "available": false, "reason": reason, "message": message }))
+            reply(json!({
+                "available": false,
+                "provider": "github",
+                "reason": reason,
+                "message": message,
+            }))
         };
         let view = match run(command, GH_TIMEOUT).await {
             Ok(view) => view,
@@ -250,15 +293,20 @@ impl GitWorkspace {
                 return unavailable("gh_missing", "GitHub CLI (gh) is not installed");
             }
             Err(Failure::Failed(message)) if message.contains("no pull requests found") => {
-                return reply(json!({ "available": true, "pullRequest": null }));
+                return reply(json!({
+                    "available": true,
+                    "provider": "github",
+                    "pullRequest": null,
+                }));
             }
-            Err(Failure::Failed(message)) if message.contains("gh auth login") => {
-                return unavailable("gh_auth", &message);
-            }
+            // gh also suggests `gh auth login` when no remote is on a known host.
             Err(Failure::Failed(message))
                 if message.contains("known GitHub host") || message.contains("no git remotes") =>
             {
                 return unavailable("no_github_remote", &message);
+            }
+            Err(Failure::Failed(message)) if message.contains("gh auth login") => {
+                return unavailable("gh_auth", &message);
             }
             Err(Failure::Failed(message)) => return unavailable("failed", &message),
         };
@@ -272,6 +320,7 @@ impl GitWorkspace {
             .unwrap_or_default();
         reply(json!({
             "available": true,
+            "provider": "github",
             "pullRequest": {
                 "number": view.get("number").and_then(Value::as_u64).unwrap_or_default(),
                 "title": text("title"),
@@ -284,6 +333,24 @@ impl GitWorkspace {
                 "checks": checks,
             },
         }))
+    }
+
+    /// The end of each failed job's log in the head pipeline of the branch's
+    /// GitLab merge request, read with the token the agent never sees.
+    async fn pull_request_logs(
+        &self,
+        request: CwdRequest,
+        cancel: CancellationToken,
+    ) -> Result<Value, RpcError> {
+        let Some((instance, project)) = self.gitlab(&request.cwd, &cancel).await else {
+            return Err(RpcError::app(
+                -32000,
+                "gitlab_unconfigured",
+                "The directory's origin is not on the GitLab instance in Settings",
+            ));
+        };
+        let branch = branch(Path::new(&request.cwd)).await;
+        instance.logs(&project, branch.as_deref()).await
     }
 
     async fn create_worktree(&self, request: CreateRequest) -> Result<Value, RpcError> {
@@ -418,6 +485,7 @@ fn check(item: &Value) -> Check {
 
 pub(crate) struct GitWorkspacePlugin {
     methods: Key<ManagementMethods>,
+    settings: Key<SettingsService>,
     product_home: Option<PathBuf>,
 }
 
@@ -425,6 +493,7 @@ impl GitWorkspacePlugin {
     pub(crate) fn new(names: &Names<'_>, product_home: Option<PathBuf>) -> rutis::Result<Self> {
         Ok(Self {
             methods: names.key()?,
+            settings: names.key()?,
             product_home,
         })
     }
@@ -436,17 +505,20 @@ impl DynPlugin for GitWorkspacePlugin {
     }
 
     fn injects(&self) -> Vec<TypeKey> {
-        vec![self.methods.erase()]
+        vec![self.methods.erase(), self.settings.erase()]
     }
 
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
         Box::pin(async move {
             let methods = ctx.require_at(&self.methods)?;
+            let settings = ctx.require_at(&self.settings)?;
+            settings.register_declared(ctx, gitlab::source_declaration())?;
             let workspace = Arc::new(GitWorkspace {
                 worktrees: self
                     .product_home
                     .as_ref()
                     .map(|home| home.join("worktrees")),
+                settings,
             });
             methods.register(
                 ctx,
@@ -455,16 +527,20 @@ impl DynPlugin for GitWorkspacePlugin {
                     MethodDecl::new(INSPECT, false, Interruption::Report),
                     MethodDecl::new(STATUS, false, Interruption::Report),
                     MethodDecl::new(PULL_REQUEST, false, Interruption::Report),
+                    MethodDecl::new(PULL_REQUEST_LOGS, false, Interruption::Report),
                     MethodDecl::new(WORKTREE_CREATE, true, Interruption::Drain),
                     MethodDecl::new(WORKTREE_REMOVE, true, Interruption::Drain),
                 ],
-                Arc::new(move |method, value, _, _| {
+                Arc::new(move |method, value, cancel, _| {
                     let workspace = workspace.clone();
                     Box::pin(async move {
                         match method.as_str() {
                             INSPECT => workspace.inspect(params(value)?).await,
                             STATUS => workspace.status(params(value)?).await,
-                            PULL_REQUEST => workspace.pull_request(params(value)?).await,
+                            PULL_REQUEST => workspace.pull_request(params(value)?, cancel).await,
+                            PULL_REQUEST_LOGS => {
+                                workspace.pull_request_logs(params(value)?, cancel).await
+                            }
                             WORKTREE_CREATE => workspace.create_worktree(params(value)?).await,
                             WORKTREE_REMOVE => workspace.remove_worktree(params(value)?).await,
                             _ => unreachable!("registered git method"),

@@ -63,17 +63,42 @@ function signature(failed: readonly GitCheck[]): string {
   return failed.map((check) => check.url ?? check.name).sort().join("\n")
 }
 
+/** `text` in a Markdown code fence longer than any run of backticks in it. */
+function fenced(text: string): string {
+  const fence = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (run) => run[0].length + 1)))
+  return `${fence}\n${text}\n${fence}`
+}
+
 /**
  * Asks `sessionId` to fix the failed checks of its pull request, and notes
- * them as asked about, so the watch does not ask again.
+ * them as asked about, so the watch does not ask again. The agent has no
+ * GitLab token, so for a merge request the service reads the end of each
+ * failed job's log and the prompt quotes it.
  */
 export function useCiFix() {
   const { t } = useI18n()
   const chat = useChatStore()
+  const connection = useConnectionStore()
+  const git = useGitStore()
+  const sessions = useSessionsStore()
+
+  async function jobLogs(sessionId: string): Promise<string> {
+    const cwd = sessions.byId.get(sessionId)?.cwd
+    if (cwd === undefined || !connection.supports("git.pr.logs")) return ""
+    const logs = await git.jobLogs(cwd).catch(() => [])
+    return logs.map((job) => [`### ${job.name}`, ...(job.url ? [job.url] : []), job.error === undefined ? fenced(job.log) : t("autoFix.noLog", { error: job.error })].join("\n")).join("\n\n")
+  }
+
+  async function prompt(sessionId: string, pullRequest: GitPullRequest, checks: string): Promise<string> {
+    if (pullRequest.provider !== "gitlab") return t("autoFix.prompt", { number: pullRequest.number, checks })
+    const logs = await jobLogs(sessionId)
+    const ask = t("autoFix.promptMr", { number: pullRequest.number, checks })
+    return logs === "" ? ask : `${ask}\n\n${t("autoFix.logsMr")}\n\n${logs}`
+  }
 
   async function requestFix(sessionId: string, pullRequest: GitPullRequest, failed: readonly GitCheck[]): Promise<void> {
     const checks = failed.map((check) => check.name).join(t("autoFix.separator"))
-    await chat.submit(sessionId, MAIN_BRANCH, t("autoFix.prompt", { number: pullRequest.number, checks }))
+    await chat.submit(sessionId, MAIN_BRANCH, await prompt(sessionId, pullRequest, checks))
     const current = watched.value[sessionId]
     if (current !== undefined) watched.value = { ...watched.value, [sessionId]: { ...current, handled: signature(failed) } }
   }
@@ -124,7 +149,7 @@ export function useAutoFix(): void {
         if (sessions.byId.get(sessionId)?.running) continue
         try {
           await requestFix(sessionId, pullRequest, failed)
-          toast.push({ tone: "info", title: t("autoFix.sent", { number: pullRequest.number, name: session.title ?? session.preview ?? t("sidebar.untitled") }) })
+          toast.push({ tone: "info", title: t(pullRequest.provider === "gitlab" ? "autoFix.sentMr" : "autoFix.sent", { number: pullRequest.number, name: session.title ?? session.preview ?? t("sidebar.untitled") }) })
         } catch { /* asked again next round */ }
       }
     } finally {

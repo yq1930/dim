@@ -2221,6 +2221,18 @@
       ]
     },
     {
+      "id": "dim_app_server::git_workspace::gitlab",
+      "crate": "dim_app_server",
+      "parent": "dim_app_server::git_workspace",
+      "file": "crates/dim-app-server/src/git_workspace/gitlab.rs",
+      "unexpandedMacros": [
+        "format",
+        "json",
+        "matches",
+        "vec"
+      ]
+    },
+    {
       "id": "dim_app_server::grok_oauth",
       "crate": "dim_app_server",
       "parent": "dim_app_server",
@@ -22360,10 +22372,71 @@
     },
     {
       "from": "dim_app_server::git_workspace",
+      "to": "dim_app_server::git_workspace::gitlab",
+      "references": [
+        "mod gitlab",
+        "path gitlab::Instance",
+        "path gitlab::Instance::read",
+        "path gitlab::source_declaration"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace",
       "to": "dim_app_server::methods",
       "references": [
         "path ManagementMethods",
         "use crate::methods::ManagementMethods"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsService",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace::gitlab",
+      "to": "dim_agent_capabilities::methods",
+      "references": [
+        "path RpcError",
+        "path RpcError::app",
+        "path reply",
+        "use dim_agent_capabilities::methods::RpcError",
+        "use dim_agent_capabilities::methods::reply"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace::gitlab",
+      "to": "dim_agent_capabilities::settings",
+      "references": [
+        "path SettingsScope::User",
+        "use crate::settings::SettingsScope"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace::gitlab",
+      "to": "dim_app_server::git_workspace",
+      "references": [
+        "path Check",
+        "use super::Check"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace::gitlab",
+      "to": "dim_app_server::settings",
+      "references": [
+        "path SettingsService",
+        "use crate::settings::SettingsService"
+      ]
+    },
+    {
+      "from": "dim_app_server::git_workspace::gitlab",
+      "to": "dim_app_server::settings::declared",
+      "references": [
+        "path SourceDeclaration",
+        "use crate::settings::SourceDeclaration"
       ]
     },
     {

@@ -300,6 +300,18 @@ export function readWebSearchSettings(value: unknown): WebSearchSettings {
   }
 }
 
+/** The `gitlab` source as `settings.view` shows it: the token is write-only, so only whether it is set. */
+export type GitLabSettings = { revision: string; url: string; tokenSet: boolean }
+export function readGitLabSettings(value: unknown): GitLabSettings {
+  const source = object(value)
+  const document = object(source.document)
+  return {
+    revision: string(source.revision),
+    url: document.url === undefined ? "" : string(document.url),
+    tokenSet: array(source.writeOnlySet, string).includes("/token"),
+  }
+}
+
 export type ComputerApp = { bundleId: string; name: string }
 export type ComputerSettings = { revision: string; document: Record<string, unknown>; enabled: boolean; apps: ComputerApp[] }
 export function readComputerSettings(value: unknown): ComputerSettings {

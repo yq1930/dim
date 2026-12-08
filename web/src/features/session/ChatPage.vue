@@ -201,6 +201,23 @@ watch(() => [props.sessionId, view.value?.status, view.value?.running] as const,
   } catch { /* the meter keeps its last reading; /usage reports the failure */ }
 }, { immediate: true })
 
+// A turn that completes while this Session is shown asks for the message the user would send next,
+// when the draft is empty and nothing else waits for the user (PromptSuggestion §4.2).
+watch(() => [props.sessionId, view.value?.completedTurn] as const, ([sessionId, turnId], [shownBefore]) => {
+  const session = view.value
+  if (turnId === undefined || sessionId !== shownBefore || session === undefined || !session.methods.includes("session.suggestion.request")) return
+  if (session.approvals.length > 0 || session.questions.length > 0 || session.reviews.length > 0 || session.goal?.status.kind === "active") return
+  const draft = drafts.get(`session:${sessionId}:main`)
+  if (draft.text !== "" || draft.images.length > 0 || draft.pastes.length > 0 || draft.files.length > 0) return
+  void chat.suggestAfter(sessionId, turnId).catch(() => {})
+})
+const suggestion = computed(() => {
+  const offer = view.value?.suggestion
+  if (offer === undefined) return undefined
+  const sessionId = props.sessionId
+  return { text: offer.text, accept: () => chat.takeSuggestion(sessionId, "accept"), dismiss: () => chat.takeSuggestion(sessionId, "dismiss") }
+})
+
 function send(text: string, attachments: DraftAttachments): Promise<void> {
   return chat.submit(props.sessionId, MAIN_BRANCH, text, attachments)
 }
@@ -378,6 +395,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :plan-mode="planControl"
       :history="sentMessages"
       :shell="shellControl"
+      :suggestion="suggestion"
     />
   </section>
 </template>

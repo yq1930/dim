@@ -97,7 +97,7 @@ sequenceDiagram
 
 ### 4.2 为什么由客户端发起
 
-只有客户端知道用户没有在输入、没有面板打开、没有待回答的问题或审批，所以只有客户端触发。daemon 从不自行生成；之后才连接的客户端只能收到它连接期间发出的通知，提示不重放。终端客户端的规则见 [§11](#11-终端客户端)。
+只有客户端知道用户没有在输入、没有面板打开、没有待回答的问题或审批，所以只有客户端触发。daemon 从不自行生成；之后才连接的客户端只能收到它连接期间发出的通知，提示不重放。各客户端的规则见 [§11](#11-客户端)。
 
 ## 5. 请求与缓存
 
@@ -234,12 +234,14 @@ session.notice {sessionId, source: "PromptSuggestion", kind: "cleared", data: {t
 
 | 成员 | 类型 | 默认值 | 范围 |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `false` | - |
+| `enabled` | boolean | `true` | - |
 | `maxChars` | integer | `80` | 10 至 200 |
 
-`source: "prompt-suggestion"`、`userFile: "prompt-suggestion.json"`、无 `projectFile`、`userOnly: []`：仅用户作用域，没有项目文档。未知成员被拒绝。项目不能开启会花用户 token 的功能。缺失文档在 Settings 边界取得默认值，每次决策都会读取，因此修改无需重载即生效。
+`source: "prompt-suggestion"`、`userFile: "prompt-suggestion.json"`、无 `projectFile`、`userOnly: []`：仅用户作用域，没有项目文档。未知成员被拒绝。开关默认开启，与 Claude Code 的输入建议一致；它花的是用户的 token，所以项目既不能开启也不能关闭它。缺失文档在 Settings 边界取得默认值，每次决策都会读取，因此修改无需重载即生效。
 
-## 11. 终端客户端
+## 11. 客户端
+
+### 11.1 终端
 
 CLI 只在看到该轮 `turn/end` 为 `Completed` 之后、且输入框为空、没有面板或提示打开、没有待回答的问题或审批、没有目标在驱动该 Session 时，才发送 `session.suggestion.request`。
 
@@ -265,6 +267,28 @@ CLI 只在看到该轮 `turn/end` 为 `Completed` 之后、且输入框为空、
 | 新一轮或新输入 | daemon 的通知清除提示 |
 
 `/settings` 增加 `Prompt suggestion` 开关，由 daemon 对 `prompt-suggestion` 来源的 `settings.read`/`settings.update` 支撑，其状态就是来源的 `enabled`。只有当 Session 的方法表列出建议方法（每个 Session 读取一次）时，该行和它背后的读取才存在：没有这些方法的 daemon 从不被探测，也不显示该行。客户端按部件自己的类型读取文档：文档缺失、格式错误或缺少成员都是行内显示的错误，绝不是客户端编造的默认值。客户端新增的每个字符串都在全部十种语言中存在。请求以 `throttled` 被拒绝时，客户端在每个 Session 中只播报一次建议已暂停、以及在 `/settings` 中关闭再开启即可恢复；同一 Session 中后续的拒绝保持安静。
+
+### 11.2 网页输入框
+
+网页客户端只为页面显示的 Session 的主线请求。页面正显示该 Session 时实时收到 `turn/end` 为 `Completed`，且草稿没有文字或附件、没有待处理的审批、问题或计划审阅、没有目标在驱动该 Session 时，才发送 `session.suggestion.request`，每轮至多一次。页面显示别的 Session 时结束的轮次不请求。
+
+```text
+┌──────────────────────────────────────────────┐
+│ +  合进 master                     [Tab] (↑) │
+└──────────────────────────────────────────────┘
+   提示替换占位符，只占一行，超出用 … 截断
+```
+
+| 输入 | 效果 |
+| --- | --- |
+| 草稿为空时的 `Tab` 或 `Right` | 接受：把文本放进草稿并发送 `respond accept`。接受从不发送 |
+| 点击 `Tab` 键标 | 同 `Tab` |
+| `Enter` | 从不发送提示：空草稿保持为空 |
+| 空闲且没有菜单打开时的 `Esc` | 隐藏提示并发送 `respond dismiss` |
+| 往草稿里放任何内容：输入、粘贴、附件、面板插入的文字 | 隐藏提示并发送 `respond dismiss` |
+| 新一轮或新输入 | daemon 的通知清除提示 |
+
+设置的“常规”页有“建议下一条消息”开关，由 `prompt-suggestion` 来源的 `settings.read`/`settings.update` 支撑，本机网页入口像对 `model-log` 一样为这个来源放行这两个方法；读不到该来源的 daemon 不显示这一行。请求以 `throttled` 被拒绝时，每个 Session 只提示一次建议已暂停以及如何恢复。
 
 ## 12. 规则检查
 
@@ -342,7 +366,7 @@ metadata：turnId 与 extensions.requestId 加 "/suggestion"
 5. 校验：多行回复、以 `/` 开头、`<none>`、拒绝语与重复上一条用户消息，各自以 `invalid` 清除。
 6. 未采用计数：连续 20 次未采用后 `throttled`；一次采用后重置，关闭再开启开关同样重置。
 7. 上下文门：模型的用量让 `main` 的头超过阈值时，`request` 答复 `compaction_due` 且不发出任何模型请求。
-8. 设置：默认关闭、`maxChars` 有范围校验、项目作用域被拒绝、修改无需重载即生效；`maxChars` 的修改保留正在显示的提示，关闭开关则以 `disabled` 清除。
+8. 设置：默认开启、`maxChars` 有范围校验、项目作用域被拒绝、修改无需重载即生效；`maxChars` 的修改保留正在显示的提示，关闭开关则以 `disabled` 清除。
 
 CLI 流程（`crates/dimcode/tests/cli_flow/prompt_suggestion.rs`）用脚本化 daemon：只在完成的轮次之后、输入框为空时才发送请求；提示在两种布局中绘制，窄终端截断；`Right` 只插入不发送；`Tab` 在滚动视图接受、在全屏聚焦卡片；空输入框上的 `Enter` 不发送；`Esc` 与编辑会隐藏并发送 `respond dismiss`；`/settings` 可切换开关；`throttled` 拒绝在每个 Session 中只播报一次。
 

@@ -69,6 +69,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "1-9 選擇 · Tab 下一題 · / 指令 · Esc 不回答"
         }
         "Question" => "問題",
+        "Recommended" => "推薦",
         "Question on branch {branch}" => "來自分支 {branch} 的問題",
         "Permission on branch {branch}" => "來自分支 {branch} 的授權請求",
         "Sending answer…" => "正在傳送回答…",

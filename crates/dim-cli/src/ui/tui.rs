@@ -9743,6 +9743,7 @@ mod tests {
                 .map(|i| Choice {
                     label: format!("option {i}"),
                     description: (i % 2 == 0).then(|| format!("about option {i}")),
+                    recommended: false,
                 })
                 .collect()
         };

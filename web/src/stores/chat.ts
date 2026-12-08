@@ -6,11 +6,12 @@ import { ConnectionLost, RpcError } from "../rpc/client"
 import type { Goal } from "../goal"
 import { canChooseWorkspace as inDesktopShell, notifyDesktop, soloWindow } from "../desktop"
 import { translate, type TranslationKey } from "../i18n"
-import { MAIN_BRANCH, type ApprovalRequest, type AutoReview, type ModelId, type ModelProgress, type Notification, type PendingPlan, type PendingQuestion, type PermissionPolicy, type QueuedInput, type SessionEvent, type TodoItem } from "../rpc/protocol"
+import { MAIN_BRANCH, type ApprovalRequest, type AutoReview, type ModelId, type ModelProgress, type Notification, type PendingPlan, type PendingQuestion, type PermissionPolicy, type QueuedInput, type SessionEvent, type SuggestionOffer, type TodoItem } from "../rpc/protocol"
 import { ProtocolError, readAck, readHistory } from "../rpc/read"
 import { removeApproval, sessionCalls } from "./session-calls"
 import { useConnectionStore } from "./connection"
 import { useSessionsStore } from "./sessions"
+import { useToastStore } from "./toast"
 import { useUiStore } from "./ui"
 
 /** What a permission change did: written, already in place, or refused because `main` changed first. */
@@ -79,6 +80,10 @@ export type SessionView = {
   lastTurnEnd: number | undefined
   /** When the main line's turn under way started. */
   turnStartedAt: number | undefined
+  /** The main line's latest turn that completed while this tab was attached; set with the questions and approvals it ended with. */
+  completedTurn: string | undefined
+  /** The message the Session suggests sending next, until it is taken, set aside or cleared. */
+  suggestion: SuggestionOffer | undefined
 }
 
 type BranchStream = {
@@ -116,6 +121,12 @@ type Channel = {
   publishTimer: ReturnType<typeof setTimeout> | undefined
   history?: HistoryWindow
   olderRequest?: Promise<boolean>
+  /** The main line's latest turn that completed live, published with the rest of the view. */
+  completedTurn?: string
+  /** The turn a suggestion was last asked for, so each turn asks once. */
+  suggested?: string
+  /** Set once a `throttled` refusal was reported; later ones stay quiet. */
+  throttleNoted: boolean
 }
 
 const HISTORY_PAGE = 256
@@ -193,6 +204,8 @@ export const useChatStore = defineStore("chat", () => {
       branches: {},
       lastTurnEnd: undefined,
       turnStartedAt: undefined,
+      completedTurn: undefined,
+      suggestion: undefined,
     })
     const channel: Channel = {
       view,
@@ -207,6 +220,7 @@ export const useChatStore = defineStore("chat", () => {
       historyQueue: [],
       historyRunning: false,
       publishTimer: undefined,
+      throttleNoted: false,
     }
     channels.set(sessionId, channel)
     views[sessionId] = view
@@ -226,6 +240,7 @@ export const useChatStore = defineStore("chat", () => {
     channel.syncing = true
     channel.queued = []
     view.approvals = []
+    view.suggestion = undefined
     channel.main.syncing = true
     channel.main.done = false
     channel.main.error = ""
@@ -312,6 +327,8 @@ export const useChatStore = defineStore("chat", () => {
           stream.queued.push(notification.event)
         } else {
           applyEvent(channel, branchId, notification.event)
+          const content = notification.event.content
+          if (branchId === MAIN_BRANCH && channel.live && content.kind === "turn-end" && content.outcome === "completed") channel.completedTurn = content.turnId
         }
         break
       }
@@ -356,6 +373,12 @@ export const useChatStore = defineStore("chat", () => {
       case "autoReviewAllowed":
         applyReviews(channel, notification.branchId, [notification])
         break
+      case "suggestionOffered":
+        view.suggestion = { turnId: notification.turnId, text: notification.text }
+        break
+      case "suggestionCleared":
+        if (view.suggestion?.turnId === notification.turnId) view.suggestion = undefined
+        break
       case "memberApprovalEnded": {
         const ended = view.approvals.filter((approval) => approval.branchId === notification.branchId && approval.call.name === "member_approval_allow" && approval.call.input.approvalId === notification.approvalId)
         for (const approval of ended) {
@@ -372,6 +395,7 @@ export const useChatStore = defineStore("chat", () => {
         view.approvals = []
         view.questions = []
         view.reviews = []
+        view.suggestion = undefined
         useSessionsStore().forget(view.sessionId)
         useUiStore().resetSessionTabs(view.sessionId)
         break
@@ -667,6 +691,7 @@ export const useChatStore = defineStore("chat", () => {
     if (view.messageHistory.length !== messages.length) view.messageHistory = messages.slice()
     view.lastTurnEnd = channel.main.projection.lastTurnEnd
     view.turnStartedAt = channel.main.projection.turnStartedAt
+    view.completedTurn = channel.completedTurn
     view.running = main.running
     view.stopping = main.stopping
     view.sessionRunning = anyRunning(channel)
@@ -721,6 +746,30 @@ export const useChatStore = defineStore("chat", () => {
     refreshTimer = setTimeout(() => void useSessionsStore().refresh(), 500)
   }
 
+  /**
+   * Asks once per turn for the message the user would send after `turnId`
+   * (PromptSuggestion §4.2); the caller has checked that nothing else holds
+   * the user's attention. A `throttled` refusal is reported once per Session.
+   */
+  async function suggestAfter(sessionId: string, turnId: string): Promise<void> {
+    const channel = channels.get(sessionId)
+    if (channel === undefined || channel.suggested === turnId) return
+    channel.suggested = turnId
+    const reply = await calls.requestSuggestion(sessionId, turnId)
+    if (reply.reason !== "throttled" || channel.throttleNoted) return
+    channel.throttleNoted = true
+    useToastStore().push({ tone: "info", title: translate("composer.suggestionsPaused"), description: translate("composer.suggestionsPausedHint") })
+  }
+
+  /** Hides the offer and reports whether it went into the draft. */
+  function takeSuggestion(sessionId: string, action: "accept" | "dismiss"): void {
+    const view = views[sessionId]
+    const offer = view?.suggestion
+    if (view === undefined || offer === undefined) return
+    view.suggestion = undefined
+    void calls.respondSuggestion(sessionId, offer.turnId, action).catch(() => {})
+  }
+
   function ensureLine(sessionId: string, branchId: string): void {
     const channel = channels.get(sessionId)
     if (channel === undefined) return
@@ -731,5 +780,5 @@ export const useChatStore = defineStore("chat", () => {
 
 
   const { submit, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel } = calls
-  return { views, open, resync, receive, ensureLine, retryLine, loadOlder, submit, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel, editQueuedInput: calls.editQueuedInput, taskOutput: calls.taskOutput, stopTask: calls.stopTask }
+  return { views, open, resync, receive, suggestAfter, takeSuggestion, ensureLine, retryLine, loadOlder, submit, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel, editQueuedInput: calls.editQueuedInput, taskOutput: calls.taskOutput, stopTask: calls.stopTask }
 })

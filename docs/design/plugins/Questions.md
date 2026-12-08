@@ -329,7 +329,8 @@ Registered with the Session's `toolRegistry` under the name `ask_user` ([session
 | `questions[].id` | string | Optional; defaults to `"1"`, `"2"`, ... by position; unique in the call |
 | `questions[].header` | string, at most 40 chars | Optional short label |
 | `questions[].question` | non-empty string | Required |
-| `questions[].options` | array of `{label, description?}`, 2..=6, unique labels | Required (A4) |
+| `questions[].options` | array of `{label, description?, recommended?}`, 2..=6, unique labels | Required (A4) |
+| `questions[].options[].recommended` | boolean, default false | The option the model recommends; the tool description asks for it first. Clients mark it, and the label stays the answer |
 | `questions[].multiSelect` | boolean, default false | Multiple choice |
 | `questions[].allowCustom` | boolean, default true | "Other" free text (A5) |
 
@@ -364,7 +365,7 @@ User answered:
 | Shape | Fields |
 | --- | --- |
 | `Question` | `{id: string, header?: string, question: string, options: QuestionOption[], multiSelect: boolean, allowCustom: boolean}` |
-| `QuestionOption` | `{label: string, description?: string}` |
+| `QuestionOption` | `{label: string, description?: string, recommended: boolean}` |
 | `Answer` | `{questionId: string, selected: string[], custom?: string}` |
 
 ### A.2 Waiter table
@@ -404,8 +405,8 @@ The CLI handles questions of every branch of the attached Session (A9). It reads
  assistant text ...
  [question] Database                                  <- header of the first question, or "question"
  1. Which database should the service use?
-    1. PostgreSQL  managed, relational
-    2. SQLite      single file
+    1. PostgreSQL (recommended)  managed, relational <- recommended: true
+    2. SQLite                    single file
     0. Other (type your answer)                       <- only when allowCustom
  Choose 1-2, 0 for other, empty to decline: 1
  2. Which features ship first?                        <- multiSelect
@@ -523,7 +524,7 @@ Flow tests through RPC, tool calls and events:
 ```rust
 pub struct Question { pub id: String, pub header: Option<String>, pub question: String,
     pub options: Vec<QuestionOption>, pub multi_select: bool, pub allow_custom: bool }
-pub struct QuestionOption { pub label: String, pub description: Option<String> }
+pub struct QuestionOption { pub label: String, pub description: Option<String>, pub recommended: bool }
 pub struct Answer { pub question_id: String, pub selected: Vec<String>, pub custom: Option<String> }
 pub struct Answered { pub answers: Vec<Answer>, pub declined: bool }
 

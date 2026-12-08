@@ -73,6 +73,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "1-9 pilih · Tab lanjut · / perintah · Esc tolak"
         }
         "Question" => "Pertanyaan",
+        "Recommended" => "Disarankan",
         "Question on branch {branch}" => "Pertanyaan dari cabang {branch}",
         "Permission on branch {branch}" => "Izin pada cabang {branch}",
         "Sending answer…" => "Mengirim jawaban…",

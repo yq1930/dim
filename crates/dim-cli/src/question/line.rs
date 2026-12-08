@@ -18,7 +18,7 @@
 //! `session.question.respond`, or on the call's `step/tool-result` when
 //! another client answered or the call was cancelled. `question_not_pending`
 //! before that result keeps the answers for a resend.
-use super::{Answer, Call, Pending, RESPOND, Reply, Settled};
+use super::{Answer, Call, Choice, Pending, RESPOND, Reply, Settled};
 use crate::{
     Result,
     client::{Client, RpcError},
@@ -469,16 +469,24 @@ impl Asking {
             display.record(&title)?;
         }
         display.record(&format!("{}. {}", self.index + 1, question.question))?;
+        let label = |option: &Choice| {
+            if option.recommended {
+                format!("{} (recommended)", option.label)
+            } else {
+                option.label.clone()
+            }
+        };
         let width = question
             .options
             .iter()
-            .map(|option| safe(&option.label).width())
+            .map(|option| safe(&label(option)).width())
             .max()
             .unwrap_or(0);
         for (number, option) in question.options.iter().enumerate() {
-            let mut line = format!("   {}. {}", number + 1, option.label);
+            let label = label(option);
+            let mut line = format!("   {}. {label}", number + 1);
             if let Some(description) = &option.description {
-                let pad = width - safe(&option.label).width();
+                let pad = width - safe(&label).width();
                 line.push_str(&format!("{}  {description}", " ".repeat(pad)));
             }
             display.record(&line)?;

@@ -329,7 +329,8 @@ Session fork 只在没有缺少结果的工具提议的静止点切 `main`（[se
 | `questions[].id` | 字符串 | 可选；按位置默认 `"1"`、`"2"`……；调用内唯一 |
 | `questions[].header` | 字符串，最多 40 字符 | 可选的短标签 |
 | `questions[].question` | 非空字符串 | 必填 |
-| `questions[].options` | `{label, description?}` 数组，2..=6，标签唯一 | 必填（A4） |
+| `questions[].options` | `{label, description?, recommended?}` 数组，2..=6，标签唯一 | 必填（A4） |
+| `questions[].options[].recommended` | boolean，默认 false | 模型推荐的选项，工具说明要求把它放在第一个。客户端给它加标记，标签仍是答案本身 |
 | `questions[].multiSelect` | 布尔，默认 false | 多选 |
 | `questions[].allowCustom` | 布尔，默认 true | “其他”自由文本（A5） |
 
@@ -364,7 +365,7 @@ User answered:
 | 形状 | 字段 |
 | --- | --- |
 | `Question` | `{id: string, header?: string, question: string, options: QuestionOption[], multiSelect: boolean, allowCustom: boolean}` |
-| `QuestionOption` | `{label: string, description?: string}` |
+| `QuestionOption` | `{label: string, description?: string, recommended: boolean}` |
 | `Answer` | `{questionId: string, selected: string[], custom?: string}` |
 
 ### A.2 等待者表
@@ -404,8 +405,8 @@ CLI 处理所挂接 Session 所有分支的问题（A9）。它从所有分支�
  assistant text ...
  [question] Database                                  <- 第一个问题的 header，或 "question"
  1. Which database should the service use?
-    1. PostgreSQL  managed, relational
-    2. SQLite      single file
+    1. PostgreSQL (recommended)  managed, relational <- recommended: true
+    2. SQLite                    single file
     0. Other (type your answer)                       <- 仅当 allowCustom
  Choose 1-2, 0 for other, empty to decline: 1
  2. Which features ship first?                        <- multiSelect
@@ -523,7 +524,7 @@ CLI 处理所挂接 Session 所有分支的问题（A9）。它从所有分支�
 ```rust
 pub struct Question { pub id: String, pub header: Option<String>, pub question: String,
     pub options: Vec<QuestionOption>, pub multi_select: bool, pub allow_custom: bool }
-pub struct QuestionOption { pub label: String, pub description: Option<String> }
+pub struct QuestionOption { pub label: String, pub description: Option<String>, pub recommended: bool }
 pub struct Answer { pub question_id: String, pub selected: Vec<String>, pub custom: Option<String> }
 pub struct Answered { pub answers: Vec<Answer>, pub declined: bool }
 

@@ -5,6 +5,9 @@ import { useI18n } from "vue-i18n"
 import { settingsMessages } from "../../i18n/settings"
 import { useSettingsText } from "../../i18n/settings-general"
 import { useAppearanceStore } from "../../stores/appearance"
+import { useConnectionStore } from "../../stores/connection"
+import { usePromptSuggestionStore } from "../../stores/prompt-suggestion"
+import { reloadSettingsOnReconnect } from "./context"
 import { SETTINGS, type Bilingual, type SettingOption } from "./registry"
 
 /** A page of the browser's preferences, its rows drawn from the settings registry. */
@@ -15,6 +18,13 @@ const { t: pageText } = useI18n({ messages: settingsMessages })
 const appearance = useAppearanceStore()
 const route = useRoute()
 const rows = computed(() => SETTINGS.filter((setting) => setting.page === props.page && (setting.available?.() ?? true)))
+const promptSuggestion = usePromptSuggestionStore()
+/** The general page's daemon switch is read whenever the page shows and after a reconnect. */
+async function loadDaemonRows(): Promise<void> {
+  if (props.page === "general") await promptSuggestion.load()
+}
+watch(() => props.page, () => void loadDaemonRows(), { immediate: true })
+reloadSettingsOnReconnect(useConnectionStore(), loadDaemonRows)
 
 function text(value: Bilingual): string {
   return s(value[0], value[1])
@@ -44,6 +54,7 @@ watch(() => route.hash, async (hash) => {
       <p>{{ s('Changes apply immediately on this device.', '更改立即在此设备上生效。') }}</p>
     </header>
     <p v-if="appearance.error" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ appearance.error }}</p>
+    <p v-if="page === 'general' && promptSuggestion.error" class="ui-banner settings-banner" data-tone="danger" role="alert">{{ promptSuggestion.error }}</p>
     <div v-if="rows.length" class="settings-panel">
       <section v-for="row in rows" :id="`setting-${row.id}`" :key="row.id" class="settings-control-line setting-row" :data-control="row.control" @animationend="($event.currentTarget as HTMLElement).removeAttribute('data-highlighted')">
         <div class="settings-control-label">

@@ -236,10 +236,16 @@ export type AskQuestion = {
   id: string
   header?: string
   question: string
-  options: Array<{ label: string; description?: string }>
+  options: Array<{ label: string; description?: string; recommended: boolean }>
   multiSelect: boolean
   allowCustom: boolean
 }
+
+/** The message the Session suggests the user send after `turnId` (PromptSuggestion §7). */
+export type SuggestionOffer = { turnId: string; text: string }
+
+/** `session.suggestion.request`: whether the request started or joins one, else the gate that refused it. */
+export type SuggestionReply = { accepted: boolean; reason?: string }
 
 /** An `ask_user` call of a `step/tool-call` that waits for the user's answer. */
 export type AskCall = { callId: string; questions: AskQuestion[] }
@@ -332,4 +338,6 @@ export type Notification =
   | { method: "memberApprovalEnded"; sessionId: string; branchId: string; approvalId: string }
   | { method: "autoReviewAllowed"; sessionId: string; branchId: string } & AutoReview
   | { method: "sessionTitleChanged"; sessionId: string; title: string | undefined; titleRevision: number }
+  | { method: "suggestionOffered"; sessionId: string } & SuggestionOffer
+  | { method: "suggestionCleared"; sessionId: string; turnId: string }
   | { method: "session.closed"; sessionId: string; reason?: string }

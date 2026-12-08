@@ -7,7 +7,7 @@
 import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult, type UsageReport, type UsageTotals } from "./protocol"
 import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy } from "./read-core"
 import { readEvent } from "./read-events"
-import type { SessionPrompt, SessionSearchHit, SessionStats } from "./protocol"
+import type { SessionPrompt, SessionSearchHit, SessionStats, SuggestionReply } from "./protocol"
 
 export function readHello(value: unknown): HelloResult {
   const source = obj(value, "hello")
@@ -35,6 +35,14 @@ export function readExecOutput(value: unknown): string {
 export function readSessionMethods(value: unknown): string[] {
   const at = "session.methods"
   return arr(obj(value, at).methods, `${at}.methods`).map((item, index) => str(obj(item, `${at}.methods[${index}]`), "name", `${at}.methods[${index}]`))
+}
+
+/** `session.suggestion.request`: the request's start, or the gate that refused it. */
+export function readSuggestionReply(value: unknown): SuggestionReply {
+  const at = "session.suggestion.request"
+  const source = obj(value, at)
+  const reason = optStr(source, "reason", at)
+  return { accepted: bool(source, "accepted", at), ...(reason === undefined ? {} : { reason }) }
 }
 
 /** `session.btw.ask`: the answer to a side question. */

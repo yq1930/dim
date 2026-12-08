@@ -321,7 +321,8 @@ pub const WEB_MANAGEMENT_METHODS: &[&str] = &[
     "workflow.stop",
 ];
 
-pub const WEB_SETTINGS_SOURCES: &[&str] = &["model-log", "execution", "workflow"];
+pub const WEB_SETTINGS_SOURCES: &[&str] =
+    &["model-log", "execution", "workflow", "prompt-suggestion"];
 /// Sources the web entry reaches through `settings.view` and `settings.edit`,
 /// which never return a `writeOnly` member.
 pub const WEB_PROJECTED_SETTINGS_SOURCES: &[&str] = &[

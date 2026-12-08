@@ -66,7 +66,7 @@ fn default_max_chars() -> u32 {
 impl Default for PromptSuggestionSettings {
     fn default() -> Self {
         Self {
-            enabled: false,
+            enabled: true,
             max_chars: default_max_chars(),
         }
     }

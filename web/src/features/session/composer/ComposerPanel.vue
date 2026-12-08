@@ -50,7 +50,8 @@ type SessionCommands = {
  * Shift+Enter breaks the line, Escape stops a run, Shift+Tab steps through the
  * work modes and ↑/↓ recall the line's earlier messages into an empty draft.
  * Where the Session runs shell commands, `!command` runs one for the agent to
- * see and `!!command` one only the operator sees.
+ * see and `!!command` one only the operator sees. A suggested next message
+ * shows in the empty field; Tab or → puts it in the draft without sending it.
  */
 const props = withDefaults(defineProps<{
   running: boolean
@@ -92,6 +93,8 @@ const props = withDefaults(defineProps<{
   history?: readonly string[]
   /** Runs a shell mode command; `busy` while one of the Session's runs is running. */
   shell?: { run: (command: string, mode: ShellMode) => Promise<void>; busy: boolean }
+  /** The message the Session suggests sending next; `accept` and `dismiss` hide it and report which. */
+  suggestion?: { text: string; accept: () => void; dismiss: () => void }
 }>(), { attachments: true })
 const { t } = useI18n()
 const route = useRoute()
@@ -198,6 +201,28 @@ const contextNearLimit = computed(() => {
   return reading !== undefined && reading.thresholdTokens > 0 && reading.estimatedInputTokens >= reading.thresholdTokens * 0.9
 })
 const showStop = computed(() => props.running && props.stop !== undefined && text.value.trim() === "" && noAttachments.value)
+const draftEmpty = computed(() => text.value === "" && noAttachments.value)
+/** The suggestion shows only in an empty draft; anything put in the draft sets it aside. */
+const offer = computed(() => draftEmpty.value ? props.suggestion : undefined)
+let accepting = false
+watch([() => props.suggestion, draftEmpty], ([suggestion, empty]) => {
+  if (suggestion !== undefined && !empty && !accepting) suggestion.dismiss()
+}, { immediate: true, flush: "sync" })
+
+async function acceptSuggestion(): Promise<void> {
+  const suggestion = offer.value
+  if (suggestion === undefined) return
+  accepting = true
+  text.value = suggestion.text
+  accepting = false
+  suggestion.accept()
+  forgetRecall()
+  await nextTick()
+  resize()
+  const element = field.value
+  element?.focus()
+  element?.setSelectionRange(text.value.length, text.value.length)
+}
 const canSend = computed(() => (shellCommand.value === undefined ? text.value.trim() !== "" || !noAttachments.value : shellCommand.value.command.trim() !== "" && props.shell?.busy !== true) && !sending.value && !draft.value.reading && !changingModel.value && !changingEffort.value && !changingMode.value)
 
 function resize(): void {
@@ -415,6 +440,16 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   const plain = !event.altKey && !event.ctrlKey && !event.metaKey
+  if (offer.value !== undefined && plain && !event.shiftKey && (event.key === "Tab" || event.key === "ArrowRight")) {
+    event.preventDefault()
+    void acceptSuggestion()
+    return
+  }
+  if (offer.value !== undefined && plain && event.key === "Escape" && !props.running && document.querySelector("details.composer-popover[open]") === null) {
+    event.preventDefault()
+    offer.value.dismiss()
+    return
+  }
   if (event.key === "Tab" && event.shiftKey && plain && props.variant !== "panel" && cycleModes.value.length > 1) {
     event.preventDefault()
     if (!changingMode.value) void cycleMode()
@@ -539,26 +574,31 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draft
           <button v-if="attachments" type="button" class="ui-menu-item" :disabled="sending || !!draft.reading" @click="upload?.click()"><Paperclip aria-hidden="true" />{{ t("composer.attachFiles") }}</button>
           <button v-if="searchFiles" type="button" class="ui-menu-item" @click="fileDialog?.open()"><FileSearch aria-hidden="true" />{{ t("composer.workspaceFiles") }}</button>
         </RowActionMenu>
-        <textarea
-          ref="field"
-          v-model="text"
-          class="composer-input"
-          rows="1"
-          :placeholder="placeholder ?? t('composer.sendMessage')"
-          :aria-label="placeholder ?? t('composer.sendMessage')"
-          :aria-controls="menuOpen ? menuId : mentionShown ? mentionMenuId : undefined"
-          :aria-expanded="menuOpen || mentionShown"
-          :aria-activedescendant="menuOpen ? `${menuId}-${activeIndex}` : undefined"
-          @input="resize(); updateMention()"
-          @keydown="onKeydown"
-          @keyup="updateMention"
-          @click="updateMention"
-          @paste="onPaste"
-          @focus="focused = true"
-          @blur="focused = false"
-          @compositionstart="composing = true"
-          @compositionend="composing = false"
-        />
+        <div class="composer-field">
+          <textarea
+            ref="field"
+            v-model="text"
+            class="composer-input"
+            rows="1"
+            :placeholder="offer?.text ?? placeholder ?? t('composer.sendMessage')"
+            :data-offer="offer ? '' : undefined"
+            :aria-label="placeholder ?? t('composer.sendMessage')"
+            :aria-controls="menuOpen ? menuId : mentionShown ? mentionMenuId : undefined"
+            :aria-expanded="menuOpen || mentionShown"
+            :aria-activedescendant="menuOpen ? `${menuId}-${activeIndex}` : undefined"
+            @input="resize(); updateMention()"
+            @keydown="onKeydown"
+            @keyup="updateMention"
+            @click="updateMention"
+            @paste="onPaste"
+            @focus="focused = true"
+            @blur="focused = false"
+            @compositionstart="composing = true"
+            @compositionend="composing = false"
+          />
+          <span v-if="offer" class="composer-offer" aria-hidden="true">{{ offer.text }}</span>
+        </div>
+        <button v-if="offer" type="button" class="composer-suggestion-key" :aria-label="t('composer.useSuggestion')" v-tooltip="t('composer.useSuggestion')" @mousedown.prevent @click="acceptSuggestion"><kbd class="ui-kbd">Tab</kbd></button>
         <button
           class="ui-icon-button"
           :data-variant="showStop ? 'contrast' : 'primary'"
@@ -606,6 +646,13 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draft
 .composer-context[data-near] .context-fill { stroke: var(--danger); }
 .composer-input { display: block; width: 100%; min-width: 0; flex: 1; min-height: 24px; max-height: 300px; resize: none; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); outline: none; }
 .composer-input::placeholder { color: var(--muted-foreground); }
+.composer-field { position: relative; display: flex; flex: 1; min-width: 0; }
+/* The offer is drawn over the field so it can end in an ellipsis, which a textarea's placeholder cannot; the placeholder keeps it for assistive technology. */
+.composer-input[data-offer] { overflow: hidden; white-space: nowrap; }
+.composer-input[data-offer]::placeholder { color: transparent; }
+.composer-offer { position: absolute; inset: 0; overflow: hidden; color: var(--muted-foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.composer-suggestion-key { display: inline-flex; flex: none; align-self: center; padding: 0; border: 0; border-radius: var(--control-xs-radius); background: none; cursor: pointer; }
+.composer-suggestion-key:focus-visible { box-shadow: var(--focus-ring); }
 .composer-panel[data-variant="panel"] { padding: var(--space-2) var(--space-3) var(--space-3); }
 .composer-panel[data-variant="panel"] .composer-input { min-height: 48px; }
 .command-menu { position: absolute; bottom: calc(100% + var(--space-2)); left: 0; width: 100%; max-width: none; max-height: min(320px, 50dvh); overflow-y: auto; transform-origin: bottom left; --popover-enter-y: 4px; }

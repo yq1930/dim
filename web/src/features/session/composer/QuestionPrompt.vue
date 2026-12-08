@@ -87,7 +87,7 @@ async function send(decline: boolean): Promise<void> {
             @change="choose(question, option.label)"
           >
           <span class="question-option-text">
-            <span>{{ option.label }}</span>
+            <span class="question-option-label">{{ option.label }}<span v-if="option.recommended" class="ui-badge" data-tone="primary" data-size="sm">{{ t("question.recommended") }}</span></span>
             <small v-if="option.description" class="question-option-description">{{ option.description }}</small>
           </span>
         </label>
@@ -120,6 +120,7 @@ async function send(decline: boolean): Promise<void> {
 .question-hint { margin-left: var(--space-2); color: var(--muted-foreground); font-weight: var(--weight-regular); }
 .question-option { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--text-sm); cursor: pointer; }
 .question-option-text { display: grid; min-width: 0; gap: 2px; }
+.question-option-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .question-option-description { color: var(--muted-foreground); }
 .question-other { margin-top: var(--space-2); width: 100%; }
 </style>

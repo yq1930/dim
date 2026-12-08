@@ -1361,14 +1361,19 @@ impl AskUserPrompt {
                 index_width,
                 mark(multi, selected_values.contains(&option.label)),
             );
+            let label = if option.recommended {
+                format!("{} ({})", option.label, t("Recommended"))
+            } else {
+                option.label.clone()
+            };
             let rendered = match &option.description {
-                None => vec![Line::choice(format!("{prefix}{}", option.label), selected)],
+                None => vec![Line::choice(format!("{prefix}{label}"), selected)],
                 Some(description) if !roomy => vec![Line::choice(
-                    format!("{prefix}{} · {description}", option.label),
+                    format!("{prefix}{label} · {description}"),
                     selected,
                 )],
                 Some(description) => vec![
-                    Line::choice(format!("{prefix}{}", option.label), selected),
+                    Line::choice(format!("{prefix}{label}"), selected),
                     Line::detail(format!("{detail_indent}{description}"), selected),
                 ],
             };
@@ -1680,14 +1685,17 @@ mod tests {
                     Choice {
                         label: "Hotpot".into(),
                         description: Some("Takes longer".into()),
+                        recommended: false,
                     },
                     Choice {
                         label: "Ramen".into(),
                         description: None,
+                        recommended: false,
                     },
                     Choice {
                         label: "Fried rice".into(),
                         description: None,
+                        recommended: false,
                     },
                 ],
             }],

@@ -123,7 +123,18 @@ pub(crate) async fn question(
     let mut required = Vec::new();
     for (index, question) in call.questions.iter().enumerate() {
         let name = format!("q{index}");
-        let choices: Vec<_> = question.options.iter().map(|choice|json!({"const":choice.label,"title":choice.label,"description":choice.description})).collect();
+        let choices: Vec<_> = question
+            .options
+            .iter()
+            .map(|choice| {
+                let title = if choice.recommended {
+                    format!("{} (recommended)", choice.label)
+                } else {
+                    choice.label.clone()
+                };
+                json!({"const":choice.label,"title":title,"description":choice.description})
+            })
+            .collect();
         let mut schema = if question.multi_select {
             json!({"type":"array","items":{"anyOf":choices},"minItems":1,"maxItems":question.options.len()})
         } else {

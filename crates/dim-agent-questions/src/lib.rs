@@ -92,6 +92,8 @@ struct OptionInput {
     label: String,
     #[serde(rename = "description")]
     _description: Option<String>,
+    #[serde(rename = "recommended", default)]
+    _recommended: bool,
 }
 
 /// Checks the tool input; the error is the reason the model reads.
@@ -398,7 +400,8 @@ fn ask_user_definition() -> ToolDefinition {
         "required": ["label"],
         "properties": {
             "label": {"type": "string", "description": "The answer as the user sees and picks it; unique in the question."},
-            "description": {"type": "string", "description": "Optional short explanation of the option."}
+            "description": {"type": "string", "description": "Optional short explanation of the option."},
+            "recommended": {"type": "boolean", "description": "Whether you recommend this option. Default: false."}
         }
     });
     let question = json!({
@@ -416,7 +419,7 @@ fn ask_user_definition() -> ToolDefinition {
     });
     let mut definition = definition(
         TOOL,
-        "Ask the user one or more multiple-choice questions and wait for the answers. Use it when a decision or a fact only the user can provide blocks the work. The user may pick options, type their own answer where allowed, or decline; the result says which.",
+        "Ask the user one or more multiple-choice questions and wait for the answers. Use it when a decision or a fact only the user can provide blocks the work. If you recommend an option, list it first and set its recommended to true instead of writing the recommendation into the label. The user may pick options, type their own answer where allowed, or decline; the result says which.",
         json!({
             "type": "object",
             "additionalProperties": false,

@@ -33174,6 +33174,7 @@
       "references": [
         "path Answer",
         "path Call",
+        "path Choice",
         "path Pending",
         "path Pending::default",
         "path RESPOND",
@@ -33187,6 +33188,7 @@
         "path super::respond",
         "use super::Answer",
         "use super::Call",
+        "use super::Choice",
         "use super::Pending",
         "use super::RESPOND",
         "use super::Reply",

@@ -5,6 +5,7 @@ import type { TranslationKey } from "../../i18n"
 import { useAppearanceStore } from "../../stores/appearance"
 import { useConnectionStore } from "../../stores/connection"
 import { AUTO_COMPACT_WINDOWS, TRANSCRIPT_VIEWS, usePreferencesStore, type TranscriptView } from "../../stores/preferences"
+import { usePromptSuggestionStore } from "../../stores/prompt-suggestion"
 
 /**
  * The settings pages and the browser's preferences as declarations, in the
@@ -25,7 +26,7 @@ export type SettingsPage = { id: SettingsPageId; group: typeof SETTINGS_GROUPS[n
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "account", group: "groupApp", icon: UserCircle, offline: true, keywords: ["sign in sign out plan usage credits", "登录 退出 套餐 用量 额度"] },
   { id: "appearance", group: "groupApp", icon: Palette, offline: true, keywords: ["theme dark light font size language transcript", "主题 深色 浅色 字号 语言 对话视图"] },
-  { id: "general", group: "groupApp", icon: Cog, offline: true, keywords: ["keep awake sleep archive pull request", "休眠 归档 PR"] },
+  { id: "general", group: "groupApp", icon: Cog, offline: true, keywords: ["keep awake sleep archive pull request suggestion", "休眠 归档 PR 建议"] },
   { id: "notifications", group: "groupApp", icon: Bell, keywords: ["notifications push WeCom Feishu Lark DingTalk webhook bot", "通知 推送 企业微信 飞书 钉钉 群机器人 Webhook"] },
   { id: "agent", group: "groupAgent", icon: Settings2, keywords: ["default model subagent member auxiliary title", "默认模型 子代理 成员 辅助模型 标题"] },
   { id: "providers", group: "groupAgent", icon: Brain, offline: true, keywords: ["model API key endpoint OpenAI Anthropic", "模型 密钥 接口"] },
@@ -122,6 +123,14 @@ export const SETTINGS: readonly Setting[] = [
     available: () => useConnectionStore().supports("session.model.update"),
     get: () => usePreferencesStore().autoCompactWindow,
     set: (value) => { if (AUTO_COMPACT_WINDOWS.includes(Number(value))) usePreferencesStore().autoCompactWindow = Number(value) },
+  },
+  {
+    id: "prompt-suggestion", page: "general", control: "switch", label: ["Suggest the next message", "建议下一条消息"],
+    description: ["After a reply, the empty message box shows what you might send next; Tab puts it in the box. Each suggestion is one more request to the session's model.", "回复结束后，空输入框里显示你可能要发的下一条消息，按 Tab 填入。每次建议会多请求一次会话模型。"],
+    keywords: ["prompt suggestion next step tab", "提示 建议 下一步 补全"],
+    available: () => usePromptSuggestionStore().setting !== undefined,
+    get: () => usePromptSuggestionStore().setting?.enabled === true,
+    set: (value) => { void usePromptSuggestionStore().setEnabled(value) },
   },
 ]
 

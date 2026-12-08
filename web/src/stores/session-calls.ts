@@ -1,9 +1,9 @@
 import { alwaysCommand, alwaysRule, fileGrant, sameRule } from "../approvals"
 import { RpcError } from "../rpc/client"
 import type { GoalCall } from "../goal"
-import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type AutoReview, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
+import { MAIN_BRANCH, type ApprovalDecision, type ApprovalRequest, type AutoReview, type DraftAttachments, type FileCandidate, type FileView, type ModelId, type PendingPlan, type PendingQuestion, type PermissionPolicy, type PermissionPreset, type QuestionAnswer, type QueueEditResult, type RewindResult, type SuggestionReply, type TurnChanges, type UserInput, type WithdrawResult } from "../rpc/protocol"
 import { readRevision, readRules } from "../rpc/general-settings"
-import { readAck, readAttachmentPath, readAutoReviews, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readSideAnswer, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
+import { readAck, readAttachmentPath, readAutoReviews, readBranchCreate, readCompactResult, readConfigurationOutcome, readContextUsage, readExecOutput, readFileCandidates, readFileView, readForkedSessionId, readMemberApproval, readModelUpdate, readPermissionState, readPermissionVersion, readPrompts, readQueueEditResult, readRewindResult, readSessionMethods, readSideAnswer, readSuggestionReply, readTurnChanges, readUsageReport, readWithdrawResult } from "../rpc/read"
 import type { PermissionOutcome, SessionView } from "./chat"
 
 /** The part of the connection's client the calls use. */
@@ -142,6 +142,16 @@ export function sessionCalls(deps: {
     return client().call("session.methods", { sessionId }, readSessionMethods).catch(() => [])
   }
 
+  /** Asks for the message the user would send after `turnId`; the offer arrives as a notice (PromptSuggestion §4). */
+  async function requestSuggestion(sessionId: string, turnId: string): Promise<SuggestionReply> {
+    return client().call("session.suggestion.request", { sessionId, turnId }, readSuggestionReply)
+  }
+
+  /** Reports whether the offer after `turnId` was taken into the draft or set aside. */
+  async function respondSuggestion(sessionId: string, turnId: string, action: "accept" | "dismiss"): Promise<void> {
+    await client().call("session.suggestion.respond", { sessionId, turnId, action }, readAck)
+  }
+
   /** Compacts the main line's context. */
   async function compact(sessionId: string) {
     return client().call("session.context.compact", { sessionId, branchId: MAIN_BRANCH }, readCompactResult)
@@ -263,5 +273,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, autoReviews, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
+  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, requestSuggestion, respondSuggestion, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, autoReviews, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
 }

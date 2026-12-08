@@ -48,6 +48,8 @@ pub struct Question {
 pub struct Choice {
     pub label: String,
     pub description: Option<String>,
+    #[serde(default)]
+    pub recommended: bool,
 }
 
 /// A waiting `ask_user` call: answered with its branch, request and call id.

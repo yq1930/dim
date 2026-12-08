@@ -97,7 +97,7 @@ sequenceDiagram
 
 ### 4.2 Why the client asks
 
-Only the client knows that the user is not typing, that no panel is open and that no question or approval is pending, so only the client triggers. The daemon never generates on its own; a client that attaches later sees only a notice that was emitted while it was attached, and the offer is not replayed. The terminal client's rules are [§11](#11-terminal-client).
+Only the client knows that the user is not typing, that no panel is open and that no question or approval is pending, so only the client triggers. The daemon never generates on its own; a client that attaches later sees only a notice that was emitted while it was attached, and the offer is not replayed. Each client's rules are in [§11](#11-clients).
 
 ## 5. The request and the cache
 
@@ -234,12 +234,14 @@ The process part declares one source:
 
 | Member | Type | Default | Range |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `false` | - |
+| `enabled` | boolean | `true` | - |
 | `maxChars` | integer | `80` | 10 to 200 |
 
-`source: "prompt-suggestion"`, `userFile: "prompt-suggestion.json"`, no `projectFile`, `userOnly: []`: user scope only, with no project document. Unknown members are rejected. A project cannot turn on a feature that spends the user's tokens. Missing documents receive the defaults at the Settings boundary, and the value is read at each decision, so a change applies without a reload.
+`source: "prompt-suggestion"`, `userFile: "prompt-suggestion.json"`, no `projectFile`, `userOnly: []`: user scope only, with no project document. Unknown members are rejected. The switch is on by default, as Claude Code's prompt suggestions are; a project can neither turn it on nor off, because it spends the user's tokens. Missing documents receive the defaults at the Settings boundary, and the value is read at each decision, so a change applies without a reload.
 
-## 11. Terminal client
+## 11. Clients
+
+### 11.1 Terminal
 
 The CLI sends `session.suggestion.request` only after it witnessed a `turn/end` with `Completed` for that turn, and only when the composer is empty, no prompt or panel is open, no question or approval is pending and no goal is driving the Session.
 
@@ -265,6 +267,28 @@ The offer is muted text in the empty composer row in both layouts, truncated wit
 | A new turn or input | The offer is cleared by the daemon's notice |
 
 `/settings` gains a `Prompt suggestion` switch backed by the daemon's `settings.read`/`settings.update` on the `prompt-suggestion` source; its state is the source's `enabled`. The row and the read behind it exist only when the Session's method table lists the suggestion methods, read once per Session: a daemon without them is never probed and shows no row. The client reads the document in the capability's own type: a missing or malformed document, or a missing member, is an error the row shows, never a default the client invents. Every string the client adds exists in all ten locales. A request refused with `throttled` makes the client say once per Session that suggestions are paused and that turning the switch off and on resumes them; later refusals in the same Session stay quiet.
+
+### 11.2 Web composer
+
+The web client asks for the main line of the Session a page shows. It sends `session.suggestion.request` once per turn, after a `turn/end` with `Completed` arrives live while the page shows that Session, and only when the draft holds no text or attachment, no approval, question or plan review waits and no goal is driving the Session. A turn that ended while the page showed another Session asks nothing.
+
+```text
+┌──────────────────────────────────────────────┐
+│ +  merge into master               [Tab] (↑) │
+└──────────────────────────────────────────────┘
+   the offer replaces the placeholder, on one line, cut with …
+```
+
+| Input | Effect |
+| --- | --- |
+| `Tab` or `Right` in the empty draft | Accept: put the text in the draft and send `respond accept`. Accepting never sends |
+| A click on the `Tab` key | The same as `Tab` |
+| `Enter` | Never sends the suggestion: an empty draft stays empty |
+| `Esc` while idle, with no menu open | Hide the offer and send `respond dismiss` |
+| Anything put in the draft: typing, a paste, an attachment, text a panel inserts | Hide the offer and send `respond dismiss` |
+| A new turn or input | The daemon's notice clears the offer |
+
+The general settings page has a `Suggest the next message` switch backed by `settings.read`/`settings.update` on the `prompt-suggestion` source, which the local web entry admits for this source as it does for `model-log`; a daemon that cannot read the source shows no row. A request refused with `throttled` shows one notice per Session that suggestions are paused and how to resume them.
 
 ## 12. Rule check
 
@@ -342,7 +366,7 @@ Transport flows (`crates/dim-app-server/tests/transport_flow/prompt_suggestion.r
 5. The validator: a multi-line reply, a leading `/`, `<none>`, a refusal and a repeat of the last user message each clear with `invalid`.
 6. The unused counter: 20 unused offers then `throttled`; an accept resets it, and so does turning the switch off and on.
 7. The context gate: a model whose usage puts `main`'s head over its threshold makes `request` answer `compaction_due` and start no model request.
-8. Settings: the default is off, `maxChars` is range-checked, project scope is refused, and a change applies without a reload; a `maxChars` rewrite keeps a shown offer, and turning the switch off clears it with `disabled`.
+8. Settings: the default is on, `maxChars` is range-checked, project scope is refused, and a change applies without a reload; a `maxChars` rewrite keeps a shown offer, and turning the switch off clears it with `disabled`.
 
 CLI flows (`crates/dimcode/tests/cli_flow/prompt_suggestion.rs`) over a scripted daemon: the request is sent only after a completed turn with an empty composer; the offer is drawn in both layouts and truncated on a narrow terminal; `Right` inserts without sending; `Tab` accepts in scrollback and focuses a card in fullscreen; `Enter` on an empty composer does not send; `Esc` and an edit dismiss and send `respond dismiss`; `/settings` toggles the switch; a `throttled` refusal is announced once per Session.
 

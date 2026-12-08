@@ -69,7 +69,7 @@ impl DynPlugin for PromptSuggestionSettingsPlugin {
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "enabled": { "type": "boolean", "default": false },
+                            "enabled": { "type": "boolean", "default": true },
                             "maxChars": {
                                 "type": "integer",
                                 "minimum": 10,

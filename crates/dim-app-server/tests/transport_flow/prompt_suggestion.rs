@@ -794,6 +794,7 @@ async fn the_gates_refuse_before_a_request_starts() {
     let fixture = serve_fixture(Reply::Text("run the tests".into())).await;
 
     let (mut client, id) = create(&fixture, true).await;
+    configure(&mut client, json!({"enabled":false})).await;
     submit(&mut client, &id, "add a test").await;
     let turn = latest_turn(&mut client, &id).await;
     assert_eq!(
@@ -1480,7 +1481,7 @@ async fn the_settings_source_is_user_only_and_range_checked() {
     assert_ok(&read);
     assert_eq!(
         read["result"]["document"],
-        json!({"enabled": false, "maxChars": 80})
+        json!({"enabled": true, "maxChars": 80})
     );
     let revision = read["result"]["revision"].clone();
     for document in [

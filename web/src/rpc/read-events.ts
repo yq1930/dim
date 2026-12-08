@@ -302,8 +302,9 @@ function askQuestion(value: unknown, defaultId: string): AskQuestion | undefined
     const option = item as Json
     if (typeof option.label !== "string" || option.label.trim() === "" || labels.has(option.label)) return undefined
     if (option.description !== undefined && typeof option.description !== "string") return undefined
+    if (option.recommended !== undefined && typeof option.recommended !== "boolean") return undefined
     labels.add(option.label)
-    options.push({ label: option.label, ...(typeof option.description === "string" ? { description: option.description } : {}) })
+    options.push({ label: option.label, ...(typeof option.description === "string" ? { description: option.description } : {}), recommended: option.recommended === true })
   }
   if ((source.multiSelect !== undefined && typeof source.multiSelect !== "boolean") || (source.allowCustom !== undefined && typeof source.allowCustom !== "boolean")) return undefined
   return {
@@ -448,6 +449,12 @@ export function readNotification(method: string, value: unknown): Notification |
       if (params.source === "AutoReview" && params.kind === "allowed") {
         const data = obj(params.data, method)
         return { method: "autoReviewAllowed", sessionId: str(params, "sessionId", method), branchId: str(data, "branchId", method), callId: str(data, "callId", method), reason: str(data, "reason", method) }
+      }
+      if (params.source === "PromptSuggestion" && (params.kind === "offer" || params.kind === "cleared")) {
+        const data = obj(params.data, method)
+        const sessionId = str(params, "sessionId", method)
+        const turnId = str(data, "turnId", method)
+        return params.kind === "offer" ? { method: "suggestionOffered", sessionId, turnId, text: str(data, "text", method) } : { method: "suggestionCleared", sessionId, turnId }
       }
       if (params.source !== "Collaboration" || params.kind !== "memberApprovalEnded") return undefined
       const data = obj(params.data, method)

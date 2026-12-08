@@ -73,6 +73,7 @@ pub fn lookup(english: &str) -> Option<&'static str> {
             "1-9 selecionar · Tab próxima · / comandos · Esc recusar"
         }
         "Question" => "Pergunta",
+        "Recommended" => "Recomendado",
         "Question on branch {branch}" => "Pergunta no branch {branch}",
         "Permission on branch {branch}" => "Permissão no branch {branch}",
         "Sending answer…" => "Enviando resposta…",

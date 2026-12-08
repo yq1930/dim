@@ -188,18 +188,21 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
       <button type="button" class="ui-button" data-size="md" data-variant="ghost" :disabled="pending" @click="feedback = undefined">{{ t("common.cancel") }}</button>
       <button type="submit" class="ui-button" data-size="md" data-variant="secondary" :disabled="pending">{{ t("prompt.rejectWithFeedback") }}</button>
     </form>
-    <div v-else class="prompt-buttons">
-      <button type="button" class="ui-button" data-size="md" data-variant="ghost" :disabled="pending" @click="respond('deny')">{{ t("prompt.reject") }}</button>
-      <button v-if="!isMember" type="button" class="ui-button" data-size="md" data-variant="ghost" :disabled="pending" @click="openFeedback">{{ t("prompt.rejectAndSay") }}</button>
-      <button v-if="isMember && error && retryable" type="button" class="ui-button" :disabled="loading" @click="loadMember()">Retry</button>
-      <button v-if="sessionGrant" type="button" class="ui-button" data-size="md" data-variant="secondary" :disabled="pending" @click="respond('session')">{{ t("prompt.allowSession") }}</button>
-      <button v-if="alwaysAllowed" type="button" class="ui-button" data-size="md" data-variant="secondary" :disabled="pending" @click="respond('always')">{{ t("prompt.allowAlways") }}</button>
-      <button type="button" class="ui-button" data-size="md" data-variant="primary" :disabled="pending || (isMember && (loading || !member))" @click="respond('allow')">{{ t("prompt.allowOnce") }}</button>
+    <div v-else class="approval-options" role="group" :aria-label="t('prompt.approvalOptions')">
+      <button type="button" class="ui-button approval-option" data-size="md" data-variant="primary" :aria-label="t('prompt.allowOnce')" :aria-keyshortcuts="keyboard !== false ? 'Enter Y' : undefined" :data-key="keyboard !== false ? 'Enter' : undefined" :disabled="pending || (isMember && (loading || !member))" @click="respond('allow')">{{ t("prompt.allowOnce") }}</button>
+      <button v-if="sessionGrant" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="pending" @click="respond('session')">{{ t("prompt.allowSession") }}</button>
+      <button v-if="alwaysAllowed" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="pending" @click="respond('always')">{{ t("prompt.allowAlways") }}</button>
+      <button type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :aria-label="t('prompt.reject')" :aria-keyshortcuts="keyboard !== false ? 'Escape N' : undefined" :data-key="keyboard !== false ? 'Esc' : undefined" :disabled="pending" @click="respond('deny')">{{ t("prompt.reject") }}</button>
+      <button v-if="!isMember" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="pending" @click="openFeedback">{{ t("prompt.rejectAndSay") }}</button>
+      <button v-if="isMember && error && retryable" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="loading" @click="loadMember()">Retry</button>
     </div>
   </article>
 </template>
 
 <style scoped>
+.approval-options { display: grid; max-width: 340px; gap: var(--space-1); margin-top: var(--space-4); }
+.approval-option { min-width: 0; justify-content: space-between; text-align: left; }
+.approval-option[data-key]::before { order: 1; content: attr(data-key); font: var(--text-xs) var(--font-mono); opacity: .82; }
 .prompt-feedback { display: flex; gap: var(--space-2); align-items: center; }
 .prompt-feedback > .ui-field { min-width: 0; flex: 1; }
 </style>

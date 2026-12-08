@@ -141,6 +141,7 @@ function noModel(): void {
         :running="running"
         :run-started-at="branch?.turnStartedAt"
         :quotable="open && !approval && questions.length === 0"
+        :continuable-turn="connection.phase === 'connected' ? branch.lastTurnEnd : undefined"
         :branchable="open && !approval && questions.length === 0"
         :file-changes="fileChanges"
         :empty="t('lines.empty')"
@@ -151,6 +152,7 @@ function noModel(): void {
         @open-line="openLine"
         @open-member="(requestId) => panes.openMember(sessionId, requestId)"
         @quote="quote"
+        @draft-continuation="composer?.draftContinuation()"
       />
       <div v-if="approval" class="line-approval">
         <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" />

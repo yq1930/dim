@@ -54,10 +54,11 @@ const props = defineProps<{
   prompts?: readonly SessionPrompt[]
   loadThrough?: (sequence: number) => Promise<boolean>
   forkable?: boolean
+  continuableTurn?: number
   /** Shell mode runs started here that the timeline does not hold yet, or never will (`!!`). */
   shellRuns?: readonly ShellRun[]
 }>()
-const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number]; stopShell: [runId: string]; dismissShell: [runId: string] }>()
+const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number]; stopShell: [runId: string]; dismissShell: [runId: string]; draftContinuation: [] }>()
 const { t, locale } = useI18n()
 const toast = useToastStore()
 const viewport = ref<HTMLElement>()
@@ -76,6 +77,10 @@ const masking = computed(() => preferences.maskSecrets)
 provide(SECRET_MASK, masking)
 function shown(text: string): string {
   return masking.value ? maskSecrets(text) : text
+}
+
+function incompleteStream(text: string): boolean {
+  return text.startsWith("invalid_response_data:") && text.includes("Strict stream: the stream ended without ")
 }
 
 const emptyRows: readonly TimelineRow[] = []
@@ -411,7 +416,19 @@ onMounted(() => void toEnd())
             </p>
             <p v-else-if="entry.row.kind === 'source-idle'" class="timeline-line-notice">{{ t("timeline.lineWaiting", { id: entry.row.branch, status: entry.row.status }) }}</p>
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
-            <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row" role="alert"><span>{{ shown(entry.row.text) }}</span></div>
+            <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row">
+              <template v-if="incompleteStream(entry.row.text)">
+                <div class="stream-failure-heading">
+                  <strong role="alert">{{ t("timeline.streamInterrupted") }}</strong>
+                  <button v-if="!running && quotable && entry.row.turnEnd !== undefined && entry.row.turnEnd === continuableTurn" type="button" class="ui-button" data-variant="secondary" data-size="sm" @click="emit('draftContinuation')">{{ t("timeline.prepareContinuation") }}</button>
+                </div>
+                <details class="stream-failure-detail">
+                  <summary>{{ t("timeline.errorDetails") }}</summary>
+                  <p>{{ shown(entry.row.text) }}</p>
+                </details>
+              </template>
+              <span v-else role="alert">{{ shown(entry.row.text) }}</span>
+            </div>
             <TimelineShellRun v-else-if="entry.row.kind === 'shell'" :command="shown(entry.row.command)" :output="shown(entry.row.output)" :outcome="entry.row" />
             <div v-else-if="entry.row.kind === 'turn-summary'" class="turn-summary">
               <span v-for="footer in [footerOf(entry.row.key)]" :key="entry.row.key" class="turn-footer">
@@ -519,4 +536,8 @@ onMounted(() => void toEnd())
 @media (prefers-reduced-motion: reduce) {
   .jump-latest-enter-active { transition: none; }
 }
+.stream-failure-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.stream-failure-detail { margin-top: var(--space-2); color: var(--muted-foreground); }
+.stream-failure-detail summary { width: fit-content; cursor: pointer; }
+.stream-failure-detail p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 </style>

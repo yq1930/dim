@@ -193,6 +193,12 @@ The design tokens in `styles/global.css` follow Claude Code's design system: its
 | Lines | Right detail panel with a Lines tree and one tab per opened line; each tab folds that line's own history and sends, stops, approves and ends on its `branchId` (§4.1) |
 | i18n | `en` and `zh-CN` |
 
+A failed model request and its matching turn failure share one transcript notice. For an incomplete
+model stream, the latest failed turn offers to prepare a continuation in the composer. The operator
+reviews and sends the draft. The approval prompt lists one-time permission first, followed by
+the available broader permissions and rejection choices. Enter activates a focused control before
+the approval shortcut applies.
+
 Features without a usable v3 backend are left out rather than stubbed: file-history rewind, workflows and git branch menu. The macOS desktop host supplies a native directory picker; a browser types an absolute path into the folder menu's search. Settings and saved-session management follow §4.3.
 
 ### Workspace navigation and drafts

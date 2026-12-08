@@ -16,6 +16,12 @@ export type ApprovalLayout = {
 export type ApprovalKeyEvent = {
   key: string
   defaultPrevented?: boolean
+  altKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
+  isComposing?: boolean
+  keyCode?: number
+  repeat?: boolean
   target?: unknown
 }
 
@@ -71,9 +77,12 @@ export function approvalKeyDecision(
   options: { keyboard?: boolean; pending?: boolean; dialogOpen?: boolean } = {},
 ): ApprovalDecision | undefined {
   if (options.keyboard === false || options.pending || event.defaultPrevented || options.dialogOpen) return undefined
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing || event.keyCode === 229 || event.repeat) return undefined
   const target = event.target as { tagName?: unknown; isContentEditable?: unknown } | null | undefined
   if (target !== null && typeof target === "object") {
-    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable === true) return undefined
+    const tag = target.tagName
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable === true) return undefined
+    if (event.key === "Enter" && (tag === "BUTTON" || tag === "A" || tag === "SUMMARY")) return undefined
   }
   if (event.key === "Enter" || event.key === "y" || event.key === "Y") return "allow"
   if (event.key === "Escape" || event.key === "n" || event.key === "N") return "deny"

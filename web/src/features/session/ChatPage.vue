@@ -317,6 +317,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :run-started-at="view.turnStartedAt"
       :session-id="sessionId"
       :quotable="!approval && questions.length === 0 && reviews.length === 0"
+      :continuable-turn="connection.phase === 'connected' ? view.lastTurnEnd : undefined"
       :branchable="branchable && !approval && questions.length === 0 && reviews.length === 0"
       :file-changes="fileChanges"
       :next-steps="commands?.review !== undefined"
@@ -332,6 +333,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       @open-line="openLine"
       @open-member="(requestId) => panes.openMember(sessionId, requestId)"
       @quote="composer?.quote($event)"
+      @draft-continuation="composer?.draftContinuation()"
       @stop-shell="stopShell"
       @dismiss-shell="(runId) => shellRuns.dismiss(sessionId, runId)"
     />

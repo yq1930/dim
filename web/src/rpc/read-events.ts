@@ -257,7 +257,7 @@ function content(type: string, name: string, data: Json, at: string): EventConte
       }
     case "step/model-output-end": {
       const error = str(data, "status", at) === "failed" ? str(data, "error", at) : undefined
-      return { kind: "model-end", requestId: str(data, "request_id", at), ...(error === undefined ? {} : { error }) }
+      return { kind: "model-end", turnId: str(data, "turn_id", at), requestId: str(data, "request_id", at), ...(error === undefined ? {} : { error }) }
     }
     case "context/configured": {
       const preferences = data.model_preferences === undefined ? undefined : obj(data.model_preferences, `${at}.model_preferences`)

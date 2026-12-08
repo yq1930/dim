@@ -466,7 +466,12 @@ function openMenu(menu: "mode" | "model" | "attach"): void {
   else if (!sending.value && !draft.value.reading) upload.value?.click()
 }
 
-defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu })
+async function draftContinuation(): Promise<void> {
+  if (text.value.trim() === "") await insert(t("composer.continueInterrupted"))
+  else field.value?.focus()
+}
+
+defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draftContinuation })
 </script>
 
 <template>

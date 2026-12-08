@@ -46,7 +46,7 @@ export type TimelineRow =
   | { kind: "source-message"; key: string; from: string; steer: boolean; final: boolean; body: string }
   | { kind: "source-idle"; key: string; branch: string; status: string }
   | { kind: "source-ended"; key: string; branch: string }
-  | { kind: "error"; key: string; text: string }
+  | { kind: "error"; key: string; text: string; turnId: string; turnEnd?: number }
   /** A `!` command the user ran, as its recorded input holds it. */
   | ({ kind: "shell"; key: string } & ShellRecord)
   | { kind: "stopped"; key: string }
@@ -310,7 +310,9 @@ export class Projection {
         this.closeThinking(content.requestId)
         this.closeAnswer(content.requestId)
         this.requestStarts.delete(content.requestId)
-        if (content.error !== undefined) this.push({ kind: "error", key: `error-${event.sequence}`, text: content.error })
+        if (content.error !== undefined) {
+          this.push({ kind: "error", key: `error-${event.sequence}`, text: content.error, turnId: content.turnId })
+        }
         break
       case "turn-start":
         this.turnStart = { turnId: content.turnId, at: event.createAt }
@@ -324,7 +326,16 @@ export class Projection {
         this.requestStarts.clear()
         this.answerParts.clear()
         this.thoughtParts.clear()
-        if (visible && content.outcome === "failed") this.push({ kind: "error", key: `error-${event.sequence}`, text: content.error ?? "" })
+        if (visible && content.outcome === "failed") {
+          const text = content.error ?? ""
+          let duplicate = this.rows.length - 1
+          for (; duplicate >= this.settledLength; duplicate--) {
+            const row = this.rows[duplicate]
+            if (row?.kind === "error" && row.turnId === content.turnId && row.text === text) break
+          }
+          if (duplicate >= this.settledLength) this.update(duplicate, { turnEnd: event.sequence })
+          else this.push({ kind: "error", key: `error-${event.sequence}`, text, turnId: content.turnId, turnEnd: event.sequence })
+        }
         if (visible && content.outcome === "cancelled") this.push({ kind: "stopped", key: `stopped-${event.sequence}` })
         if (visible && (content.outcome === "completed" || this.turnWrites.size > 0 || this.turnDeliveries.size > 0)) {
           this.push({

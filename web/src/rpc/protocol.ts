@@ -179,7 +179,7 @@ export type EventContent =
   | { kind: "tool-call"; requestId: string; asks: AskCall[]; plans: PlanCall[] }
   | { kind: "tool-completed"; callId: string; result: ToolResult }
   | { kind: "tool-result"; requestId: string; results: Array<{ callId: string; result: ToolResult }> }
-  | { kind: "model-end"; requestId: string; error?: string }
+  | { kind: "model-end"; turnId: string; requestId: string; error?: string }
   | { kind: "context-configured"; model: ModelId; reasoningEffort?: string }
   | { kind: "exec-started"; taskId: string; callId: string; description: string }
   | { kind: "exec-ended"; taskId: string; status: ExecStatus; result: ToolResult }

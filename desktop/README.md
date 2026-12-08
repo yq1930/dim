@@ -10,10 +10,12 @@ Apple Silicon 自用桌面入口。Tauri 窗口复用现有 Web 工作区，通�
 git fetch origin master
 git switch master
 git merge --ff-only origin/master
-node scripts/build-macos-app.mjs
+LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 ```
 
 安装包始终从远程 `origin/master` 的最新提交构建。构建入口会重新获取远程主线，并要求本地位于 `master`、工作区干净且提交完全一致；功能分支、未提交改动，以及未推送或落后的提交都会被拒绝。构建结束时再次核对本地代码和远程主线，主线在构建期间变化时须重新构建。`--debug` 同样遵守这些来源约束。
+
+`LACUS_ACCOUNT_URL` 填 Lacus 账户服务的 http(s) 地址，编译进 `dimcode` 供账户登录使用；它是部署地址，不写进仓库。没设置或不是 http(s) 地址时，构建一开始就停止。
 
 产物是 `dist/macos/Lacus.app`，可以拖入用户的 `Applications` 目录后双击打开。`--debug` 可生成同样结构的开发包。构建会安装锁定的前端与桌面依赖，编译 Rust 后端，打包 Web 资源、默认插件（含工作流插件）和应用图标，并验证两个可执行文件的 ARM64 架构及应用签名。
 
@@ -114,7 +116,7 @@ node scripts/build-macos-app.mjs
 在 master 构建完成后发布：
 
 ```sh
-node scripts/build-macos-app.mjs
+LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 node scripts/publish-macos-app.mjs --dry-run
 node scripts/publish-macos-app.mjs
 ```

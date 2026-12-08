@@ -8,6 +8,8 @@ assert(args.length === 0 || (args.length === 1 && args[0] === '--debug'),
   'Usage: node scripts/build-macos-app.mjs [--debug]');
 assert(process.platform === 'darwin' && process.arch === 'arm64',
   'Build Lacus.app on an Apple Silicon Mac.');
+assert(['http:', 'https:'].includes(URL.parse(process.env.LACUS_ACCOUNT_URL ?? '')?.protocol),
+  'Set LACUS_ACCOUNT_URL to the http(s) URL of the Lacus account service; Lacus.app cannot sign in without it.');
 
 const repo = path.resolve(import.meta.dirname, '..');
 const desktop = path.join(repo, 'desktop');

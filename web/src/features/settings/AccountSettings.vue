@@ -145,7 +145,7 @@ onMounted(load)
     <template v-if="provider">
       <section class="settings-card">
         <div v-if="signedIn" class="settings-identity">
-          <span class="settings-avatar">{{ title.slice(0, 2).toUpperCase() }}</span>
+          <BrandMark class="settings-avatar" aria-hidden="true" />
           <div class="settings-identity-text"><strong>{{ title }}</strong><p v-if="identity?.email">{{ identity.email }}</p><p v-if="identity?.subject">{{ t("uid") }}: {{ identity.subject }}</p></div>
           <button class="ui-button" data-variant="ghost" :disabled="saving || loading || connection.phase !== 'connected'" @click="logout">{{ t("signOut") }}</button>
         </div>

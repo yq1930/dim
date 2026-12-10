@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import { Menu } from "lucide-vue-next"
+import BrandMark from "../../components/BrandMark.vue"
 import type { SessionStats } from "../../rpc/protocol"
 import { readSessionStats } from "../../rpc/read"
 import { useAccountStore } from "../../stores/account"
@@ -115,7 +116,7 @@ watch(() => connection.phase, (phase) => {
     </header>
     <div class="stats-body app-scroll-viewport">
       <div v-if="account.name !== undefined" class="stats-profile">
-        <span class="stats-avatar" aria-hidden="true">{{ shortName?.charAt(0).toUpperCase() }}</span>
+        <BrandMark class="stats-avatar" aria-hidden="true" />
         <div class="stats-identity">
           <p class="stats-name">{{ shortName }}</p>
           <p v-if="account.email" class="stats-email">{{ account.email }}</p>
@@ -166,7 +167,7 @@ watch(() => connection.phase, (phase) => {
 .stats-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); overflow-y: auto; padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8)); }
 .stats-body > * { width: 100%; max-width: 880px; margin: 0 auto; }
 .stats-profile { display: flex; align-items: center; gap: var(--space-4); }
-.stats-avatar { display: grid; width: 56px; height: 56px; flex: none; place-items: center; border-radius: 50%; background: var(--muted-foreground); color: var(--background); font-size: var(--text-subtitle); font-weight: var(--weight-semibold); line-height: 1; }
+.stats-avatar { width: 56px; height: 56px; flex: none; }
 .stats-identity { min-width: 0; }
 .stats-identity > p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats-name { font-size: var(--text-subtitle); font-weight: var(--weight-semibold); line-height: var(--leading-tight); }

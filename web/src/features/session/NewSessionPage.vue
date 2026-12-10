@@ -86,16 +86,22 @@ const recentSessions = computed(() => sessions.workspaces
   .sort((left, right) => right.updatedAt - left.updatedAt)
   .slice(0, 2))
 
-/** The model picked here; until then, the directory's default. */
+/** The model picked here; until then, the directory's default, or a usable one in place of a default that cannot be used. */
 const picked = ref<ModelId>()
-const fallback = ref<ModelId>()
+const defaulted = ref<ModelId>()
+const substitute = ref<ModelId>()
 watch(cwd, async (dir) => {
-  fallback.value = undefined
+  defaulted.value = undefined
   if (dir !== "") sessions.rememberWorkspace(dir)
   const model = await models.defaultFor(dir)
-  if (cwd.value === dir) fallback.value = model
+  if (cwd.value === dir) defaulted.value = model
 }, { immediate: true })
-const model = computed(() => picked.value ?? fallback.value)
+watch([defaulted, () => models.providers, () => models.error], async ([model]) => {
+  const dir = cwd.value
+  const next = model !== undefined && models.unusable(model) ? await models.fallback(dir, model) : undefined
+  if (defaulted.value === model && cwd.value === dir) substitute.value = next
+})
+const model = computed(() => picked.value ?? substitute.value ?? defaulted.value)
 const reasoningEffort = ref<string>()
 watch([() => model.value?.providerId, () => model.value?.modelId], () => { reasoningEffort.value = undefined })
 
@@ -123,7 +129,8 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
   const directory = worktree.value && inRepository.value ? (await git.createWorktree(chosen, branch.value.trim() || suggestedBranch)).path : chosen
   // A worktree Session is listed under its main repository, which replaces a typed alias of it.
   if (directory !== chosen) sessions.rememberWorkspace(git.places[chosen]?.main ?? chosen, chosen)
-  const selected = picked.value ?? (reasoningEffort.value === undefined ? undefined : model.value)
+  // A substitute is sent as shown: left out, the App Server would pick by its own order.
+  const selected = picked.value ?? substitute.value ?? (reasoningEffort.value === undefined ? undefined : model.value)
   const sessionId = await sessions.create(directory, selected, reasoningEffort.value, chosen)
   chat.open(sessionId)
   // A window the model cannot take is left out: its own compacts earlier anyway.

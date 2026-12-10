@@ -646,6 +646,8 @@ const zhCN: Messages = {
   "composer.modelLoading": "模型加载中…",
   "composer.noModels": "没有可用模型",
   "composer.notConfigured": "默认模型",
+  "composer.modelSwitched": "{from} 不可用，已换成 {to}",
+  "composer.modelReselected": "已重新选择 {model}",
   "composer.searchModels": "搜索模型...",
   "composer.send": "发送",
   "composer.continueInterrupted": "请根据已记录的结果继续上一轮未完成的工作。",

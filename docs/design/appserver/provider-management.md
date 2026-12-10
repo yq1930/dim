@@ -323,7 +323,11 @@ Provider persists the existing `ModelPreferences` for clients only. The
 [F3 client](../model-configuration.md) sends
 the exact `{providerId, modelId}` with preferences read for that pair to
 `session.create` or `session.model.update`. An unavailable explicit target fails;
-report it and do not retry without the target or fall back to another model.
+report it and do not retry without the target or fall back to another model. Apart
+from such a call, the Web composer may move a Session whose model is known to be
+unusable, or whose request just failed for that reason, to another usable model:
+it sends that model explicitly with `session.model.update` and names the change
+([Web workspace](../web-workspace.md)); the server never substitutes one.
 The server never applies saved preferences implicitly. Omitted preferences with
 an explicit target still start at catalog defaults, including a model's default
 reasoning effort (`medium`, otherwise `high`, otherwise the highest it

@@ -644,6 +644,8 @@ const en = {
   "composer.modelLoading": "Loading models…",
   "composer.noModels": "No models available",
   "composer.notConfigured": "Default model",
+  "composer.modelSwitched": "{from} is unavailable, switched to {to}",
+  "composer.modelReselected": "Selected {model} again",
   "composer.searchModels": "Search models...",
   "composer.send": "Send",
   "composer.continueInterrupted": "Continue the unfinished work using the results already recorded.",

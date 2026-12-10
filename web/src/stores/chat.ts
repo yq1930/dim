@@ -32,6 +32,9 @@ export type BranchView = {
   turnStartedAt: number | undefined
 }
 
+/** A turn that failed live: its error and the model main was on. */
+export type FailedTurn = { turnId: string; error: string; model: ModelId | undefined }
+
 /** What the chat page shows of one attached session. */
 export type SessionView = {
   sessionId: string
@@ -82,6 +85,8 @@ export type SessionView = {
   turnStartedAt: number | undefined
   /** The main line's latest turn that completed while this tab was attached; set with the questions and approvals it ended with. */
   completedTurn: string | undefined
+  /** The main line's latest turn that failed while this tab was attached. */
+  failedTurn: FailedTurn | undefined
   /** The message the Session suggests sending next, until it is taken, set aside or cleared. */
   suggestion: SuggestionOffer | undefined
 }
@@ -123,6 +128,8 @@ type Channel = {
   olderRequest?: Promise<boolean>
   /** The main line's latest turn that completed live, published with the rest of the view. */
   completedTurn?: string
+  /** The main line's latest turn that failed live, published with the rest of the view. */
+  failedTurn?: FailedTurn
   /** The turn a suggestion was last asked for, so each turn asks once. */
   suggested?: string
   /** Set once a `throttled` refusal was reported; later ones stay quiet. */
@@ -205,6 +212,7 @@ export const useChatStore = defineStore("chat", () => {
       lastTurnEnd: undefined,
       turnStartedAt: undefined,
       completedTurn: undefined,
+      failedTurn: undefined,
       suggestion: undefined,
     })
     const channel: Channel = {
@@ -329,6 +337,9 @@ export const useChatStore = defineStore("chat", () => {
           applyEvent(channel, branchId, notification.event)
           const content = notification.event.content
           if (branchId === MAIN_BRANCH && channel.live && content.kind === "turn-end" && content.outcome === "completed") channel.completedTurn = content.turnId
+          if (branchId === MAIN_BRANCH && channel.live && content.kind === "turn-end" && content.outcome === "failed") {
+            channel.failedTurn = { turnId: content.turnId, error: content.error ?? "", model: channel.main.projection.model ?? useSessionsStore().byId.get(view.sessionId)?.model }
+          }
         }
         break
       }
@@ -692,6 +703,7 @@ export const useChatStore = defineStore("chat", () => {
     view.lastTurnEnd = channel.main.projection.lastTurnEnd
     view.turnStartedAt = channel.main.projection.turnStartedAt
     view.completedTurn = channel.completedTurn
+    view.failedTurn = channel.failedTurn
     view.running = main.running
     view.stopping = main.stopping
     view.sessionRunning = anyRunning(channel)

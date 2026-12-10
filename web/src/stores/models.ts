@@ -1,4 +1,4 @@
-import { computed, ref } from "vue"
+import { computed, ref, shallowRef } from "vue"
 import { defineStore } from "pinia"
 import { readAccountProviders, readProviderCatalog, readProviderList, readProviderSelection } from "../rpc/read"
 import type { ModelId, ProviderModel } from "../rpc/protocol"
@@ -11,6 +11,8 @@ export type ProviderModels = { providerId: string; name: string; models: Provide
 export const useModelsStore = defineStore("models", () => {
   const providers = ref<ProviderModels[]>()
   const error = ref("")
+  /** The providers the account serves, which an untargeted request tries before the static ones. */
+  const accountIds = shallowRef<ReadonlySet<string>>(new Set())
   let loading: Promise<void> | undefined
 
   const available = computed(() => {
@@ -31,13 +33,15 @@ export const useModelsStore = defineStore("models", () => {
       client.call("provider.list", {}, readProviderList).then((list) => list.filter((provider) => provider.enabled)),
       connection.supports("account.providers") ? client.call("account.providers", {}, readAccountProviders) : [],
     ])
-    const candidates = discovery.flatMap((result) => {
+    const [listed, managed] = discovery.map((result) => {
       if (result.status === "rejected") {
         error.value = result.reason instanceof Error ? result.reason.message : String(result.reason)
         return []
       }
       return result.value
     })
+    accountIds.value = new Set(managed!.map((provider) => provider.providerId))
+    const candidates = [...listed!, ...managed!]
     const usable = [...new Map(candidates.map((provider) => [provider.providerId, provider])).values()]
     const catalogs = await Promise.allSettled(usable.map((provider) => client.call("provider.catalog", { providerId: provider.providerId }, readProviderCatalog)))
     providers.value = usable.flatMap((provider, index) => {
@@ -54,16 +58,53 @@ export const useModelsStore = defineStore("models", () => {
     })
   }
 
+  /** The defaults the entry reports for `cwd`: the workspace's (none for an empty `cwd`), then the global one. */
+  async function defaultsFor(cwd: string): Promise<ModelId[]> {
+    const connection = useConnectionStore()
+    if (!connection.supports("provider.selection")) return []
+    const read = (params: { cwd?: string }) => connection.client.call("provider.selection", params, readProviderSelection).catch(() => undefined)
+    const found = await Promise.all([cwd === "" ? undefined : read({ cwd }), read({})])
+    return found.filter((model): model is ModelId => model !== undefined)
+  }
+
   /** The default model a new session in `cwd` would get, when the entry reports one; an empty `cwd` asks for the global default. */
   async function defaultFor(cwd: string): Promise<ModelId | undefined> {
-    const connection = useConnectionStore()
-    if (!connection.supports("provider.selection")) return undefined
-    try {
-      const scoped = cwd === "" ? undefined : await connection.client.call("provider.selection", { cwd }, readProviderSelection)
-      return scoped ?? await connection.client.call("provider.selection", {}, readProviderSelection)
-    } catch {
-      return undefined
+    return (await defaultsFor(cwd))[0]
+  }
+
+  /** Whether `model` is in the model menu: its provider is enabled and its catalog offers the model. */
+  function usable(model: ModelId): boolean {
+    return providers.value?.some((provider) => provider.providerId === model.providerId && provider.models.some((item) => item.id === model.modelId)) === true
+  }
+
+  /**
+   * Whether `model` is known not to work now: the last load read every provider and catalog, and the
+   * model is not among them (its provider removed or disabled, or the model withdrawn, disabled or
+   * unavailable). False while that is not known.
+   */
+  function unusable(model: ModelId): boolean {
+    return providers.value !== undefined && error.value === "" && !usable(model)
+  }
+
+  /**
+   * A usable model to take over from `current`, which stays out: a usable default of `cwd` (the
+   * workspace's, then the global one), then another model of the same provider, then the account's
+   * models and the other providers' in menu order, as the App Server tries an untargeted request.
+   * `skip` leaves out more: models or whole providers known to fail.
+   */
+  async function fallback(cwd: string, current: ModelId, skip: (model: ModelId) => boolean = () => false): Promise<ModelId | undefined> {
+    const fits = (model: ModelId) => usable(model) && (model.providerId !== current.providerId || model.modelId !== current.modelId) && !skip(model)
+    const preferred = (await defaultsFor(cwd)).find(fits)
+    if (preferred !== undefined) return preferred
+    const rank = (providerId: string) => providerId === current.providerId ? 0 : accountIds.value.has(providerId) ? 1 : 2
+    const ordered = [...(providers.value ?? [])].sort((left, right) => rank(left.providerId) - rank(right.providerId))
+    for (const provider of ordered) {
+      for (const model of provider.models) {
+        const candidate = { providerId: provider.providerId, modelId: model.id }
+        if (fits(candidate)) return candidate
+      }
     }
+    return undefined
   }
 
   function nameOf(model: ModelId): string {
@@ -78,5 +119,5 @@ export const useModelsStore = defineStore("models", () => {
     await client.call("provider.select", { providerId: model.providerId, modelId: model.modelId, ...(current ? { expectedVersion: current.version } : {}) }, readSelectedModel)
   }
 
-  return { providers, error, available, load, defaultFor, nameOf, setGlobalDefault }
+  return { providers, error, available, load, defaultFor, usable, unusable, fallback, nameOf, setGlobalDefault }
 })

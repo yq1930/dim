@@ -24,6 +24,7 @@ import { useComposerDrafts } from "./composer/composer-drafts"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { unlinkMentions } from "../../mentions"
 import { useSessionCommands } from "./session-commands"
+import { useModelFallback } from "./model-fallback"
 import { useShellRuns } from "./shell-runs"
 import { MAIN_BRANCH, type ContextUsage, type DraftAttachments, type ModelId, type PermissionPreset, type SessionPrompt } from "../../rpc/protocol"
 import { readSkills } from "../../rpc/general-settings"
@@ -139,6 +140,7 @@ const contextUsage = ref<ContextUsage>()
 const branchable = computed(() => connection.supports("session.branch_end") && view.value?.status === "ready")
 const canNewLine = computed(() => connection.supports("session.branch_create") && view.value?.status === "ready")
 watch(() => view.value?.status, (status) => { if (status === "ready") void models.load() }, { immediate: true })
+useModelFallback({ view: () => view.value, cwd: () => summary.value?.cwd })
 const { commands, failure, forkAt, aside } = useSessionCommands({
   sessionId: () => props.sessionId,
   view,

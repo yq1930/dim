@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue"
 import { useRouter, type RouteLocationRaw } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Activity, ChartColumn, Check, ChevronDown, ChevronRight, CircleQuestionMark, Gauge, Globe, Keyboard, LogIn, LogOut, Settings } from "lucide-vue-next"
+import { Activity, ChartColumn, Check, ChevronDown, ChevronRight, CircleQuestionMark, Globe, Keyboard, LogIn, LogOut, Settings } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { shortcutText } from "../../app/shortcuts"
@@ -216,10 +216,7 @@ onBeforeUnmount(close)
     <button type="button" class="ui-menu-item" @mouseenter="hover()" @click="go('/settings')">
       <Settings aria-hidden="true" /><span>{{ settingsText("settings") }}</span><kbd v-if="settingsKeys" class="ui-menu-meta">{{ settingsKeys }}</kbd>
     </button>
-    <button v-if="signedIn" type="button" class="ui-menu-item" @mouseenter="hover()" @click="go({ name: 'settings-account' })">
-      <Gauge aria-hidden="true" /><span>{{ t("sidebar.usage") }}</span>
-    </button>
-    <button v-if="connection.supports('session.stats')" type="button" class="ui-menu-item" @mouseenter="hover()" @click="go({ name: 'stats' })">
+    <button v-if="signedIn || connection.supports('session.stats')" type="button" class="ui-menu-item" @mouseenter="hover()" @click="go({ name: 'stats' })">
       <ChartColumn aria-hidden="true" /><span>{{ t("stats.title") }}</span>
     </button>
     <button

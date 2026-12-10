@@ -677,6 +677,13 @@ pub struct SessionStats {
     pub days: Vec<UsageDay>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub longest_turn_ms: Option<u64>,
+    /// Model requests by local day, provider and model, oldest first.
+    pub requests: Vec<RequestUsage>,
+    /// Today's model requests by local hour, provider and model.
+    pub hours: Vec<RequestUsage>,
+    /// The names and list prices of the models `requests` counts, where the
+    /// Provider service knows them.
+    pub models: Vec<UsageModel>,
 }
 
 #[derive(Debug, Serialize)]
@@ -684,6 +691,65 @@ pub struct SessionStats {
 pub struct UsageDay {
     pub date: String,
     pub tokens: u64,
+}
+
+/// The model requests one provider's model got in a local day (`date`,
+/// `YYYY-MM-DD`) or, with `hour`, in one hour of it. A request whose call
+/// was not recorded has empty provider and model ids.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestUsage {
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hour: Option<u8>,
+    pub provider_id: String,
+    pub model_id: String,
+    pub requests: u64,
+    /// Requests that completed, and that failed; a cancelled or unfinished
+    /// request is neither.
+    pub completed: u64,
+    pub failed: u64,
+    /// Tokens as `days` counts them.
+    pub tokens: u64,
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    /// The prompt tokens of the requests whose provider reported cache reads:
+    /// the whole `cacheReadTokens` is a share of.
+    pub cache_prompt_tokens: u64,
+    /// The completion tokens of the completed requests that produced some,
+    /// and the time from their calls to their output's end.
+    pub output_tokens: u64,
+    pub output_ms: u64,
+}
+
+/// A provider's model as the usage statistics name it: display names and,
+/// when the model catalog has one, its list price.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageModel {
+    pub provider_id: String,
+    pub model_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price: Option<UsagePrice>,
+}
+
+/// US dollars per million tokens: uncached prompt, completion, and, when the
+/// catalog lists them, cache reads and writes.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsagePrice {
+    pub input: f64,
+    pub output: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_read: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<f64>,
 }
 
 /// The workspaces a catalog read selects: one workspace, or any of a set.

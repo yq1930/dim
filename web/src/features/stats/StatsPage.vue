@@ -8,13 +8,18 @@ import { useAccountStore } from "../../stores/account"
 import { useConnectionStore } from "../../stores/connection"
 import { useUiStore } from "../../stores/ui"
 import { compactNumber, cumulative, summarize, weekly } from "./stats"
+import PlanUsage from "./PlanUsage.vue"
 import UsageBars from "./UsageBars.vue"
 import UsageCalendar from "./UsageCalendar.vue"
+import UsageCard from "./UsageCard.vue"
 import UsageCumulative from "./UsageCumulative.vue"
+import UsageDetails from "./UsageDetails.vue"
+import UsageTiles from "./UsageTiles.vue"
 
 type View = "daily" | "weekly" | "cumulative"
+type Tab = "app" | "plan"
 
-/** This machine's model usage, read from its Session store: totals, streaks and a year of activity. */
+/** Model usage on this machine, read from its Session store, and the signed-in account's plan. */
 const { t, locale } = useI18n()
 const connection = useConnectionStore()
 const account = useAccountStore()
@@ -23,7 +28,14 @@ const stats = ref<SessionStats>()
 const error = ref("")
 const view = ref<View>("daily")
 const chart = ref<HTMLElement>()
+/** The page route is keyed by its full path, so the tab stays out of the query. */
+const selected = ref<Tab>("app")
 const views: View[] = ["daily", "weekly", "cumulative"]
+const hasApp = computed(() => connection.supports("session.stats"))
+/** A build with an account provider has a plan to show, or to sign in for. */
+const hasPlan = computed(() => account.providerId !== undefined)
+const tabs = computed<Tab[]>(() => hasApp.value && hasPlan.value ? ["app", "plan"] : [])
+const tab = computed<Tab>(() => (selected.value === "plan" || !hasApp.value) && hasPlan.value ? "plan" : "app")
 /** Chinese calendars start the week on Monday. */
 const weekStart = computed(() => locale.value.startsWith("zh") ? 1 : 0)
 const shortName = computed(() => account.name?.split("@")[0] || account.name)
@@ -52,8 +64,25 @@ function duration(ms: number | undefined): string {
   return t("stats.seconds", { seconds: Math.floor(ms / 1000) })
 }
 
+function select(next: Tab): void {
+  selected.value = next
+}
+
+/** Arrow keys move between the tabs, as a tab list's do. */
+function onTabKey(event: KeyboardEvent): void {
+  const index = tabs.value.indexOf(tab.value)
+  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+  if (step === 0 || index < 0) return
+  event.preventDefault()
+  const list = event.currentTarget as HTMLElement
+  const next = tabs.value[(index + step + tabs.value.length) % tabs.value.length]
+  if (next === undefined) return
+  select(next)
+  void nextTick(() => list.querySelector<HTMLElement>(`#stats-tab-${next}`)?.focus())
+}
+
 async function load(): Promise<void> {
-  if (connection.phase !== "connected") return
+  if (connection.phase !== "connected" || !hasApp.value) return
   const request = ++generation
   try {
     const value = await connection.client.call("session.stats", {}, readSessionStats)
@@ -66,7 +95,7 @@ async function load(): Promise<void> {
 }
 
 /** A window too narrow for a whole chart scrolls it, starting from the newest end. */
-watch([view, stats], async () => {
+watch([view, stats, tab], async () => {
   await nextTick()
   const element = chart.value
   if (element !== undefined) element.scrollLeft = element.scrollWidth
@@ -85,7 +114,6 @@ watch(() => connection.phase, (phase) => {
       <h1>{{ t("stats.title") }}</h1>
     </header>
     <div class="stats-body app-scroll-viewport">
-      <p v-if="error" class="ui-banner" data-tone="danger" role="alert">{{ error }}</p>
       <div v-if="account.name !== undefined" class="stats-profile">
         <span class="stats-avatar" aria-hidden="true">{{ shortName?.charAt(0).toUpperCase() }}</span>
         <div class="stats-identity">
@@ -93,36 +121,41 @@ watch(() => connection.phase, (phase) => {
           <p v-if="account.email" class="stats-email">{{ account.email }}</p>
         </div>
       </div>
-      <template v-if="stats">
-        <dl class="stats-tiles">
-          <div v-for="tile in tiles" :key="tile.key" class="stats-tile">
-            <dt>{{ tile.label }}</dt>
-            <dd>{{ tile.value }}</dd>
-          </div>
-        </dl>
-        <section class="stats-activity" aria-labelledby="stats-activity-title">
-          <header class="stats-activity-header">
-            <h2 id="stats-activity-title">{{ t("stats.activity") }}</h2>
-            <div class="ui-segmented" role="group" aria-labelledby="stats-activity-title">
-              <button v-for="option in views" :key="option" type="button" :aria-pressed="view === option" @click="view = option">{{ t(`stats.${option}`) }}</button>
-            </div>
-          </header>
-          <div ref="chart" class="stats-chart app-scroll-viewport">
-            <UsageCalendar v-if="view === 'daily'" :days="stats.days" :today="stats.today" :week-start="weekStart" />
-            <UsageBars v-else-if="view === 'weekly'" :weeks="weeks" />
-            <UsageCumulative v-else :points="running" />
-          </div>
-          <table class="sr-only">
-            <caption>{{ t("stats.activity") }}</caption>
-            <tbody>
-              <tr v-for="day in stats.days" :key="day.date">
-                <th scope="row">{{ dateFormat.format(new Date(`${day.date}T00:00:00Z`)) }}</th>
-                <td>{{ day.tokens }} tokens</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-      </template>
+      <div v-if="tabs.length > 1" class="ui-tabs" role="tablist" :aria-label="t('stats.title')" @keydown="onTabKey">
+        <button v-for="option in tabs" :id="`stats-tab-${option}`" :key="option" type="button" role="tab" aria-controls="stats-panel" :aria-selected="tab === option" :tabindex="tab === option ? 0 : -1" @click="select(option)">{{ t(`stats.${option}`) }}</button>
+      </div>
+      <div id="stats-panel" class="stats-panel" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? `stats-tab-${tab}` : undefined">
+        <PlanUsage v-if="tab === 'plan'" />
+        <!-- Hidden rather than removed, so the range and filters outlast a look at the plan. -->
+        <div v-show="tab === 'app'" class="stats-app">
+          <p v-if="error" class="ui-banner" data-tone="danger" role="alert">{{ error }}</p>
+          <template v-if="stats">
+            <UsageTiles :tiles="tiles" />
+            <UsageCard :title="t('stats.activity')">
+              <template #actions>
+                <div class="ui-segmented" role="group" :aria-label="t('stats.activity')">
+                  <button v-for="option in views" :key="option" type="button" :aria-pressed="view === option" @click="view = option">{{ t(`stats.${option}`) }}</button>
+                </div>
+              </template>
+              <div ref="chart" class="stats-chart app-scroll-viewport">
+                <UsageCalendar v-if="view === 'daily'" :days="stats.days" :today="stats.today" :week-start="weekStart" />
+                <UsageBars v-else-if="view === 'weekly'" :weeks="weeks" />
+                <UsageCumulative v-else :points="running" />
+              </div>
+              <table class="sr-only">
+                <caption>{{ t("stats.activity") }}</caption>
+                <tbody>
+                  <tr v-for="day in stats.days" :key="day.date">
+                    <th scope="row">{{ dateFormat.format(new Date(`${day.date}T00:00:00Z`)) }}</th>
+                    <td>{{ day.tokens }} tokens</td>
+                  </tr>
+                </tbody>
+              </table>
+            </UsageCard>
+            <UsageDetails :stats="stats" :week-start="weekStart" />
+          </template>
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -138,12 +171,7 @@ watch(() => connection.phase, (phase) => {
 .stats-identity > p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats-name { font-size: var(--text-subtitle); font-weight: var(--weight-semibold); line-height: var(--leading-tight); }
 .stats-identity > .stats-email { margin-top: var(--space-1); color: var(--muted-foreground); font-size: var(--text-sm); }
-.stats-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--space-4); }
-.stats-tile { display: flex; min-width: 0; flex-direction: column-reverse; gap: var(--space-1); }
-.stats-tile dt { color: var(--muted-foreground); font-size: var(--text-sm); }
-.stats-tile dd { margin: 0; font-size: var(--text-title); font-weight: var(--weight-semibold); line-height: var(--leading-tight); white-space: nowrap; }
-.stats-activity { padding: var(--space-4) var(--space-5) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
-.stats-activity-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
-.stats-activity-header h2 { margin: 0; font-size: var(--text-md); font-weight: var(--weight-medium); }
+.stats-body > .ui-tabs { margin-bottom: calc(-1 * var(--space-2)); }
+.stats-panel, .stats-app { display: grid; min-width: 0; gap: var(--space-6); }
 .stats-chart { overflow: auto hidden; }
 </style>

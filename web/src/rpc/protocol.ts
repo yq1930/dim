@@ -53,8 +53,21 @@ export type HistoryPage = {
 export type SessionSearchHit = { sessionId: string; sequence: number; snippet: string }
 
 /** `session.stats`: model usage across the store's Sessions by local day, oldest first, and its longest completed turn. */
-export type SessionStats = { today: string; days: UsageDay[]; longestTurnMs?: number }
+export type SessionStats = { today: string; days: UsageDay[]; longestTurnMs?: number; requests: RequestUsage[]; hours: RequestUsage[]; models: UsageModel[] }
 export type UsageDay = { date: string; tokens: number }
+/** `session.stats`: the requests one provider's model got in a local day, or with `hour` in one hour of it. Empty ids: the call was not recorded. */
+export type RequestUsage = {
+  date: string; hour?: number; providerId: string; modelId: string
+  requests: number; completed: number; failed: number
+  tokens: number; promptTokens: number; completionTokens: number; cacheReadTokens: number; cacheWriteTokens: number
+  /** The prompt tokens of the requests that reported cache reads. */
+  cachePromptTokens: number
+  /** Completion tokens of the completed requests that produced some, and the time from their calls to their output's end. */
+  outputTokens: number; outputMs: number
+}
+/** US dollars per million tokens. */
+export type UsagePrice = { input: number; output: number; cacheRead?: number; cacheWrite?: number }
+export type UsageModel = { providerId: string; modelId: string; providerName?: string; modelName?: string; price?: UsagePrice }
 
 /** `session.prompts`: an operator message the main line took, by its `input/message` sequence, with the start of its text. */
 export type SessionPrompt = { sequence: number; createAt: number; preview: string }

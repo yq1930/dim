@@ -7,7 +7,7 @@
 import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult, type UsageReport, type UsageTotals } from "./protocol"
 import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy } from "./read-core"
 import { readEvent } from "./read-events"
-import type { SessionPrompt, SessionSearchHit, SessionStats, SuggestionReply } from "./protocol"
+import type { RequestUsage, SessionPrompt, SessionSearchHit, SessionStats, SuggestionReply, UsageModel } from "./protocol"
 
 export function readHello(value: unknown): HelloResult {
   const source = obj(value, "hello")
@@ -176,6 +176,46 @@ export function readSessionSearch(value: unknown): SessionSearchHit[] {
   })
 }
 
+function readRequestUsage(value: unknown, at: string): RequestUsage {
+  const source = obj(value, at)
+  return {
+    date: str(source, "date", at),
+    ...(source.hour === undefined ? {} : { hour: num(source, "hour", at) }),
+    providerId: str(source, "providerId", at),
+    modelId: str(source, "modelId", at),
+    requests: num(source, "requests", at),
+    completed: num(source, "completed", at),
+    failed: num(source, "failed", at),
+    tokens: num(source, "tokens", at),
+    promptTokens: num(source, "promptTokens", at),
+    completionTokens: num(source, "completionTokens", at),
+    cacheReadTokens: num(source, "cacheReadTokens", at),
+    cacheWriteTokens: num(source, "cacheWriteTokens", at),
+    cachePromptTokens: num(source, "cachePromptTokens", at),
+    outputTokens: num(source, "outputTokens", at),
+    outputMs: num(source, "outputMs", at),
+  }
+}
+
+function readUsageModel(value: unknown, at: string): UsageModel {
+  const source = obj(value, at)
+  const price = source.price === undefined ? undefined : obj(source.price, `${at}.price`)
+  return {
+    providerId: str(source, "providerId", at),
+    modelId: str(source, "modelId", at),
+    providerName: optStr(source, "providerName", at),
+    modelName: optStr(source, "modelName", at),
+    ...(price === undefined ? {} : {
+      price: {
+        input: finite(price, "input", `${at}.price`),
+        output: finite(price, "output", `${at}.price`),
+        ...(price.cacheRead === undefined ? {} : { cacheRead: finite(price, "cacheRead", `${at}.price`) }),
+        ...(price.cacheWrite === undefined ? {} : { cacheWrite: finite(price, "cacheWrite", `${at}.price`) }),
+      },
+    }),
+  }
+}
+
 export function readSessionStats(value: unknown): SessionStats {
   const source = obj(value, "session.stats")
   return {
@@ -186,6 +226,10 @@ export function readSessionStats(value: unknown): SessionStats {
       return { date: str(day, "date", at), tokens: num(day, "tokens", at) }
     }),
     ...(source.longestTurnMs === undefined ? {} : { longestTurnMs: num(source, "longestTurnMs", "session.stats") }),
+    // A daemon from before request breakdowns reports none.
+    requests: source.requests === undefined ? [] : arr(source.requests, "session.stats.requests").map((item, index) => readRequestUsage(item, `session.stats.requests[${index}]`)),
+    hours: source.hours === undefined ? [] : arr(source.hours, "session.stats.hours").map((item, index) => readRequestUsage(item, `session.stats.hours[${index}]`)),
+    models: source.models === undefined ? [] : arr(source.models, "session.stats.models").map((item, index) => readUsageModel(item, `session.stats.models[${index}]`)),
   }
 }
 

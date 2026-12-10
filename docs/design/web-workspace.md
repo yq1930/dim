@@ -133,14 +133,32 @@ Session's history loads, so it lists the messages the history window has not
 loaded yet.
 
 `session.stats` reports model usage across the Sessions in the native store:
-`{today, days: [{date, tokens}], longestTurnMs?}`. Each `model/usage` fact
-counts once, since a forked Session's copy keeps the fact's id, as its total,
-or its prompt and completion tokens when the provider reports no total. `days`
-lists the daemon's local dates (`YYYY-MM-DD`) that had usage, oldest first,
-and `today` is the local date of the read. `longestTurnMs` is the longest time
-from a `turn/start` to its completed `turn/end`; a cancelled or failed turn
-does not count. The daemon offers it with a store, as the `session.stats`
-feature of `hello`. The Stats page reads it.
+`{today, days: [{date, tokens}], longestTurnMs?, requests, hours, models}`. A
+model request counts once, since a forked Session's copies of its facts keep
+the request's and the facts' ids, on the daemon's local date (`YYYY-MM-DD`) of
+its `model/call`, or of its first `model/usage` fact when the call was not
+recorded. Each of its `model/usage` facts counts as its total, or its prompt
+and completion tokens when the provider reports no total. `days` lists the
+dates that had usage, oldest first, and `today` is the local date of the read.
+`requests` splits each date's requests by provider and model, `{date,
+providerId, modelId, requests, completed, failed, tokens, promptTokens,
+completionTokens, cacheReadTokens, cacheWriteTokens, cachePromptTokens,
+outputTokens, outputMs}`: `completed` and `failed` count the requests whose
+`step/model-output-end` says so, `cachePromptTokens` is the prompt of the
+requests that reported cache reads, and `outputTokens` and `outputMs` are the
+completion tokens of the completed requests that produced some and the time
+from their calls to their output's end. `hours` splits today's requests by
+local `hour` the same way. A request whose call was not recorded has empty
+`providerId` and `modelId`. `models` names each provider and model of
+`requests` as provider management does, or as the bundled catalog does for a
+provider that is no longer configured, with its list `price` in US dollars
+per million tokens, `{input, output, cacheRead?, cacheWrite?}`, taken from the
+model's catalog metadata, the bundled entry of its provider or the bundled
+entry its id matches; it is empty without the Provider service.
+`longestTurnMs` is the longest time from a `turn/start` to its completed
+`turn/end`; a cancelled or failed turn does not count. The daemon offers it
+with a store, as the `session.stats` feature of `hello`. The Usage page reads
+it for its App usage tab, and `account.usage` for its Plan tab.
 
 ## 3. CLI
 

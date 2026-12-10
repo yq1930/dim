@@ -63,7 +63,7 @@ function loadOlder(): Promise<boolean> {
 .member-crumb { display: flex; min-width: 0; flex: none; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
 .member-crumb strong { min-width: 0; flex: 1; overflow: hidden; color: var(--foreground); font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .member-state { flex: none; color: var(--muted-foreground); font-size: var(--text-xs); }
-.member-state[data-status="running"] { color: var(--primary); }
+.member-state[data-status="running"] { color: var(--primary-ink); }
 .member-state[data-status="failed"] { color: var(--danger); }
 .member-loading { display: flex; min-height: 0; flex: 1; align-items: center; justify-content: center; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
 </style>

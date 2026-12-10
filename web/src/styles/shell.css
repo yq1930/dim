@@ -51,6 +51,7 @@
 .compact-title { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 
 .app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; background: var(--sidebar); color: var(--sidebar-foreground); }
+:root:not(.dark) .app-sidebar { background: var(--sidebar-glow), var(--sidebar); }
 .app-shell > .app-sidebar { grid-column: 1; min-height: 0; }
 /* Title row: the window controls' 52px band, holding the collapse button and the open-in chooser. */
 .sidebar-titlebar { display: flex; height: 52px; flex: none; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); }
@@ -114,7 +115,7 @@
    side padding grows so the content-page column sits in the middle. */
 .workspace-chooser-page { padding-inline: max(clamp(var(--space-5), 6vw, 76px), calc((100% - var(--content-page)) / 2)); }
 .route-page h1, .auth-page h1 { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-display); font-weight: var(--weight-semibold); letter-spacing: -.03em; line-height: var(--leading-tight); }
-.eyebrow { margin: 0; color: var(--primary); font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: .12em; text-transform: uppercase; }
+.eyebrow { margin: 0; color: var(--primary-ink); font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: .12em; text-transform: uppercase; }
 .page-description, .auth-page > p:last-of-type { max-width: 620px; margin: 0; color: var(--muted-foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); }
 .state-icon { margin-bottom: var(--space-6); color: var(--muted-foreground); }
 .workspace-chooser { display: grid; gap: 1px; margin-top: var(--space-8); border-block: 1px solid var(--border); }
@@ -142,8 +143,8 @@
 .boot-page { position: fixed; inset: 0; display: grid; place-items: center; }
 /* The Lacus wordmark (assets/lacus-wordmark.svg, traced from the design file 04-设计/04-Logo/Lacus桌面端/
    lacus-stencil-logo.png) in the text colour: 1em tall, so font-size sizes it; the width follows. */
-.brand-mark { display: inline-block; height: 1em; flex: none; aspect-ratio: 1538 / 398; background-color: currentColor; -webkit-mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; }
-.boot-mark { font-size: 30px; }
+.wordmark { display: inline-block; height: 1em; flex: none; aspect-ratio: 1538 / 398; background-color: currentColor; -webkit-mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; }
+.boot-mark { width: 56px; height: 56px; }
 .boot-issue { position: absolute; top: calc(50% + 52px); width: min(480px, calc(100% - 40px)); margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); line-height: var(--leading-normal); text-align: center; }
 /* Auth/boot page action: a .ui-button (primary lg); only its spacing lives here. */
 .auth-page > .ui-button { margin-top: var(--space-6); }

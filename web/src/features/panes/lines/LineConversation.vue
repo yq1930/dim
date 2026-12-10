@@ -202,7 +202,7 @@ function noModel(): void {
 .line-crumb-meta { color: var(--muted-foreground); font-size: var(--text-xs); }
 .line-crumb-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line-crumb-meta > button { margin-left: auto; flex: none; }
-.line-state[data-tone="primary"], .line-status { color: var(--primary); }
+.line-state[data-tone="primary"], .line-status { color: var(--primary-ink); }
 .line-state[data-tone="warning"] { color: var(--warning); }
 .line-state[data-tone="danger"] { color: var(--danger); }
 .line-state { flex: none; }

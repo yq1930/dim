@@ -85,7 +85,7 @@ defineExpose({ open })
 .history-run:hover { background: var(--hover); }
 .history-when { font-variant-numeric: tabular-nums; }
 .history-meta { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-.history-session { margin-left: auto; color: var(--primary); text-decoration: none; }
+.history-session { margin-left: auto; color: var(--primary-ink); text-decoration: none; }
 .history-session:hover { text-decoration: underline; }
 .history-detail { width: 100%; margin: 0; color: var(--muted-foreground); font-size: var(--text-xs); overflow-wrap: anywhere; }
 </style>

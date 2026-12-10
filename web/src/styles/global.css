@@ -123,97 +123,94 @@
   /* Content columns — one width per context, shared by every layer of that page */
   --content-page: 760px;  /* settings and generic route pages */
   --content-chat: 768px;  /* chat stack: timeline, runtime stack, composer column */
-  /* Ink on paper, from the stencil wordmark (components/BrandMark.vue): the transcript and pages
-     are the logo's paper, cards, popovers and fields white sheets on it, the sidebar a deeper
-     paper. The accent is the ink itself — fills, rings, selection and progress — so hue is left
-     to the four state colours. Layout, sizes and hovers keep Claude Code desktop's scale. */
-  --background: #f8f7f4;
-  --foreground: #141414;
+  /* Lake blue, from the app icon (components/BrandMark.vue): #0b80d6 is the accent, for fills,
+     rings, selection and progress. The neutrals lean toward the icon's ice and deep water: pages
+     a cool paper, cards, popovers and fields white sheets on it, text a navy ink, and the sidebar
+     catching the lake's light at its top-left. Layout, sizes and hovers keep Claude Code desktop's
+     scale. */
+  --background: #f5f8fb;
+  --foreground: #0f1b26;
   --card: #fff;
-  --card-foreground: #141414;
-  --primary: #141414;
-  --primary-foreground: #f8f7f4;
-  --muted: #f1efea;
-  --muted-foreground: #6a665f; /* AA for small text on paper, white and --muted */
-  --fg-2: #4d4a44; /* secondary text: ghost/chip labels, descriptions, neutral banners */
-  --accent: #ebe8e1;
-  --accent-foreground: #141414;
-  --border: #e2dfd7;
+  --card-foreground: #0f1b26;
+  --primary: #0b80d6;
+  --primary-foreground: #fff;
+  --muted: #eef2f6;
+  --muted-foreground: #5a6774; /* AA for small text on the page, white and --muted */
+  --fg-2: #3d4955; /* secondary text: ghost/chip labels, descriptions, neutral banners */
+  --accent: #e6ecf2;
+  --accent-foreground: #0f1b26;
+  --border: #dfe5eb;
   --ring: var(--primary);
   --accent-strong: var(--primary);
   --surface: transparent;
-  --sidebar: #efede7;
-  --sidebar-foreground: rgb(20 20 20 / 92%);
-  /* The stencil cut, the logo's signature: a thin band at the wordmark's 18° that slices a shape
-     near its lower edge. Primary buttons carry it across their lower right corner (controls.css);
-     the animated brand mark runs one up through the letters. */
-  --stencil-angle: 162deg; /* gradient direction whose bands rise 18° to the right */
-  --stencil-at: 7px;       /* the band's distance from the corner, along the gradient */
-  --stencil-gap: 1.5px;
+  --sidebar: #edf1f5;
+  --sidebar-foreground: rgb(15 27 38 / 92%);
+  /* The icon's ice blue glowing from the sidebar's top-left corner, over --sidebar (light theme). */
+  --sidebar-glow: radial-gradient(90% 55% at 0% 0%, rgb(136 220 249 / 40%) 0%, rgb(186 232 251 / 22%) 32%, rgb(227 247 255 / 0%) 62%);
   --danger: #dc3c3d;
   --danger-foreground: oklch(0.99 0 0);
   --warning: oklch(0.577 0.179 58.318);
   --success: oklch(0.596 0.145 163.225); /* Desktop --activity-success */
   --info: oklch(0.55 0.17 255);
   --accent-ultra: oklch(0.51 0.18 306); /* the one non-semantic hue: the smartness slider's Ultra tier (Desktop #8241b8) */
-  /* Primary fill — the solid behind primary buttons, checked boxes and radios, with
-     --primary-foreground on it; --primary stays for rings, selection and progress. */
-  --primary-fill: #141414;
-  --primary-fill-hover: #2e2d2a;
-  --primary-fill-press: #000; /* while pressed */
-  --primary-ink: #141414; /* accent text on --background: links, the selected nav item */
+  /* Primary fill — the icon's gradient, lake blue into deep water, behind primary buttons:
+     paint as linear-gradient(180deg, var(--primary-fill-top), var(--primary-fill)); white text
+     stays ≥ 4.5:1 across the label. Checked boxes and radios take --primary-fill alone, and
+     --primary stays for rings, selection and progress. The dark theme keeps the same fills. */
+  --primary-fill-top: #0b80d6;
+  --primary-fill: #0a6fbf;
+  --primary-fill-hover-top: #0a78cb; /* hover gradient pair, a shade deeper */
+  --primary-fill-hover: #0966b1;
+  --primary-fill-press: #095ea5; /* solid while pressed */
+  --primary-ink: #0a6cb8; /* accent text on --background: links, the selected nav item */
   --danger-hover: oklch(0.61 0.235 27.3); /* solid danger button states */
   --danger-press: oklch(0.52 0.22 27.3);
-  --border-strong: #cbc7bd;       /* hovered fields, unchecked boxes, off switch track */
-  --hover: rgb(20 20 20 / 5%);    /* every transparent control on hover / keyboard highlight */
-  --press: rgb(20 20 20 / 9%);
-  --muted-press: #e7e4dd; /* pressed fill of bordered controls (secondary button) */
+  --border-strong: #c5cfd8;       /* hovered fields, unchecked boxes, off switch track */
+  --hover: rgb(15 27 38 / 5%);    /* every transparent control on hover / keyboard highlight */
+  --press: rgb(15 27 38 / 9%);
+  --muted-press: #e4e9ef; /* pressed fill of bordered controls (secondary button) */
   --control-bg: #fff; /* fill of bordered controls: secondary buttons, fields, chips, checkboxes */
   /* Tone tints — badge, banner and selected-card backgrounds; text keeps the solid tone.
      Declared on :root = <html>, which also carries .dark, so they follow the theme. */
-  --primary-soft: color-mix(in oklab, var(--primary) 7%, transparent);
+  --primary-soft: color-mix(in oklab, var(--primary) 10%, transparent);
   --danger-soft: color-mix(in oklab, var(--danger) 10%, transparent);
   --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
   --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
   --info-soft: color-mix(in oklab, var(--info) 11%, transparent);
-  /* Focus rings for bordered/transparent controls: a 1px ink ring and a 2px halo of it;
+  /* Focus rings for bordered/transparent controls: a 1px lake ring and a 2px halo of it;
      solid fills use a 2px gap + 2px ring instead. */
-  --focus-ring: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in oklab, var(--primary) 14%, transparent);
+  --focus-ring: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent);
   --focus-ring-danger: 0 0 0 1px var(--danger), 0 0 6px 1px color-mix(in oklab, var(--danger) 30%, transparent);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #131312;
-  --foreground: #efede8;
-  --card: #1c1c1a;
-  --card-foreground: #efede8;
-  --primary: #efede8;
-  --primary-foreground: #131312;
-  --muted: #1f1f1d;
-  --muted-foreground: #8e8a82;
-  --fg-2: #c5c2b9;
-  --accent: #2a2926;
-  --accent-foreground: #efede8;
+  --background: #0f1419;
+  --foreground: #e4ecf3;
+  --card: #161c22;
+  --card-foreground: #e4ecf3;
+  --primary: #3a9fee;
+  --muted: #171e25;
+  --muted-foreground: #8693a0;
+  --fg-2: #bcc8d3;
+  --accent: #222b34;
+  --accent-foreground: #e4ecf3;
   --border: rgb(255 255 255 / 10%);
-  --sidebar: #0d0d0c;
-  --sidebar-foreground: rgb(239 237 232 / 92%);
+  --sidebar: #0a0e12;
+  --sidebar-foreground: rgb(228 236 243 / 92%);
   --danger: #f17778;
   --danger-foreground: oklch(0.11 0.02 22);
   --warning: oklch(0.78 0.14 75);
   --success: oklch(0.765 0.177 163.223);
   --info: oklch(0.72 0.14 255);
   --accent-ultra: oklch(0.72 0.15 306);
-  --primary-fill: #efede8; /* paper on night: paired with --primary-foreground (dark text) */
-  --primary-fill-hover: #fff;
-  --primary-fill-press: #d6d3cc;
   --danger-hover: oklch(0.74 0.18 22.2);
   --danger-press: oklch(0.65 0.19 22.2);
-  --primary-ink: #efede8;
+  --primary-ink: #63b3f2;
   --border-strong: rgb(255 255 255 / 20%);
   --hover: rgb(255 255 255 / 5%);
   --press: rgb(255 255 255 / 10%);
-  --muted-press: #2c2c2a;
+  --muted-press: #1d252d;
   --control-bg: rgb(255 255 255 / 4%); /* lifts off both --background and --card */
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 8px rgb(0 0 0 / 24%);
@@ -228,6 +225,8 @@ html, body { overflow: hidden; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--background); color: var(--foreground); font-size: var(--text-base); }
 button, input, textarea, select { color: inherit; font: inherit; }
+/* Text fields take the icon's cursor: a lake-blue caret wherever the operator types. */
+input, textarea { caret-color: var(--primary); }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration: none; }
 code { font-family: var(--font-mono); }

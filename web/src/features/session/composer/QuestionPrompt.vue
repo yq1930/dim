@@ -66,7 +66,7 @@ async function send(decline: boolean): Promise<void> {
 <template>
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <h2 class="prompt-title"><span class="brand-mark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("question.title") }}</h2>
+      <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("question.title") }}</h2>
       <span class="ui-badge" data-tone="warning">{{ sent ? t("question.sent") : t("question.awaitingAnswer") }}</span>
     </header>
 

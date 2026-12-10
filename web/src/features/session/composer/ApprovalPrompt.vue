@@ -134,7 +134,7 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
 <template>
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <h2 class="prompt-title"><span class="brand-mark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
+      <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
       <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}</span>
     </header>
     <p v-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>

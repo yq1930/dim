@@ -74,7 +74,7 @@ mkdirSync(path.join(stage, 'boot'));
 writeFileSync(path.join(stage, 'boot/index.html'), readFileSync(path.join(repo, 'web/index.html'), 'utf8')
   .replace(/\s*<script type="module" src="\/src\/main\.ts"><\/script>/, '')
   .replace('aria-label="Loading"', 'aria-label="正在启动 Lacus"'));
-run('npm', ['exec', '--', 'tauri', 'icon', path.join(desktop, 'icon.svg'), '--output', path.join(stage, 'icons')], desktop);
+run('npm', ['exec', '--', 'tauri', 'icon', path.join(desktop, 'icon.png'), '--output', path.join(stage, 'icons')], desktop);
 
 mkdirSync(path.join(stage, 'licenses'));
 for (const file of ['LICENSE', 'NOTICE']) copyFileSync(path.join(repo, file), path.join(stage, 'licenses', file));

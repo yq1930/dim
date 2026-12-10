@@ -87,7 +87,7 @@
 /* markstream's own rules: bold at 700 (a true bold on the variable face) and inline code at .8125em of the parent. */
 .chat-markdown .strong-node { font-weight: var(--weight-semibold); }
 .chat-markdown .inline-code { font-size: calc(13em / 14); }
-.chat-markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.chat-markdown a { color: var(--primary-ink); text-decoration: underline; text-underline-offset: 3px; }
 .chat-markdown--pending { overflow-wrap: anywhere; white-space: pre-wrap; }
 .timeline-work-row { min-width: 0; color: var(--muted-foreground); }
 /* Tool rows (spec v1): sm 28 rows pulled 8px left so the 14px chevron sits on the

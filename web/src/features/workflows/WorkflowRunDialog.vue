@@ -113,7 +113,7 @@ defineExpose({ open })
 .run-stage { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .run-stage-head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 .run-stage-head strong { font-weight: var(--weight-medium); }
-.run-session { margin-left: auto; color: var(--primary); font-size: var(--text-xs); text-decoration: none; }
+.run-session { margin-left: auto; color: var(--primary-ink); font-size: var(--text-xs); text-decoration: none; }
 .run-session:hover { text-decoration: underline; }
 .run-reason { margin: 0; color: var(--muted-foreground); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .run-reason[data-tone="danger"] { color: var(--danger); }

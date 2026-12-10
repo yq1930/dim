@@ -516,7 +516,7 @@ Permissions
   Read only           Read files; deny writes and process commands
   Ask                 Ask before every write and command
   Workspace write     Write inside the workspace; ask outside it
-  Auto                As workspace write; a review model answers its questions first
+  Auto                A review model runs low-risk calls and blocks the rest
   Full access         No path limits; tools run without asking
   Command rules       List, add and remove the user's command rules
 

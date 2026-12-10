@@ -5,7 +5,7 @@
  * takes each thought out of its group, so only tool calls fold; the verbose
  * view gives every item a row of its own.
  */
-import type { TimelineRow } from "../../../projection"
+import type { ReviewMark, TimelineRow } from "../../../projection"
 import type { ToolResult } from "../../../rpc/protocol"
 import type { TranscriptView } from "../../../stores/preferences"
 import { resolveToolDisplay } from "./tool-display"
@@ -26,7 +26,7 @@ export type WorkItem =
     status: "running" | "complete" | "error"
     input: Record<string, unknown>
     result?: ToolResult
-    review?: string
+    review?: ReviewMark
   }
 
 export type DisplayRow =

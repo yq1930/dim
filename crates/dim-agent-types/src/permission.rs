@@ -9,8 +9,9 @@ pub enum PermissionPreset {
     /// writes included ([ADR 022](../../../docs/adr/022-the-ask-preset.md)).
     Ask,
     WorkspaceWrite,
-    /// The workspace-write boundary whose questions go to a review model
-    /// first ([ADR 023](../../../docs/adr/023-the-auto-preset.md)).
+    /// The workspace-write boundary whose questions go to a review model,
+    /// which runs low-risk calls and blocks the rest
+    /// ([ADR 023](../../../docs/adr/023-the-auto-preset.md)).
     Auto,
     FullAccess,
 }

@@ -370,7 +370,7 @@ export const useChatStore = defineStore("chat", () => {
       case "approval.cancelled":
         if (view.approvals.some((approval) => approval.branchId === notification.branchId && approval.requestId === notification.requestId)) removeApproval(view, notification.branchId, notification.requestId)
         break
-      case "autoReviewAllowed":
+      case "autoReview":
         applyReviews(channel, notification.branchId, [notification])
         break
       case "suggestionOffered":
@@ -622,12 +622,12 @@ export const useChatStore = defineStore("chat", () => {
     }
   }
 
-  /** Marks the calls the auto preset's review admitted on one line. */
+  /** Marks the calls the auto preset's review admitted or blocked on one line. */
   function applyReviews(channel: Channel, branchId: string, records: readonly AutoReview[]): void {
     const branch = branchId === MAIN_BRANCH ? channel.main : channel.branches.get(branchId)
     if (branch === undefined) return
     let shown = false
-    for (const record of records) shown = branch.projection.applyReview(record.callId, record.reason) || shown
+    for (const record of records) shown = branch.projection.applyReview(record.callId, record.reason, record.blocked) || shown
     if (shown) changed(channel)
   }
 
@@ -779,6 +779,16 @@ export const useChatStore = defineStore("chat", () => {
   }
 
 
-  const { submit, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel } = calls
+  /**
+   * Sends input. The daemon clears a shown offer for new input on the main line; it is hidden now,
+   * so the draft emptied after sending does not show it again before the daemon's notice.
+   */
+  function submit(...args: Parameters<typeof calls.submit>): ReturnType<typeof calls.submit> {
+    const [sessionId, branchId] = args
+    const view = views[sessionId]
+    if (view !== undefined && branchId === MAIN_BRANCH) view.suggestion = undefined
+    return calls.submit(...args)
+  }
+  const { stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel } = calls
   return { views, open, resync, receive, suggestAfter, takeSuggestion, ensureLine, retryLine, loadOlder, submit, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel, editQueuedInput: calls.editQueuedInput, taskOutput: calls.taskOutput, stopTask: calls.stopTask }
 })

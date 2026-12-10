@@ -34,13 +34,16 @@ export type MemberTask = {
   finish?: { at: number; status: MemberOutcome; text: string }
 }
 
+/** Why the auto preset's review admitted or blocked a call. */
+export type ReviewMark = { reason: string; blocked: boolean }
+
 export type TimelineRow =
   | { kind: "user"; key: string; text: string; skills?: string[]; at: number; sequence: number; cut: number }
   | { kind: "assistant"; key: string; text: string; streaming: boolean; sequence?: number }
   /** `startedAt` is when the request began, which a thought under way counts from; `elapsedMs` is the time from it to the written thought. */
   | { kind: "thinking"; key: string; text: string; streaming: boolean; startedAt?: number; elapsedMs?: number }
-  /** `review`: why the auto preset's review model admitted the call. */
-  | { kind: "tool"; key: string; callId: string; name: string; input: Record<string, unknown>; pending: boolean; result?: ToolResult; review?: string }
+  /** `review`: why the auto preset's review admitted or blocked the call. */
+  | { kind: "tool"; key: string; callId: string; name: string; input: Record<string, unknown>; pending: boolean; result?: ToolResult; review?: ReviewMark }
   | { kind: "line"; key: string; branchId: string; purpose: string; before?: string; failed?: boolean }
   | { kind: "line-ended"; key: string; issuer: "itself" | "operation" | "ancestor"; ancestor?: string }
   | { kind: "source-message"; key: string; from: string; steer: boolean; final: boolean; body: string }
@@ -97,8 +100,8 @@ export class Projection {
   private answerParts = new Map<string, number>()
   private thoughtParts = new Map<string, number>()
   private tools = new Map<string, number>()
-  /** Why the review model admitted a call, by call id; kept when older history rebuilds the projection. */
-  autoReviews = new Map<string, string>()
+  /** Why the auto preset's review admitted or blocked a call, by call id; kept when older history rebuilds the projection. */
+  autoReviews = new Map<string, ReviewMark>()
   /** The files `write` and `edit` changed in the turn under way. */
   private turnWrites = new Set<string>()
   private turnDeliveries = new Map<string, DeliveredFile>()
@@ -387,13 +390,15 @@ export class Projection {
     if (progress.requestId !== undefined && this.requestStarts.has(progress.requestId)) this.progress(progress)
   }
 
-  /** Records why the review model admitted `callId`; true when a shown row changed. */
-  applyReview(callId: string, reason: string): boolean {
-    if (this.autoReviews.get(callId) === reason) return false
-    this.autoReviews.set(callId, reason)
+  /** Records why the auto preset's review admitted or blocked `callId`; true when a shown row changed. */
+  applyReview(callId: string, reason: string, blocked: boolean): boolean {
+    const known = this.autoReviews.get(callId)
+    if (known?.reason === reason && known.blocked === blocked) return false
+    const review = { reason, blocked }
+    this.autoReviews.set(callId, review)
     const index = this.tools.get(callId) ?? this.rows.findIndex((row) => row.kind === "tool" && row.callId === callId)
     if (index < 0) return false
-    this.update(index, { review: reason })
+    this.update(index, { review })
     return true
   }
 

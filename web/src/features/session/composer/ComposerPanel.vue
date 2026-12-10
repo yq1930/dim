@@ -202,19 +202,17 @@ const contextNearLimit = computed(() => {
 })
 const showStop = computed(() => props.running && props.stop !== undefined && text.value.trim() === "" && noAttachments.value)
 const draftEmpty = computed(() => text.value === "" && noAttachments.value)
-/** The suggestion shows only in an empty draft; anything put in the draft sets it aside. */
-const offer = computed(() => draftEmpty.value ? props.suggestion : undefined)
-let accepting = false
-watch([() => props.suggestion, draftEmpty], ([suggestion, empty]) => {
-  if (suggestion !== undefined && !empty && !accepting) suggestion.dismiss()
-}, { immediate: true, flush: "sync" })
+/**
+ * The suggestion shows only in an empty draft with no input method composing into it: anything put
+ * in the draft hides it, and emptying the draft shows it again. `v-model` holds back composed text
+ * until the composition ends, so composing hides it too.
+ */
+const offer = computed(() => draftEmpty.value && !composing.value ? props.suggestion : undefined)
 
 async function acceptSuggestion(): Promise<void> {
   const suggestion = offer.value
   if (suggestion === undefined) return
-  accepting = true
   text.value = suggestion.text
-  accepting = false
   suggestion.accept()
   forgetRecall()
   await nextTick()

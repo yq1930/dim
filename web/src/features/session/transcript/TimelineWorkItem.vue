@@ -129,7 +129,7 @@ async function copy(section: PanelSection): Promise<void> {
         <span v-if="stats.removed" class="timeline-work-stat" data-tone="danger">−{{ stats.removed }}</span>
       </template>
     </button>
-    <p v-if="tool?.review" class="timeline-work-review" :title="tool.review">{{ t("work.autoApproved", { reason: tool.review }) }}</p>
+    <p v-if="tool?.review" class="timeline-work-review" :title="tool.review.reason">{{ t(tool.review.blocked ? "work.autoBlocked" : "work.autoApproved", { reason: tool.review.reason }) }}</p>
 
     <div v-if="expanded && hasDetails" class="timeline-work-item-details">
       <div v-if="item.kind === 'thinking'" class="timeline-thinking-quote"><ChatMarkdown :content="thinkingText" :final="!item.running" :message-id="item.id" /></div>

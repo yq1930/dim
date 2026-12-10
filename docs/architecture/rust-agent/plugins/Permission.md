@@ -93,9 +93,10 @@ AutoReview's `AutoReviewBranch` registers `auto-review`
 
 When `admit_decision`'s own decision is an ask and no advisor answered, it puts the ask to the
 reviewers registered at that moment, in name order, each with the call, its source, its
-risk and the reason the user would see, until one answers: `Allow` admits the call, `Ask` keeps
-the question with the reviewer's reason. A reviewer cannot deny. An error, `None` or a withdrawal
-is no answer, and without an answer the ask stands with its reason. A call Permission or an
+risk and the reason the user would see, until one answers: `Allow` admits the call, `Deny` blocks
+it as any deny does, with the reviewer's reason, and `Ask` keeps the question with the reviewer's
+reason. An error, `None` or a withdrawal is no answer, and without an answer the ask stands with
+its reason. A call Permission or an
 advisor allowed or denied is not reviewed, nor an advisor's ask, which is that advisor's question
 for the user, and `decide`, the recheck after an answer, asks no
 reviewer. Cancellation drops a pending review as it drops advice.

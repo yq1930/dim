@@ -324,8 +324,8 @@ export type MemberApprovalDescriptor = {
   call: { name: string; input: Record<string, unknown> }
   reason: string
 }
-/** A call the auto preset's review model admitted, and why (`session.auto_review.list`). */
-export type AutoReview = { callId: string; reason: string }
+/** A call the auto preset's review admitted or blocked, and why (`session.auto_review.list`). */
+export type AutoReview = { callId: string; reason: string; blocked: boolean }
 
 export type MemberApprovalDetail = { state: "pending"; approvalId: string; descriptor: MemberApprovalDescriptor } | { state: "ended" }
 
@@ -336,7 +336,7 @@ export type Notification =
   | { method: "approval.request"; request: ApprovalRequest }
   | { method: "approval.cancelled" | "approval.resolved"; sessionId: string; branchId: string; requestId: string }
   | { method: "memberApprovalEnded"; sessionId: string; branchId: string; approvalId: string }
-  | { method: "autoReviewAllowed"; sessionId: string; branchId: string } & AutoReview
+  | { method: "autoReview"; sessionId: string; branchId: string } & AutoReview
   | { method: "sessionTitleChanged"; sessionId: string; title: string | undefined; titleRevision: number }
   | { method: "suggestionOffered"; sessionId: string } & SuggestionOffer
   | { method: "suggestionCleared"; sessionId: string; turnId: string }

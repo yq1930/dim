@@ -1,17 +1,16 @@
-//! The calls the auto preset keeps for the user: their admission asks
-//! whatever the review model would answer.
+//! The calls the auto preset never runs on a review: a model's call is
+//! blocked and any other asks, whatever the review model would answer.
 use dim_agent_types::ApprovalCallData;
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
 
-const SECRETS: &str = "Auto mode leaves reading your configuration and credential files to you";
-const DELETION: &str =
-    "Auto mode leaves deleting files outside the workspace, or the workspace itself, to you";
-const FORCE_PUSH: &str = "Auto mode leaves force pushes and remote branch deletions to you";
-const OTHER_USER: &str = "Auto mode leaves commands that run as another user to you";
-const CONFIGURATION: &str = "Auto mode leaves changes to system or user configuration to you";
-const DOWNLOADED: &str = "Auto mode leaves running code downloaded from the network to you";
-const UNREADABLE: &str = "Auto mode leaves commands nested this deeply to you";
+const SECRETS: &str = "It reads configuration or credential files in the home directory";
+const DELETION: &str = "It deletes files outside the workspace, or the workspace itself";
+const FORCE_PUSH: &str = "It force-pushes or deletes a remote branch";
+const OTHER_USER: &str = "It runs a command as another user";
+const CONFIGURATION: &str = "It changes system or user configuration";
+const DOWNLOADED: &str = "It runs code downloaded from the network";
+const UNREADABLE: &str = "Its command is nested too deeply to check";
 
 const SHELLS: [&str; 6] = ["sh", "bash", "zsh", "dash", "ksh", "fish"];
 const INTERPRETERS: [&str; 5] = ["python", "python3", "node", "perl", "ruby"];

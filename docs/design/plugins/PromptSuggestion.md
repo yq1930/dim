@@ -285,7 +285,8 @@ The web client asks for the main line of the Session a page shows. It sends `ses
 | A click on the `Tab` key | The same as `Tab` |
 | `Enter` | Never sends the suggestion: an empty draft stays empty |
 | `Esc` while idle, with no menu open | Hide the offer and send `respond dismiss` |
-| Anything put in the draft: typing, a paste, an attachment, text a panel inserts | Hide the offer and send `respond dismiss` |
+| Anything put in the draft: typing, an input method's composition, a paste, an attachment, text a panel inserts | Hide the offer while the draft holds it; emptying the draft shows the offer again. Nothing is sent |
+| Sending a message | Hide the offer at once; the daemon clears it for the new input |
 | A new turn or input | The daemon's notice clears the offer |
 
 The general settings page has a `Suggest the next message` switch backed by `settings.read`/`settings.update` on the `prompt-suggestion` source, which the local web entry admits for this source as it does for `model-log`; a daemon that cannot read the source shows no row. A request refused with `throttled` shows one notice per Session that suggestions are paused and how to resume them.

@@ -1,13 +1,15 @@
 # 023: The auto preset
 
-Decision status: Proposed.
+Decision status: Proposed. Revised 2026-12-10: the review blocks the calls it does not admit
+instead of asking about them (D2, D3, D6), as Claude Code's auto mode does.
 
 ## Context
 
 [ADR 022](022-the-ask-preset.md) leaves four presets. `workspace-write` asks for every command and
 other non-file call, and `full-access` asks for nothing. Users want a mode between them, as coding
-agents now offer: routine calls run without a card, and risky ones still reach the user. Claude
-Code's auto mode reviews such calls with a model before they run.
+agents now offer: routine calls run without a card, risky ones do not run, and the user is rarely
+asked. Claude Code's auto mode reviews such calls with a model before they run, blocks the ones it
+does not admit and falls back to asking only after repeated blocks.
 
 A plugin can already advise on an admission ([Hooks A.6.1](../design/plugins/Hooks.md#a61-tool-advice-in-permission)),
 but advice is asked beside the other advisors and cannot see them. A review that runs beside them
@@ -24,18 +26,21 @@ registered with the branch's Permission (D2). Without a reviewer `auto` decides 
 `workspace-write`. The [AutoReview](../design/plugins/AutoReview.md) plugin is the reviewer that
 answers under `auto`.
 
-### D2. Review after the advice, never a deny
+### D2. Review after the advice
 
 Permission asks its reviewers after it folds the advice, and only for its own ask that no advisor
 answered. A call Permission or an advisor allowed or denied is not reviewed, and neither is an
 advisor's ask, such as a hook's or computer use's question about a new app: it is that advisor's
 question for the user. Reviewers are asked in name order
-until one answers. A reviewer admits the call or leaves the ask to the user with its own reason;
-it cannot deny. An error, a withdrawal or no answer leaves the ask as it was.
+until one answers. A reviewer admits the call, blocks it with a reason the model reads, or leaves
+the ask to the user with its own reason. A block is a deny: the call fails without a card. An
+error, a withdrawal or no answer leaves the ask as it was. AutoReview blocks only calls a model
+made; a call no model made, such as the user's own command, keeps its ask.
 
-### D3. Calls kept for the user
+### D3. Calls never run on a review
 
-Under `auto` some calls always reach the user, whatever a model would say: deleting outside the
+Under `auto` some calls never run on a review model's word: a model's call is blocked and any
+other asks. They are: deleting outside the
 workspace or the workspace itself, force pushes and remote branch deletions, running as another
 user, changing system or user configuration, running code piped from the network, and reading
 configuration or credential files in the home directory. AutoReview's design keeps the list; it may
@@ -46,6 +51,8 @@ grow stricter, never looser.
 A call the review admits writes `auto-review/allowed` on its branch before it runs, with the call
 id, tool, reason and model. It is the authorization of record for that call, as
 `approval/respond` is for the user's answer. A call whose record cannot be written keeps its ask.
+A blocked call writes `auto-review/blocked` the same way, so clients can mark it; the block stands
+without its record.
 
 ### D5. Rank, name and surfaces
 
@@ -55,6 +62,13 @@ that lists the presets lists five: the CLI `--permission` flag and `/permissions
 payloads' `permission_mode`, the Scheduler and Workflow schemas and the plugin types. Clients
 present `auto` as Auto and `full-access` as Full access.
 
+### D6. Repeated blocks ask the user
+
+So that a model is not stuck behind blocks, three in a row make the next call that would be
+blocked ask the user instead, and the run starts over; after twenty on a branch every such call
+asks. An admitted call ends a run. The counts belong to the branch's reviewer and start over when
+it loads.
+
 ## Consequences
 
 - ADR 018 D1 lists five presets and ADR 022 D2's rank gains `auto`. Their other decisions are
@@ -63,5 +77,7 @@ present `auto` as Auto and `full-access` as Full access.
   preset parsing is strict. In the current alpha that is accepted rather than migrated.
 - A review costs one model call per question and holds the call until it answers, for at most the
   reviewer's timeout.
+- A blocked call fails with the review's reason. The model reads it and takes another way or tells
+  the user what it needs; the user may also choose another preset.
 - Plan mode is unchanged: it switches to `read-only` and restores the preset it replaced, `auto`
   included.

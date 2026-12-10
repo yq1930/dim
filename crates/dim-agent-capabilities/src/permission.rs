@@ -100,13 +100,14 @@ pub struct AskReviewRequest {
     pub reason: String,
 }
 
-/// What one reviewer answers: it admits the call or leaves the ask to the
-/// user with its own reason, and never denies.
+/// What one reviewer answers: it admits the call, blocks it with a reason the
+/// caller reads, or leaves the ask to the user with its own reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AskReview {
     None,
     Allow,
     Ask { reason: String },
+    Deny { reason: String },
 }
 
 /// A reviewer registered with the branch's Permission: asked, in name order,
@@ -267,7 +268,7 @@ impl Permission {
 
     /// Puts Permission's own ask, which no advisor answered, to the reviewers
     /// registered now, in name order, until one answers: an allow admits the
-    /// call and an ask replaces the reason.
+    /// call, a deny blocks it and an ask replaces the reason.
     /// Without an answer the ask stands. Cancellation and withdrawal behave
     /// as they do for advice.
     async fn review(
@@ -302,6 +303,7 @@ impl Permission {
             match reviewed {
                 Some(Ok(AskReview::Allow)) => return Ok(Decision::Allow),
                 Some(Ok(AskReview::Ask { reason })) => return Ok(Decision::Ask { reason }),
+                Some(Ok(AskReview::Deny { reason })) => return Ok(Decision::Deny { reason }),
                 None | Some(Err(_)) | Some(Ok(AskReview::None)) => {}
             }
         }

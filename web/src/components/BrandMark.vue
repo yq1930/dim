@@ -1,26 +1,26 @@
 <script setup lang="ts">
-// Lacus brand mark: the app icon itself (desktop/icon.svg cropped to its body, in
-// assets/lacus-icon.svg), so the window shows the picture the Dock does. `animated`: the
-// icon breathes, the startup loading indicator. index.html draws the same icon before the
-// bundle loads, and as its favicon; keep them in step.
-import icon from "../assets/lacus-icon.svg"
-
+// Lacus brand mark: the stencil wordmark, the global `.brand-mark` (styles/shell.css), sized with
+// font-size. `animated`: a cut like the logo's runs through the letters, the startup loading
+// indicator. index.html masks with the same SVG before the bundle loads; keep them in step.
 withDefaults(defineProps<{ animated?: boolean }>(), { animated: false })
 </script>
 
 <template>
-  <svg viewBox="0 0 824 824" aria-hidden="true" class="brand-mark" :class="{ 'is-animated': animated }">
-    <image :href="icon" width="824" height="824" />
-  </svg>
+  <span class="brand-mark" :class="{ 'is-animated': animated }" />
 </template>
 
 <style scoped>
-.brand-mark.is-animated { animation: brand-mark-breathe 1.6s ease-in-out infinite; }
-@keyframes brand-mark-breathe {
-  0%, 100% { opacity: .6; transform: scale(.94); }
-  50% { opacity: 1; transform: scale(1); }
+.brand-mark.is-animated {
+  background-image: linear-gradient(var(--stencil-angle), transparent 47%, var(--background) 47% 53%, transparent 53%);
+  background-repeat: no-repeat;
+  background-size: 100% 300%;
+  animation: brand-mark-cut 1.6s var(--ease-out) infinite;
+}
+@keyframes brand-mark-cut {
+  from { background-position: 0 100%; }
+  to { background-position: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .brand-mark.is-animated { animation: none; }
+  .brand-mark.is-animated { background-image: none; animation: none; }
 }
 </style>

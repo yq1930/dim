@@ -2,10 +2,11 @@
 
 .inline-prompt { padding-bottom: var(--space-2); }
 .question-prompts { display: grid; gap: var(--space-3); max-height: 60dvh; overflow-y: auto; }
-/* Permission card (spec v1): r12, p14, shadow-xs; a 20px warning icon square, 13/500 title and an Awaiting badge head it. */
+/* Permission card (spec v1): r12, p14, shadow-xs; the Lacus wordmark opens its 13/500 title, an Awaiting badge ends it. */
 .prompt-card { padding: 14px; /* spec v1, off-grid by design */ border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-xs); }
 .prompt-header { display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
-.prompt-icon { display: inline-flex; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center; border-radius: var(--control-xs-radius); background: var(--warning-soft); color: var(--warning); }
+/* The wordmark is the title's subject ("Lacus wants to: Run"): on its baseline, the L about as tall as the text. */
+.prompt-brand { margin-right: .3em; font-size: .9em; }
 .prompt-title { min-width: 0; flex: 1; margin: 0; font-size: var(--text-md); font-weight: var(--weight-medium); line-height: var(--leading-snug); }
 /* The command under approval: a muted r8 mono block, no section label. */
 .approval-command { max-height: 240px; margin-top: var(--space-3); overflow: auto; padding: var(--space-2) var(--space-3); border-radius: var(--control-md-radius); background: var(--muted); font: var(--text-sm)/var(--leading-mono) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -15,7 +16,7 @@
 .approval-panel-body { margin: 0; padding: 0 var(--space-3) var(--space-2); font: var(--text-sm)/var(--leading-mono) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .approval-muted { color: var(--muted-foreground); }
 .approval-diff-del { color: var(--danger); }
-.approval-diff-add { color: var(--primary); }
+.approval-diff-add { color: var(--success); }
 .approval-line-number { display: inline-block; min-width: 2.5em; margin-right: var(--space-3); color: var(--muted-foreground); text-align: right; user-select: none; }
 .prompt-error { margin: var(--space-3) 0 0; color: var(--danger); font-size: var(--text-sm); }
 .prompt-subtitle { margin: var(--space-1) 0 0; color: var(--muted-foreground); font-size: var(--text-sm); }

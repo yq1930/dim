@@ -51,7 +51,6 @@
 .compact-title { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 
 .app-sidebar { position: relative; display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; background: var(--sidebar); color: var(--sidebar-foreground); }
-:root:not(.dark) .app-sidebar { background: var(--sidebar-glow), var(--sidebar-fade); }
 .app-shell > .app-sidebar { grid-column: 1; min-height: 0; }
 /* Title row: the window controls' 52px band, holding the collapse button and the open-in chooser. */
 .sidebar-titlebar { display: flex; height: 52px; flex: none; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); }
@@ -141,7 +140,10 @@
 .auth-page { display: grid; width: min(680px, calc(100% - 40px)); min-height: 100dvh; margin: auto; align-content: center; justify-items: start; }
 .auth-signal { width: 28px; height: 3px; margin-bottom: var(--space-9); border-radius: var(--radius-pill); background: var(--muted); }
 .boot-page { position: fixed; inset: 0; display: grid; place-items: center; }
-.boot-mark { width: 56px; height: 56px; }
+/* The Lacus wordmark (assets/lacus-wordmark.svg, traced from the design file 04-设计/04-Logo/Lacus桌面端/
+   lacus-stencil-logo.png) in the text colour: 1em tall, so font-size sizes it; the width follows. */
+.brand-mark { display: inline-block; height: 1em; flex: none; aspect-ratio: 1538 / 398; background-color: currentColor; -webkit-mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; mask: url("../assets/lacus-wordmark.svg") center / contain no-repeat; }
+.boot-mark { font-size: 30px; }
 .boot-issue { position: absolute; top: calc(50% + 52px); width: min(480px, calc(100% - 40px)); margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); line-height: var(--leading-normal); text-align: center; }
 /* Auth/boot page action: a .ui-button (primary lg); only its spacing lives here. */
 .auth-page > .ui-button { margin-top: var(--space-6); }

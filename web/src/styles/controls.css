@@ -35,13 +35,23 @@
 .ui-button[data-trailing] { padding-right: calc(var(--_px) - 2px); }
 .ui-button[data-trailing]:is([data-variant="secondary"], [data-variant="ghost"]) > svg:last-child { color: var(--muted-foreground); }
 
-/* primary — one per region: send, save, create */
+/* primary — one per region: send, save, create. Solid ink cut by the logo's stencil band: a
+   --stencil-gap of nothing at --stencil-angle, --stencil-at from the lower right corner, so
+   the surface behind shows through it. Half a pixel either side anti-aliases the cut. The
+   gradient spans the border box once: tiled from the padding box, its band would show again
+   in the transparent border at the top and left edges. */
 :is(.ui-button, .ui-icon-button)[data-variant="primary"] {
-  background: linear-gradient(180deg, var(--primary-fill-top), var(--primary-fill)); color: var(--primary-foreground);
-  box-shadow: var(--shadow-xs), inset 0 1px 0 oklch(1 0 0 / 18%);
+  --_fill: var(--primary-fill);
+  --_cut: calc(100% - var(--stencil-at));
+  background: linear-gradient(var(--stencil-angle),
+    var(--_fill) calc(var(--_cut) - var(--stencil-gap) - .5px),
+    transparent calc(var(--_cut) - var(--stencil-gap)) var(--_cut),
+    var(--_fill) calc(var(--_cut) + .5px)) border-box no-repeat;
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow-xs), inset 0 1px 0 oklch(1 0 0 / 14%);
 }
-:is(.ui-button, .ui-icon-button)[data-variant="primary"]:hover:not(:disabled) { background: linear-gradient(180deg, var(--primary-fill-hover-top), var(--primary-fill-hover)); box-shadow: var(--shadow-sm), inset 0 1px 0 oklch(1 0 0 / 22%); }
-:is(.ui-button, .ui-icon-button)[data-variant="primary"]:active:not(:disabled) { background: var(--primary-fill-press); box-shadow: inset 0 1px 2px oklch(0 0 0 / 22%); }
+:is(.ui-button, .ui-icon-button)[data-variant="primary"]:hover:not(:disabled) { --_fill: var(--primary-fill-hover); box-shadow: var(--shadow-sm), inset 0 1px 0 oklch(1 0 0 / 18%); }
+:is(.ui-button, .ui-icon-button)[data-variant="primary"]:active:not(:disabled) { --_fill: var(--primary-fill-press); box-shadow: inset 0 1px 2px oklch(0 0 0 / 22%); }
 :is(.ui-button, .ui-icon-button)[data-variant="primary"]:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary); }
 
 /* secondary — the default button: cancel, reconnect, copy */

@@ -18,6 +18,7 @@ import { messageFrom } from "./context"
 import { planPrice, planStatus, usageMeters } from "./plan"
 
 const DIM_ACCOUNT = "dimcode-api-oauth"
+const LACUS_ACCOUNT = "lacus-account"
 const { t, locale } = useI18n({ messages: settingsMessages })
 const text = useSettingsText()
 const connection = useConnectionStore()
@@ -41,6 +42,8 @@ const signedIn = computed(() => provider.value?.account?.state.authenticated ===
 const title = computed(() => identity.value?.name || identity.value?.email || t("account"))
 /** The Dim account keeps its own sign-in title; another provider is named by its display name. */
 const signInTitle = computed(() => !provider.value || provider.value.providerId === DIM_ACCOUNT ? t("signIn") : text(`Sign in to ${provider.value.displayName}`, `登录 ${provider.value.displayName}`))
+/** The Lacus account's sign-in is headed by its wordmark alone, the title its accessible name. */
+const branded = computed(() => provider.value?.providerId === LACUS_ACCOUNT)
 const meters = computed(() => usage.value ? usageMeters(usage.value, { credits: t("credits"), hours: (n) => t("windowHours", { n }), days: (n) => t("windowDays", { n }) }) : [])
 watch([() => provider.value?.providerId, () => identity.value?.issuer, () => identity.value?.subject, signedIn], () => {
   pendingReset.value = undefined
@@ -150,7 +153,7 @@ onMounted(load)
           <button class="ui-button" data-variant="ghost" :disabled="saving || loading || connection.phase !== 'connected'" @click="logout">{{ t("signOut") }}</button>
         </div>
         <template v-else>
-          <div class="account-login-heading"><BrandMark aria-hidden="true" /><h3>{{ signInTitle }}</h3></div>
+          <h3 class="account-login-heading"><BrandMark v-if="branded" class="account-login-mark" role="img" :aria-label="signInTitle" /><template v-else>{{ signInTitle }}</template></h3>
           <ProviderAuthFlow :key="provider.providerId" :provider="provider" @finished="load" />
         </template>
       </section>
@@ -183,9 +186,9 @@ onMounted(load)
 </template>
 
 <style scoped>
-.account-login-heading { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6); }
-.account-login-heading svg { width: 36px; height: 26px; }
-.account-login-heading h3, .settings-list-toolbar h3 { margin: 0; }
+.account-login-heading { margin: 0 0 var(--space-6); }
+.account-login-mark { display: block; font-size: 22px; }
+.settings-list-toolbar h3 { margin: 0; }
 .account-refreshing { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .account-refreshing { animation: none; } }

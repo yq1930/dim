@@ -2,8 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue"
 import { useRouter, type RouteLocationRaw } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Activity, ChartColumn, Check, ChevronDown, ChevronRight, CircleQuestionMark, Globe, Keyboard, LogIn, LogOut, Settings } from "lucide-vue-next"
-import BrandMark from "../../components/BrandMark.vue"
+import { Activity, ChartColumn, Check, ChevronDown, ChevronRight, CircleQuestionMark, Globe, Keyboard, LogIn, LogOut, Settings, UserRound } from "lucide-vue-next"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { shortcutText } from "../../app/shortcuts"
 import { settingsMessages } from "../../i18n/settings"
@@ -197,7 +196,7 @@ onBeforeUnmount(close)
 <template>
   <button ref="chip" type="button" class="account-chip" aria-haspopup="dialog" :aria-expanded="expanded" @click.stop="open">
     <span v-if="signedIn" class="account-avatar account-initial" aria-hidden="true">{{ shortName?.charAt(0).toUpperCase() }}</span>
-    <BrandMark v-else class="account-avatar" aria-hidden="true" />
+    <span v-else class="account-avatar account-initial" aria-hidden="true"><UserRound /></span>
     <span class="account-name">{{ signedIn ? shortName : t("sidebar.signIn") }}</span>
     <span v-if="signedIn && account.plan" class="account-plan">· {{ account.plan }}</span>
     <ChevronDown aria-hidden="true" />
@@ -294,6 +293,7 @@ onBeforeUnmount(close)
 .account-chip:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
 .account-avatar { width: 20px; height: 20px; flex: none; border-radius: 50%; }
 .account-initial { display: grid; place-items: center; background: var(--muted-foreground); color: var(--background); font-size: var(--text-2xs); font-weight: var(--weight-semibold); line-height: 1; }
+.account-initial > svg { width: 12px; height: 12px; }
 .account-name { min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .account-plan { flex: none; margin-left: calc(-1 * var(--space-1)); color: var(--muted-foreground); font-size: var(--text-sm); white-space: nowrap; }
 .account-chip > svg { width: 14px; height: 14px; flex: none; margin-left: auto; color: var(--muted-foreground); }

@@ -4,8 +4,9 @@
 .new-session-page .new-session-header { border-bottom: 0; }
 .new-session-header h1 { color: var(--muted-foreground); font-weight: var(--weight-ui); }
 .new-session-body { display: flex; min-height: 0; flex-direction: column; align-items: center; overflow-y: auto; padding: var(--space-5) var(--space-4); }
-.new-session-overview { position: relative; display: grid; width: min(100%, 322px); flex: none; gap: var(--space-2); margin-block: auto; padding-top: var(--space-7); }
-.new-session-mark { position: absolute; top: 0; right: var(--space-4); width: 30px; height: 30px; }
+.new-session-overview { display: grid; width: min(100%, 322px); flex: none; gap: var(--space-2); margin-block: auto; }
+/* The wordmark heads the column, its L on the cards' left edge. */
+.new-session-mark { justify-self: start; margin-bottom: var(--space-3); font-size: 26px; }
 .new-session-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .new-session-list { display: grid; padding: var(--space-1); }
 .new-session-list .ui-menu-item { min-height: 34px; font-size: var(--text-base); font-weight: var(--weight-regular); text-decoration: none; }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue"
 import { useI18n } from "vue-i18n"
-import { ListChecks } from "lucide-vue-next"
 import type { PendingPlan } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
@@ -39,8 +38,7 @@ async function decide(approved: boolean): Promise<void> {
 <template>
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <span class="prompt-icon" aria-hidden="true"><ListChecks :size="12" :stroke-width="2.25" /></span>
-      <h2 class="prompt-title">{{ t("plan.title") }}</h2>
+      <h2 class="prompt-title"><span class="brand-mark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("plan.title") }}</h2>
       <span class="ui-badge" data-tone="warning">{{ sent ? t("plan.sent") : t("plan.awaiting") }}</span>
     </header>
     <div class="plan-body">

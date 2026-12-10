@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue"
 import { useI18n } from "vue-i18n"
-import { CircleHelp } from "lucide-vue-next"
 import type { AskQuestion, PendingQuestion, QuestionAnswer } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
@@ -67,8 +66,7 @@ async function send(decline: boolean): Promise<void> {
 <template>
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <span class="prompt-icon" aria-hidden="true"><CircleHelp :size="12" :stroke-width="2.25" /></span>
-      <h2 class="prompt-title">{{ t("question.title") }}</h2>
+      <h2 class="prompt-title"><span class="brand-mark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("question.title") }}</h2>
       <span class="ui-badge" data-tone="warning">{{ sent ? t("question.sent") : t("question.awaitingAnswer") }}</span>
     </header>
 

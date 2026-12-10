@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
-import { FilePen, Globe, Search, Terminal, Wrench } from "lucide-vue-next"
 import type { ApprovalDecision, ApprovalRequest, MemberApprovalDescriptor } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
 import { alwaysCommand, fileGrant } from "../../../approvals"
 import { approvalKeyDecision } from "../../panes/lines/line-state"
-import { diffLines, resolveToolDisplay, type ToolRenderer } from "../transcript/tool-display"
+import { diffLines, resolveToolDisplay } from "../transcript/tool-display"
 
 /**
  * The tool approval prompt: it takes the composer's place, names the action,
@@ -50,7 +49,6 @@ async function loadMember(): Promise<boolean> {
 const action = computed(() => member.value?.call ?? props.request.call)
 const input = computed(() => action.value.input)
 const display = computed(() => resolveToolDisplay(action.value.name, input.value))
-const ICONS: Record<ToolRenderer, Component> = { command: Terminal, search: Search, file: FilePen, web: Globe, generic: Wrench }
 
 function text(key: string): string | undefined {
   const value = input.value[key]
@@ -136,8 +134,7 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
 <template>
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <span class="prompt-icon" aria-hidden="true"><component :is="ICONS[display.renderer]" :size="12" :stroke-width="2.25" /></span>
-      <h2 class="prompt-title">{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
+      <h2 class="prompt-title"><span class="brand-mark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
       <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}</span>
     </header>
     <p v-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
@@ -200,7 +197,7 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
 </template>
 
 <style scoped>
-.approval-options { display: grid; max-width: 340px; gap: var(--space-1); margin-top: var(--space-4); }
+.approval-options { display: grid; gap: var(--space-1); margin-top: var(--space-4); }
 .approval-option { min-width: 0; justify-content: space-between; text-align: left; }
 .approval-option[data-key]::before { order: 1; content: attr(data-key); font: var(--text-xs) var(--font-mono); opacity: .82; }
 .prompt-feedback { display: flex; gap: var(--space-2); align-items: center; }

@@ -11,6 +11,7 @@ mod preferences;
 mod remote;
 mod secrets;
 mod startup;
+mod usage;
 mod view;
 pub use dim_agent_types::ModelPreferences;
 pub use editing::{ConnectionInput, CreateProvider, ProbeProvider, ProbeResult, ProviderPatch};

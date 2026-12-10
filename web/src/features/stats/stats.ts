@@ -1,4 +1,4 @@
-import type { UsageDay } from "../../rpc/protocol"
+import type { RequestUsage, UsageDay, UsageModel, UsagePrice } from "../../rpc/protocol"
 
 const DAY_MS = 86_400_000
 /** The daily view covers a year in whole weeks, as a contribution calendar does. */
@@ -43,7 +43,7 @@ export function summarize(days: UsageDay[], today: string): Summary {
 }
 
 /** The first day of `day`'s week, weeks starting on `weekStart` (0 Sunday, 1 Monday). */
-function weekOf(day: number, weekStart: number): number {
+export function weekOf(day: number, weekStart: number): number {
   const weekday = calendarDate(day).getUTCDay()
   return day - (weekday - weekStart + 7) % 7
 }
@@ -120,4 +120,126 @@ export function compactNumber(value: number, locale: string): string {
     compactFormats.set(locale, format)
   }
   return format.format(value)
+}
+
+export type Range = "today" | "week" | "month" | "all"
+export const RANGES: Range[] = ["today", "week", "month", "all"]
+const RANGE_DAYS = { today: 1, week: 7, month: 30 }
+/** All time shows a column a day up to this many days, and a column a week past it. */
+const DAILY_MAX = 92
+
+/** The first day of `range`, which ends today; all time starts at the first request. */
+export function rangeStart(range: Range, requests: RequestUsage[], today: string): number {
+  const end = dayNumber(today)
+  if (range !== "all") return end - RANGE_DAYS[range] + 1
+  return Math.min(requests[0] === undefined ? end : dayNumber(requests[0].date), end)
+}
+
+export function modelKey(row: { providerId: string; modelId: string }): string {
+  return `${row.providerId}\u0001${row.modelId}`
+}
+
+const SUMS = ["requests", "completed", "failed", "tokens", "promptTokens", "completionTokens", "cacheReadTokens", "cacheWriteTokens", "cachePromptTokens", "outputTokens", "outputMs"] as const
+export type Sums = Record<(typeof SUMS)[number], number>
+/** `cost` sums the rows with a list price, and is absent when none has one. */
+export type Totals = Sums & { cost?: number }
+
+/** List price of a row's tokens; cache reads and writes without their own price count as prompt. */
+function cost(row: Sums, price: UsagePrice): number {
+  const uncached = Math.max(0, row.promptTokens - row.cacheReadTokens - row.cacheWriteTokens)
+  return (uncached * price.input + row.cacheReadTokens * (price.cacheRead ?? price.input)
+    + row.cacheWriteTokens * (price.cacheWrite ?? price.input) + row.completionTokens * price.output) / 1e6
+}
+
+export function totals(rows: RequestUsage[], prices: Map<string, UsagePrice>): Totals {
+  const sum = Object.fromEntries(SUMS.map((key) => [key, 0])) as Totals
+  for (const row of rows) {
+    for (const key of SUMS) sum[key] += row[key]
+    const price = prices.get(modelKey(row))
+    if (price !== undefined) sum.cost = (sum.cost ?? 0) + cost(row, price)
+  }
+  return sum
+}
+
+export function hitRate(sums: Sums): number | undefined {
+  return sums.cachePromptTokens > 0 ? sums.cacheReadTokens / sums.cachePromptTokens : undefined
+}
+
+export function successRate(sums: Sums): number | undefined {
+  const ended = sums.completed + sums.failed
+  return ended > 0 ? sums.completed / ended : undefined
+}
+
+/** Output tokens a second, from each request's call to its output's end. */
+export function speed(sums: Sums): number | undefined {
+  return sums.outputMs > 0 ? sums.outputTokens / sums.outputMs * 1000 : undefined
+}
+
+/** The categorical slots a chart colors; the rest share "Other". */
+export const SERIES_SLOTS = 7
+export type Dimension = "model" | "provider"
+
+export function groupKey(row: RequestUsage, by: Dimension): string {
+  return by === "model" ? modelKey(row) : row.providerId
+}
+
+/** Color slots by all-time tokens, so a range or filter never repaints a series. */
+export function slots(requests: RequestUsage[], by: Dimension): Map<string, number> {
+  const tokens = new Map<string, number>()
+  for (const row of requests) tokens.set(groupKey(row, by), (tokens.get(groupKey(row, by)) ?? 0) + row.tokens)
+  return new Map([...tokens].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, SERIES_SLOTS).map(([key], index) => [key, index + 1]))
+}
+
+export type Names = { model: Map<string, UsageModel>; provider: Map<string, string> }
+
+export function names(models: UsageModel[]): Names {
+  const provider = new Map<string, string>()
+  for (const model of models) if (model.providerName !== undefined) provider.set(model.providerId, model.providerName)
+  return { model: new Map(models.map((model) => [modelKey(model), model])), provider }
+}
+
+export type Group = { key: string; providerId: string; modelId?: string; slot?: number; totals: Totals }
+
+/** Rows summed per model or provider, most tokens first. */
+export function groups(rows: RequestUsage[], by: Dimension, prices: Map<string, UsagePrice>, colors: Map<string, number>): Group[] {
+  const rowsOf = new Map<string, RequestUsage[]>()
+  for (const row of rows) {
+    const members = rowsOf.get(groupKey(row, by))
+    if (members === undefined) rowsOf.set(groupKey(row, by), [row])
+    else members.push(row)
+  }
+  return [...rowsOf].map(([key, members]) => ({
+    key,
+    providerId: members[0]?.providerId ?? "",
+    ...(by === "model" ? { modelId: members[0]?.modelId ?? "" } : {}),
+    slot: colors.get(key),
+    totals: totals(members, prices),
+  })).sort((a, b) => b.totals.tokens - a.totals.tokens || a.key.localeCompare(b.key))
+}
+
+/** A table row of the breakdown, its figures formatted by column. */
+export type BreakdownRow = { key: string; slot?: number; name: string; detail?: string; share: number; values: Record<string, string> }
+
+export type Unit = "hour" | "day" | "week"
+/** One column's tokens by color slot; slot 0 is "Other". */
+export type Column = { start: number; tokens: number; slots: Map<number, number> }
+
+/** Columns ending now: today's hours, the range's days, or for a long all-time range its weeks. */
+export function columns(range: Range, rows: RequestUsage[], hours: RequestUsage[], today: string, start: number, weekStart: number, by: Dimension, colors: Map<string, number>): { unit: Unit; columns: Column[] } {
+  const end = dayNumber(today)
+  const unit: Unit = range === "today" ? "hour" : end - start + 1 > DAILY_MAX ? "week" : "day"
+  const first = unit === "week" ? weekOf(start, weekStart) : unit === "hour" ? 0 : start
+  const last = unit === "hour" ? 23 : end
+  const step = unit === "week" ? 7 : 1
+  const list: Column[] = []
+  for (let at = first; at <= last; at += step) list.push({ start: at, tokens: 0, slots: new Map() })
+  for (const row of unit === "hour" ? hours : rows) {
+    const index = unit === "hour" ? row.hour ?? 0 : Math.floor((dayNumber(row.date) - first) / step)
+    const column = list[index]
+    if (column === undefined || row.tokens === 0) continue
+    const slot = colors.get(groupKey(row, by)) ?? 0
+    column.tokens += row.tokens
+    column.slots.set(slot, (column.slots.get(slot) ?? 0) + row.tokens)
+  }
+  return { unit, columns: list }
 }

@@ -843,8 +843,23 @@ impl Connection {
                 let cancel = self.ids.lock().expect("request identities")[&id]
                     .clone()
                     .expect("stats reads have cancellation");
-                match rpc.index.session_stats(cancel).await {
-                    Ok(stats) => Ok(Reply::SessionStats(stats)),
+                match rpc.index.session_stats(cancel.clone()).await {
+                    Ok(mut stats) => {
+                        if let Some(provider) = rpc.ctx.get::<crate::provider::ProviderService>() {
+                            let mut models: Vec<_> = stats
+                                .requests
+                                .iter()
+                                .filter(|bucket| !bucket.provider_id.is_empty())
+                                .map(|bucket| (bucket.provider_id.clone(), bucket.model_id.clone()))
+                                .collect();
+                            models.sort();
+                            models.dedup();
+                            if let Ok(models) = provider.usage_models(models, &cancel).await {
+                                stats.models = models;
+                            }
+                        }
+                        Ok(Reply::SessionStats(stats))
+                    }
                     Err(AgentError::Cancelled(_)) => Err(RpcError::app(
                         -32000,
                         "cancelled",

@@ -1210,9 +1210,13 @@ async fn startup_summaries_keep_selection_and_strategy_reasoning_without_narrowi
                 !metadata.extensions.contains_key("requestId"),
                 "each summary call must receive its own recording identity"
             );
+            assert_eq!(
+                metadata.session_id.as_deref(),
+                Some(session.id()),
+                "a summary call carries its own Session's id, not the selection's"
+            );
             assert!(
-                metadata.session_id.is_none()
-                    && metadata.run_id.is_none()
+                metadata.run_id.is_none()
                     && metadata.trace_id.is_none()
                     && metadata.turn_id.is_none()
             );

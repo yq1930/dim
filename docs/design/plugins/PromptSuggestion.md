@@ -113,7 +113,7 @@ pub fn suggestion_request(
 
 | Step | Content |
 | --- | --- |
-| Clone | The turn's last `ModelCall` `request`, with `provider_id`, `model_id`, `capability_snapshot`, `system`, `tools`, every earlier message and the whole `config` unchanged |
+| Clone | The turn's last `ModelCall` `request` as that call sent it (images adapted to the model, `metadata.session_id` stamped; [ModelProvider](../../architecture/rust-agent/plugins/ModelProvider.md#image-handling)), with `provider_id`, `model_id`, `capability_snapshot`, `system`, `tools`, every earlier message and the whole `config` unchanged |
 | Append | `Message { role: Assistant, content: Parts(content.clone()) }`, exactly as history builds a completed output's message, then `Message::text(User, instruction)` |
 | Identity | `metadata.turnId` and `metadata.extensions.requestId` gain the `/suggestion` suffix, so a model recording names the suggestion apart from the turn's call; nothing else in `metadata` changes |
 | Unchanged | `max_tokens`, reasoning, tool choice, service tier and every other configuration member |

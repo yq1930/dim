@@ -7,8 +7,9 @@
 use crate::context_preparation::ContextPreparation;
 use crate::host::{ModelChunk, ModelHost, ModelStream, ProviderConnectionResolver};
 use crate::methods::{Interruption, MethodDecl, RpcError, SessionMethods, params};
+use crate::model_provider::session_request;
 use crate::timeline_tree::TreeCommands;
-use dim_agent_runtime::{AgentBuilder, Feature, Names};
+use dim_agent_runtime::{AgentBuilder, Feature, Names, SessionIdentity};
 use dim_agent_types::{Message, MessagePart, ModelRequest, Role};
 use futures_util::StreamExt;
 use rutis::Ctx;
@@ -83,6 +84,7 @@ struct SideQuestionPlugin {
     tree: Key<TreeCommands>,
     model: Key<ModelHost>,
     resolver: Key<ProviderConnectionResolver>,
+    identity: Key<SessionIdentity>,
 }
 
 impl SideQuestionPlugin {
@@ -92,6 +94,7 @@ impl SideQuestionPlugin {
             tree: names.key()?,
             model: names.key()?,
             resolver: names.key()?,
+            identity: names.key()?,
         })
     }
 }
@@ -106,12 +109,14 @@ impl DynPlugin for SideQuestionPlugin {
             self.tree.erase(),
             self.model.erase(),
             self.resolver.erase(),
+            self.identity.erase(),
         ]
     }
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
         Box::pin(async move {
             let methods = ctx.require_at(&self.methods)?;
             let part = Arc::new(Part {
+                session_id: ctx.require_at(&self.identity)?.session_id.clone(),
                 tree: ctx.require_at(&self.tree)?,
                 model: ctx.require_at(&self.model)?,
                 resolver: ctx.require_at(&self.resolver)?,
@@ -135,6 +140,7 @@ impl DynPlugin for SideQuestionPlugin {
 }
 
 struct Part {
+    session_id: String,
     tree: Arc<TreeCommands>,
     model: Arc<ModelHost>,
     resolver: Arc<ProviderConnectionResolver>,
@@ -172,7 +178,12 @@ impl Part {
                 "There is no conversation to ask about yet.",
             ));
         };
-        let request = side_request(&request, &content, question);
+        // The line's request as its own call sent it, so the prefix it cached is read.
+        let request = side_request(
+            &session_request(&request, &self.session_id),
+            &content,
+            question,
+        );
         match tokio::time::timeout(DEADLINE, self.answer(request, &cancel)).await {
             Ok(answer) => answer.map(|text| json!({"text": text})),
             Err(_) => Err(RpcError::service(

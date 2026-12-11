@@ -9,7 +9,9 @@ use aimux_providers::{
     bedrock::{AmazonBedrockProviderSettings, create_amazon_bedrock},
     google::{GoogleProviderSettings, create_google},
     openai::{OpenAIProviderSettings, create_openai},
-    openai_compatible::{OpenAICompatibleProviderSettings, create_openai_compatible},
+    openai_compatible::{
+        OpenAICompatibleProviderSettings, TransformRequestBody, create_openai_compatible,
+    },
     xai::{XAIProviderSettings, create_xai},
 };
 use dim_agent_capabilities::host::*;
@@ -235,6 +237,35 @@ fn anthropic_base_url(base_url: &str) -> String {
     }
 }
 
+/// Whether a model id names a DeepSeek V4-generation model, by the rule of the
+/// vendored DeepSeek package (`deepseek/chat/is_v4_model.rs`).
+fn deepseek_v4(model_id: &str) -> bool {
+    model_id.contains("deepseek-v4")
+        || model_id.starts_with("deepseek-flash")
+        || model_id.starts_with("deepseek-pro")
+}
+
+/// A DeepSeek V4 model wants `reasoning_content` on every assistant message,
+/// as the vendored DeepSeek converter writes it. dim builds these models on
+/// the generic Chat converter, which writes the field only for a message that
+/// kept its reasoning: an interrupted output drops its thinking, and a side
+/// question's reply so far is text alone. Such a message gets it empty.
+fn replay_empty_reasoning(mut body: serde_json::Value) -> serde_json::Value {
+    let messages = body
+        .get_mut("messages")
+        .and_then(serde_json::Value::as_array_mut);
+    for message in messages.into_iter().flatten() {
+        if message.get("role").and_then(serde_json::Value::as_str) == Some("assistant")
+            && let Some(message) = message.as_object_mut()
+        {
+            message
+                .entry("reasoning_content")
+                .or_insert_with(|| serde_json::Value::String(String::new()));
+        }
+    }
+    body
+}
+
 /// The provider headers that keep provider-settings auth out of the way: dim
 /// sends every credential through `options.headers`, so the provider itself
 /// must produce none, not even an empty one.
@@ -276,6 +307,8 @@ fn build_model(
             // package instead (DeepSeek) has no registry row; the generic
             // Chat model is what dim's protocols need there, so that the
             // provider-option fields dim writes reach the body unchanged.
+            let transform_request_body = deepseek_v4(model_id)
+                .then(|| Arc::new(replay_empty_reasoning) as TransformRequestBody);
             if let Some(preset) = preset
                 && aimux_providers::preset::lookup(preset).is_some()
             {
@@ -286,6 +319,7 @@ fn build_model(
                         base_url: Some(base_url),
                         headers: Some(no_credential("authorization")),
                         fetch: Some(fetch),
+                        transform_request_body,
                         ..aimux_providers::PresetSettings::default()
                     },
                 )?;
@@ -298,6 +332,7 @@ fn build_model(
                 headers: None,
                 include_usage: Some(true),
                 fetch: Some(fetch),
+                transform_request_body,
                 ..OpenAICompatibleProviderSettings::default()
             })?;
             Ok(Arc::new(provider.chat(model_id)))

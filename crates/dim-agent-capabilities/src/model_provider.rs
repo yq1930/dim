@@ -190,8 +190,7 @@ impl ModelProvider {
                     .validate(call.request.clone(), cancel.clone())
                     .await?;
                 crate::context_policy::check_cancel(&cancel)?;
-                let request = images::adapt(&call.request);
-                let request = stamped_session(request, &self.identity);
+                let request = session_request(&call.request, &self.identity.session_id);
                 let resolved = match &self.resolver {
                     Some(resolver) => resolver.0.resolve(request.clone(), cancel.clone()).await?,
                     None => ResolvedModelConnection {
@@ -494,18 +493,27 @@ impl DynPlugin for ModelProviderPlugin {
     }
 }
 
+/// The request as a Session sends it, whoever sends it: images the model
+/// cannot take, or that have left the context, become text (Attachments A.1),
+/// and the request carries the Session it belongs to. A call that clones the
+/// line's request (a prompt suggestion, a side question) builds on this form
+/// of it, so it reads the prefix the line's own call cached.
+pub fn session_request(request: &Arc<ModelRequest>, session_id: &str) -> Arc<ModelRequest> {
+    stamped_session(images::adapt(request), session_id)
+}
+
 /// The Session a request belongs to, which an adopted configuration does not
 /// carry. OpenCode Go routes on this member and refuses a request without it.
-fn stamped_session(request: Arc<ModelRequest>, identity: &TimelineIdentity) -> Arc<ModelRequest> {
+fn stamped_session(request: Arc<ModelRequest>, session_id: &str) -> Arc<ModelRequest> {
     let carried = request
         .metadata
         .as_ref()
         .and_then(|metadata| metadata.session_id.as_deref());
-    if carried == Some(identity.session_id.as_str()) {
+    if carried == Some(session_id) {
         return request;
     }
     let mut metadata = request.metadata.clone().unwrap_or_default();
-    metadata.session_id = Some(identity.session_id.clone());
+    metadata.session_id = Some(session_id.to_owned());
     Arc::new(ModelRequest {
         metadata: Some(metadata),
         ..(*request).clone()

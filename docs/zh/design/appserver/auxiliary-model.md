@@ -68,14 +68,20 @@ Provider，model-config 配置为 ConfiguredModels）。
 
 | 方法 | 模式 | 请求 | 回复 |
 | --- | --- | --- | --- |
-| `complete` | async | `{model: {providerId, modelId}, request: {system?: string, messages: Message[], maxOutputTokens?: u32}}` | `{text, stopReason: "end_turn" \| "max_tokens" \| "stop_sequence", usage?: {promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cost?, currency?}}` |
+| `complete` | async | `{model: {providerId, modelId}, request: {system?: string, messages: Message[], maxOutputTokens?: u32, sessionId?: string}}` | `{text, stopReason: "end_turn" \| "max_tokens" \| "stop_sequence", usage?: {promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cost?, currency?}}` |
 
 - `model` 必填。调用方从自己的配置中解析出它；Provider 不回退到其他模型。
 - `messages` 使用现有可序列化的 `Message` 类型（dim-agent-types），例如
   `[{role: "user", content: "…"}]`。不提供工具；丢弃 thinking 输出；只有文本块组成 `text`。
 - `stopReason` 有三个取值。Rust 的 `ModelStopReason` 还有 `ToolUse`；因为不提供工具，出现工具
   停止属于提供方缺陷，调用以 `failed` 失败。
-- `maxOutputTokens` 限制回复长度；缺省为模型上限，并截到模型的 `max_output_tokens`。
+- 调用只做少量推理：模型在其协议下声明了 `low` 就用 `low`，否则用 `none`（关闭推理），映射与上下文
+  压缩相同（ContextCompaction §13.2）。先取 `low` 是因为审查结论是一次判断；两者都没声明的模型保持
+  配置的推理。
+- `maxOutputTokens` 限制回复长度。缺省值：模型不推理或推理已关闭时 2048，`low` 时 8192，保持配置
+  推理时 32768；都截到模型的 `max_output_tokens`。
+- `sessionId` 指调用所服务的 Session（标题、审查）。请求随之像 Session 自己的请求那样带上它；提供方
+  可能要求它（OpenCode Go 就要求）。
 - 非流式：使用者需要完整文本。
 - 取消：使用者丢弃调用（或发送桥接协议的取消请求）。服务本身没有超时，预算归使用者。
 - 错误是数据 `{code, message}`：`invalid_request`、`model_unavailable`、`failed`、
@@ -87,7 +93,8 @@ Provider，model-config 配置为 ConfiguredModels）。
 
 ```rust
 pub struct AuxiliaryRequest { pub system: Option<String>, pub messages: Vec<Message>,
-                              pub max_output_tokens: Option<u32> }
+                              pub max_output_tokens: Option<u32>,
+                              pub session_id: Option<String> }
 pub struct AuxiliaryReply { pub text: String, pub stop_reason: ModelStopReason,
                             pub usage: Option<Usage> }
 pub enum AuxiliaryErrorCode { InvalidRequest, ModelUnavailable, Failed, Cancelled }
@@ -112,7 +119,7 @@ pub struct AuxiliaryModelHost(pub Arc<dyn CompleteAuxiliary>);
 不新增插件或另一套模型执行器。
 
 调用接收一个含 `model` 和 `request` 的数据对象。在此边界解码原生请求一次；未知字段、非法消息
-数据或参数形状以 `invalid_request` 拒绝。可选的 `system` 和 `maxOutputTokens` 可以缺省或为 null。
+数据或参数形状以 `invalid_request` 拒绝。可选的 `system`、`maxOutputTokens` 和 `sessionId` 可以缺省或为 null。
 回复沿用原生 `AuxiliaryReply` 序列化，字段用 camelCase，停止原因用 snake_case；没有 usage 时
 省略该字段。失败拒绝为带既有 `code` 和 `message` 的 Error，不增加回复信封。Provider 的调用
 使用它的准入、任务跟踪和清理；ConfiguredModels 随进程存在，没有准入，调用以自己的结果或
@@ -211,7 +218,8 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 
 ## 10. 开放问题
 
-推迟：按用途的推理强度（功能清单："Auxiliary model and reasoning effort"）。如果要加，它是
+推迟：按用途的推理强度（功能清单："Auxiliary model and reasoning effort"）。现在每次调用都取 `low`
+或 `none`（§4.1）。如果要加按用途的设置，它是
 使用者自己设置里的一个字段，`complete` 把它作为请求参数接收；随 `/settings` 设计决定，不在 S4 内。
 
 ## 11. 验收（流程测试）

@@ -8,10 +8,10 @@
 //! Session parts ([AuxiliaryModel §4.3](../../../docs/design/appserver/auxiliary-model.md#43-named-binding)).
 use crate::host::{
     AuxiliaryError, AuxiliaryErrorCode, AuxiliaryModelHost, AuxiliaryReply, AuxiliaryRequest,
-    CompleteAuxiliary, HostError, ModelChunk, ModelHost, ModelStopReason, ModelStream,
-    ResolveModelConnection,
+    CompleteAuxiliary, HostError, ModelChunk, ModelConnection, ModelHost, ModelStopReason,
+    ModelStream, ResolveModelConnection, reasoning_config,
 };
-use crate::model_provider::invoke_with_recovery;
+use crate::model_provider::{invoke_with_recovery, session_request};
 use dim_agent_types::{ModelCapabilitySnapshot, ModelConfig, ModelId, ModelRequest, SystemPrompt};
 use futures_util::StreamExt;
 use rutis::Ctx;
@@ -22,6 +22,21 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
+
+/// The efforts an auxiliary call asks for, in order: the first the model
+/// declares for its protocol applies, by the mapping compaction uses
+/// (ContextCompaction §13.2). A brief reasoning comes first, since a review's
+/// verdict is a judgment; turning reasoning off is the fallback. A model that
+/// declares neither keeps the reasoning it is configured with.
+const QUIET_EFFORTS: [&str; 2] = ["low", "none"];
+/// The output a reply may use when the caller names no limit and the model
+/// does not reason: a title or a verdict is a few dozen tokens.
+const SHORT_OUTPUT_TOKENS: u64 = 2048;
+/// The same with a low effort, which still reasons briefly before answering.
+const LOW_EFFORT_OUTPUT_TOKENS: u64 = 8192;
+/// The same for a model that keeps the reasoning it is configured with: room
+/// for that reasoning, so it is not cut off before the answer.
+const REASONING_OUTPUT_TOKENS: u64 = 32768;
 
 /// What the model's owner resolves before the shared run.
 pub struct AuxiliaryTarget {
@@ -51,6 +66,11 @@ pub fn check(request: &AuxiliaryRequest) -> Result<(), AuxiliaryError> {
 /// Timeline, under the shared retry and credential-recovery policy. The
 /// connection comes from the owner's resolver; credentials never leave it.
 /// The owner checked the request with [`check`] before this run.
+///
+/// A short answer is all an auxiliary call wants, so it asks for a low
+/// effort, or no reasoning where the model offers no low effort, and, unless
+/// the caller names a limit, for a short output ([`quiet`]). A call for a
+/// Session carries its id.
 pub async fn complete(
     host: &ModelHost,
     connection: &dyn ResolveModelConnection,
@@ -59,12 +79,6 @@ pub async fn complete(
     cancel: &CancellationToken,
 ) -> Result<AuxiliaryReply, AuxiliaryError> {
     let limit = target.max_output_tokens;
-    let mut config = target.config;
-    config.max_tokens = Some(
-        request
-            .max_output_tokens
-            .map_or(limit, |max| u64::from(max).min(limit)) as f64,
-    );
     let mut model_request = ModelRequest::new(
         target.model.provider_id,
         target.model.model_id,
@@ -74,11 +88,21 @@ pub async fn complete(
         .system
         .map(|text| Arc::new(SystemPrompt::Text(text)));
     model_request.capability_snapshot = target.capability_snapshot;
-    model_request.config = Some(config);
+    model_request.config = Some(target.config);
     let model_request = Arc::new(model_request);
+    let model_request = match &request.session_id {
+        Some(session_id) => session_request(&model_request, session_id),
+        None => model_request,
+    };
     let resolved = connection
         .resolve(model_request.clone(), cancel.clone())
         .await?;
+    let model_request = quiet(
+        &model_request,
+        &resolved.connection,
+        request.max_output_tokens,
+        limit,
+    );
     invoke_with_recovery(
         host,
         &model_request,
@@ -89,6 +113,42 @@ pub async fn complete(
     )
     .await
     .map_err(AuxiliaryError::from)
+}
+
+/// The request with its reasoning turned down to the first of
+/// [`QUIET_EFFORTS`] the model declares, and its output bounded: the
+/// caller's limit, else one that fits how much the model still reasons. A
+/// model that reasons and declares neither effort keeps its configuration.
+/// No limit exceeds the model's own.
+fn quiet(
+    request: &Arc<ModelRequest>,
+    connection: &ModelConnection,
+    asked: Option<u32>,
+    limit: u64,
+) -> Arc<ModelRequest> {
+    let base = request.config.clone().unwrap_or_default();
+    let snapshot = request.capability_snapshot.as_ref();
+    let lowered = match (connection, snapshot) {
+        (ModelConnection::Http(http), Some(snapshot)) if snapshot.capabilities.reasoning => {
+            QUIET_EFFORTS.iter().find_map(|effort| {
+                reasoning_config(&base, snapshot, http.protocol, effort)
+                    .ok()
+                    .map(|config| (*effort, config))
+            })
+        }
+        _ => None,
+    };
+    let reasons = snapshot.is_none_or(|snapshot| snapshot.capabilities.reasoning);
+    let (mut config, output) = match lowered {
+        Some(("none", config)) => (config, SHORT_OUTPUT_TOKENS),
+        Some((_, config)) => (config, LOW_EFFORT_OUTPUT_TOKENS),
+        None if !reasons => (base, SHORT_OUTPUT_TOKENS),
+        None => (base, REASONING_OUTPUT_TOKENS),
+    };
+    config.max_tokens = Some(asked.map_or(output, u64::from).min(limit) as f64);
+    let mut quiet = (**request).clone();
+    quiet.config = Some(config);
+    Arc::new(quiet)
 }
 
 /// Records one finished call under `auxiliary.complete`: provider, model,

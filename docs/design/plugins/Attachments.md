@@ -235,9 +235,9 @@ ModelProvider supplement (implemented in S11, `model_provider/images.rs`; [overv
 | The model does not accept image input (Provider catalog) | Text `[Image omitted: the current model does not accept images.]` |
 | Capability unknown | Sent as is; the provider decides (A4) |
 | URL source, missing or undecodable base64 data, or a format other than PNG, JPEG, WebP or GIF | Text `[Image omitted: the image cannot be sent to this model.]` (A10) |
-| A sendable image in a tool result before the last assistant message, older than the three newest tool-result images of the request | Text `[Image removed from context: only the most recent tool images are kept. Run the tool again to see it.]` |
+| A sendable image in a tool result before the last assistant message, among the oldest tool-result images of the request, which leave six at a time: six when it carries a ninth, six more at the fifteenth, and so on | Text `[Image removed from context: only the most recent tool images are kept. Run the tool again to see it.]` |
 
-A tool-result image after the last assistant message is one the model has not answered: it is always sent and counts toward the three. Images in user content are never removed. Every later request carries an image again, so the rule bounds what a long session re-sends; a removal only grows as messages are appended, so the prefix a provider caches changes once per removed image.
+A request carries between three and eight tool-result images: the ninth takes the count back to three. A tool-result image after the last assistant message is one the model has not answered: it is always sent and counts toward the eight. Images in user content are never removed. Every later request carries an image again, so the rule bounds what a long session re-sends; images leave six at a time and a removal only grows as messages are appended, so the prefix a provider caches changes once per batch rather than with every new image.
 
 Size is not checked here: no adapter publishes a per-model image size limit, so an oversized image is sent and the provider decides, as for unknown capability (A4). The CLI's scaling rule and limits (A2) still apply before submitting.
 

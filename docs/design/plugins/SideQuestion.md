@@ -17,7 +17,7 @@ The product root installs it beside PromptSuggestion ([`crates/dim-app-server/sr
 `session.btw.ask {sessionId, text}`:
 
 1. Reads the main line's newest `model/call` through ContextPreparation, and folds that request's output events (`step/text`, the tool call events, and `step/model-content` when the provider's content is kept) into the reply so far. Before the first model request there is nothing to ask about, and the call fails with `no_conversation`.
-2. Builds the side request: the call's request, then the text that request's reply holds so far as one assistant message, then one user message with the question and the instruction. Tool calls and thinking are left out, so the request never holds a call without its result. Provider, model, system, tools and configuration are the call's own, so the provider reads the cached prefix.
+2. Builds the side request: the call's request as that call sent it (images adapted to the model, `metadata.session_id` stamped), then the text that request's reply holds so far as one assistant message, then one user message with the question and the instruction. Tool calls and thinking are left out, so the request never holds a call without its result. Provider, model, system, tools and configuration are the call's own, so the provider reads the cached prefix.
 3. Resolves the connection and invokes the model. The text of the reply is the answer; a tool call ends the reading.
 4. Replies `{text}`.
 

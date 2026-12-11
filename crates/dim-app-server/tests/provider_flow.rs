@@ -6662,6 +6662,7 @@ async fn auxiliary_model_calls_the_given_model_once_without_tools_or_fallback() 
         system: Some("Title this conversation".into()),
         messages: vec![Message::text(Role::User, "hello")],
         max_output_tokens,
+        session_id: None,
     };
     let max_tokens = |body: &Value| {
         body.get("max_tokens")

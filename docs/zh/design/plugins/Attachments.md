@@ -235,9 +235,9 @@ ModelProvider 补充（已在 S11 实现，`model_provider/images.rs`；[总体�
 | 模型不接受图片输入（Provider 目录） | 文本 `[Image omitted: the current model does not accept images.]` |
 | 能力未知 | 原样发送；由提供方决定（A4） |
 | URL 来源、缺失或无法解码的 base64 数据，或 PNG、JPEG、WebP、GIF 以外的格式 | 文本 `[Image omitted: the image cannot be sent to this model.]`（A10） |
-| 最后一条 assistant 消息之前的工具结果里可发送的图片，且不在本次请求最新的三张工具结果图片之内 | 文本 `[Image removed from context: only the most recent tool images are kept. Run the tool again to see it.]` |
+| 最后一条 assistant 消息之前的工具结果里可发送的图片，属于本次请求最早、六张一批移除的那些：出现第九张工具结果图片时移除六张，第十五张时再移除六张，依此类推 | 文本 `[Image removed from context: only the most recent tool images are kept. Run the tool again to see it.]` |
 
-最后一条 assistant 消息之后的工具结果图片是模型尚未回应的：始终发送，并计入这三张。用户内容里的图片从不移除。之后的每个请求都会再次携带图片，这条规则限定了长会话重复发送的量；随着消息追加，被移除的图片只增不减，所以提供方缓存的前缀每移除一张图片只变化一次。
+一个请求携带三到八张工具结果图片：第九张出现时数量回到三张。最后一条 assistant 消息之后的工具结果图片是模型尚未回应的：始终发送，并计入这八张。用户内容里的图片从不移除。之后的每个请求都会再次携带图片，这条规则限定了长会话重复发送的量；图片每次移除六张，且随着消息追加只增不减，所以提供方缓存的前缀每批变化一次，而不是每来一张新图片就变化。
 
 这里不检查大小：没有适配器公布按模型的图片大小上限，所以超大的图片照常发送，由提供方决定，与能力未知时相同（A4）。CLI 的缩放规则和限制（A2）在提交前仍然适用。
 

@@ -167,6 +167,7 @@ fn request(max_output_tokens: Option<u32>) -> AuxiliaryRequest {
         system: Some("Title this conversation".into()),
         messages: vec![Message::text(Role::User, "hello")],
         max_output_tokens,
+        session_id: None,
     }
 }
 

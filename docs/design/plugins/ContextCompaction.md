@@ -1576,9 +1576,10 @@ change to chunking, the cut-off rule, retention or the trigger.
   capability snapshot and selection metadata, including the durable startup connection
   source. They copy model options before applying the strategy's reasoning rule:
   startup does not override the default `off` or an explicitly configured strategy
-  value. They drop the conversation's session/run/trace/turn request identities
+  value. They drop the conversation's run/trace/turn request identities
   and its `requestId` model-call identity while retaining routing extensions; a
-  producer supplies a fresh identity for each summary call. Provider resolves the source without selecting
+  producer supplies a fresh identity for each summary call. They carry the
+  Session's id, as its own requests do: a provider may require it (OpenCode Go). Provider resolves the source without selecting
   a saved default or borrowing another connection's credentials. Summary prompts,
   output allowance, chunking and cut-off handling remain the strategy's.
 - `off` and `low` apply where the model allows it. Where Provider's mapping rejects the effort for

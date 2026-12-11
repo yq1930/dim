@@ -17,6 +17,7 @@ use crate::host::{
     ResolvedModelConnection,
 };
 use crate::methods::{Interruption, MethodDecl, RpcError, SessionMethods, params, reply};
+use crate::model_provider::session_request;
 use crate::session_broadcast::{
     SessionBroadcast, SessionBroadcastEvent, SessionNotice, notify, session_channel,
 };
@@ -1139,7 +1140,9 @@ impl Part {
         max_chars: u32,
         token: &CancellationToken,
     ) -> Result<String, &'static str> {
-        let request = suggestion_request(&call.request, content, &instruction(max_chars));
+        // The turn's request as its own call sent it, so the prefix it cached is read.
+        let sent = session_request(&call.request, &self.session_id);
+        let request = suggestion_request(&sent, content, &instruction(max_chars));
         let resolved = match &self.hosts.resolver {
             Some(resolver) => resolver
                 .0

@@ -450,6 +450,7 @@ impl Owner {
                         system: Some(SYSTEM.into()),
                         messages: vec![Message::text(Role::User, text)],
                         max_output_tokens: None,
+                        session_id: Some(self.id.clone()),
                     },
                     cancel.clone(),
                 )

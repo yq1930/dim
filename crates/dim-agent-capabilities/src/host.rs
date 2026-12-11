@@ -576,6 +576,10 @@ pub struct AuxiliaryRequest {
     pub system: Option<String>,
     pub messages: Vec<Message>,
     pub max_output_tokens: Option<u32>,
+    /// The Session the call serves, such as the one a title or a review is
+    /// for. The request carries it as the Session's own requests do: a
+    /// provider may require it (OpenCode Go refuses a request without one).
+    pub session_id: Option<String>,
 }
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]

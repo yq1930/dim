@@ -113,7 +113,7 @@ pub fn suggestion_request(
 
 | 步骤 | 内容 |
 | --- | --- |
-| 克隆 | 该轮最后一次 `ModelCall` 的 `request`，`provider_id`、`model_id`、`capability_snapshot`、`system`、`tools`、每一条更早的消息和整个 `config` 都保持不变 |
+| 克隆 | 该轮最后一次 `ModelCall` 的 `request`，按那次调用实际发出的形态（图片按模型改写、带上 `metadata.session_id`；见 [ModelProvider](../../../architecture/rust-agent/plugins/ModelProvider.md#image-handling)），`provider_id`、`model_id`、`capability_snapshot`、`system`、`tools`、每一条更早的消息和整个 `config` 都保持不变 |
 | 追加 | `Message { role: Assistant, content: Parts(content.clone()) }`，与 history 构造已完成输出的消息完全一致，然后 `Message::text(User, instruction)` |
 | 身份 | `metadata.turnId` 与 `metadata.extensions.requestId` 加 `/suggestion` 后缀，使模型记录把建议与该轮调用区分开；`metadata` 的其他成员不变 |
 | 不变 | `max_tokens`、推理、工具选择、service tier 及其他所有配置成员 |

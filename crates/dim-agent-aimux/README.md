@@ -40,6 +40,11 @@ Aimux 无目录或 Session 依赖，独占可释放的 HTTP client。卸载关�
 - **不变的部分**：Timeline 与存储的请求不变；模型日志记录线上形态，包含断点。
 - **一次性请求**：压缩摘要这类一次性请求也带消息断点，付一次缓存写入而没有后续读取；短于该模型最小可缓存长度的提示不缓存，也不计费。这是把每个请求同样标记换来的已知代价。
 
+## Chat 兼容端点：DeepSeek V4 与缓存命中
+
+- **DeepSeek V4 的 `reasoning_content`**：openai-compatible 协议的模型（DeepSeek 以及 OpenCode Go 这类网关）都用通用 Chat 模型构建，通用转换器只在消息保留了思考时才写 `reasoning_content`。模型 id 属于 DeepSeek V4 代时（规则同 vendored DeepSeek 包的 `is_v4_model`：含 `deepseek-v4`，或以 `deepseek-flash`、`deepseek-pro` 开头），`src/driver.rs` 经 provider 的 `transform_request_body` 给每条缺这个字段的 assistant 消息补空字符串，与 vendored DeepSeek 转换器一致；被中断的输出丢了思考、侧问看到的回复只有文本，都属于这种情况。vendored 源码不改。
+- **缓存命中**：Chat 转换器只从 `prompt_tokens_details.cached_tokens` 读缓存命中；没有这一项时，`src/stream.rs` 读原始用量里 DeepSeek 的 `prompt_cache_hit_tokens`。
+
 ## 请求录制
 
 `recording::set_request_recording` 开关 aimux 的 RFC-0023 录制，写入 `<目录>/recordings.jsonl`；App Server 的 `model-log` Settings 源调用它（[设计](../../docs/design/appserver/model-log.md)）。

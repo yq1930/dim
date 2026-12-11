@@ -1,8 +1,9 @@
 //! Image blocks in a request the model cannot take become text, per request
 //! (Attachments A.1). The rule covers user content and tool results alike.
 //! Tool-result images older than the newest few become text too: every later
-//! request would carry them again. The adopted input and the history are never
-//! changed.
+//! request would carry them again. They leave in batches, so the prefix a
+//! provider caches changes once per batch rather than with every new image.
+//! The adopted input and the history are never changed.
 use base64::Engine;
 use dim_agent_types::*;
 use std::sync::Arc;
@@ -11,9 +12,12 @@ const NO_IMAGE_INPUT: &str = "[Image omitted: the current model does not accept 
 const UNSENDABLE: &str = "[Image omitted: the image cannot be sent to this model.]";
 const EVICTED: &str = "[Image removed from context: only the most recent tool images are kept. Run the tool again to see it.]";
 
-/// The tool-result images a request carries, counting from the newest. One the
-/// model has not answered yet is carried whatever the count.
+/// The tool-result images a request keeps after a batch leaves, counting from
+/// the newest. One the model has not answered yet is carried whatever the count.
 const KEPT_TOOL_IMAGES: usize = 3;
+/// The most tool-result images a request carries before the oldest leave:
+/// the image after this one takes the count back to [`KEPT_TOOL_IMAGES`].
+const MAX_TOOL_IMAGES: usize = 8;
 
 /// Image formats every adapter accepts (feature list).
 const FORMATS: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -46,9 +50,14 @@ pub(super) fn adapt(request: &Arc<ModelRequest>) -> Arc<ModelRequest> {
     Arc::new(adapted)
 }
 
-/// How many of the oldest sendable tool-result images leave the request: those
-/// before the last assistant message, beyond [`KEPT_TOOL_IMAGES`].
+/// How many of the oldest sendable tool-result images leave the request. They
+/// leave in whole batches, the count a function of the request's tool-result
+/// images alone: while that count grows from one batch to the next, every
+/// request removes the same oldest images and its prefix stays as the
+/// previous request sent it. Only images before the last assistant message
+/// leave.
 fn evicted(messages: &[Arc<Message>], vision: bool) -> usize {
+    const BATCH: usize = MAX_TOOL_IMAGES + 1 - KEPT_TOOL_IMAGES;
     let answered = messages
         .iter()
         .rposition(|message| message.role == Role::Assistant)
@@ -59,8 +68,9 @@ fn evicted(messages: &[Arc<Message>], vision: bool) -> usize {
             .map(|message| tool_images(message, vision))
             .sum()
     };
-    let pending = count(&messages[answered..]);
-    count(&messages[..answered]).saturating_sub(KEPT_TOOL_IMAGES.saturating_sub(pending))
+    let removable = count(&messages[..answered]);
+    let images = removable + count(&messages[answered..]);
+    (images.saturating_sub(KEPT_TOOL_IMAGES) / BATCH * BATCH).min(removable)
 }
 
 /// The sendable images in the message's tool results.

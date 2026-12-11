@@ -13,11 +13,19 @@ request's model (Attachments A.1; [images.rs](../../../../crates/dim-agent-capab
 The rule covers images in user content and images inside a tool result alike: a
 model that does not accept image input gets the text placeholder in the block's
 place, an image the request cannot carry gets the other placeholder, and every
-other image is sent as is, except that a request carries only its three newest
-tool-result images plus any the model has not answered yet: an older one gets a
-placeholder telling the model to run the tool again. The decision changes the
-request only; the adopted input, the Timeline and the stored tool result never
-change.
+other image is sent as is, except that a request carries at most eight
+tool-result images plus any the model has not answered yet: when it carries a
+ninth, the six oldest get a placeholder telling the model to run the tool
+again. Images leave in such batches so the prefix a provider caches changes
+once per batch, not with every new image. The decision changes the request
+only; the adopted input, the Timeline and the stored tool result never change.
+
+The same step stamps the request with its Session's id (`metadata.session_id`).
+Every other call a Session makes goes through it too (`session_request`): a
+prompt suggestion and a side question build on the line's request as its own
+call sent it, so they read the prefix that call cached, and a compaction
+summary, a title or a review carries the id a provider may require (OpenCode Go
+refuses a request without one).
 
 ## Dependencies
 

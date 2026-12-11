@@ -302,11 +302,21 @@ fn reasoning_metadata(
 fn usage_chunk(usage: NativeUsage) -> Option<Usage> {
     let prompt_tokens = usage.input_tokens.total?;
     let completion_tokens = usage.output_tokens.total?;
+    // The Chat converter reads cache hits from `prompt_tokens_details`; a
+    // DeepSeek-shaped reply may report them only as `prompt_cache_hit_tokens`.
+    let cache_read = usage.input_tokens.cache_read.map(f64::from).or_else(|| {
+        usage
+            .raw
+            .as_ref()?
+            .get("prompt_cache_hit_tokens")?
+            .as_u64()
+            .map(|tokens| tokens as f64)
+    });
     Some(Usage {
         prompt_tokens: f64::from(prompt_tokens),
         completion_tokens: f64::from(completion_tokens),
         total_tokens: (u64::from(prompt_tokens) + u64::from(completion_tokens)) as f64,
-        cache_read_tokens: usage.input_tokens.cache_read.map(f64::from),
+        cache_read_tokens: cache_read,
         cache_write_tokens: usage.input_tokens.cache_write.map(f64::from),
         cost: None,
         currency: None,

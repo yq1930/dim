@@ -5,10 +5,10 @@
 use crate::{
     history::{summary_message, truncate_middle},
     host::*,
-    model_provider::invoke_with_recovery,
+    model_provider::{invoke_with_recovery, session_request},
     prompt_guide::{GuideEntries, GuideEntry, GuideScope},
 };
-use dim_agent_runtime::Names;
+use dim_agent_runtime::{Names, SessionIdentity};
 use dim_agent_types::*;
 use futures_util::StreamExt;
 use rutis::Ctx;
@@ -126,6 +126,7 @@ pub struct ProductSummaryStrategyPlugin {
     model: Key<ModelHost>,
     resolver: Key<ProviderConnectionResolver>,
     guide: Key<GuideEntries>,
+    identity: Key<SessionIdentity>,
     config: ProductSummaryStrategyConfig,
 }
 impl ProductSummaryStrategyPlugin {
@@ -135,6 +136,7 @@ impl ProductSummaryStrategyPlugin {
             model: names.key()?,
             resolver: names.key()?,
             guide: names.key()?,
+            identity: names.key()?,
             config,
         })
     }
@@ -148,6 +150,7 @@ impl DynPlugin for ProductSummaryStrategyPlugin {
             self.model.erase(),
             self.resolver.erase(),
             self.guide.erase(),
+            self.identity.erase(),
         ]
     }
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
@@ -164,7 +167,9 @@ impl DynPlugin for ProductSummaryStrategyPlugin {
                     text: SUMMARY_ENTRY.into(),
                 },
             )?;
-            let strategy = SummaryStrategy::new(host, resolver, self.config.clone());
+            let session_id = ctx.require_at(&self.identity)?.session_id.clone();
+            let strategy =
+                SummaryStrategy::new(host, resolver, self.config.clone()).for_session(session_id);
             ctx.provide_at(
                 self.host.clone(),
                 Arc::new(CompactionStrategyHost(Some(Arc::new(strategy)))),
@@ -177,6 +182,9 @@ impl DynPlugin for ProductSummaryStrategyPlugin {
 pub struct SummaryStrategy {
     host: Arc<ModelHost>,
     resolver: Arc<ProviderConnectionResolver>,
+    /// The Session whose history is summarized; each summarizer request
+    /// carries it, as the Session's own requests do.
+    session_id: Option<String>,
     /// The factory's reasoning value; Provider's mapping may fall back to
     /// `inherit` for a model or protocol that rejects the effort.
     reasoning: SummaryReasoning,
@@ -309,11 +317,19 @@ impl SummaryStrategy {
         Self {
             host,
             resolver,
+            session_id: None,
             reasoning: config.reasoning,
             target: config.target,
             system_prompt: config.system_prompt,
             length_sentence: config.length_sentence,
         }
+    }
+    /// The strategy of one Session: its summarizer requests carry the
+    /// Session's id, which a provider may require (OpenCode Go refuses a
+    /// request without one).
+    pub fn for_session(mut self, session_id: impl Into<String>) -> Self {
+        self.session_id = Some(session_id.into());
+        self
     }
 }
 
@@ -414,6 +430,10 @@ impl SummaryStrategy {
         system: &str,
     ) -> Result<Option<String>, HostError> {
         let request = Arc::new(summary_request(input, system, earlier, chunk));
+        let request = match &self.session_id {
+            Some(session_id) => session_request(&request, session_id),
+            None => request,
+        };
         let resolved = self
             .resolver
             .0

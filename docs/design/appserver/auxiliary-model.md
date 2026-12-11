@@ -78,7 +78,7 @@ profile).
 
 | Method | Mode | Request | Reply |
 | --- | --- | --- | --- |
-| `complete` | async | `{model: {providerId, modelId}, request: {system?: string, messages: Message[], maxOutputTokens?: u32}}` | `{text, stopReason: "end_turn" \| "max_tokens" \| "stop_sequence", usage?: {promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cost?, currency?}}` |
+| `complete` | async | `{model: {providerId, modelId}, request: {system?: string, messages: Message[], maxOutputTokens?: u32, sessionId?: string}}` | `{text, stopReason: "end_turn" \| "max_tokens" \| "stop_sequence", usage?: {promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cost?, currency?}}` |
 
 - `model` is required. The caller resolves it from its own configuration; Provider does not
   fall back to another model.
@@ -87,8 +87,15 @@ profile).
   text blocks form `text`.
 - `stopReason` has three values. The Rust `ModelStopReason` also has `ToolUse`; since no tool
   is offered, a tool stop is a provider defect and the call fails with `failed`.
-- `maxOutputTokens` caps the reply; the default is the model's limit, clamped to the model's
-  `max_output_tokens`.
+- The call asks for little reasoning: `low` when the model declares it for its protocol, else
+  `none` (reasoning off), through the mapping compaction uses (ContextCompaction §13.2). `low`
+  comes first because a review's verdict is a judgment; a model that declares neither keeps its
+  configured reasoning.
+- `maxOutputTokens` caps the reply. The default is 2048 when the model does not reason or
+  reasoning is off, 8192 at `low`, and 32768 when the model keeps its configured reasoning;
+  every cap is clamped to the model's `max_output_tokens`.
+- `sessionId` names the Session the call serves (a title, a review). The request then carries
+  it as the Session's own requests do; a provider may require it (OpenCode Go does).
 - Non-streaming: the consumer needs the whole text.
 - Cancellation: the consumer drops the call (or sends the bridge protocol's cancel request).
   The service has no timeout of its own; the budget is the consumer's.
@@ -101,7 +108,8 @@ In `dim-agent-capabilities::host`, next to `ModelSelectionHost`:
 
 ```rust
 pub struct AuxiliaryRequest { pub system: Option<String>, pub messages: Vec<Message>,
-                              pub max_output_tokens: Option<u32> }
+                              pub max_output_tokens: Option<u32>,
+                              pub session_id: Option<String> }
 pub struct AuxiliaryReply { pub text: String, pub stop_reason: ModelStopReason,
                             pub usage: Option<Usage> }
 pub enum AuxiliaryErrorCode { InvalidRequest, ModelUnavailable, Failed, Cancelled }
@@ -129,7 +137,7 @@ not another plugin or a second model runner.
 
 The call takes one data object with `model` and `request`. Decode the native request once
 at this boundary; unknown fields, invalid message data and invalid argument shapes reject
-with `invalid_request`. Optional `system` and `maxOutputTokens` may be absent or null.
+with `invalid_request`. Optional `system`, `maxOutputTokens` and `sessionId` may be absent or null.
 The reply uses the native `AuxiliaryReply` serialization, with camelCase fields and snake_case
 stop reasons; absent usage is omitted. Errors reject with an Error carrying the existing
 `code` and `message`, without a new reply envelope. Provider's calls use its admission,
@@ -237,8 +245,9 @@ still holds no policy: a consumer reads the source when it runs and passes the m
 ## 10. Open questions
 
 Deferred: per-purpose reasoning effort (feature list: "Auxiliary model and reasoning
-effort"). If it is added, it is a field of the consumer's own setting and `complete`
-takes it as a request parameter. It is decided with the `/settings` design, not in S4.
+effort"). Every call now asks for a low effort or none (§4.1). If a per-purpose setting is
+added, it is a field of the consumer's own setting and `complete` takes it as a request
+parameter. It is decided with the `/settings` design, not in S4.
 
 ## 11. Acceptance (flow tests)
 

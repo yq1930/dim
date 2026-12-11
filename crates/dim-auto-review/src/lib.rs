@@ -457,6 +457,7 @@ impl ReviewAsk for Reviewer {
                             prompt(&self.workspace, user_request.as_deref(), &request),
                         )],
                         max_output_tokens: None,
+                        session_id: Some(self.session_id.clone()),
                     },
                     token.clone(),
                 ),

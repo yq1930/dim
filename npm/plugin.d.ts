@@ -67,6 +67,8 @@ export interface AuxiliaryRequest {
   /** Serialized dim-agent-types Message values, validated by Provider. */
   messages: JsonObject[];
   maxOutputTokens?: number | null;
+  /** The Session the call serves; the request carries it as the Session's own requests do. */
+  sessionId?: string | null;
 }
 export interface AuxiliaryReply {
   text: string;

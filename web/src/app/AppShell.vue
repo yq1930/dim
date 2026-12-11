@@ -220,11 +220,29 @@ function onMenuCommand(event: Event): void {
 const TOGGLED_DIALOGS: Partial<Record<ShortcutCommand, string>> = { showShortcuts: "shortcuts-dialog", searchSessions: "session-switcher" }
 const keys = shortcutContext()
 
+/**
+ * The pane whose run an Escape stops, as the composer's Escape does: pressed in that pane or with
+ * nothing focused, outside text fields and dialogs.
+ */
+function interruptPane(event: KeyboardEvent): Pane | undefined {
+  if (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return undefined
+  if (document.querySelector("dialog[open]") !== null) return undefined
+  const target = event.target
+  if (!(target instanceof HTMLElement) || target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return undefined
+  if (target.closest(".split-region") !== null) return "split"
+  if (target.closest(".main-region") !== null) return "main"
+  return target === document.body || target === document.documentElement ? activePane.value : undefined
+}
+
 function onKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     // A menu that took the key itself, as a submenu closing, stays open.
     if (event.defaultPrevented) return
-    for (const menu of document.querySelectorAll<HTMLDetailsElement>(POPOVERS)) menu.open = false
+    const menus = document.querySelectorAll<HTMLDetailsElement>(POPOVERS)
+    for (const menu of menus) menu.open = false
+    const pane = menus.length === 0 ? interruptPane(event) : undefined
+    // Once every listener has had the key: an approval prompt that took it as Reject keeps it.
+    if (pane !== undefined) setTimeout(() => { if (!event.defaultPrevented) ui.requestInterrupt(pane) })
     return
   }
   if (event.defaultPrevented || event.repeat || event.isComposing) return

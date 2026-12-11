@@ -42,7 +42,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - `/queue`: view messages awaiting submission and messages being incorporated into the current run; select an entry to steer or delete it.
 - Retrieve for editing: with an empty draft, press Shift+Left to move the newest queued message back into the input area. Messages with attachments or file references cannot be retrieved this way; use `/queue` to manage them.
 - Queue deletion: remove messages that have not been sent; a steering instruction already handed to the current run cannot be deleted as a queued message.
-- Interrupt: press Esc to stop the current Agent run; queued messages return to the input area instead of running; an open dialog or input suggestion takes priority. The Web composer stops a run with Esc too.
+- Interrupt: press Esc to stop the current Agent run; queued messages return to the input area instead of running; an open dialog or input suggestion takes priority. The Web workspace does the same from anywhere in the Session's pane outside a text field, putting queued messages back in its composer.
 - Clear draft and exit: while idle, clear the draft or exit the terminal. During a run, the first `Ctrl+C` interrupts in scrollback; fullscreen TUI clears the draft or enters the exit flow according to the input state.
 
 `send`, `queue` and `steer` name submission behaviors. There are no `/send` or `/steer` commands.
@@ -83,8 +83,8 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - Terminal progress bar: an indeterminate bar while a run works and a paused one while it waits on a permission or a question (OSC 9;4), in both terminal UI modes, on Windows Terminal, ConEmu, Ghostty, WezTerm and iTerm2 3.6.6+; `DIM_TERMINAL_PROGRESS=off` turns it off and `on` draws it in any terminal.
 - File change feedback: show write/edit results and diff summaries; a write that replaces a file reports its diff too. The Web workspace's Changes panel lists every file a Session's main line changed, with each change's diff and line numbers; comments on its lines go into the composer as one review message.
 - Web composer commands: `/review` reviews the workspace's uncommitted changes (optionally with a focus), `/status` shows the session's model, mode, context and workspace, `/copy` copies the last reply and `/diff` opens the Changes panel.
-- Tool approvals: allow or deny operations during a run, with one-time authorization and remembered permission decisions. The Web prompt's “Reject and say why” steers the operator's words into the run with the refusal.
-- User questions: answer Agent questions with single choice, multiple choice, multiple questions and custom answers.
+- Tool approvals: allow or deny operations during a run, with one-time authorization and remembered permission decisions. The Web prompt's “Reject and say why” steers the operator's words into the run with the refusal, and keys pressed while it comes up or in a run of typing answer nothing.
+- User questions: answer Agent questions with single choice, multiple choice, multiple questions and custom answers. The Web prompt asks a call's questions one at a time, as the terminal does, with Next and Back between them.
 - Todo status: show the Agent's task breakdown, current item and completion state; the Agent keeps it with `todo_write` ([Planning](design/plugins/Planning.md)).
 - Background tasks: view background processes, subagents and workflows in the Session; open output or conversation details and stop individual or all tasks.
 

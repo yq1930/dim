@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue"
+import { computed, type ComputedRef, type Ref } from "vue"
 import { useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { copyText } from "../../clipboard"
@@ -10,7 +10,12 @@ import { useModelsStore } from "../../stores/models"
 import { useSessionsStore } from "../../stores/sessions"
 import { useToastStore } from "../../stores/toast"
 import { usePanesStore } from "../../stores/panes"
+import { useComposerDrafts } from "./composer/composer-drafts"
 import { formatTokens } from "./composer/usage-format"
+
+type Aside = { id: number; question: string; answer?: string; error?: string }
+/** Side questions asked on this page, counted across its Session pages so an answer finds its own. */
+let asked = 0
 
 /**
  * The Session page's own composer commands — /compact, /usage, /fork, /goal,
@@ -38,6 +43,7 @@ export function useSessionCommands(options: {
   const toast = useToastStore()
   const panes = usePanesStore()
   const router = useRouter()
+  const drafts = useComposerDrafts()
 
   /** The reasoning effort values the main line's model accepts; undefined until the models are read or when it has none. */
   const effortChoices = computed(() => {
@@ -201,9 +207,9 @@ export function useSessionCommands(options: {
     }
   }
 
-  /** The side question on show: its words, then its answer or why there is none. */
-  const aside = ref<{ id: number; question: string; answer?: string; error?: string }>()
-  let asked = 0
+  /** The side question on show: its words, then its answer or why there is none; it stays while another page shows. */
+  const shown = computed(() => drafts.keep(`session:${sessionId()}:aside`, () => ({ aside: undefined as Aside | undefined })))
+  const aside = computed({ get: () => shown.value.aside, set: (value) => { shown.value.aside = value } })
 
   /** `/btw QUESTION`: asks beside the work; the answer shows apart and never enters the conversation. */
   async function btw(words: string): Promise<void> {
@@ -212,13 +218,14 @@ export function useSessionCommands(options: {
       toast.push({ tone: "info", title: t("aside.empty") })
       return
     }
+    const slot = shown.value
     const id = ++asked
-    aside.value = { id, question }
+    slot.aside = { id, question }
     try {
       const answer = await chat.askAside(sessionId(), question)
-      if (aside.value?.id === id) aside.value = { id, question, answer }
+      if (slot.aside?.id === id) slot.aside = { id, question, answer }
     } catch (cause) {
-      if (aside.value?.id === id) aside.value = { id, question, error: cause instanceof Error ? cause.message : String(cause) }
+      if (slot.aside?.id === id) slot.aside = { id, question, error: cause instanceof Error ? cause.message : String(cause) }
     }
   }
 

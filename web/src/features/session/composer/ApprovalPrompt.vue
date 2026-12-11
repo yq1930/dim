@@ -7,22 +7,34 @@ import { useChatStore } from "../../../stores/chat"
 import { alwaysCommand, fileGrant } from "../../../approvals"
 import { approvalKeyDecision } from "../../panes/lines/line-state"
 import { diffLines, resolveToolDisplay } from "../transcript/tool-display"
+import { useComposerDrafts } from "./composer-drafts"
 
 /**
  * The tool approval prompt: it takes the composer's place, names the action,
- * shows the call's input, and answers Deny or Allow (Enter/y, Escape/n). A
+ * shows the call's input, and answers Deny or Allow (Enter/y, Escape/n); keys
+ * pressed while it comes up, or in a run of typing, answer nothing. A
  * simple command also offers "Always allow" and a file tool offers "Allow for
  * this session"; each saves its rule or grant before it allows. "Reject and
  * say why" steers the operator's words into the line, then denies, so the
  * model reads them with the refusal at that tool result.
  */
-const props = defineProps<{ sessionId: string; request: ApprovalRequest; keyboard?: boolean; rulesAvailable?: boolean }>()
+const props = defineProps<{
+  sessionId: string
+  request: ApprovalRequest
+  keyboard?: boolean
+  rulesAvailable?: boolean
+  /** Approvals waiting on the line, this one included; more than one shows this one's place. */
+  waiting?: number
+}>()
 const { t } = useI18n()
 const chat = useChatStore()
+const drafts = useComposerDrafts()
 const pending = ref(false)
 const error = ref("")
+const draftKey = computed(() => `session:${props.sessionId}:approval:${JSON.stringify([props.request.branchId, props.request.requestId])}`)
+const kept = computed(() => drafts.keep(draftKey.value, () => ({ feedback: undefined as string | undefined })))
 /** The words sent with a denial; undefined while that field is closed. */
-const feedback = ref<string>()
+const feedback = computed({ get: () => kept.value.feedback, set: (value) => { kept.value.feedback = value } })
 const feedbackField = ref<HTMLInputElement>()
 
 const isMember = computed(() => props.request.call.name === "member_approval_allow")
@@ -76,6 +88,7 @@ async function respond(choice: Choice): Promise<void> {
     if (choice === "always") await chat.allowAlways(props.sessionId, props.request)
     else if (choice === "session") await chat.allowForSession(props.sessionId, props.request)
     else await chat.respond(props.sessionId, props.request, choice)
+    drafts.forget(draftKey.value)
   } catch (cause) {
     error.value = cause instanceof Error && cause.message ? cause.message : t("prompt.permissionSubmitFailed")
     pending.value = false
@@ -96,13 +109,26 @@ async function denyWithFeedback(): Promise<void> {
   try {
     await chat.submit(props.sessionId, props.request.branchId, words, undefined, "steer")
     await chat.respond(props.sessionId, props.request, "deny")
+    drafts.forget(draftKey.value)
   } catch (cause) {
     error.value = cause instanceof Error && cause.message ? cause.message : t("prompt.permissionSubmitFailed")
     pending.value = false
   }
 }
 
+/** A prompt that comes up while the operator types takes no keys for this long. */
+const KEY_GRACE_MS = 600
+/** A key this soon after the one before belongs to a run of typing, not to a decision. */
+const TYPING_GAP_MS = 400
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"])
+let keysFrom = 0
+let lastKeyAt = Number.NEGATIVE_INFINITY
+
 function onKeydown(event: KeyboardEvent): void {
+  const now = performance.now()
+  const typing = now - lastKeyAt < TYPING_GAP_MS
+  if (!MODIFIERS.has(event.key)) lastKeyAt = now
+  if (now < keysFrom || typing) return
   const decision = approvalKeyDecision(event, {
     keyboard: props.keyboard,
     pending: pending.value,
@@ -116,6 +142,8 @@ function onKeydown(event: KeyboardEvent): void {
 let listening = false
 function attach(): void {
   if (listening || props.keyboard === false) return
+  keysFrom = performance.now() + KEY_GRACE_MS
+  lastKeyAt = Number.NEGATIVE_INFINITY
   window.addEventListener("keydown", onKeydown)
   listening = true
 }
@@ -127,7 +155,10 @@ function detach(): void {
 }
 
 onMounted(() => { attach(); if (isMember.value) void loadMember() })
-onBeforeUnmount(detach)
+onBeforeUnmount(() => {
+  detach()
+  if (feedback.value === undefined) drafts.forget(draftKey.value)
+})
 watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach())
 </script>
 
@@ -135,7 +166,7 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
   <article class="prompt-card" data-inline-interaction-prompt>
     <header class="prompt-header">
       <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
-      <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}</span>
+      <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}<template v-if="(waiting ?? 1) > 1"> 1/{{ waiting }}</template></span>
     </header>
     <p v-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
     <p v-else-if="request.reason" class="prompt-subtitle">{{ request.reason }}</p>

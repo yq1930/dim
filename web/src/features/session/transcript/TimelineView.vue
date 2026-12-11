@@ -19,6 +19,7 @@ import { usePanesStore } from "../../../stores/panes"
 import { usePreferencesStore } from "../../../stores/preferences"
 import { useToastStore } from "../../../stores/toast"
 import { RAIL_MIN_MARKERS, railMarkers, timelineMarkers, type RailMarker } from "../../../timeline-markers"
+import { useComposerDrafts } from "../composer/composer-drafts"
 import { readAloudSupported, speak, speakableText, stopSpeaking } from "./read-aloud"
 import { formatElapsedSeconds, formatTimelineTimestamp, formatTurnTime, TIMELINE_NOW } from "./timeline-time"
 
@@ -44,6 +45,8 @@ const props = defineProps<{
   running: boolean
   /** When the turn under way started, so its elapsed time survives a reload or a switch of Session. */
   runStartedAt?: number
+  /** Escape stops the run under way here, which its processing row says. */
+  interruptible?: boolean
   quotable: boolean
   branchable?: boolean
   fileChanges?: boolean
@@ -67,9 +70,18 @@ const messageMenu = ref<InstanceType<typeof MessageContextMenu>>()
 /** The view follows new output while the reader is within this distance of the end. */
 const FOLLOW_THRESHOLD_PX = 96
 const following = ref(true)
-const expandedGroups = ref<Record<string, boolean>>({})
+/**
+ * Where the reader was in a Session's main transcript when the page last left it, and what they
+ * had opened: the row at the top of the view and how far into it.
+ */
+type Place = { following: boolean; row?: string; offset: number; groups: Record<string, boolean>; items: Record<string, boolean> }
+const place = props.sessionId === undefined || props.variant === "panel" ? undefined
+  : useComposerDrafts().keep<Place>(`session:${props.sessionId}:transcript`, () => ({ following: true, offset: 0, groups: {}, items: {} }))
+/** The row the reader last read and how far into it, while the view goes back there. */
+let returning: { row: string; offset: number } | undefined
+const expandedGroups = ref<Record<string, boolean>>({ ...place?.groups })
 /** Items the reader opened or closed; the others follow the view. */
-const expandedItems = ref<Record<string, boolean>>({})
+const expandedItems = ref<Record<string, boolean>>({ ...place?.items })
 const panes = usePanesStore()
 const view = computed(() => props.sessionId === undefined ? "normal" : panes.transcriptOf(props.sessionId))
 const preferences = usePreferencesStore()
@@ -350,9 +362,58 @@ function jumpToLatest(): void {
 
 // New rows and rows that grow as they stream keep the end in view while following.
 watch([count, totalSize, () => active.value.at(-1) ?? settled.value.at(-1), () => props.running, () => props.shellRuns?.length, () => props.shellRuns?.at(-1)?.output.length], () => {
-  if (following.value) void toEnd()
+  if (returning !== undefined) returnToPlace()
+  else if (following.value) void toEnd()
 })
-onMounted(() => void toEnd())
+
+/**
+ * Scrolls to the row being returned to. Rows show at an estimated height until they are
+ * measured, so a try can fall short of it; each measurement tries again until the view gets
+ * there or the reader scrolls. False when the row is gone.
+ */
+function returnToPlace(): boolean {
+  const element = viewport.value
+  if (returning === undefined || element === undefined) return false
+  let index = -1
+  for (let position = 0; position < count.value && index === -1; position++) if (rowAt(position).key === returning.row) index = position
+  virtualizer.value.getTotalSize()
+  const start = index === -1 ? undefined : virtualizer.value.measurementsCache[index]?.start
+  if (start === undefined) {
+    returning = undefined
+    return false
+  }
+  const target = start + returning.offset + (list.value?.offsetTop ?? 0)
+  element.scrollTop = target
+  if (Math.abs(element.scrollTop - target) < 1) returning = undefined
+  return true
+}
+
+function settle(): void {
+  returning = undefined
+}
+
+onMounted(() => {
+  if (place !== undefined && !place.following && place.row !== undefined) {
+    returning = { row: place.row, offset: place.offset }
+    following.value = false
+    if (returnToPlace()) return
+    following.value = true
+  }
+  void toEnd()
+})
+onBeforeUnmount(() => {
+  const element = viewport.value
+  if (place === undefined || element === undefined) return
+  const offset = element.scrollTop - (list.value?.offsetTop ?? 0)
+  const anchor = virtualizer.value.getVirtualItems().find((item) => item.end > offset)
+  Object.assign(place, {
+    following: following.value,
+    row: anchor === undefined ? undefined : String(anchor.key),
+    offset: anchor === undefined ? 0 : offset - anchor.start,
+    groups: expandedGroups.value,
+    items: expandedItems.value,
+  })
+})
 </script>
 
 <template>
@@ -365,7 +426,7 @@ onMounted(() => void toEnd())
       </button>
       <span v-if="olderError" role="alert">{{ t("timeline.olderFailed") }}</span>
     </div>
-    <div ref="viewport" class="timeline app-scroll-viewport" @scroll.passive="onScroll">
+    <div ref="viewport" class="timeline app-scroll-viewport" @scroll.passive="onScroll" @wheel.passive="settle" @touchstart.passive="settle" @pointerdown="settle" @keydown="settle">
       <p v-if="count === 0 && !running" class="timeline-empty">{{ empty ?? t("chat.emptyTimeline") }}</p>
       <div ref="list" class="virtual-timeline" :style="{ height: `${totalSize}px`, position: 'relative' }">
         <div
@@ -478,7 +539,7 @@ onMounted(() => void toEnd())
           @dismiss="emit('dismissShell', run.runId)"
         />
       </div>
-      <div v-if="running" class="processing-row" role="status"><LoaderCircle :size="14" class="is-spinning" aria-hidden="true" /><span>{{ t("work.processing") }}</span><span class="processing-meta" aria-hidden="true">{{ elapsed }}<template v-if="variant !== 'panel'"> · {{ t("work.interruptHint") }}</template></span></div>
+      <div v-if="running" class="processing-row" role="status"><LoaderCircle :size="14" class="is-spinning" aria-hidden="true" /><span>{{ t("work.processing") }}</span><span class="processing-meta" aria-hidden="true">{{ elapsed }}<template v-if="interruptible"> · {{ t("work.interruptHint") }}</template></span></div>
     </div>
     <nav v-if="showRail" class="timeline-rail" :style="{ height: `${railHeight}px` }" :aria-label="t('timeline.rail')">
       <button

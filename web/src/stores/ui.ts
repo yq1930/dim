@@ -33,6 +33,9 @@ export type ComposerInsert = { sessionId: string; text: string; id: number }
 /** A menu of a pane's composer, or its file chooser, that the keyboard asked to open. */
 export type ComposerMenuRequest = { pane: Pane; menu: "mode" | "model" | "attach"; id: number }
 
+/** Escape pressed in a pane outside its text fields, which stops that pane's run. */
+export type InterruptRequest = { pane: Pane; id: number }
+
 export type NewLineRequest = {
   sessionId: string
   parentBranchId: string
@@ -143,6 +146,7 @@ export const useUiStore = defineStore("ui", () => {
   const composerInsert = ref<ComposerInsert>()
   let insertSeq = 0
   const composerMenu = ref<ComposerMenuRequest>()
+  const interruptRequest = ref<InterruptRequest>()
   /** Whether the keyboard shortcuts dialog is open. */
   const shortcutsOpen = ref(false)
   /** Whether the Session switcher is open. */
@@ -280,6 +284,10 @@ export const useUiStore = defineStore("ui", () => {
     composerMenu.value = { pane, menu, id: ++insertSeq }
   }
 
+  function requestInterrupt(pane: Pane): void {
+    interruptRequest.value = { pane, id: ++insertSeq }
+  }
+
   /**
    * Whether the keyboard answers `branchId`'s approval: the right panel counts
    * only for the routed Session, whose panes it shows.
@@ -326,7 +334,7 @@ export const useUiStore = defineStore("ui", () => {
     sidebarGroupBy, sidebarSortBy, workspaceOrder,
     sessionGroups, sessionGroupOf, moveToSessionGroup, createSessionGroup, renameSessionGroup, deleteSessionGroup,
     viewingSessionId, unread, viewSession, markUnread, setUnread, splitSessionId, splitAvailable, activePane, openSplit, closeSplit,
-    reviewNotes, addReviewNote, removeReviewNote, clearReviewNotes, composerInsert, requestComposerInsert, composerMenu, requestComposerMenu, shortcutsOpen, switcherOpen,
+    reviewNotes, addReviewNote, removeReviewNote, clearReviewNotes, composerInsert, requestComposerInsert, composerMenu, requestComposerMenu, interruptRequest, requestInterrupt, shortcutsOpen, switcherOpen,
     approvalKeyboard,
     requestNewLine, closeNewLine, requestEndLine, closeEndLine, resetSessionTabs,
   }

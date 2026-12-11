@@ -26,7 +26,8 @@ const composer = ref<InstanceType<typeof ComposerPanel>>()
 const view = computed(() => chat.views[props.sessionId])
 const branch = computed(() => view.value?.branches[props.branchId])
 const line = computed(() => view.value?.lines.find((candidate) => candidate.id === props.branchId))
-const approval = computed(() => view.value?.approvals.find((request) => request.branchId === props.branchId))
+const approvals = computed(() => view.value?.approvals.filter((request) => request.branchId === props.branchId) ?? [])
+const approval = computed(() => approvals.value[0])
 const approvalKeyboard = computed(() => ui.approvalKeyboard(props.sessionId, props.branchId, view.value?.approvals ?? []))
 const questions = computed(() => view.value?.questions.filter((ask) => ask.branchId === props.branchId) ?? [])
 const rulesAvailable = computed(() => connection.supports("permission.rules") && connection.supports("permission.set_rules"))
@@ -155,7 +156,7 @@ function noModel(): void {
         @draft-continuation="composer?.draftContinuation()"
       />
       <div v-if="approval" class="line-approval">
-        <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" />
+        <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" />
       </div>
       <div v-else-if="questions.length" class="line-approval question-prompts">
         <QuestionPrompt v-for="question in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" />

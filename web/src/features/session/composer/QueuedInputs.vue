@@ -4,13 +4,17 @@ import { useI18n } from "vue-i18n"
 import type { QueuedInput } from "../../../rpc/protocol"
 import { useChatStore } from "../../../stores/chat"
 import { useToastStore } from "../../../stores/toast"
+import { useComposerDrafts } from "./composer-drafts"
 
 const props = defineProps<{ sessionId: string; items: readonly QueuedInput[]; running: boolean; editable: boolean }>()
 const { t } = useI18n()
 const chat = useChatStore()
 const toast = useToastStore()
+const drafts = useComposerDrafts()
 const busy = ref(false)
-const draft = ref<{ item: QueuedInput; text: string }>()
+/** The message being edited and its words, kept while another page shows. */
+const kept = computed(() => drafts.keep(`session:${props.sessionId}:queue`, () => ({ editing: undefined as { item: QueuedInput; text: string } | undefined })))
+const draft = computed({ get: () => kept.value.editing, set: (value) => { kept.value.editing = value } })
 const editor = ref<HTMLTextAreaElement>()
 const notHeld = ref(false)
 let editButton: HTMLElement | undefined

@@ -2,7 +2,7 @@
 import { computed, nextTick, provide, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ArrowLeftRight, Menu, PanelRight, X } from "lucide-vue-next"
+import { ArrowLeftRight, Menu, PanelRight, Square, X } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../components/RowActionMenu.vue"
@@ -21,6 +21,7 @@ import TodoPanel from "../panes/plan/TodoPanel.vue"
 import SideQuestionCard from "./SideQuestionCard.vue"
 import TurnChangesDialog from "./transcript/TurnChangesDialog.vue"
 import { useComposerDrafts } from "./composer/composer-drafts"
+import { restoreQueued } from "./composer/queued-draft"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { unlinkMentions } from "../../mentions"
 import { useSessionCommands } from "./session-commands"
@@ -95,9 +96,12 @@ const summary = computed(() => sessions.byId.get(props.sessionId))
 provide(LINK_CONTEXT, computed(() => summary.value === undefined ? undefined : { sessionId: props.sessionId, base: summary.value.cwd, filePane: props.pane !== "split" }))
 const title = computed(() => summary.value?.title ?? summary.value?.preview ?? t("sidebar.untitled"))
 watch(() => summary.value?.cwd, (cwd) => { if (cwd) sessions.rememberWorkspace(cwd) }, { immediate: true })
-const approval = computed(() => view.value?.approvals.find((request) => request.branchId === MAIN_BRANCH))
+const approvals = computed(() => view.value?.approvals.filter((request) => request.branchId === MAIN_BRANCH) ?? [])
+const approval = computed(() => approvals.value[0])
 const questions = computed(() => view.value?.questions.filter((ask) => ask.branchId === MAIN_BRANCH) ?? [])
 const reviews = computed(() => view.value?.reviews.filter((review) => review.branchId === MAIN_BRANCH) ?? [])
+/** A prompt holds the composer's place, and with it the composer's stop button. */
+const prompted = computed(() => approval.value !== undefined || questions.value.length > 0 || reviews.value.length > 0)
 const planControl = computed(() => {
   const session = view.value
   if (session?.status !== "ready" || !session.methods.includes("session.plan.set")) return undefined
@@ -232,9 +236,33 @@ async function setPlanning(active: boolean): Promise<void> {
   }
 }
 
-function stop(): Promise<void> {
-  return chat.stop(props.sessionId, MAIN_BRANCH)
+/**
+ * Stops main's run. The messages queued behind it are withdrawn first and come back to the
+ * composer, as Claude Code's Esc puts them back, so none of them starts once the run has stopped.
+ */
+async function stop(): Promise<void> {
+  const sessionId = props.sessionId
+  const session = view.value
+  const queued = session?.methods.includes("session.input.withdraw") ? [...session.queued] : []
+  const withdrawn = await Promise.allSettled(queued.map((input) => chat.withdrawInput(sessionId, input.id, undefined)))
+  restoreQueued(drafts.get(`session:${sessionId}:main`), queued.filter((_, index) => {
+    const outcome = withdrawn[index]
+    return outcome?.status === "fulfilled" && outcome.value.status === "deleted"
+  }))
+  await chat.stop(sessionId, MAIN_BRANCH)
 }
+
+function stopRun(): void {
+  if (view.value?.running === true && !view.value.stopping) stop().catch(failure)
+}
+
+// Escape outside the composer's field, which AppShell hands to the pane it was pressed in; an
+// approval prompt keeps Escape for its rejection.
+watch(() => ui.interruptRequest, (request) => {
+  if (request === undefined || request.pane !== (props.pane ?? "main")) return
+  ui.interruptRequest = undefined
+  if (approval.value === undefined) stopRun()
+}, { flush: "sync" })
 
 function selectModel(model: ModelId): Promise<void> {
   return chat.setModel(props.sessionId, model)
@@ -323,7 +351,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
             <button type="button" class="ui-icon-button" data-variant="ghost" data-size="sm" :aria-label="t('split.close')" v-tooltip="t('split.close')" @click="ui.closeSplit"><X aria-hidden="true" /></button>
           </template>
         </div>
-        <span v-if="view.sessionRunning" class="ui-badge session-running" data-tone="primary"><span class="status-dot" data-state="running" aria-hidden="true" />{{ t(view.stopping ? "status.stopping" : "status.running") }}</span>
+        <span v-if="view.sessionRunning" class="ui-badge session-running" data-tone="primary"><span class="status-dot" data-state="running" aria-hidden="true" />{{ t(view.stopping ? "status.stopping" : "status.running") }}<button v-if="prompted && view.running" type="button" class="session-stop" :aria-label="t('composer.stopResponse')" v-tooltip="t('composer.stopResponse')" :disabled="view.stopping" @click="stopRun"><Square fill="currentColor" aria-hidden="true" /></button></span>
       </header>
     </div>
     <TimelineView
@@ -334,6 +362,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :older-error="view.olderError"
       :running="view.running"
       :run-started-at="view.turnStartedAt"
+      :interruptible="approval === undefined"
       :session-id="sessionId"
       :quotable="!approval && questions.length === 0 && reviews.length === 0"
       :continuable-turn="connection.phase === 'connected' ? view.lastTurnEnd : undefined"
@@ -364,7 +393,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       <SideQuestionCard v-bind="aside" @close="aside = undefined" />
     </div>
     <div v-if="approval" class="composer-panel">
-      <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" />
+      <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" />
     </div>
     <div v-else-if="questions.length" class="composer-panel question-prompts">
       <QuestionPrompt v-for="question in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" />
@@ -405,5 +434,10 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
 <style scoped>
 .session-running { gap: 6px; }
 .session-running > .status-dot { border: 0; }
+.session-stop { display: inline-grid; width: 16px; height: 16px; margin-right: -4px; padding: 0; place-items: center; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; cursor: pointer; }
+.session-stop:hover { background: color-mix(in oklab, currentColor 16%, transparent); }
+.session-stop:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.session-stop:disabled { opacity: .5; cursor: default; }
+.session-stop > svg { width: 8px; height: 8px; }
 .session-tools { display: flex; flex: none; align-items: center; gap: var(--space-1); }
 </style>

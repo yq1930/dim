@@ -45,8 +45,8 @@ type SessionCommands = {
 }
 
 /**
- * The message composer: a growing text field, the model menu, and one button
- * that sends, or stops the run while one is in flight. Enter sends,
+ * The message composer: a growing text field, the model menu, the send button
+ * and, while a run is in flight, a stop button beside it. Enter sends,
  * Shift+Enter breaks the line, Escape stops a run, Shift+Tab steps through the
  * work modes and ↑/↓ recall the line's earlier messages into an empty draft.
  * Where the Session runs shell commands, `!command` runs one for the agent to
@@ -158,6 +158,8 @@ watch(() => props.draftKey, () => {
   previewId.value = undefined
   void nextTick(resize)
 })
+// The draft also changes from outside the field: a send, a failed send, a stop that returns queued messages.
+watch(text, () => void nextTick(resize))
 
 const { matches, commandMode, open: menuOpen, active: activeIndex, move: moveCommand } = useCommandMenu({
   text,
@@ -200,7 +202,9 @@ const contextNearLimit = computed(() => {
   const reading = props.contextUsage
   return reading !== undefined && reading.thresholdTokens > 0 && reading.estimatedInputTokens >= reading.thresholdTokens * 0.9
 })
-const showStop = computed(() => props.running && props.stop !== undefined && text.value.trim() === "" && noAttachments.value)
+/** The stop button stays while a run is under way; a draft then puts the send button beside it, which queues. */
+const showStop = computed(() => props.running && props.stop !== undefined)
+const showSend = computed(() => !showStop.value || text.value.trim() !== "" || !noAttachments.value)
 const draftEmpty = computed(() => text.value === "" && noAttachments.value)
 /**
  * The suggestion shows only in an empty draft with no input method composing into it: anything put
@@ -266,6 +270,9 @@ async function submit(): Promise<void> {
   }
   sending.value = true
   error.value = ""
+  // The words leave the field as the send starts, so what is typed meanwhile is a new message; a
+  // failure puts them back ahead of it. Attachments stay until the server takes them.
+  target.text = ""
   try {
     if (branchWords !== undefined) {
       if (!props.createBranch) throw new Error(t("composer.branchUnavailable"))
@@ -282,11 +289,9 @@ async function submit(): Promise<void> {
       target.pastes = target.pastes.filter((paste) => !sentPastes.includes(paste))
       target.files = target.files.filter((file) => !sentFiles.includes(file))
     }
-    if (target.text === message) target.text = ""
     forgetRecall()
-    await nextTick()
-    resize()
   } catch (cause) {
+    if (message.trim() !== "") target.text = target.text === "" ? message : `${message}\n\n${target.text}`
     target.error = cause instanceof Error ? cause.message : String(cause)
   } finally {
     target.sending = false
@@ -597,18 +602,11 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draft
           <span v-if="offer" class="composer-offer" aria-hidden="true">{{ offer.text }}</span>
         </div>
         <button v-if="offer" type="button" class="composer-suggestion-key" :aria-label="t('composer.useSuggestion')" v-tooltip="t('composer.useSuggestion')" @mousedown.prevent @click="acceptSuggestion"><kbd class="ui-kbd">Tab</kbd></button>
-        <button
-          class="ui-icon-button"
-          :data-variant="showStop ? 'contrast' : 'primary'"
-          data-size="sm"
-          type="button"
-          :aria-label="showStop ? t('composer.stopResponse') : t('composer.send')"
-          v-tooltip="showStop ? t('composer.stopResponse') : t('composer.send')"
-          :disabled="showStop ? stopping : !canSend"
-          @click.stop="showStop ? stop() : submit()"
-        >
-          <Square v-if="showStop" fill="currentColor" aria-hidden="true" />
-          <ArrowUp v-else :stroke-width="2.25" aria-hidden="true" />
+        <button v-if="showStop" class="ui-icon-button" data-variant="contrast" data-size="sm" type="button" :aria-label="t('composer.stopResponse')" v-tooltip="t('composer.stopResponse')" :disabled="stopping" @click.stop="stop()">
+          <Square fill="currentColor" aria-hidden="true" />
+        </button>
+        <button v-if="showSend" class="ui-icon-button" data-variant="primary" data-size="sm" type="button" :aria-label="t('composer.send')" v-tooltip="t('composer.send')" :disabled="!canSend" @click.stop="submit()">
+          <ArrowUp :stroke-width="2.25" aria-hidden="true" />
         </button>
       </div>
     </div>

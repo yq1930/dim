@@ -21,7 +21,16 @@ const pinia = createPinia()
 useUiStore(pinia)
 
 void Promise.all([exchangeBootstrapToken(), setAppLocale(useAppearanceStore(pinia).language || navigator.language)]).then(() => {
-  useConnectionStore(pinia).client.start()
+  const { client } = useConnectionStore(pinia)
+  client.start()
+  // Sleep, a network change or a hidden window can leave the socket dead
+  // without a close event: check it as soon as the page is back.
+  const probe = () => client.probe()
+  window.addEventListener("online", probe)
+  window.addEventListener("focus", probe)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") probe()
+  })
   createApp(AppRoot).use(pinia).use(i18n).use(router).directive("tooltip", vTooltip).mount("#app")
   setTimeout(() => void loadMarkdownRenderer(), 0)
 }).catch((cause: unknown) => {

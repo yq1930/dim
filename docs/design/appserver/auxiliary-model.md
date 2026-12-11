@@ -179,6 +179,11 @@ ModelProvider), so the policy has one implementation:
   settles it before the call fails; for example, a managed account is signed out.
 - **Transient failures:** these back off within the shared budget (at most three attempts,
   60 s of waiting), unless the provider's `ModelFailurePolicy::forbids_retry` forbids it.
+- **Cut-off replies:** a strict stream that closed without its terminal event (for example
+  no `finish_reason`) carries `ModelFailureFacts::TRUNCATED` and is not transient, so
+  auxiliary calls and compaction do not retry it. ModelProvider's consume marks it transient
+  while nothing was streamed, so the conversation's own request retries it within the same
+  budget; once output was streamed the failure stands and the turn's Retry covers it.
 
 Beyond that, retry is the consumer's (SessionTitle retries on a later input). No event is
 written anywhere.

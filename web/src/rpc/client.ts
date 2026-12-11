@@ -22,9 +22,14 @@ export class RpcError extends Error {
   }
 }
 
-/** The request could not complete because the socket closed or timed out. */
+/** The request could not complete because the socket closed. */
 export class ConnectionLost extends Error {
   override name = "ConnectionLost"
+}
+
+/** No reply within the request's timeout; the connection itself may still be fine, so it is probed. */
+export class RequestTimeout extends Error {
+  override name = "RequestTimeout"
 }
 
 export type ClientHandlers = {
@@ -39,7 +44,8 @@ export type ClientHandlers = {
 const REQUEST_TIMEOUT_MS = 30_000
 const HEARTBEAT_INTERVAL_MS = 20_000
 const HEARTBEAT_TIMEOUT_MS = 10_000
-const BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000, 15_000]
+const PROBE_TIMEOUT_MS = 5_000
+const BACKOFF_MS = [500, 1_000, 2_000, 3_000, 5_000]
 
 type Pending = {
   resolve(value: unknown): void
@@ -57,6 +63,9 @@ export class RpcClient {
   private attempt = 0
   private connectedOnce = false
   private stopped = false
+  /** `hello` succeeded on the current socket. */
+  private handshaken = false
+  private probing = false
 
   constructor(private readonly handlers: ClientHandlers) {}
 
@@ -78,6 +87,27 @@ export class RpcClient {
     this.open()
   }
 
+  /**
+   * Checks the connection now, for when the page wakes, comes back into view,
+   * regains focus or the network returns: a closed connection reconnects at
+   * once, an open one is pinged and closed (so it reconnects) when it no
+   * longer answers.
+   */
+  probe(): void {
+    if (this.stopped) return
+    const socket = this.socket
+    if (socket === undefined) {
+      this.attempt = 0
+      this.retryNow()
+      return
+    }
+    if (!this.handshaken || this.probing) return
+    this.probing = true
+    void this.ping(PROBE_TIMEOUT_MS).finally(() => {
+      this.probing = false
+    })
+  }
+
   /** Sends one request and decodes its result with `read`; `progress` receives the call's `management.progress` data until the reply. */
   call<T>(method: string, params: Record<string, unknown>, read: (value: unknown) => T, timeoutMs = REQUEST_TIMEOUT_MS, progress?: (data: unknown) => void): Promise<T> {
     const socket = this.socket
@@ -86,7 +116,8 @@ export class RpcClient {
     return new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new ConnectionLost(`${method} timed out`))
+        reject(new RequestTimeout(`${method} timed out`))
+        if (method !== "daemon.ping") this.probe()
       }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer, ...(progress === undefined ? {} : { progress }) })
       socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }))
@@ -94,6 +125,7 @@ export class RpcClient {
   }
 
   private open(): void {
+    if (this.socket !== undefined || this.stopped) return
     this.handlers.phase(this.connectedOnce ? "reconnecting" : "connecting")
     const scheme = location.protocol === "https:" ? "wss:" : "ws:"
     const socket = new WebSocket(`${scheme}//${location.host}/ws`)
@@ -104,22 +136,46 @@ export class RpcClient {
       void this.handshake()
     }
     socket.onmessage = (event) => this.receive(event.data)
-    socket.onclose = () => {
-      if (this.socket !== socket) return
-      this.socket = undefined
-      clearInterval(this.heartbeat)
-      for (const [id, pending] of this.pending) {
-        clearTimeout(pending.timer)
-        pending.reject(new ConnectionLost("Connection closed"))
-        this.pending.delete(id)
-      }
-      if (this.stopped) return
-      if (opened) this.schedule()
-      else void this.diagnoseRefusal()
+    socket.onclose = () => this.closed(socket, opened)
+  }
+
+  private closed(socket: WebSocket, opened: boolean): void {
+    if (this.socket !== socket) return
+    this.socket = undefined
+    this.handshaken = false
+    clearInterval(this.heartbeat)
+    for (const [id, pending] of this.pending) {
+      clearTimeout(pending.timer)
+      pending.reject(new ConnectionLost("Connection closed"))
+      this.pending.delete(id)
     }
+    if (this.stopped) return
+    if (opened) this.schedule()
+    else void this.diagnoseRefusal()
+  }
+
+  /**
+   * Gives up on a socket that stopped answering. Closing one whose peer hangs
+   * waits for a close handshake that can take a minute, so it is cut loose at
+   * once and a new one opens.
+   */
+  private abandon(socket: WebSocket): void {
+    if (this.socket !== socket) return
+    socket.onmessage = null
+    socket.close()
+    this.closed(socket, true)
+  }
+
+  /** Pings the current socket; one that does not answer is abandoned. A reply, even an error, shows it is alive. */
+  private ping(timeoutMs: number): Promise<void> {
+    const socket = this.socket
+    return this.call("daemon.ping", {}, () => undefined, timeoutMs).catch((error: unknown) => {
+      if (!(error instanceof RpcError) && socket !== undefined) this.abandon(socket)
+    })
   }
 
   private async handshake(): Promise<void> {
+    const socket = this.socket
     let hello: HelloResult
     try {
       hello = await this.call("hello", { protocolVersion: PROTOCOL_VERSION, clientKind: "web", clientName: "dim-web" }, readHello)
@@ -128,7 +184,7 @@ export class RpcClient {
         this.stopped = true
         this.handlers.phase("version-mismatch")
       }
-      this.socket?.close()
+      if (socket !== undefined) this.abandon(socket)
       return
     }
     if (hello.protocolVersion !== PROTOCOL_VERSION) {
@@ -139,10 +195,9 @@ export class RpcClient {
     }
     const reconnected = this.connectedOnce
     this.connectedOnce = true
+    this.handshaken = true
     this.attempt = 0
-    this.heartbeat = setInterval(() => {
-      this.call("daemon.ping", {}, () => undefined, HEARTBEAT_TIMEOUT_MS).catch(() => this.socket?.close())
-    }, HEARTBEAT_INTERVAL_MS)
+    this.heartbeat = setInterval(() => void this.ping(HEARTBEAT_TIMEOUT_MS), HEARTBEAT_INTERVAL_MS)
     this.handlers.phase("connected")
     this.handlers.ready(hello, reconnected)
   }
@@ -169,6 +224,8 @@ export class RpcClient {
   }
 
   private schedule(): void {
+    // A probe may have reconnected while the refusal was being diagnosed.
+    if (this.socket !== undefined || this.stopped) return
     this.handlers.phase(this.connectedOnce ? "reconnecting" : "connecting")
     const delay = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!
     this.attempt += 1

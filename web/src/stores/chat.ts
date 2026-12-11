@@ -2,7 +2,7 @@ import { shallowReactive } from "vue"
 import { defineStore } from "pinia"
 import { Projection, type BackgroundTask, type MemberTask, type TimelineRow, type TranscriptRows } from "../projection"
 import { Lines, type LineView } from "../lines"
-import { ConnectionLost, RpcError } from "../rpc/client"
+import { ConnectionLost, RequestTimeout, RpcError } from "../rpc/client"
 import type { Goal } from "../goal"
 import { canChooseWorkspace as inDesktopShell, notifyDesktop, soloWindow } from "../desktop"
 import { translate, type TranslationKey } from "../i18n"
@@ -139,6 +139,8 @@ type Channel = {
 const HISTORY_PAGE = 256
 const HISTORY_SEEK_PAGE = 2048
 const HISTORY_TIMEOUT_MS = 60_000
+/** Attaching restores the Session on the App Server, which can take a while for a long history. */
+const ATTACH_TIMEOUT_MS = 120_000
 /** Snapshots go out one frame after the first change, however fast events arrive. */
 const PUBLISH_INTERVAL_MS = 16
 
@@ -177,9 +179,12 @@ export const useChatStore = defineStore("chat", () => {
   })
   const { sessionMethods, sessionPermission, autoReviews } = calls
 
-  /** Attaches the session (once) and loads its main history. */
+  /** Attaches the session (once) and loads its main history; opening one whose load failed loads it again. */
   function open(sessionId: string): void {
-    if (channels.has(sessionId)) return
+    if (channels.has(sessionId)) {
+      reload(sessionId)
+      return
+    }
     const stored = useSessionsStore().byId.get(sessionId)
     const view = shallowReactive<SessionView>({
       sessionId,
@@ -235,6 +240,12 @@ export const useChatStore = defineStore("chat", () => {
     void sync(channel)
   }
 
+  /** Loads a session whose load failed again, in place. */
+  function reload(sessionId: string): void {
+    const channel = channels.get(sessionId)
+    if (channel?.view.status === "failed") void sync(channel)
+  }
+
   /** After a reconnect: attach again and fetch every line's history after its last applied event. */
   function resync(): void {
     for (const channel of channels.values()) {
@@ -246,6 +257,10 @@ export const useChatStore = defineStore("chat", () => {
     if (channel.syncing) return
     const { view } = channel
     channel.syncing = true
+    if (view.status === "failed") {
+      view.status = "loading"
+      view.error = ""
+    }
     channel.queued = []
     view.approvals = []
     view.suggestion = undefined
@@ -263,7 +278,7 @@ export const useChatStore = defineStore("chat", () => {
       if (!channel.historyQueue.includes(id)) channel.historyQueue.push(id)
     }
     try {
-      await client().call("session.attach", { sessionId: view.sessionId }, readAck)
+      await client().call("session.attach", { sessionId: view.sessionId }, readAck, ATTACH_TIMEOUT_MS)
       view.methods = await sessionMethods(view.sessionId)
       const main = channel.main.projection.cursor === 0 && channel.history === undefined
         && useConnectionStore().supports("session.history.latestTurn")
@@ -293,7 +308,7 @@ export const useChatStore = defineStore("chat", () => {
       if (error instanceof RpcError && error.appError === "session_closed") view.status = "closed"
       else if (!(error instanceof ConnectionLost)) {
         view.status = "failed"
-        view.error = error instanceof Error ? error.message : String(error)
+        view.error = loadError(error)
       }
     } finally {
       channel.syncing = false
@@ -625,12 +640,18 @@ export const useChatStore = defineStore("chat", () => {
           return "lost"
         }
         branch.done = true
-        branch.error = error instanceof Error ? error.message : String(error)
+        branch.error = loadError(error)
         if (error instanceof RpcError && error.appError === "session_closed") channel.view.status = "closed"
         changed(channel)
         return "failed"
       }
     }
+  }
+
+  /** A slow App Server is not a lost connection: a timeout reads in the page's own words, beside Retry. */
+  function loadError(error: unknown): string {
+    if (error instanceof RequestTimeout) return translate("chat.loadTimedOut")
+    return error instanceof Error ? error.message : String(error)
   }
 
   /** Marks the calls the auto preset's review admitted or blocked on one line. */
@@ -802,5 +823,5 @@ export const useChatStore = defineStore("chat", () => {
     return calls.submit(...args)
   }
   const { retry, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel } = calls
-  return { views, open, resync, receive, suggestAfter, takeSuggestion, ensureLine, retryLine, loadOlder, submit, retry, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel, editQueuedInput: calls.editQueuedInput, taskOutput: calls.taskOutput, stopTask: calls.stopTask }
+  return { views, open, reload, resync, receive, suggestAfter, takeSuggestion, ensureLine, retryLine, loadOlder, submit, retry, stop, createLine, endLine, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, compact, askAside, usage, usageReport, fork, prompts, writeGoal, setEffort, setAutoCompact, setPermission, withdrawInput, searchFiles, readFile, turnChanges, rewindTurn, memberApproval, setModel, editQueuedInput: calls.editQueuedInput, taskOutput: calls.taskOutput, stopTask: calls.stopTask }
 })

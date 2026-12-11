@@ -39,6 +39,17 @@ pub struct ModelFailureFacts {
     pub transient: bool,
     pub retry_after: Option<std::time::Duration>,
 }
+impl ModelFailureFacts {
+    /// The `error_type` of a reply that ended before its protocol's terminal
+    /// event (a stream closed without a `finish_reason`). Not transient by
+    /// itself: the conversation's own requests retry it while nothing was
+    /// streamed, side requests do not.
+    pub const TRUNCATED: &'static str = "dim_truncated_reply";
+
+    pub fn truncated(&self) -> bool {
+        self.error_type.as_deref() == Some(Self::TRUNCATED)
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostErrorKind {
     Other,

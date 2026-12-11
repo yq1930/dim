@@ -470,6 +470,21 @@ pub(crate) fn error(failure: AiMuxError, cancel: &CancellationToken) -> HostErro
         }
         AiMuxError::UnsupportedFunctionality(_) => HostErrorKind::Unsupported,
         AiMuxError::Other { .. } | AiMuxError::Timeout(_) => HostErrorKind::Transport,
+        // A strict stream that closed without its terminal event: the reply
+        // was cut off, which only the caller can judge safe to retry.
+        AiMuxError::InvalidResponseData { message, .. }
+            if message.starts_with("Strict stream: the stream ended without") =>
+        {
+            model = Some(Box::new(ModelFailureFacts {
+                origin: ModelFailureOrigin::Transport,
+                error_type: Some(ModelFailureFacts::TRUNCATED.into()),
+                message: None,
+                request_id: None,
+                transient: false,
+                retry_after: None,
+            }));
+            HostErrorKind::Other
+        }
         _ => HostErrorKind::Other,
     };
     let (kind, message) = error_message(failure);

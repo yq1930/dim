@@ -507,11 +507,21 @@ pub(crate) async fn consume_output(
     replay_safe: &mut bool,
 ) -> Result<FinishReason, HostError> {
     let mut stream = stream.fuse();
-    let result = parse_output(&mut stream, output, cancel.clone(), replay_safe).await;
+    let mut result = parse_output(&mut stream, output, cancel.clone(), replay_safe).await;
     if result.is_err() {
         cancel.cancel();
         let _ = output.flush_text();
         while stream.next().await.is_some() {}
+    }
+    // A reply cut off before any output is retried like a lost connection;
+    // one that streamed output keeps its failure (the turn's Retry covers it).
+    if let Err(HostError::Failed {
+        model: Some(facts), ..
+    }) = &mut result
+        && *replay_safe
+        && facts.truncated()
+    {
+        facts.transient = true;
     }
     result
 }

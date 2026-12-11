@@ -2,7 +2,7 @@
 import { computed, nextTick, provide, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ArrowLeftRight, Menu, PanelRight, Paperclip, Square, X } from "lucide-vue-next"
+import { ArrowLeftRight, Menu, PanelRight, Paperclip, RotateCcw, Square, X } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../components/RowActionMenu.vue"
@@ -352,6 +352,9 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
   <section v-else-if="view?.status === 'failed'" class="removed-state route-page">
     <h1 data-route-heading tabindex="-1">{{ title }}</h1>
     <p role="alert">{{ view.error }}</p>
+    <button type="button" class="ui-button" data-variant="secondary" data-size="sm" @click="chat.reload(view.sessionId)">
+      <RotateCcw aria-hidden="true" />{{ t("chat.retryLoad") }}
+    </button>
   </section>
 
   <section v-else-if="!view || view.status === 'loading'" class="chat-loading" aria-busy="true">

@@ -193,6 +193,7 @@ export type EventContent =
   | { kind: "tool-completed"; callId: string; result: ToolResult }
   | { kind: "tool-result"; requestId: string; results: Array<{ callId: string; result: ToolResult }> }
   | { kind: "model-end"; turnId: string; requestId: string; error?: string }
+  | { kind: "usage"; turnId: string; usage: TokenCounts }
   | { kind: "context-configured"; model: ModelId; reasoningEffort?: string }
   | { kind: "exec-started"; taskId: string; callId: string; description: string }
   | { kind: "exec-ended"; taskId: string; status: ExecStatus; result: ToolResult }
@@ -317,18 +318,25 @@ export type ContextUsage = {
   parts: { kind: ContextPartKind; tokens: number }[]
 }
 
-/** The model calls one line recorded, summed; absent cache counts mean no call reported them. */
-export type UsageTotals = {
-  calls: number
+/** One model call's tokens, or several summed; absent cache and thinking counts mean no call reported them. */
+export type TokenCounts = {
   promptTokens: number
   completionTokens: number
   totalTokens: number
   cacheReadTokens?: number
   cacheWriteTokens?: number
+  /** The share of `completionTokens` spent thinking. */
+  reasoningTokens?: number
 }
 
-/** `session.usage.report`: the Session's totals and the lines that produced them. */
-export type UsageReport = UsageTotals & { branches: Array<{ branchId: string } & UsageTotals> }
+/** The model calls one line or turn recorded, summed; `cachePromptTokens` is the prompts of the calls that reported cache reads, a hit rate's base. */
+export type UsageTotals = TokenCounts & { calls: number; cachePromptTokens?: number }
+
+/** A turn of `main`, by when its first call reported. */
+export type TurnUsage = UsageTotals & { turnId: string; at: number }
+
+/** `session.usage.report`: the Session's totals, the lines that produced them, and `main`'s turns (empty from a service that does not list them). */
+export type UsageReport = UsageTotals & { branches: Array<{ branchId: string } & UsageTotals>; turns: TurnUsage[] }
 
 export type MemberApprovalDescriptor = {
   delegationId: string

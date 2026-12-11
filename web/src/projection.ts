@@ -13,7 +13,7 @@
  */
 import { GoalFold, type Goal } from "./goal"
 import { PlanningFold } from "./planning"
-import type { AskQuestion, DeliveredFile, ExecStatus, ImageBlock, MemberOutcome, ModelId, ModelProgress, QueuedInput, SessionEvent, ToolResult } from "./rpc/protocol"
+import type { AskQuestion, DeliveredFile, ExecStatus, ImageBlock, MemberOutcome, ModelId, ModelProgress, QueuedInput, SessionEvent, TokenCounts, ToolResult, UsageTotals } from "./rpc/protocol"
 import { parseShellRecord, type ShellRecord } from "./rpc/shell"
 
 export type BackgroundTask = {
@@ -53,8 +53,8 @@ export type TimelineRow =
   /** A `!` command the user ran, as its recorded input holds it. */
   | ({ kind: "shell"; key: string } & ShellRecord)
   | { kind: "stopped"; key: string }
-  /** A turn that completed, or that wrote files: its `turn/end` and when it came, how long it took and how many files it wrote. */
-  | { kind: "turn-summary"; key: string; turnId: string; sequence: number; at: number; outcome: "completed" | "failed" | "cancelled"; files: number; durationMs?: number; deliveries?: readonly DeliveredFile[] }
+  /** A turn that completed, or that wrote files: its `turn/end` and when it came, how long it took, how many files it wrote and the tokens its model calls reported. */
+  | { kind: "turn-summary"; key: string; turnId: string; sequence: number; at: number; outcome: "completed" | "failed" | "cancelled"; files: number; durationMs?: number; deliveries?: readonly DeliveredFile[]; usage?: UsageTotals }
   | { kind: "files-rewound"; key: string; count: number }
   /** A member's result came back: the request it answers, by the task's first line. */
   | { kind: "member-result"; key: string; requestId: string; task: string; status: MemberOutcome }
@@ -104,6 +104,8 @@ export class Projection {
   autoReviews = new Map<string, ReviewMark>()
   /** The files `write` and `edit` changed in the turn under way. */
   private turnWrites = new Set<string>()
+  /** The tokens each turn's model calls reported, until its `turn/end`. */
+  private turnUsage = new Map<string, UsageTotals>()
   private turnDeliveries = new Map<string, DeliveredFile>()
   private presentCalls = new Set<string>()
   /**
@@ -318,6 +320,9 @@ export class Projection {
           this.push({ kind: "error", key: `error-${event.sequence}`, text: content.error, turnId: content.turnId })
         }
         break
+      case "usage":
+        this.turnUsage.set(content.turnId, addUsage(this.turnUsage.get(content.turnId), content.usage))
+        break
       case "turn-start":
         this.turnStart = { turnId: content.turnId, at: event.createAt }
         break
@@ -341,6 +346,8 @@ export class Projection {
           else this.push({ kind: "error", key: `error-${event.sequence}`, text, turnId: content.turnId, turnEnd: event.sequence })
         }
         if (visible && content.outcome === "cancelled") this.push({ kind: "stopped", key: `stopped-${event.sequence}` })
+        const usage = this.turnUsage.get(content.turnId)
+        this.turnUsage.delete(content.turnId)
         if (visible && (content.outcome === "completed" || this.turnWrites.size > 0 || this.turnDeliveries.size > 0)) {
           this.push({
             kind: "turn-summary",
@@ -352,6 +359,7 @@ export class Projection {
             files: this.turnWrites.size,
             ...(this.turnDeliveries.size === 0 ? {} : { deliveries: [...this.turnDeliveries.values()] }),
             ...(startedAt === undefined ? {} : { durationMs: event.createAt - startedAt }),
+            ...(usage === undefined ? {} : { usage }),
           })
         }
         this.turnWrites.clear()
@@ -567,4 +575,24 @@ function shown(stream: Stream): string {
     return stream.written
   }
   return stream.written + tail.slice(overlap).join("")
+}
+
+/** `sum` with one more call's tokens; an optional count stays absent until a call reports it. */
+export function addUsage(sum: UsageTotals | undefined, call: TokenCounts): UsageTotals {
+  const optional = (key: "cacheReadTokens" | "cacheWriteTokens" | "reasoningTokens") => {
+    const left = sum?.[key]
+    const right = call[key]
+    return left === undefined && right === undefined ? {} : { [key]: (left ?? 0) + (right ?? 0) }
+  }
+  const cachePromptTokens = call.cacheReadTokens === undefined ? sum?.cachePromptTokens : (sum?.cachePromptTokens ?? 0) + call.promptTokens
+  return {
+    calls: (sum?.calls ?? 0) + 1,
+    promptTokens: (sum?.promptTokens ?? 0) + call.promptTokens,
+    completionTokens: (sum?.completionTokens ?? 0) + call.completionTokens,
+    totalTokens: (sum?.totalTokens ?? 0) + call.totalTokens,
+    ...optional("cacheReadTokens"),
+    ...optional("cacheWriteTokens"),
+    ...optional("reasoningTokens"),
+    ...(cachePromptTokens === undefined ? {} : { cachePromptTokens }),
+  }
 }

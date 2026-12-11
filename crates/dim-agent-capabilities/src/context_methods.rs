@@ -16,13 +16,14 @@ use dim_agent_types::*;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use serde_json::{Value, json};
-use std::{num::NonZeroU64, sync::Arc};
+use std::{collections::HashMap, num::NonZeroU64, sync::Arc};
 use tokio_util::sync::CancellationToken;
 
 pub const NAMESPACE: &str = "session.context";
 /// The namespace of the model-usage report, served beside the context queries
 /// because both read the Session's Timeline.
 pub const USAGE_NAMESPACE: &str = "session.usage";
+const MAIN_BRANCH: &str = "main";
 
 pub struct ContextMethodsPlugin {
     tree: Key<TreeCommands>,
@@ -172,13 +173,16 @@ async fn usage(branch: &Branch, cancel: CancellationToken) -> Result<Value, RpcE
     }
 }
 
-/// Sums the `model/usage` facts of every line into the Session's totals. It
-/// writes nothing and reads each line to its published head.
+/// Sums the `model/usage` facts of every line into the Session's totals, and
+/// the main line's by turn. It writes nothing and reads each line to its
+/// published head.
 async fn usage_report(tree: &TreeCommands, cancel: &CancellationToken) -> Result<Value, RpcError> {
     const PAGE: u64 = 1000;
     let mut session = Totals::default();
     let mut branches = Vec::new();
+    let mut turns = Turns::default();
     for info in tree.list() {
+        let main = info.id == MAIN_BRANCH;
         let mut line = Totals::default();
         let mut after = 0;
         loop {
@@ -208,6 +212,9 @@ async fn usage_report(tree: &TreeCommands, cancel: &CancellationToken) -> Result
             for event in &read.events {
                 if let EventKind::ModelUsage(data) = &event.kind {
                     line.add(&data.usage);
+                    if main {
+                        turns.add(&data.turn_id, event.create_at, &data.usage);
+                    }
                 }
                 after = event.sequence;
             }
@@ -227,24 +234,60 @@ async fn usage_report(tree: &TreeCommands, cancel: &CancellationToken) -> Result
     reply(SessionUsage {
         report: session.report(),
         branches,
+        turns: turns.report(),
     })
 }
 
-/// One line's tally of the model calls it recorded.
+/// The main line's tally by turn, in the order the turns first reported.
+#[derive(Default)]
+struct Turns {
+    order: Vec<(String, u64, Totals)>,
+    index: HashMap<String, usize>,
+}
+impl Turns {
+    fn add(&mut self, turn_id: &str, at: u64, usage: &Usage) {
+        let index = *self.index.entry(turn_id.to_owned()).or_insert_with(|| {
+            self.order.push((turn_id.to_owned(), at, Totals::default()));
+            self.order.len() - 1
+        });
+        self.order[index].2.add(usage);
+    }
+    fn report(&self) -> Vec<TurnUsage> {
+        self.order
+            .iter()
+            .map(|(turn_id, at, totals)| TurnUsage {
+                turn_id: turn_id.clone(),
+                at: *at,
+                report: totals.report(),
+            })
+            .collect()
+    }
+}
+
+/// One line's tally of the model calls it recorded. `cache_prompt_tokens`
+/// counts the prompts of the calls that reported cache reads, the base of a
+/// hit rate.
 #[derive(Default)]
 struct Totals {
     calls: u64,
     usage: Option<Usage>,
+    cache_prompt_tokens: Option<f64>,
 }
 impl Totals {
     fn add(&mut self, usage: &Usage) {
         self.calls += 1;
         add_usage(&mut self.usage, usage.clone());
+        if usage.cache_read_tokens.is_some() {
+            *self.cache_prompt_tokens.get_or_insert(0.) += usage.prompt_tokens;
+        }
     }
     fn merge(&mut self, other: &Totals) {
         self.calls += other.calls;
         if let Some(usage) = &other.usage {
             add_usage(&mut self.usage, usage.clone());
+        }
+        if let Some(tokens) = other.cache_prompt_tokens {
+            *self.cache_prompt_tokens.get_or_insert(0.) += tokens;
         }
     }
     fn report(&self) -> UsageReport {
@@ -256,6 +299,8 @@ impl Totals {
             total_tokens: usage.map_or(0., |usage| usage.total_tokens),
             cache_read_tokens: usage.and_then(|usage| usage.cache_read_tokens),
             cache_write_tokens: usage.and_then(|usage| usage.cache_write_tokens),
+            cache_prompt_tokens: self.cache_prompt_tokens,
+            reasoning_tokens: usage.and_then(|usage| usage.reasoning_tokens),
         }
     }
 }
@@ -271,6 +316,10 @@ struct UsageReport {
     cache_read_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cache_write_tokens: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_prompt_tokens: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_tokens: Option<f64>,
 }
 
 #[derive(serde::Serialize)]
@@ -287,4 +336,14 @@ struct SessionUsage {
     #[serde(flatten)]
     report: UsageReport,
     branches: Vec<BranchUsage>,
+    turns: Vec<TurnUsage>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TurnUsage {
+    turn_id: String,
+    at: u64,
+    #[serde(flatten)]
+    report: UsageReport,
 }

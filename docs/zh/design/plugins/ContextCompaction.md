@@ -118,9 +118,9 @@ Session 值不持有状态。解析出的连接只存在于一次策略调用内
 
 | 方法 | 变更 | 请求 | 回复 |
 | --- | --- | --- | --- |
-| `session.usage.report` | 否 | `{sessionId}` | `{calls, promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, branches: [{branchId, calls, …}]}` |
+| `session.usage.report` | 否 | `{sessionId}` | `{calls, promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cachePromptTokens?, reasoningTokens?, branches: [{branchId, calls, …}], turns: [{turnId, at, calls, …}]}` |
 
-它把每条线提交的 `model/usage` 事实相加，每条线读到自己的已发布头部，客户端不必自己折叠历史就能显示这个 Session 的模型调用开销。没有任何一次调用报告缓存计数时省略缓存字段，`branches` 只列出记录过调用的线。
+它把每条线提交的 `model/usage` 事实相加，每条线读到自己的已发布头部，客户端不必自己折叠历史就能显示这个 Session 的模型调用开销。没有任何一次调用报告缓存或思考计数时省略对应字段；`cachePromptTokens` 是报告了缓存读取的那些调用的输入之和，即命中率的分母。`branches` 只列出记录过调用的线，`turns` 按回合汇总 `main` 的事实，顺序是各回合第一次报告的先后，`at` 是该回合第一条事实写入的时间。
 
 `session.context.compact`：
 

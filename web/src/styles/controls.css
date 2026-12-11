@@ -293,6 +293,7 @@ select.ui-field:disabled { background-color: var(--muted); }
 /* The display above beats the UA's hidden-popover rule; a closed v-tooltip must still leave. */
 .ui-tooltip[popover]:not(:popover-open) { display: none; }
 .dark .ui-tooltip { background: oklch(0.32 0 0); }
+.ui-tooltip[data-lines] { height: auto; padding-block: var(--space-1); line-height: 1.5; white-space: pre; }
 .ui-tooltip .ui-kbd { min-width: 0; height: auto; padding: 0; border: 0; background: transparent; color: oklch(0.72 0 0); font-size: var(--text-xs); }
 /* Rich tooltip: multi-line help (permission hints) on a light card, styled like a menu surface. */
 .ui-tooltip[data-rich] {

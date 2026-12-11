@@ -1,5 +1,5 @@
 /** The shared checks of the wire readers: each names where a value broke its contract. */
-import type { ModelId, PermissionPolicy, PermissionPreset } from "./protocol"
+import type { ModelId, PermissionPolicy, PermissionPreset, TokenCounts } from "./protocol"
 
 export class ProtocolError extends Error {
   override name = "ProtocolError"
@@ -42,6 +42,20 @@ export function finite(source: Json, key: string, at: string): number {
   const value = source[key]
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) fail(`${at}.${key}`, "a nonnegative number")
   return value
+}
+
+/** A call's or a sum's token counts; an optional count stays absent when the source has none. */
+export function tokenCounts(source: Json, at: string): TokenCounts {
+  const optional = (key: "cacheReadTokens" | "cacheWriteTokens" | "reasoningTokens") =>
+    source[key] === undefined ? {} : { [key]: finite(source, key, at) }
+  return {
+    promptTokens: finite(source, "promptTokens", at),
+    completionTokens: finite(source, "completionTokens", at),
+    totalTokens: finite(source, "totalTokens", at),
+    ...optional("cacheReadTokens"),
+    ...optional("cacheWriteTokens"),
+    ...optional("reasoningTokens"),
+  }
 }
 
 export function bool(source: Json, key: string, at: string): boolean {

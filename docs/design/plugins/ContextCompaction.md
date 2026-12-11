@@ -178,9 +178,9 @@ Namespace `session.usage`, registered by the same part:
 
 | Method | Mutating | Request | Reply |
 | --- | --- | --- | --- |
-| `session.usage.report` | no | `{sessionId}` | `{calls, promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, branches: [{branchId, calls, …}]}` |
+| `session.usage.report` | no | `{sessionId}` | `{calls, promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, cachePromptTokens?, reasoningTokens?, branches: [{branchId, calls, …}], turns: [{turnId, at, calls, …}]}` |
 
-It sums the `model/usage` facts every line committed, each line read to its published head, so a client shows what the Session's model calls cost without folding the history itself. Cache counts are absent when no call reported them, and `branches` lists only the lines that recorded a call.
+It sums the `model/usage` facts every line committed, each line read to its published head, so a client shows what the Session's model calls cost without folding the history itself. Cache and thinking counts are absent when no call reported them; `cachePromptTokens` sums the prompts of the calls that reported cache reads, the base of a hit rate. `branches` lists only the lines that recorded a call, and `turns` sums `main`'s facts by turn, in the order the turns first reported, `at` being when a turn's first fact was written.
 
 `session.context.compact`:
 

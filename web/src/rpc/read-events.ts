@@ -1,6 +1,6 @@
 /** Readers for Session events and notifications, the facts the timeline folds. */
 import type { ApprovalRequest, AskCall, AutoReview, AskQuestion, PlanCall, MemberApprovalDetail, BranchSource, EventContent, ImageBlock, Notification, QueueEditResult, RawBlock, SessionEvent, ToolResult, UserInput, WithdrawResult } from "./protocol"
-import { fail, obj, arr, str, optStr, num, bool, modelId, readPermissionPolicy, type Json } from "./read-core"
+import { fail, obj, arr, str, optStr, num, bool, modelId, readPermissionPolicy, tokenCounts, type Json } from "./read-core"
 
 /** A user message's content blocks, kept as the server wrote them so a steer can resend them unchanged. */
 function readUserInput(user: Json, at: string): UserInput {
@@ -269,6 +269,8 @@ function content(type: string, name: string, data: Json, at: string): EventConte
       const error = str(data, "status", at) === "failed" ? str(data, "error", at) : undefined
       return { kind: "model-end", turnId: str(data, "turn_id", at), requestId: str(data, "request_id", at), ...(error === undefined ? {} : { error }) }
     }
+    case "model/usage":
+      return { kind: "usage", turnId: str(data, "turn_id", at), usage: tokenCounts(obj(data.usage, `${at}.usage`), `${at}.usage`) }
     case "context/configured": {
       const preferences = data.model_preferences === undefined ? undefined : obj(data.model_preferences, `${at}.model_preferences`)
       const reasoningEffort = preferences === undefined ? undefined : optStr(preferences, "reasoningEffort", `${at}.model_preferences`)

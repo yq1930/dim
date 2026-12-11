@@ -5,7 +5,7 @@
  * module reads Session replies and re-exports the Provider and event readers.
  */
 import { CONTEXT_PART_KINDS, type CompactResult, type ContextPartKind, type ContextUsage, type FileCandidate, type FileView, type PermissionState, type BranchCreateResult, type CreateResult, type HelloResult, type HistoryPage, type ModelUpdateResult, type SessionSummary, type TurnChanges, type RewindResult, type UsageReport, type UsageTotals } from "./protocol"
-import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy } from "./read-core"
+import { fail, obj, arr, str, optStr, num, finite, bool, modelId, readPermissionPolicy, tokenCounts } from "./read-core"
 import { readEvent } from "./read-events"
 import type { RequestUsage, SessionPrompt, SessionSearchHit, SessionStats, SuggestionReply, UsageModel } from "./protocol"
 
@@ -82,7 +82,7 @@ export function readForkedSessionId(value: unknown): string {
   return str(obj(value, "session.fork"), "sessionId", "session.fork")
 }
 
-/** `session.usage.report`: the Session's model calls, and each line's share of them. */
+/** `session.usage.report`: the Session's model calls, each line's share of them, and `main`'s by turn. */
 export function readUsageReport(value: unknown): UsageReport {
   const at = "session.usage.report"
   const source = obj(value, at)
@@ -92,19 +92,18 @@ export function readUsageReport(value: unknown): UsageReport {
       branchId: str(obj(item, `${at}.branches[${index}]`), "branchId", `${at}.branches[${index}]`),
       ...readUsageTotals(obj(item, `${at}.branches[${index}]`), `${at}.branches[${index}]`),
     })),
+    turns: source.turns === undefined ? [] : arr(source.turns, `${at}.turns`).map((item, index) => {
+      const turn = obj(item, `${at}.turns[${index}]`)
+      return { turnId: str(turn, "turnId", `${at}.turns[${index}]`), at: num(turn, "at", `${at}.turns[${index}]`), ...readUsageTotals(turn, `${at}.turns[${index}]`) }
+    }),
   }
 }
 
 function readUsageTotals(source: Record<string, unknown>, at: string): UsageTotals {
-  const cacheReadTokens = source.cacheReadTokens === undefined ? undefined : finite(source, "cacheReadTokens", at)
-  const cacheWriteTokens = source.cacheWriteTokens === undefined ? undefined : finite(source, "cacheWriteTokens", at)
   return {
     calls: num(source, "calls", at),
-    promptTokens: finite(source, "promptTokens", at),
-    completionTokens: finite(source, "completionTokens", at),
-    totalTokens: finite(source, "totalTokens", at),
-    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
-    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+    ...tokenCounts(source, at),
+    ...(source.cachePromptTokens === undefined ? {} : { cachePromptTokens: finite(source, "cachePromptTokens", at) }),
   }
 }
 

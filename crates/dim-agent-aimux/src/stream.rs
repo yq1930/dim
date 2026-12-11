@@ -318,6 +318,11 @@ fn usage_chunk(usage: NativeUsage) -> Option<Usage> {
         total_tokens: (u64::from(prompt_tokens) + u64::from(completion_tokens)) as f64,
         cache_read_tokens: cache_read,
         cache_write_tokens: usage.input_tokens.cache_write.map(f64::from),
+        reasoning_tokens: usage
+            .output_tokens
+            .reasoning
+            .filter(|tokens| *tokens > 0)
+            .map(f64::from),
         cost: None,
         currency: None,
     })

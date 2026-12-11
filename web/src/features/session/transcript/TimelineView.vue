@@ -23,6 +23,7 @@ import { RAIL_MIN_MARKERS, railMarkers, timelineMarkers, type RailMarker } from 
 import { useComposerDrafts } from "../composer/composer-drafts"
 import { readAloudSupported, speak, speakableText, stopSpeaking } from "./read-aloud"
 import { formatElapsedSeconds, formatTimelineTimestamp, formatTurnTime, TIMELINE_NOW } from "./timeline-time"
+import { usageSummary } from "../composer/usage-format"
 
 /**
  * `quotable`: the composer is shown, so a message can be quoted into it.
@@ -294,9 +295,11 @@ onBeforeUnmount(() => clearInterval(clockTimer))
 function turnTime(at: number): string {
   return formatTurnTime(new Date(at), locale.value, clock.value)
 }
-function turnTimeDetail(at: number, durationMs: number | undefined): string {
-  const time = formatTimelineTimestamp(new Date(at), locale.value)
-  return durationMs === undefined ? time : `${time} · ${t("timeline.workedFor", { duration: formatElapsedSeconds(durationMs) })}`
+/** When the turn ended and how long it took; below, what its model calls reported. */
+function turnTimeDetail(row: Extract<TimelineRow, { kind: "turn-summary" }>): string {
+  const time = formatTimelineTimestamp(new Date(row.at), locale.value)
+  const when = row.durationMs === undefined ? time : `${time} · ${t("timeline.workedFor", { duration: formatElapsedSeconds(row.durationMs) })}`
+  return row.usage === undefined ? when : `${when}\n${usageSummary(t, row.usage)}`
 }
 
 const copiedTurn = ref<string>()
@@ -591,7 +594,7 @@ onBeforeUnmount(() => {
                   <Square v-if="reading === entry.row.key" aria-hidden="true" />
                   <Volume2 v-else aria-hidden="true" />
                 </button>
-                <time class="turn-footer-time" :datetime="new Date(entry.row.at).toISOString()" v-tooltip="turnTimeDetail(entry.row.at, entry.row.durationMs)">{{ turnTime(entry.row.at) }}</time>
+                <time class="turn-footer-time" :datetime="new Date(entry.row.at).toISOString()" v-tooltip="turnTimeDetail(entry.row)">{{ turnTime(entry.row.at) }}</time>
               </span>
               <button v-if="fileChanges && entry.row.files > 0" type="button" class="timeline-work-group-toggle timeline-turn-files" @click="emit('changes', entry.row.turnId)">
                 <FileDiff :size="14" aria-hidden="true" />

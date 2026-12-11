@@ -2,7 +2,8 @@ import type { Directive } from "vue"
 
 /**
  * `v-tooltip="text"`, or `{ text, keys }` for a control a shortcut also runs:
- * the control kit's `.ui-tooltip` in place of native `title`.
+ * the control kit's `.ui-tooltip` in place of native `title`; a newline in the
+ * text starts a line.
  * Hover shows it after 400ms (immediately while moving between tooltipped controls,
  * within 300ms of the last one closing), keyboard focus immediately; press, Escape, scroll,
  * leaving or moving the pointer elsewhere hides it. One shared element is shown as a
@@ -48,6 +49,8 @@ function show(target: Target): void {
   if (!text || !target.isConnected) return
   const node = element()
   node.textContent = text
+  if (text.includes("\n")) node.setAttribute("data-lines", "")
+  else node.removeAttribute("data-lines")
   if (typeof value === "object" && value.keys) {
     const keys = document.createElement("kbd")
     keys.className = "ui-kbd"

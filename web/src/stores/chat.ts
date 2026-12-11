@@ -654,12 +654,15 @@ export const useChatStore = defineStore("chat", () => {
     return error instanceof Error ? error.message : String(error)
   }
 
-  /** Marks the calls the auto preset's review admitted or blocked on one line. */
+  /** Marks the calls the auto preset's review admitted or blocked on one line; a call a rule admitted without a review shows no mark. */
   function applyReviews(channel: Channel, branchId: string, records: readonly AutoReview[]): void {
     const branch = branchId === MAIN_BRANCH ? channel.main : channel.branches.get(branchId)
     if (branch === undefined) return
     let shown = false
-    for (const record of records) shown = branch.projection.applyReview(record.callId, record.reason, record.blocked) || shown
+    for (const record of records) {
+      if (record.rule !== undefined && !record.blocked) continue
+      shown = branch.projection.applyReview(record.callId, record.reason, record.blocked) || shown
+    }
     if (shown) changed(channel)
   }
 

@@ -7419,6 +7419,7 @@
         "path HostErrorKind::Transport",
         "path HostErrorKind::Unsupported",
         "path ModelFailureFacts",
+        "path ModelFailureFacts::TRUNCATED",
         "path ModelFailureOrigin::HttpResponse",
         "path ModelFailureOrigin::StreamEvent",
         "path ModelFailureOrigin::Transport",

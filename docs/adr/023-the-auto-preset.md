@@ -2,7 +2,8 @@
 
 Decision status: Proposed. Revised 2026-12-10: the review blocks the calls it does not admit
 instead of asking about them (D2, D3, D6), as Claude Code's auto mode does. Revised 2026-12-11: the
-model is told while its branch is in `auto` (D7).
+model is told while its branch is in `auto` (D7), and a command that only reads inside the workspace
+is admitted by rule, without the review model (D8).
 
 ## Context
 
@@ -81,6 +82,17 @@ actions to the user's explicit request. Leaving `auto` writes a retired block sa
 again. The block is the fact: the reviewer reads the branch's newest one back when it loads, and
 writes only when the mode changes. Its text is in [AutoReview §5](../design/plugins/AutoReview.md#5-model-facing-texts).
 
+### D8. Read-only commands are admitted by rule
+
+Listing a directory, reading a file or asking `git` for the status is the step a coding agent takes
+most often, and a review of it costs a model call with nothing to weigh. So AutoReview admits an
+`exec` call that only reads files inside the workspace by a rule on the command's text, without the
+review model, as Claude Code runs read-only commands without asking. The rule is an allowlist that
+errs toward the review: plain commands from a fixed list, no option that writes or runs a program,
+and every path settled inside the workspace. Reserved calls (D3) are checked first. The admission is
+recorded as D4 says, naming the rule in place of a model. [AutoReview §3.3](../design/plugins/AutoReview.md#33-read-only-commands)
+keeps the list; it may grow stricter, and a looser one is a revision of this decision.
+
 ## Consequences
 
 - ADR 018 D1 lists five presets and ADR 022 D2's rank gains `auto`. Their other decisions are
@@ -88,7 +100,7 @@ writes only when the mode changes. Its text is in [AutoReview §5](../design/plu
 - A record or request naming `auto` cannot be read by a build from before this decision, whose
   preset parsing is strict. In the current alpha that is accepted rather than migrated.
 - A review costs one model call per question and holds the call until it answers, for at most the
-  reviewer's timeout.
+  reviewer's timeout. A read-only command (D8) costs none.
 - A blocked call fails with the review's reason. The model reads it and takes another way or tells
   the user what it needs; the user may also choose another preset.
 - Plan mode is unchanged: it switches to `read-only` and restores the preset it replaced, `auto`

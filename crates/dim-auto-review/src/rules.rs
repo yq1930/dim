@@ -350,7 +350,7 @@ impl Paths {
 }
 
 /// `path` with the symbolic links of its longest existing prefix settled.
-fn canonical(path: PathBuf) -> PathBuf {
+pub(crate) fn canonical(path: PathBuf) -> PathBuf {
     let mut existing = path.as_path();
     let mut rest = Vec::new();
     loop {
@@ -368,7 +368,7 @@ fn canonical(path: PathBuf) -> PathBuf {
     }
 }
 
-fn normalize(path: &Path) -> PathBuf {
+pub(crate) fn normalize(path: &Path) -> PathBuf {
     let mut normal = PathBuf::new();
     for component in path.components() {
         match component {

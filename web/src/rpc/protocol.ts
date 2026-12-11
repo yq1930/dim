@@ -337,8 +337,8 @@ export type MemberApprovalDescriptor = {
   call: { name: string; input: Record<string, unknown> }
   reason: string
 }
-/** A call the auto preset's review admitted or blocked, and why (`session.auto_review.list`). */
-export type AutoReview = { callId: string; reason: string; blocked: boolean }
+/** A call the auto preset's review admitted or blocked, and why (`session.auto_review.list`). `rule`: the rule that admitted it without a review. */
+export type AutoReview = { callId: string; reason: string; blocked: boolean; rule?: string }
 
 export type MemberApprovalDetail = { state: "pending"; approvalId: string; descriptor: MemberApprovalDescriptor } | { state: "ended" }
 

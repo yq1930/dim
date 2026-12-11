@@ -388,7 +388,8 @@ export function readAutoReviews(value: unknown): AutoReview[] {
   return arr(obj(value, "result").records, "result.records").map((item, index) => {
     const at = `result.records[${index}]`
     const record = obj(item, at)
-    return { callId: str(record, "callId", at), reason: str(record, "reason", at), blocked: record.decision === "blocked" }
+    const rule = optStr(record, "rule", at)
+    return { callId: str(record, "callId", at), reason: str(record, "reason", at), blocked: record.decision === "blocked", ...(rule === undefined ? {} : { rule }) }
   })
 }
 
@@ -458,7 +459,8 @@ export function readNotification(method: string, value: unknown): Notification |
       }
       if (params.source === "AutoReview" && (params.kind === "allowed" || params.kind === "blocked")) {
         const data = obj(params.data, method)
-        return { method: "autoReview", sessionId: str(params, "sessionId", method), branchId: str(data, "branchId", method), callId: str(data, "callId", method), reason: str(data, "reason", method), blocked: params.kind === "blocked" }
+        const rule = optStr(data, "rule", method)
+        return { method: "autoReview", sessionId: str(params, "sessionId", method), branchId: str(data, "branchId", method), callId: str(data, "callId", method), reason: str(data, "reason", method), blocked: params.kind === "blocked", ...(rule === undefined ? {} : { rule }) }
       }
       if (params.source === "PromptSuggestion" && (params.kind === "offer" || params.kind === "cleared")) {
         const data = obj(params.data, method)

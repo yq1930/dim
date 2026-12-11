@@ -1,15 +1,17 @@
 //! AutoReview ([design](../../../docs/design/plugins/AutoReview.md)): under
 //! the auto preset, an ask that would reach the user goes to a review model
 //! first. A low-risk call is admitted and any other call a model made is
-//! blocked, both recorded on the branch. The user is asked only when the
-//! review gives no answer, for a call no model made, or once blocks pile up.
-//! While a branch is in auto mode its model is told so, and to ask rarely.
+//! blocked, both recorded on the branch. A command that only reads inside the
+//! workspace is admitted without the review model. The user is asked only when
+//! the review gives no answer, for a call no model made, or once blocks pile
+//! up. While a branch is in auto mode its model is told so, and to ask rarely.
 
+mod read_only;
 mod rules;
 
 use dim_agent_capabilities::{
     host::{AuxiliaryModelHost, AuxiliaryRequest, HostFuture},
-    host_platform::HostPlatform,
+    host_platform::{HostPlatform, ShellKind, ShellStatus},
     methods::{Interruption, MethodDecl, RpcError, SessionMethods, reply},
     permission::{AskReview, AskReviewRequest, Permission, PermissionState, ReviewAsk},
     session_broadcast::{self, SessionNotice},
@@ -54,6 +56,10 @@ const CALL_CHARS: usize = 8000;
 const REASON_CHARS: usize = 300;
 const CONTEXT_PAGE: u64 = 200;
 const RECORD_PAGE: u64 = 500;
+/// The rule and the reason on the record of a command admitted for only
+/// reading inside the workspace.
+const READ_ONLY: &str = "read-only";
+const READ_ONLY_REASON: &str = "It only reads files in the workspace";
 /// The key of the block that tells a branch's model whether auto mode is on.
 const MODE_KEY: &str = "auto:mode";
 /// What the main model reads while its branch is in auto mode, and when it
@@ -188,6 +194,7 @@ async fn records(tree: &TreeCommands, params: &Value) -> Result<Value, RpcError>
                     "tool": data["tool"],
                     "decision": extension.name(),
                     "reason": data["reason"],
+                    "rule": data["rule"],
                     "model": {"providerId": data["provider_id"], "modelId": data["model_id"]},
                     "at": event.create_at,
                 }));
@@ -406,20 +413,30 @@ impl ReviewAsk for Reviewer {
             if self.state.get().policy.preset != PermissionPreset::Auto {
                 return Ok(AskReview::None);
             }
-            let home = self
-                .ctx
-                .get_at(&self.platform)
-                .map(|platform| platform.home.clone());
+            let platform = self.ctx.get_at(&self.platform);
+            let home = platform.as_ref().map(|platform| platform.home.clone());
+            // The read-only rule reads the script as a POSIX shell does.
+            let posix = match &platform {
+                Some(platform) if request.call.name == "exec" => matches!(
+                    platform.exec_shell().await,
+                    ShellStatus::Available(shell) if shell.edition.kind() == ShellKind::Posix
+                ),
+                _ => false,
+            };
             let (call, risk, workspace) = (
                 request.call.clone(),
                 request.risk.clone(),
                 self.workspace.clone(),
             );
-            let reserved = tokio::task::spawn_blocking(move || {
-                rules::reserved(&call, risk.as_deref(), &workspace, home.as_deref())
+            let (reserved, read_only) = tokio::task::spawn_blocking(move || {
+                let reserved = rules::reserved(&call, risk.as_deref(), &workspace, home.as_deref());
+                let read_only = reserved.is_none()
+                    && posix
+                    && read_only::admits(&call, risk.as_deref(), &workspace, home.as_deref());
+                (reserved, read_only)
             })
             .await
-            .unwrap_or(Some("Auto mode could not check this call"));
+            .unwrap_or((Some("Auto mode could not check this call"), false));
             let BranchSource::Tool { call_id, .. } = &request.source else {
                 // A call no model made, such as the user's own command, is
                 // never blocked: a reserved one asks as before.
@@ -433,6 +450,15 @@ impl ReviewAsk for Reviewer {
             if let Some(reason) = reserved {
                 let ask = format!("Auto mode: {reason}");
                 return Ok(self.block(call_id, &request.call.name, reason, &ask, None));
+            }
+            if read_only {
+                return Ok(self.admit(
+                    call_id,
+                    &request.call.name,
+                    READ_ONLY_REASON,
+                    Some(READ_ONLY),
+                    None,
+                ));
             }
             let Some(auxiliary) = self.ctx.get_at(&self.auxiliary) else {
                 return Ok(AskReview::None);
@@ -469,7 +495,7 @@ impl ReviewAsk for Reviewer {
             };
             match verdict(&reply.text) {
                 Some((true, reason)) => {
-                    Ok(self.admit(call_id, &request.call.name, &reason, &model))
+                    Ok(self.admit(call_id, &request.call.name, &reason, None, Some(&model)))
                 }
                 Some((false, reason)) => Ok(self.block(
                     call_id,
@@ -537,9 +563,17 @@ impl Reviewer {
 
     /// Writes the authorization of record for an admitted call, tells
     /// attached clients and ends a run of blocks; an unwritten record leaves
-    /// the ask standing.
-    fn admit(&self, call_id: &str, tool: &str, reason: &str, model: &ModelId) -> AskReview {
-        if !self.write(ALLOWED, call_id, tool, reason, Some(model)) {
+    /// the ask standing. `rule` names the rule that admitted it without a
+    /// review, `model` the model that reviewed it.
+    fn admit(
+        &self,
+        call_id: &str,
+        tool: &str,
+        reason: &str,
+        rule: Option<&str>,
+        model: Option<&ModelId>,
+    ) -> AskReview {
+        if !self.write(ALLOWED, call_id, tool, reason, rule, model) {
             return AskReview::None;
         }
         self.blocks.lock().unwrap().in_row = 0;
@@ -569,7 +603,7 @@ impl Reviewer {
         }
         // The record only marks the call for clients; the block stands
         // without it.
-        self.write(BLOCKED, call_id, tool, reason, model);
+        self.write(BLOCKED, call_id, tool, reason, None, model);
         AskReview::Deny {
             reason: format!(
                 "Auto mode blocked this call. Reason: {reason}\nFind another way within the user's request, or stop and tell the user what you need."
@@ -585,12 +619,14 @@ impl Reviewer {
         call_id: &str,
         tool: &str,
         reason: &str,
+        rule: Option<&str>,
         model: Option<&ModelId>,
     ) -> bool {
         let data = json!({
             "call_id": call_id,
             "tool": tool,
             "reason": reason,
+            "rule": rule,
             "provider_id": model.map(|model| &model.provider_id),
             "model_id": model.map(|model| &model.model_id),
         });
@@ -607,7 +643,7 @@ impl Reviewer {
             SessionNotice {
                 source: "AutoReview".into(),
                 kind: kind.into(),
-                data: json!({"branchId": self.branch_id, "callId": call_id, "reason": reason}),
+                data: json!({"branchId": self.branch_id, "callId": call_id, "reason": reason, "rule": rule}),
             },
         );
         true

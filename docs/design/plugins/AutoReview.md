@@ -2,7 +2,7 @@
 
 Status: Implemented as the Rust crate `dim-auto-review`, installed by `dimcode`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process, Session and branch). Decision: [ADR 023](../../adr/023-the-auto-preset.md).
 
-Under the `auto` preset, a tool call that would ask the user goes to a review model first. A low-risk call is admitted without a card, and any other call a model made is blocked: it fails with the review's reason, which the model reads. Both are recorded on the branch. Some calls are never run on a review (§3.2). The user is asked only when the review gives no answer, for a call no model made, or once blocks pile up (§3.1). While a branch is in `auto`, its model is told so, and to carry routine choices through instead of stopping to ask (§3.4).
+Under the `auto` preset, a tool call that would ask the user goes to a review model first. A low-risk call is admitted without a card, and any other call a model made is blocked: it fails with the review's reason, which the model reads. Both are recorded on the branch. Some calls are never run on a review (§3.2), and a command that only reads inside the workspace is admitted without the review model (§3.3). The user is asked only when the review gives no answer, for a call no model made, or once blocks pile up (§3.1). While a branch is in `auto`, its model is told so, and to carry routine choices through instead of stopping to ask (§3.4).
 
 ## 1. Structure
 
@@ -18,8 +18,8 @@ Under the `auto` preset, a tool call that would ask the user goes to a review mo
 
 | Item | Owner | Content |
 | --- | --- | --- |
-| `auto-review/allowed` | `AutoReviewBranch`, on the branch Timeline | `{call_id, tool, reason, provider_id, model_id}` for each call the review admitted; not rendered into model context |
-| `auto-review/blocked` | `AutoReviewBranch`, on the branch Timeline | The same fields for each call it blocked, with null model fields when a rule of §3.2 blocked it; not rendered into model context |
+| `auto-review/allowed` | `AutoReviewBranch`, on the branch Timeline | `{call_id, tool, reason, rule, provider_id, model_id}` for each call the review admitted; `rule` is `read-only` with null model fields when the rule of §3.3 admitted it, and null otherwise; not rendered into model context |
+| `auto-review/blocked` | `AutoReviewBranch`, on the branch Timeline | The same fields for each call it blocked, with a null `rule`, and null model fields when a rule of §3.2 blocked it; not rendered into model context |
 | `auto:mode` block | `AutoReviewBranch`, an `input/message` block on the branch Timeline | `<dim-auto status="on">` with the mode note when the branch enters `auto`, `<dim-auto status="off">` retired when it leaves (§3.4); rendered into model context |
 | Block counts | `AutoReviewBranch`, in memory | Blocks in a row and in all on the branch, for the fallback of §3.1; they start over when the part loads |
 | Review model | `auxiliary-model` Settings source ([AuxiliaryModel §8.1](../appserver/auxiliary-model.md#81-the-users-auxiliary-model)) | The user's auxiliary model, else the model the branch adopted last |
@@ -35,11 +35,12 @@ Permission settles its own decision and the advice, and asks its reviewers only 
 1. answers nothing unless the branch's preset is `auto`;
 2. for a call that is not a model's tool call, keeps the question for the user, with `Auto mode: <rule>` as the reason, when the call is reserved (§3.2), and otherwise answers nothing;
 3. blocks a reserved call with its rule as the reason;
-4. answers nothing when no model or auxiliary service is available;
-5. reads the newest user request this branch adopted and the model it adopted, newest first from the chain;
-6. asks the review model once, with a 30 second limit; a timeout, an error or a reply that is not the expected JSON is no answer;
-7. on `allow`, writes `auto-review/allowed`, announces it to attached clients, ends a run of blocks and admits the call; a failed write is no answer;
-8. on `block` (or `deny`, or an older `ask`), blocks the call with the review's reason.
+4. admits a read-only command (§3.3) without the review model, recording and announcing it as step 8 does;
+5. answers nothing when no model or auxiliary service is available;
+6. reads the newest user request this branch adopted and the model it adopted, newest first from the chain;
+7. asks the review model once, with a 30 second limit; a timeout, an error or a reply that is not the expected JSON is no answer;
+8. on `allow`, writes `auto-review/allowed`, announces it to attached clients, ends a run of blocks and admits the call; a failed write is no answer;
+9. on `block` (or `deny`, or an older `ask`), blocks the call with the review's reason.
 
 A block writes `auto-review/blocked`, announces it and denies the call with `Auto mode blocked this call. Reason: <reason>` and a line telling the model to find another way within the user's request or to tell the user what it needs; a failed write does not lift the block. Blocks fall back to the user ([ADR 023 D6](../../adr/023-the-auto-preset.md#d6-repeated-blocks-ask-the-user)): after three in a row, the next call that would be blocked keeps its question instead, with `Auto review: <reason>` or `Auto mode: <rule>` as the reason, and the run starts over; after twenty on the branch every such call keeps its question.
 
@@ -57,6 +58,21 @@ These never run on a review under `auto`: a model's call is blocked and any othe
 
 Paths are resolved against the call's `cwd` (or the workspace for `exec`), with `~`, `$HOME`, `cd` and symbolic links settled. A persistent shell's directory is unknown, so its relative removals are reserved. The workspace here is the Session's `cwd`; a call in a confirmed worktree outside it counts as outside. The check reads a command's text and cannot see what a script it runs will do; the review model and the user's command rules still apply.
 
+### 3.3 Read-only commands
+
+A model's `exec` call whose script only reads inside the workspace is admitted without the review model ([ADR 023 D8](../../adr/023-the-auto-preset.md#d8-read-only-commands-are-admitted-by-rule)): its review costs a model call and has nothing to weigh. The check is a rule on the command's text that errs toward the review: a script is admitted only when all of the following hold, and anything else goes to the review model as before.
+
+| Part | Admitted |
+| --- | --- |
+| Shell | The exec shell is a POSIX shell on a Unix host, and the script is at most 2,000 bytes |
+| Syntax | Plain commands joined by `&&`, `\|\|`, `;`, newlines and `\|`. No variable, substitution, group, brace, comment, input redirection, here-document or background job. Output is redirected only to `/dev/null` or to another descriptor (`2>&1`); `&>` is not admitted, since a POSIX shell reads it as a background job and a second command |
+| Programs | By bare name: `cd`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `nl`, `cut`, `stat`, `tree`, `sort`, `uniq` on its input, `tr`, `grep`, `egrep`, `fgrep`, `rg`, `find`, `sed -n` printing numbered lines, `test`, `[`, `echo`, `printf`, `which`, `basename`, `dirname`, `date` printing the time, `true`, `false`, and `git` with `status`, `diff`, `log`, `show`, `blame`, `grep`, `rev-parse`, `rev-list`, `merge-base`, `describe`, `ls-files`, `ls-tree`, `show-ref`, `for-each-ref` and the listing forms of `branch`, `tag`, `remote`, `stash` and `worktree` |
+| Options | None that writes, runs a program or follows links out of a tree: `find -exec`, `-delete`, `-fprint` or `-L`, `sort -o`, `tree -o` or `-R`, `grep -R`, `rg --pre` or `--follow`, `git -c`, `--output`, `--ext-diff`, `--show-signature` or `grep -O`, and their abbreviations |
+| Paths | Every operand, every `--option=value` and whatever follows a letter of a short option is read as a path from the command's directory, with `~`, `..` and symbolic links settled, and is inside the workspace. The pattern of `grep` and `rg` is not a path when only value-less options precede it and no option gives one. A wildcard the shell expands is admitted in the last component of a path, in a directory none of whose entries links out of the workspace |
+| Directory | The call's `cwd`, else the workspace. `cd` to an existing directory inside the workspace, written as a path and followed by `&&`, moves it, and `git -C` moves it for that command. `git` reads a repository that starts inside the workspace |
+
+An admission writes `auto-review/allowed` with `rule: "read-only"`, null model fields and the reason `It only reads files in the workspace`, announces it and ends a run of blocks, as the review's own admission does. The workspace is the Session's `cwd`, as in §3.2; an additional directory of the environment is outside it. The check reads the command's text and the file system at that moment, so it cannot see what an alias, a hook or the repository's configuration makes a listed program do, as §3.2 says of scripts.
+
 ### 3.4 Telling the model
 
 Without a word about the mode the model would still stop to ask the user before routine choices, which the reviewer never sees. So, as Claude Code's auto mode reminds its model, `AutoReviewBranch` keeps the mode in the branch's context once the branch is active. It watches Permission's state cell, and when the preset becomes `auto` it writes an input of one block keyed `auto:mode`: `<dim-auto status="on">` with the note of §5. The key keeps the block in effect, and compaction replays it, as Planning's `plan:mode` block is kept ([Planning](Planning.md)). When the preset leaves `auto`, including for plan mode's `read-only`, it writes `<dim-auto status="off">`, which supersedes the on block where the model reads on and retires the key, so compaction replays neither; plan mode's restore of `auto` writes the on block again.
@@ -65,7 +81,7 @@ The block is the only state: when the part loads it reads the newest `auto:mode`
 
 ### 3.5 Records for clients
 
-Clients do not receive extension events ([ADR 001](../../adr/001-harness-foundation.md)). An attached client learns of an admission or a block from the Session notice `{source: "AutoReview", kind: "allowed" | "blocked", data: {branchId, callId, reason}}`, and reads a line's records with `session.auto_review.list {sessionId, branchId}` → `{records: [{callId, tool, decision: "allowed" | "blocked", reason, model, at}]}`, oldest first. The Web client marks each admitted or blocked call's tool row with its reason.
+Clients do not receive extension events ([ADR 001](../../adr/001-harness-foundation.md)). An attached client learns of an admission or a block from the Session notice `{source: "AutoReview", kind: "allowed" | "blocked", data: {branchId, callId, reason, rule}}`, and reads a line's records with `session.auto_review.list {sessionId, branchId}` → `{records: [{callId, tool, decision: "allowed" | "blocked", reason, rule, model, at}]}`, oldest first. `rule` is null unless a rule admitted the call (§3.3). The Web client marks each call the review admitted or blocked with its reason on the tool row; a call a rule admitted shows no mark, as a call the preset allows shows none.
 
 ## 4. Security
 
@@ -73,6 +89,7 @@ Clients do not receive extension events ([ADR 001](../../adr/001-harness-foundat
 - The reviewer sees one call and the user's latest request, not tool results, so text read from files or pages reaches it only through the call's own arguments.
 - The review can only admit or block what Permission would ask about: it cannot lift Permission's or an advisor's deny, a file-scope denial or process isolation. Reserved calls never reach it.
 - A block never runs a call; only a call no model made, a review without an answer and the fallback after repeated blocks reach the user.
+- The read-only rule (§3.3) admits only what it recognizes, after the reserved check: a program outside its list, an option it does not accept or a path it cannot settle inside the workspace leaves the call to the review. What it admits reads what the `read` tool may read without a question.
 - An admitted call is recorded before it runs, and a call whose record fails keeps its question.
 
 ## 5. Model-facing texts

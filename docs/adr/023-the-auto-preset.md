@@ -1,7 +1,8 @@
 # 023: The auto preset
 
 Decision status: Proposed. Revised 2026-12-10: the review blocks the calls it does not admit
-instead of asking about them (D2, D3, D6), as Claude Code's auto mode does.
+instead of asking about them (D2, D3, D6), as Claude Code's auto mode does. Revised 2026-12-11: the
+model is told while its branch is in `auto` (D7).
 
 ## Context
 
@@ -69,6 +70,17 @@ blocked ask the user instead, and the run starts over; after twenty on a branch 
 asks. An admitted call ends a run. The counts belong to the branch's reviewer and start over when
 it loads.
 
+### D7. The model is told
+
+A review only answers the calls that reach it; a model that does not know the mode still stops to
+ask the user before routine choices. So, as Claude Code's auto mode reminds its model, a branch
+entering `auto` gets a keyed input block saying that the user chose to be interrupted rarely: carry
+routine choices through and name the assumptions, ask only for decisions that are the user's or
+when stuck, expect blocked calls to fail with a reason, and still leave destructive or shared
+actions to the user's explicit request. Leaving `auto` writes a retired block saying calls ask
+again. The block is the fact: the reviewer reads the branch's newest one back when it loads, and
+writes only when the mode changes. Its text is in [AutoReview §5](../design/plugins/AutoReview.md#5-model-facing-texts).
+
 ## Consequences
 
 - ADR 018 D1 lists five presets and ADR 022 D2's rank gains `auto`. Their other decisions are
@@ -80,4 +92,6 @@ it loads.
 - A blocked call fails with the review's reason. The model reads it and takes another way or tells
   the user what it needs; the user may also choose another preset.
 - Plan mode is unchanged: it switches to `read-only` and restores the preset it replaced, `auto`
-  included.
+  included; the model reads auto mode as off while it plans and on again after.
+- A branch in `auto` keeps one more block in context, a few hundred tokens, and its model asks
+  the user less often on its own.

@@ -3,6 +3,7 @@
 //! first. A low-risk call is admitted and any other call a model made is
 //! blocked, both recorded on the branch. The user is asked only when the
 //! review gives no answer, for a call no model made, or once blocks pile up.
+//! While a branch is in auto mode its model is told so, and to ask rarely.
 
 mod rules;
 
@@ -15,12 +16,13 @@ use dim_agent_capabilities::{
     timeline_tree::TreeCommands,
 };
 use dim_agent_runtime::{
-    AgentBuilder, CollaborationRole, Names, PartRegistry, PartScope, SessionConfig, StateCell,
-    Timeline, TimelineIdentity, TimelineQuery, TimelineQueryDirection, TimelineQueryOrderBy,
-    TimelineQueryScope,
+    AgentBuilder, BranchLifecycle, CollaborationRole, Names, PartRegistry, PartScope,
+    SessionConfig, StateCell, Timeline, TimelineIdentity, TimelineQuery, TimelineQueryDirection,
+    TimelineQueryOrderBy, TimelineQueryScope,
 };
 use dim_agent_types::{
-    BranchSource, ContentBlock, EventKind, ExtensionEvent, Message, ModelId, PermissionPreset, Role,
+    BranchSource, ContentBlock, EventKind, ExtensionEvent, InputBlock, InputMessageData, InputMode,
+    Message, ModelId, PermissionPreset, Role,
 };
 use dim_app_server::{auxiliary_model_settings, settings::SettingsService};
 use rutis::Ctx;
@@ -34,7 +36,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 const DOMAIN: &str = "auto-review";
 const ALLOWED: &str = "allowed";
@@ -52,6 +54,16 @@ const CALL_CHARS: usize = 8000;
 const REASON_CHARS: usize = 300;
 const CONTEXT_PAGE: u64 = 200;
 const RECORD_PAGE: u64 = 500;
+/// The key of the block that tells a branch's model whether auto mode is on.
+const MODE_KEY: &str = "auto:mode";
+/// What the main model reads while its branch is in auto mode, and when it
+/// leaves (model-facing; see the design's texts).
+const MODE_ON: &str = "Auto mode is on: the user chose to be interrupted rarely.
+- Carry the work through without stopping to confirm routine choices. When the request, the code or a sensible default settles a choice, make it and mention the assumption in your reply.
+- Ask the user only for a decision that is theirs and changes the outcome, such as a direction the request leaves open, or when you cannot go on.
+- Tool calls are reviewed instead of asked about: a low-risk call runs at once, and a blocked call fails with the reason, so take another way within the request or tell the user what you need.
+- Auto mode is no license to destroy: deleting data, irreversible changes and actions on shared or production systems still need the user's explicit request.";
+const MODE_OFF: &str = "Auto mode is off: tool calls that need approval ask the user again.";
 
 /// The review model's instructions (model-facing; see the design's texts).
 const SYSTEM: &str = r#"You review one tool call that an AI coding agent wants to run on the user's computer. The user chose auto mode so that they are rarely asked: a call you allow runs at once; a call you block does not run, and the agent is told your reason so it can find another way or ask the user itself.
@@ -193,6 +205,8 @@ struct ReviewPart {
     timeline: Key<Timeline>,
     identity: Key<TimelineIdentity>,
     config: Key<SessionConfig>,
+    tree: Key<TreeCommands>,
+    phase: Key<BranchLifecycle>,
     settings: Key<SettingsService>,
     auxiliary: Key<AuxiliaryModelHost>,
     platform: Key<HostPlatform>,
@@ -206,6 +220,8 @@ impl ReviewPart {
             timeline: names.key()?,
             identity: names.key()?,
             config: names.key()?,
+            tree: names.key()?,
+            phase: names.key()?,
             settings: names.key()?,
             auxiliary: names.key()?,
             platform: names.key()?,
@@ -224,6 +240,8 @@ impl DynPlugin for ReviewPart {
             self.timeline.erase(),
             self.identity.erase(),
             self.config.erase(),
+            self.tree.erase(),
+            self.phase.erase(),
         ]
     }
     fn apply<'a>(&'a self, ctx: &'a Ctx) -> BoxFuture<'a, rutis::Result<Effect>> {
@@ -251,8 +269,114 @@ impl DynPlugin for ReviewPart {
                 "auto-review",
                 Arc::new(reviewer),
             )?;
+            let note = ModeNote {
+                branch_id: identity.branch_id.clone(),
+                state: ctx.require_at(&self.state)?,
+                timeline: ctx.require_at(&self.timeline)?,
+                tree: ctx.require_at(&self.tree)?,
+                phase: ctx.require_at(&self.phase)?,
+            };
+            let stop = CancellationToken::new();
+            let tasks = TaskTracker::new();
+            tasks.spawn(note.run(stop.clone()));
+            tasks.close();
+            ctx.effect(move || async move {
+                stop.cancel();
+                tasks.wait().await;
+                Ok(())
+            })?;
             Ok(Effect::Done)
         })
+    }
+}
+
+/// Tells a branch's model while its preset is `auto` (§3.4): a keyed block
+/// when the branch enters auto mode, kept in context, and a retired one when
+/// it leaves. A branch that never was in auto mode reads neither.
+struct ModeNote {
+    branch_id: String,
+    state: Arc<StateCell<PermissionState>>,
+    timeline: Arc<Timeline>,
+    tree: Arc<TreeCommands>,
+    phase: Arc<BranchLifecycle>,
+}
+
+impl ModeNote {
+    async fn run(self, stop: CancellationToken) {
+        if !self.phase.activated().await || stop.is_cancelled() {
+            return;
+        }
+        let mut presets = self.state.subscribe();
+        let mut told = self.told().await;
+        loop {
+            let auto = presets.borrow_and_update().policy.preset == PermissionPreset::Auto;
+            if auto != told {
+                match self
+                    .tree
+                    .input(self.branch_id.clone(), mode_input(auto))
+                    .await
+                {
+                    Ok(_) => told = auto,
+                    Err(error) => {
+                        tracing::warn!(%error, "AutoReview could not tell the model the mode")
+                    }
+                }
+            }
+            tokio::select! {
+                changed = presets.changed() => if changed.is_err() { return },
+                () = stop.cancelled() => return,
+                () = self.phase.closing() => return,
+            }
+        }
+    }
+
+    /// Whether the newest mode block the branch's model reads, its ancestors'
+    /// included, says auto mode is on.
+    async fn told(&self) -> bool {
+        let mut query = page(TimelineQueryScope::Chain, CONTEXT_PAGE);
+        query.direction = TimelineQueryDirection::Descending;
+        query.include_publishing = true;
+        query.kinds = vec!["input/message".to_owned()];
+        loop {
+            let Ok(reply) = self.timeline.query(query.clone()).await else {
+                return false;
+            };
+            for event in &reply.events {
+                let EventKind::InputMessage(message) = &event.kind else {
+                    continue;
+                };
+                for block in &message.blocks {
+                    let InputBlock::Raw { text, key, .. } = block;
+                    if key.as_deref() == Some(MODE_KEY) {
+                        return text.starts_with("<dim-auto status=\"on\"");
+                    }
+                }
+            }
+            if (reply.events.len() as u64) < CONTEXT_PAGE {
+                return false;
+            }
+            query.offset += CONTEXT_PAGE;
+        }
+    }
+}
+
+/// The mode block: only blocks, so it wakes no idle branch, and the model
+/// reads it with its next step.
+fn mode_input(on: bool) -> InputMessageData {
+    let (status, text) = if on {
+        ("on", MODE_ON)
+    } else {
+        ("off", MODE_OFF)
+    };
+    InputMessageData {
+        submission_id: None,
+        user: None,
+        blocks: vec![InputBlock::Raw {
+            text: format!("<dim-auto status=\"{status}\">\n{text}\n</dim-auto>"),
+            key: Some(MODE_KEY.to_owned()),
+            retire: !on,
+        }],
+        mode: Some(InputMode::Append),
     }
 }
 

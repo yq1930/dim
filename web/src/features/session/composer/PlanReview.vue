@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, useId } from "vue"
 import { useI18n } from "vue-i18n"
 import type { PendingPlan } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
 import ChatMarkdown from "../../../components/ChatMarkdown.vue"
 import { useComposerDrafts } from "./composer-drafts"
+import { takeFocus } from "./prompt-focus"
 
 /**
  * The `exit_plan_mode` review: it takes the composer's place and shows the
@@ -16,8 +17,12 @@ import { useComposerDrafts } from "./composer-drafts"
  * closes when the call's result reaches the timeline; its feedback, and
  * whether the decision went, stay with the call while another page shows.
  */
-const props = defineProps<{ sessionId: string; review: PendingPlan }>()
+/** `keyboard`: this pane owns the keyboard, so the card takes focus as it replaces the composer. */
+const props = defineProps<{ sessionId: string; review: PendingPlan; keyboard?: boolean }>()
 const { t } = useI18n()
+const card = ref<HTMLElement>()
+const titleId = useId()
+onMounted(() => { if (props.keyboard === true) takeFocus(card.value) })
 const chat = useChatStore()
 const drafts = useComposerDrafts()
 const draftKey = computed(() => `session:${props.sessionId}:plan:${JSON.stringify([props.review.branchId, props.review.requestId, props.review.callId])}`)
@@ -53,9 +58,9 @@ async function decide(approved: boolean): Promise<void> {
 </script>
 
 <template>
-  <article class="prompt-card" data-inline-interaction-prompt>
+  <article ref="card" class="prompt-card" tabindex="-1" :aria-labelledby="titleId" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("plan.title") }}</h2>
+      <h2 :id="titleId" class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("plan.title") }}</h2>
       <span class="ui-badge" data-tone="warning">{{ sent ? t("plan.sent") : t("plan.awaiting") }}</span>
     </header>
     <div class="plan-body">

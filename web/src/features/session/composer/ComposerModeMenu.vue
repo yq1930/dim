@@ -11,6 +11,7 @@ import { RouterLink } from "vue-router"
 import { useI18n } from "vue-i18n"
 import { Check, ChevronDown, Eye, Hand, ListChecks, PencilLine, ShieldCheck, Zap } from "lucide-vue-next"
 import ConfirmDialog from "../../../components/ConfirmDialog.vue"
+import { moveInMenu } from "../../../components/menu-keys"
 import { withKeys } from "../../../app/shortcuts"
 import type { PermissionPolicy } from "../../../rpc/protocol"
 
@@ -43,7 +44,11 @@ const cycles = computed(() => props.modes.filter((mode) => mode === "ask" || mod
 /** The confirmation lives inside the menu, so the menu closes only once it is answered. */
 async function choose(mode: WorkMode): Promise<void> {
   const confirmed = mode === props.current || mode !== "full-access" || await confirm.value?.open(t("composer.mode.fullAccessConfirm"))
+  // Focus on an item would be lost as the menu hides; it goes back to the trigger instead.
+  const active = content.value?.ownerDocument?.activeElement
+  const inside = active != null && content.value?.contains(active) === true
   if (details.value) details.value.open = false
+  if (inside) details.value?.querySelector("summary")?.focus()
   if (confirmed && mode !== props.current) emit("select", mode)
 }
 
@@ -52,7 +57,8 @@ async function onToggle(): Promise<void> {
   if (details.value?.open !== true) return
   await nextTick()
   if (matchMedia("(pointer: coarse)").matches) return
-  content.value?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"], [role="menuitemradio"]')?.focus()
+  const items = content.value
+  ;(items?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? items?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus()
 }
 
 /** As in Claude Code, a number key picks the mode at that place; Escape closes the menu. */
@@ -64,6 +70,7 @@ function onKey(event: KeyboardEvent): void {
     details.value?.querySelector("summary")?.focus()
     return
   }
+  if (moveInMenu(event, event.currentTarget as HTMLElement)) return
   const number = Number(event.key)
   if (!Number.isInteger(number) || number < 1 || number > props.modes.length) return
   event.preventDefault()
@@ -77,12 +84,12 @@ defineExpose({ open: () => {
 
 <template>
   <details ref="details" class="composer-popover work-mode-menu" :class="{ 'is-disabled': disabled }" @toggle="onToggle">
-    <summary class="ui-button work-mode-trigger" data-variant="ghost" data-size="sm" :data-mode="current" :aria-label="t('composer.mode.label')" v-tooltip="withKeys(t('composer.mode.label'), 'openModeMenu')">
+    <summary class="ui-button work-mode-trigger" data-variant="ghost" data-size="sm" :data-mode="current" aria-haspopup="menu" :aria-label="t('composer.mode.label')" v-tooltip="withKeys(t('composer.mode.label'), 'openModeMenu')">
       <component :is="icon" aria-hidden="true" />
       <span>{{ current === undefined ? t("composer.mode.label") : t(`composer.mode.${current}`) }}</span>
       <ChevronDown class="work-mode-chevron" aria-hidden="true" />
     </summary>
-    <div ref="content" class="composer-popover-content ui-popover work-mode-content" data-width="lg" role="menu" :aria-label="t('composer.mode.label')" @keydown="onKey">
+    <div ref="content" class="composer-popover-content is-end ui-popover work-mode-content" data-width="lg" role="menu" :aria-label="t('composer.mode.label')" @keydown="onKey">
       <button
         v-for="(mode, index) in modes"
         :key="mode"
@@ -106,7 +113,7 @@ defineExpose({ open: () => {
       </template>
       <template v-if="policy">
         <hr class="ui-menu-separator">
-        <RouterLink class="ui-menu-item work-mode-link" :to="{ name: 'settings-permissions' }" @click="details && (details.open = false)">{{ t("composer.mode.processIsolation") }}</RouterLink>
+        <RouterLink class="ui-menu-item work-mode-link" role="menuitem" :to="{ name: 'settings-permissions' }" @click="details && (details.open = false)">{{ t("composer.mode.processIsolation") }}</RouterLink>
       </template>
       <p v-if="cycles" class="work-mode-keys">{{ t("composer.mode.cycleKeys") }}</p>
     </div>

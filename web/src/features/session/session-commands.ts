@@ -76,7 +76,7 @@ export function useSessionCommands(options: {
     toast.push({ tone: "danger", title: t("command.failed"), description: cause instanceof Error ? cause.message : String(cause) })
   }
 
-  async function compact(): Promise<void> {
+  async function compact(): Promise<boolean> {
     try {
       const result = await chat.compact(sessionId())
       if (result.status === "completed") {
@@ -84,8 +84,10 @@ export function useSessionCommands(options: {
         contextUsage.value = await chat.usage(sessionId())
       }
       else toast.push({ tone: "info", title: t("command.compactSkipped"), description: result.reason })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
@@ -103,11 +105,13 @@ export function useSessionCommands(options: {
     })
   }
 
-  async function usage(): Promise<void> {
+  async function usage(): Promise<boolean> {
     try {
       toast.push({ tone: "info", title: t("command.usageTitle"), description: usageLine(await chat.usage(sessionId())) })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
@@ -134,76 +138,84 @@ export function useSessionCommands(options: {
     })
   }
 
-  async function goal(words: string): Promise<void> {
+  async function goal(words: string): Promise<boolean> {
     const request = parseGoalRequest(words)
     if (request === undefined) {
       toast.push({ tone: "info", title: t("goal.usage") })
-      return
+      return false
     }
     const current = view.value?.goal
     const call = goalCall(request, current)
     if (call === undefined) {
       showGoal(current)
-      return
+      return true
     }
     try {
       await chat.writeGoal(sessionId(), call, goalObjective(request))
       toast.push({ tone: "success", title: t("goal.sent", { action: t(`goal.action.${call}`) }) })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
   /** `/effort` with no words lists the choices; `/effort VALUE` sets the main line's reasoning effort. */
-  async function effort(words: string): Promise<void> {
+  async function effort(words: string): Promise<boolean> {
     const choices = effortChoices.value
     const value = words.trim()
     if (choices === undefined) {
       toast.push({ tone: "info", title: t("command.effortUnavailable") })
-      return
+      return false
     }
     if (value === "") {
       toast.push({ tone: "info", title: t("command.effortChoices", { choices: choices.join(", ") }) })
-      return
+      return true
     }
     if (/\s/.test(value)) {
       toast.push({ tone: "info", title: t("command.effortUsage") })
-      return
+      return false
     }
     if (!choices.includes(value)) {
       toast.push({ tone: "danger", title: t("command.effortUnknown") })
-      return
+      return false
     }
     try {
       const outcome = await chat.setEffort(sessionId(), value)
       toast.push({ tone: "success", title: t("command.effortSet", { outcome, value }) })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
   /** `/review [focus]`: asks the main line to review the workspace's uncommitted changes, as Codex's /review does. */
-  async function review(focus: string): Promise<void> {
+  async function review(focus: string): Promise<boolean> {
     const prompt = focus === "" ? t("review.prompt") : `${t("review.prompt")}\n\n${t("review.focus", { focus })}`
     try {
       await chat.submit(sessionId(), MAIN_BRANCH, prompt)
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
   /** `/rename` with no words asks for the title; `/rename TITLE` sets it. */
-  async function rename(words: string): Promise<void> {
+  async function rename(words: string): Promise<boolean> {
     const title = words.trim()
     if (title === "") {
       askTitle()
-      return
+      return true
     }
     try {
       await sessions.rename(sessionId(), title)
       toast.push({ tone: "success", title: t("command.renamed", { title }) })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
@@ -212,11 +224,11 @@ export function useSessionCommands(options: {
   const aside = computed({ get: () => shown.value.aside, set: (value) => { shown.value.aside = value } })
 
   /** `/btw QUESTION`: asks beside the work; the answer shows apart and never enters the conversation. */
-  async function btw(words: string): Promise<void> {
+  async function btw(words: string): Promise<boolean> {
     const question = words.trim()
     if (question === "") {
       toast.push({ tone: "info", title: t("aside.empty") })
-      return
+      return false
     }
     const slot = shown.value
     const id = ++asked
@@ -224,8 +236,10 @@ export function useSessionCommands(options: {
     try {
       const answer = await chat.askAside(sessionId(), question)
       if (slot.aside?.id === id) slot.aside = { id, question, answer }
+      return true
     } catch (cause) {
       if (slot.aside?.id === id) slot.aside = { id, question, error: cause instanceof Error ? cause.message : String(cause) }
+      return false
     }
   }
 
@@ -250,17 +264,19 @@ export function useSessionCommands(options: {
   }
 
   /** `/copy`: the main line's last reply, as its Markdown. */
-  async function copyLastReply(): Promise<void> {
+  async function copyLastReply(): Promise<boolean> {
     const reply = [...(view.value?.rows ?? [])].reverse().find((row) => row.kind === "assistant" && row.text.trim() !== "")
     if (reply?.kind !== "assistant") {
       toast.push({ tone: "info", title: t("copy.none") })
-      return
+      return true
     }
     try {
       await copyText(reply.text)
       toast.push({ tone: "success", title: t("copy.done") })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 
@@ -270,21 +286,23 @@ export function useSessionCommands(options: {
     void router.push({ name: "workflows", query: { ...(cwd === undefined || sessions.isScratch(cwd) ? {} : { cwd }), session: sessionId() } })
   }
 
-  async function fork(): Promise<void> {
+  async function fork(): Promise<boolean> {
     const at = view.value?.lastTurnEnd
-    if (at === undefined) return
-    if (!await confirm(t("fork.confirm"), { confirmLabel: t("fork.confirmLabel") })) return
-    await forkAt(at)
+    if (at === undefined) return true
+    if (!await confirm(t("fork.confirm"), { confirmLabel: t("fork.confirmLabel") })) return true
+    return forkAt(at)
   }
 
-  /** Forks the Session at `at`, a turn's end on main, and opens the new Session. */
-  async function forkAt(at: number): Promise<void> {
+  /** Forks the Session at `at`, a turn's end on main, and opens the new Session; false when it failed. */
+  async function forkAt(at: number): Promise<boolean> {
     try {
       const forked = await chat.fork(sessionId(), at)
       void sessions.refresh()
       await router.push({ name: "chat-session", params: { sessionId: forked } })
+      return true
     } catch (cause) {
       failure(cause)
+      return false
     }
   }
 

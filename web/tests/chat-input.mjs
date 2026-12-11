@@ -23,7 +23,8 @@ registerHooks({
     if (specifier === "vue-i18n") return { url: "data:text/javascript,export const useI18n=()=>({t:key=>key})", shortCircuit: true }
     if (specifier === "../i18n" && context.parentURL?.endsWith("/stores/chat.ts")) return { url: "data:text/javascript,export const translate=key=>key", shortCircuit: true }
     if (specifier === "vue-router") return { url: "data:text/javascript,export const useRoute=()=>({params:{}});export const useRouter=()=>({push:async()=>{}});export const RouterLink={render:()=>null}", shortCircuit: true }
-    if (specifier.endsWith(".vue") && !components.test(specifier)) return { url: "data:text/javascript,export default {render:()=>null}", shortCircuit: true }
+    // A page sends with its transcript at the end, so the stand-in transcript offers the jump.
+    if (specifier.endsWith(".vue") && !components.test(specifier)) return { url: `data:text/javascript,${encodeURIComponent("export default {setup(_,{expose}){expose({jumpToLatest(){}})},render:()=>null}")}`, shortCircuit: true }
     try { return next(specifier, context) } catch (error) {
       if (specifier.startsWith(".") && !/\.(ts|vue)$/.test(specifier)) return next(`${specifier}.ts`, context)
       throw error

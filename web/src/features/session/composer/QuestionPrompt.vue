@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import type { AskQuestion, PendingQuestion, QuestionAnswer } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
 import { useComposerDrafts } from "./composer-drafts"
+import { takeFocus } from "./prompt-focus"
 
 /**
  * The `ask_user` prompt: it takes the composer's place and asks the questions
@@ -17,8 +18,11 @@ import { useComposerDrafts } from "./composer-drafts"
  * show, and whether the answers went stay with the call while another page
  * shows.
  */
-const props = defineProps<{ sessionId: string; question: PendingQuestion }>()
+/** `keyboard`: this pane owns the keyboard, so the card takes focus as it replaces the composer. */
+const props = defineProps<{ sessionId: string; question: PendingQuestion; keyboard?: boolean }>()
 const { t } = useI18n()
+const card = ref<HTMLElement>()
+const titleId = useId()
 const chat = useChatStore()
 const drafts = useComposerDrafts()
 const busy = ref(false)
@@ -36,6 +40,17 @@ const badge = computed(() => sent.value ? t("question.sent") : total.value > 1 ?
 const radioGroup = (question: AskQuestion) => `question-${props.question.callId}-${question.id}`
 /** When the pointer last went down on an option; keys that move through the options choose without moving on. */
 let pointedAt = Number.NEGATIVE_INFINITY
+onMounted(() => { if (props.keyboard === true) takeFocus(card.value) })
+// The next question replaces the controls focus was on; it moves to that question's choice, or its first option.
+watch(step, () => void nextTick(() => {
+  const element = card.value
+  const doc = element?.ownerDocument
+  if (element === undefined || doc == null) return
+  const active = doc.activeElement
+  if (active !== null && active !== doc.body && !element.contains(active)) return
+  const inputs = [...element.querySelectorAll<HTMLInputElement>(".question-item input")]
+  ;(inputs.find((input) => input.checked) ?? inputs[0])?.focus()
+}))
 onBeforeUnmount(() => {
   const { branchId, requestId, callId } = props.question
   if (chat.views[props.sessionId]?.questions.some((ask) => ask.branchId === branchId && ask.requestId === requestId && ask.callId === callId) !== true) drafts.forget(draftKey.value)
@@ -110,9 +125,9 @@ async function send(decline: boolean): Promise<void> {
 </script>
 
 <template>
-  <article class="prompt-card" data-inline-interaction-prompt>
+  <article ref="card" class="prompt-card" tabindex="-1" :aria-labelledby="titleId" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ total > 1 ? t("question.titleMany", { count: total }) : t("question.title") }}</h2>
+      <h2 :id="titleId" class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ total > 1 ? t("question.titleMany", { count: total }) : t("question.title") }}</h2>
       <span class="ui-badge" data-tone="warning">{{ badge }}</span>
     </header>
 

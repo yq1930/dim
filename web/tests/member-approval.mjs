@@ -68,7 +68,7 @@ test("member loading keeps Allow disabled and rejection available", async () => 
   let finish
   const { root, app, answers } = mount(() => new Promise((resolve) => { finish = resolve }))
   await flush()
-  assert.match(text(root), /Loading member action/)
+  assert.match(text(root), /prompt\.memberLoading/)
   assert.equal(button(root, "prompt.allowOnce").props.disabled, true)
   await button(root, "prompt.allowOnce").props.onClick()
   assert.deepEqual(answers, [])
@@ -87,8 +87,8 @@ test("a retried member review displays the original action and rechecks before a
   })
   await flush()
   assert.equal(button(root, "prompt.allowOnce").props.disabled, true)
-  await button(root, "Retry").props.onClick(); await flush()
-  assert.match(text(root), /Leader branch: review/)
+  await button(root, "prompt.retry").props.onClick(); await flush()
+  assert.match(text(root), /prompt\.memberActionRequest/)
   assert.match(text(root), /cargo test original member action/)
   assert.equal(button(root, "prompt.allowOnce").props.disabled, false)
   await button(root, "prompt.allowOnce").props.onClick(); await flush()
@@ -100,7 +100,7 @@ test("a retried member review displays the original action and rechecks before a
 test("an absent member-detail method offers rejection without a futile retry", async () => {
   const { root, app, answers } = mount(async () => { throw new RpcError(-32601, "Unknown method", undefined) })
   await flush()
-  assert.equal(button(root, "Retry"), undefined)
+  assert.equal(button(root, "prompt.retry"), undefined)
   assert.equal(button(root, "prompt.allowOnce").props.disabled, true)
   await button(root, "prompt.reject").props.onClick()
   assert.deepEqual(answers, [{ session: "leader", request: "outer", decision: "deny" }])

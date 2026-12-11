@@ -11,6 +11,7 @@ import SshHostDialog from "./SshHostDialog.vue"
 import { useSessionState } from "../sidebar/session-state"
 import { canChooseWorkspace } from "../../desktop"
 import { readSkills } from "../../rpc/general-settings"
+import { RpcError } from "../../rpc/client"
 import { MAIN_BRANCH, type DraftAttachments, type ModelId, type PermissionPreset } from "../../rpc/protocol"
 import { useChatStore } from "../../stores/chat"
 import { useConnectionStore } from "../../stores/connection"
@@ -102,6 +103,8 @@ watch([defaulted, () => models.providers, () => models.error], async ([model]) =
   if (defaulted.value === model && cwd.value === dir) substitute.value = next
 })
 const model = computed(() => picked.value ?? substitute.value ?? defaulted.value)
+/** Every provider was read and none offers a model, so a send could only fail. */
+const noModel = computed(() => models.available && models.providers !== undefined && models.error === "" && models.providers.length === 0)
 const reasoningEffort = ref<string>()
 watch([() => model.value?.providerId, () => model.value?.modelId], () => { reasoningEffort.value = undefined })
 
@@ -125,13 +128,15 @@ function choosePreset(next: PermissionPreset): void {
 
 async function send(text: string, attachments: DraftAttachments): Promise<void> {
   if (cwd.value === "" && sessions.scratchRoot === undefined) throw new Error(t("newThread.workspaceRequired"))
+  // Before a worktree is made for a Session that could not start.
+  if (noModel.value) throw new Error(t("newThread.noModelError"))
   const chosen = cwd.value
   const directory = worktree.value && inRepository.value ? (await git.createWorktree(chosen, branch.value.trim() || suggestedBranch)).path : chosen
   // A worktree Session is listed under its main repository, which replaces a typed alias of it.
   if (directory !== chosen) sessions.rememberWorkspace(git.places[chosen]?.main ?? chosen, chosen)
   // A substitute is sent as shown: left out, the App Server would pick by its own order.
   const selected = picked.value ?? substitute.value ?? (reasoningEffort.value === undefined ? undefined : model.value)
-  const sessionId = await sessions.create(directory, selected, reasoningEffort.value, chosen)
+  const sessionId = await sessions.create(directory, selected, reasoningEffort.value, chosen).catch((cause: unknown) => { throw modelFailure(cause) })
   chat.open(sessionId)
   // A window the model cannot take is left out: its own compacts earlier anyway.
   if (preferences.autoCompactWindow > 0) await chat.setAutoCompact(sessionId, preferences.autoCompactWindow).catch(() => undefined)
@@ -140,6 +145,14 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
   if (planning.value) await chat.setPlanning(sessionId, true)
   await chat.submit(sessionId, MAIN_BRANCH, text, attachments)
   if (active && cwd.value === chosen) await router.push({ name: "chat-session", params: { sessionId } })
+}
+
+/** The App Server's model resolution failures, in the page's words; any other failure as it came. */
+function modelFailure(cause: unknown): unknown {
+  if (!(cause instanceof RpcError) || cause.appError !== "provider_failed") return cause
+  if (cause.message.includes("No available model")) return new Error(t("newThread.noModelError"))
+  if (cause.message.includes("Explicit model is unavailable")) return new Error(t("newThread.modelUnavailable"))
+  return cause
 }
 </script>
 
@@ -151,6 +164,10 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
     <div class="new-session-body app-scroll-viewport">
       <div class="new-session-overview">
         <BrandMark class="new-session-mark" />
+        <div v-if="noModel" class="ui-banner new-session-no-model" data-tone="warning" role="status">
+          <span>{{ t("newThread.noModel") }}</span>
+          <RouterLink class="ui-button" data-variant="secondary" data-size="sm" :to="{ name: 'settings-providers' }">{{ t("newThread.setUpModels") }}</RouterLink>
+        </div>
         <div class="new-session-card">
           <div v-if="recentWorkspaces.length" class="new-session-list" role="group" :aria-label="t('sidebar.workspaces')">
             <button v-for="workspace in recentWorkspaces" :key="workspace.cwd" type="button" class="ui-menu-item" :aria-pressed="workspace.cwd === cwd" :title="workspace.cwd" @click="choose(workspace.cwd)">
@@ -193,6 +210,7 @@ async function send(text: string, attachments: DraftAttachments): Promise<void> 
 
 <style scoped>
 .environment-choose-row { padding: var(--space-1); }
+.new-session-no-model { flex-wrap: wrap; }
 .new-session-list + .environment-choose-row { border-top: 1px solid var(--border); }
 .environment-choose { min-height: 36px; font-size: var(--text-base); font-weight: var(--weight-regular); }
 .environment-choose > span { flex: 0 1 auto; }

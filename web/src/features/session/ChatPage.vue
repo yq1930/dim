@@ -2,7 +2,7 @@
 import { computed, nextTick, provide, ref, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { ArrowLeftRight, Menu, PanelRight, Square, X } from "lucide-vue-next"
+import { ArrowLeftRight, Menu, PanelRight, Paperclip, Square, X } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../components/RowActionMenu.vue"
@@ -22,6 +22,7 @@ import SideQuestionCard from "./SideQuestionCard.vue"
 import TurnChangesDialog from "./transcript/TurnChangesDialog.vue"
 import { useComposerDrafts } from "./composer/composer-drafts"
 import { restoreQueued } from "./composer/queued-draft"
+import { carriesFiles } from "./composer/file-drop"
 import { LINK_CONTEXT } from "../../components/link-context"
 import { unlinkMentions } from "../../mentions"
 import { useSessionCommands } from "./session-commands"
@@ -139,7 +140,28 @@ const permissionControl = computed(() => {
 })
 /** In split view only the pane the operator is in answers approvals from the keyboard. */
 const approvalKeyboard = computed(() => split.value === (ui.activePane === "split") && ui.approvalKeyboard(props.sessionId, MAIN_BRANCH, view.value?.approvals ?? []))
+/** Whether main's question and plan cards may take focus: the pane is active and main shows, by the approvals' rule. */
+const promptKeyboard = computed(() => split.value === (ui.activePane === "split") && ui.approvalKeyboard(props.sessionId, MAIN_BRANCH, [{ branchId: MAIN_BRANCH }]))
 const composer = ref<InstanceType<typeof ComposerPanel>>()
+/** Files dragged in from outside over any part of the pane, while the composer is there to take them. */
+const dropping = ref(false)
+
+function onDragEnter(event: DragEvent): void {
+  if (composer.value === undefined || !carriesFiles(event)) return
+  event.preventDefault()
+  dropping.value = true
+}
+
+function onDropOver(event: DragEvent): void {
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
+}
+
+function dropFiles(event: DragEvent): void {
+  dropping.value = false
+  const dropped = [...(event.dataTransfer?.files ?? [])]
+  if (dropped.length > 0) composer.value?.attach(dropped)
+  composer.value?.focus()
+}
 const contextUsage = ref<ContextUsage>()
 const branchable = computed(() => connection.supports("session.branch_end") && view.value?.status === "ready")
 const canNewLine = computed(() => connection.supports("session.branch_create") && view.value?.status === "ready")
@@ -224,8 +246,25 @@ const suggestion = computed(() => {
   return { text: offer.text, accept: () => chat.takeSuggestion(sessionId, "accept"), dismiss: () => chat.takeSuggestion(sessionId, "dismiss") }
 })
 
+/** Sends from the composer; the transcript goes to its end, as a sent message is read from there. */
 function send(text: string, attachments: DraftAttachments): Promise<void> {
+  transcript.value?.jumpToLatest()
   return chat.submit(props.sessionId, MAIN_BRANCH, text, attachments)
+}
+
+/** Runs the main line again after its latest turn failed; a second press waits for the first. */
+const retrying = ref(false)
+async function retryTurn(): Promise<void> {
+  if (retrying.value) return
+  retrying.value = true
+  transcript.value?.jumpToLatest()
+  try {
+    await chat.retry(props.sessionId, MAIN_BRANCH)
+  } catch (cause) {
+    failure(cause)
+  } finally {
+    retrying.value = false
+  }
 }
 
 async function setPlanning(active: boolean): Promise<void> {
@@ -321,7 +360,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
     <p>{{ t("common.loading") }}</p>
   </section>
 
-  <section v-else class="chat-page">
+  <section v-else class="chat-page" @dragenter="onDragEnter">
     <ConfirmDialog ref="forkConfirm" />
     <SessionRenameDialog ref="renameDialog" />
     <ExportDialog ref="exportDialog" />
@@ -381,7 +420,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       @open-line="openLine"
       @open-member="(requestId) => panes.openMember(sessionId, requestId)"
       @quote="composer?.quote($event)"
-      @draft-continuation="composer?.draftContinuation()"
+      @retry="retryTurn"
       @stop-shell="stopShell"
       @dismiss-shell="(runId) => shellRuns.dismiss(sessionId, runId)"
     />
@@ -393,13 +432,13 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       <SideQuestionCard v-bind="aside" @close="aside = undefined" />
     </div>
     <div v-if="approval" class="composer-panel">
-      <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" />
+      <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" @open-member="(requestId) => panes.openMember(sessionId, requestId)" />
     </div>
     <div v-else-if="questions.length" class="composer-panel question-prompts">
-      <QuestionPrompt v-for="question in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" />
+      <QuestionPrompt v-for="(question, index) in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" :keyboard="promptKeyboard && index === 0" />
     </div>
     <div v-else-if="reviews.length" class="composer-panel question-prompts">
-      <PlanReview v-for="review in reviews" :key="JSON.stringify([review.branchId, review.requestId, review.callId])" :session-id="sessionId" :review="review" />
+      <PlanReview v-for="(review, index) in reviews" :key="JSON.stringify([review.branchId, review.requestId, review.callId])" :session-id="sessionId" :review="review" :keyboard="promptKeyboard && index === 0" />
     </div>
     <ComposerPanel
       v-else
@@ -428,10 +467,18 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :shell="shellControl"
       :suggestion="suggestion"
     />
+    <!-- Over the whole pane while files are dragged in; its children take no pointer, so leaving it means leaving the pane. -->
+    <div v-if="dropping" class="chat-drop-zone" @dragenter.prevent @dragover.prevent="onDropOver" @dragleave.self="dropping = false" @drop.prevent="dropFiles">
+      <span class="chat-drop-label"><Paperclip aria-hidden="true" />{{ t("composer.dropFiles") }}</span>
+    </div>
   </section>
 </template>
 
 <style scoped>
+.chat-drop-zone { position: absolute; z-index: var(--z-popover); inset: 0; display: grid; place-items: center; background: color-mix(in oklab, var(--background) 70%, transparent); }
+.chat-drop-zone::before { position: absolute; inset: var(--space-3); border: 1.5px dashed var(--primary); border-radius: var(--radius-xl); background: var(--primary-soft); content: ""; pointer-events: none; }
+.chat-drop-label { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: var(--weight-medium); pointer-events: none; }
+.chat-drop-label svg { width: 18px; height: 18px; color: var(--primary); }
 .session-running { gap: 6px; }
 .session-running > .status-dot { border: 0; }
 .session-stop { display: inline-grid; width: 16px; height: 16px; margin-right: -4px; padding: 0; place-items: center; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; cursor: pointer; }

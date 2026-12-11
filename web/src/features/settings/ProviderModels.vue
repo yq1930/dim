@@ -37,14 +37,17 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const models = computed(() => (props.provider.models ?? []).filter((m) => `${m.model.modelId} ${m.model.displayName}`.toLowerCase().includes(query.value.toLowerCase())))
 const allowedEfforts = computed(() => original.value?.model.metadata?.reasoning?.effortOptions ?? [])
 const tiers = computed(() => original.value?.model.metadata?.serviceTier?.options ?? [])
+/** The model lacks a limit, so saving the suggested ones is a change on its own. */
+const completing = computed(() => (original.value?.missingLimits.length ?? 0) > 0)
 function snapshot(): string { return JSON.stringify([modelId.value, name.value, context.value, output.value, tools.value, vision.value, reasoning.value, efforts.value, effort.value, tier.value, endpoint.value]) }
 watch(() => editing.value && snapshot() !== baseline.value, (value) => { dirty.value = value }, { flush: "sync" })
 function open(model?: ManagementModel): void {
   original.value = model
   modelId.value = model?.model.modelId ?? ""
   name.value = model?.model.displayName ?? ""
-  context.value = model?.model.capabilities.contextWindow?.toString() ?? ""
-  output.value = model?.model.capabilities.maxOutputTokens?.toString() ?? ""
+  // A model without both limits stays out of the model menu, so a missing one starts at a common size.
+  context.value = model?.model.capabilities.contextWindow?.toString() ?? "128000"
+  output.value = model?.model.capabilities.maxOutputTokens?.toString() ?? "8192"
   tools.value = model?.model.capabilities.toolCalling ?? true
   vision.value = model?.model.capabilities.vision ?? false
   reasoning.value = model?.model.capabilities.reasoning ?? false
@@ -153,7 +156,7 @@ async function save(): Promise<void> {
       <fieldset class="settings-form" :disabled="busy || connection.phase !== 'connected'" style="margin: 0; padding: 0; border: 0; min-width: 0">
         <label><span>{{ t("modelId") }}</span><input v-model="modelId" class="ui-field" required :readonly="!!original" /></label>
         <label><span>{{ t("name") }}</span><input v-model="name" class="ui-field" required /></label>
-        <div class="settings-grid"><label><span>{{ t("context") }}</span><input v-model="context" class="ui-field" type="number" min="1" step="1" :required="original?.model.capabilities.contextWindow !== undefined" :placeholder="t('unknownLimits')" /></label><label><span>{{ t("output") }}</span><input v-model="output" class="ui-field" type="number" min="1" step="1" :required="original?.model.capabilities.maxOutputTokens !== undefined" :placeholder="t('unknownLimits')" /></label></div>
+        <div class="settings-grid"><label><span>{{ t("context") }}</span><input v-model="context" class="ui-field" type="number" min="1" step="1" required :placeholder="t('unknownLimits')" /></label><label><span>{{ t("output") }}</span><input v-model="output" class="ui-field" type="number" min="1" step="1" required :placeholder="t('unknownLimits')" /></label></div>
         <div class="settings-inline-actions"><label class="settings-check"><input v-model="tools" type="checkbox" />{{ t("tools") }}</label><label class="settings-check"><input v-model="vision" type="checkbox" />{{ t("vision") }}</label><label class="settings-check"><input v-model="reasoning" type="checkbox" />{{ t("reasoning") }}</label></div>
         <label v-if="reasoning"><span>{{ t("effort") }}</span><input v-model="efforts" class="ui-field" placeholder="low, medium, high" /></label>
         <label v-if="original && provider.connection?.driverKind === 'new-api-router'"><span>{{ t("endpoint") }}</span><select v-model="endpoint" class="ui-field"><option value="">{{ t("inherit") }}</option><option v-for="kind in ['openai', 'openai-response', 'openai-response-compact', 'anthropic', 'gemini']" :key="kind" :value="kind">{{ kind }}</option></select></label>
@@ -161,7 +164,7 @@ async function save(): Promise<void> {
       <template v-if="original && provider.actions.includes('preferences.update') && (allowedEfforts.length || tiers.length)">
         <h3>{{ t("preferences") }}</h3><div class="settings-grid"><label v-if="allowedEfforts.length"><span>{{ t("effort") }}</span><select v-model="effort" class="ui-field" :disabled="busy || connection.phase !== 'connected'"><option value="">{{ t("inherit") }}</option><option v-for="value in allowedEfforts" :key="value">{{ value }}</option></select></label><label v-if="tiers.length"><span>{{ t("tier") }}</span><select v-model="tier" class="ui-field" :disabled="busy || connection.phase !== 'connected'"><option value="">{{ t("inherit") }}</option><option v-for="value in tiers" :key="value">{{ value }}</option></select></label></div>
       </template>
-      <div class="settings-actions"><button class="ui-button" data-variant="secondary" type="button" :disabled="busy" @click="close">{{ t("cancel") }}</button><button class="ui-button" data-variant="primary" type="submit" :disabled="busy || !dirty || connection.phase !== 'connected'">{{ busy ? t("saving") : t("save") }}</button></div>
+      <div class="settings-actions"><button class="ui-button" data-variant="secondary" type="button" :disabled="busy" @click="close">{{ t("cancel") }}</button><button class="ui-button" data-variant="primary" type="submit" :disabled="busy || !(dirty || completing) || connection.phase !== 'connected'">{{ busy ? t("saving") : t("save") }}</button></div>
     </form>
     <template v-else>
       <div class="settings-list-toolbar">

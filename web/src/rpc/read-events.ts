@@ -1,5 +1,5 @@
 /** Readers for Session events and notifications, the facts the timeline folds. */
-import type { ApprovalRequest, AskCall, AutoReview, AskQuestion, PlanCall, MemberApprovalDetail, BranchSource, EventContent, Notification, QueueEditResult, RawBlock, SessionEvent, ToolResult, UserInput, WithdrawResult } from "./protocol"
+import type { ApprovalRequest, AskCall, AutoReview, AskQuestion, PlanCall, MemberApprovalDetail, BranchSource, EventContent, ImageBlock, Notification, QueueEditResult, RawBlock, SessionEvent, ToolResult, UserInput, WithdrawResult } from "./protocol"
 import { fail, obj, arr, str, optStr, num, bool, modelId, readPermissionPolicy, type Json } from "./read-core"
 
 /** A user message's content blocks, kept as the server wrote them so a steer can resend them unchanged. */
@@ -53,6 +53,14 @@ function userText(blocks: unknown, at: string): { text: string; skills: string[]
     else skills.push(skill)
   })
   return { text: text.join("\n"), skills }
+}
+
+/** An image block carried inline as base64, the form the composer sends; any other block is not one. */
+export function imageBlock(block: Record<string, unknown>): ImageBlock | undefined {
+  const source = block.source
+  if (block.type !== "image" || typeof source !== "object" || source === null) return undefined
+  const { type, mediaType, data } = source as Record<string, unknown>
+  return type === "base64" && typeof mediaType === "string" && typeof data === "string" ? { type: "image", source: { type: "base64", mediaType, data } } : undefined
 }
 
 function textOf(blocks: unknown, at: string): string {
@@ -147,7 +155,9 @@ function content(type: string, name: string, data: Json, at: string): EventConte
       }
       const user = obj(data.user, `${at}.user`)
       const { text, skills } = userText(user.content, `${at}.user.content`)
-      return { kind: "input", text, user: readUserInput(user, `${at}.user`), skills: skills.length === 0 ? undefined : skills, blocks }
+      const input = readUserInput(user, `${at}.user`)
+      const images = input.content.flatMap((block) => imageBlock(block) ?? [])
+      return { kind: "input", text, user: input, skills: skills.length === 0 ? undefined : skills, ...(images.length === 0 ? {} : { images }), blocks }
     }
     case "input/applied":
       return { kind: "input-applied", inputId: str(data, "input_id", at) }

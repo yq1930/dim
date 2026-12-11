@@ -15,10 +15,13 @@
 .timeline-line-failed { flex: none; color: var(--danger); font-size: var(--text-xs); }
 .timeline-line-notice { display: flex; min-width: 0; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--muted-foreground); font-size: var(--text-md); line-height: var(--leading-normal); }
 .timeline-line-from { flex: none; color: var(--foreground); font-weight: var(--weight-medium); }
+/* A shell too narrow for both slides the panel over the transcript's right side, which stays in view; expanded, it fills the content. */
 @media (max-width: 1099.98px) {
+  .app-shell:not([data-mode="compact"]) .content-region { position: relative; }
   .app-shell:not([data-mode="compact"]) .content-region[data-has-detail="true"] { grid-template-columns: minmax(0, 1fr); }
   .app-shell:not([data-mode="compact"]) .detail-resizer { display: none; }
-  .app-shell:not([data-mode="compact"]) .detail-region { position: fixed; inset: 0; z-index: var(--z-dialog); width: 100%; border-left: 0; }
+  .app-shell:not([data-mode="compact"]) .detail-region { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: calc(var(--z-popover) - 1); width: min(var(--detail-width), calc(100% - 240px)); min-width: min(320px, 100%); box-shadow: var(--shadow-dialog); }
+  .app-shell:not([data-mode="compact"]) .content-region[data-detail-expanded="true"] > .detail-region { width: 100%; min-width: 0; border-left: 0; box-shadow: none; }
 }
 .timeline-line-notice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .timeline-member-result { display: flex; width: 100%; min-width: 0; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted-foreground); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }

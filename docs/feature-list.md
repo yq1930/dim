@@ -41,7 +41,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - Steer: press Ctrl+S during an Agent run to add the draft to the current run's context at a subsequent Agent turn boundary, without stopping the task first. With an empty draft, Ctrl+S or Enter steers the oldest queued message; an empty queue has no effect.
 - `/queue`: view messages awaiting submission and messages being incorporated into the current run; select an entry to steer or delete it.
 - Retrieve for editing: with an empty draft, press Shift+Left to move the newest queued message back into the input area. Messages with attachments or file references cannot be retrieved this way; use `/queue` to manage them.
-- Queue deletion: remove messages that have not been sent; a steering instruction already handed to the current run cannot be deleted as a queued message.
+- Queue deletion: remove messages that have not been sent; a steering instruction already handed to the current run cannot be deleted as a queued message. The Web workspace's notice of a removal offers to put the message back in the composer.
 - Interrupt: press Esc to stop the current Agent run; queued messages return to the input area instead of running; an open dialog or input suggestion takes priority. The Web workspace does the same from anywhere in the Session's pane outside a text field, putting queued messages back in its composer.
 - Clear draft and exit: while idle, clear the draft or exit the terminal. During a run, the first `Ctrl+C` interrupts in scrollback; fullscreen TUI clears the draft or enters the exit flow according to the input state.
 
@@ -57,7 +57,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - Pasted and dropped paths: recognize existing paths, including multiple paths, quoted paths and `file://` URLs. Ordinary files become path references; supported images become attachments. Drag-and-drop depends on the terminal passing paths.
 - Multiline paste: display long or multiline text as a compact block and restore the full text on submission.
 - Large paste: turn very large text into a text attachment; save the full text on submission and provide a reference instead of inserting it directly into the prompt body.
-- Image insertion: attach clipboard images, image paths or images selected through `@`. Accept PNG, JPEG, WebP and GIF; image understanding requires model support.
+- Image insertion: attach clipboard images, image paths or images selected through `@`. Accept PNG, JPEG, WebP and GIF; image understanding requires model support. The Web workspace takes images and files dropped anywhere on a Session's page, and its timeline shows a sent message's images, each opening large.
 - Mixed attachments: combine multiple images, text attachments, file references and explanatory text in one message.
 - Remove references and attachments: deleting an input marker excludes it from submission. Removing an image attachment cleans up terminal-created temporary cache files without deleting the user's original file.
 - `!command`: execute Shell commands in the Session and include their output in subsequent model context.
@@ -79,6 +79,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 
 - Streaming output: display Agent replies, model-provided reasoning previews and tool results as they arrive. Reasoning has a single-line preview without a separate full-text expansion entry.
 - Run status: show the current task, tool status and errors; scrollback also shows elapsed run and tool-wait time, and the Web timeline the run's elapsed time. The Web sidebar marks each Session as waiting for the operator, running or unread.
+- Failed runs: in the Web timeline, the notice of a line's latest failed turn offers Retry, which runs the line again from where it stopped without sending the operator's message twice.
 - Terminal status: tell the terminal whether dim is idle, working, waiting on a permission or a question, done or failed (OSC 7501), in both terminal UI modes, so tabs and inboxes can show it; `DIM_TERMINAL_STATUS=off` turns it off.
 - Terminal progress bar: an indeterminate bar while a run works and a paused one while it waits on a permission or a question (OSC 9;4), in both terminal UI modes, on Windows Terminal, ConEmu, Ghostty, WezTerm and iTerm2 3.6.6+; `DIM_TERMINAL_PROGRESS=off` turns it off and `on` draws it in any terminal.
 - File change feedback: show write/edit results and diff summaries; a write that replaces a file reports its diff too. The Web workspace's Changes panel lists every file a Session's main line changed, with each change's diff and line numbers; comments on its lines go into the composer as one review message.

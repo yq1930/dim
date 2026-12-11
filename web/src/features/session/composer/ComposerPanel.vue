@@ -12,31 +12,36 @@ import { useSessionsStore } from "../../../stores/sessions"
 import ComposerModeMenu, { type WorkMode } from "./ComposerModeMenu.vue"
 import ComposerModelMenu from "./ComposerModelMenu.vue"
 import WorkspaceFileDialog from "../../../components/WorkspaceFileDialog.vue"
+import ImagePreviewDialog from "../../../components/ImagePreviewDialog.vue"
 import RowActionMenu from "../../../components/RowActionMenu.vue"
 import { FILE_ACCEPT, useComposerAttachments } from "./composer-attachments"
 import { ARGUMENT_COMMANDS, commandWords, useCommandMenu, type MenuEntry } from "./composer-commands"
-import { createComposerDraft, useComposerDrafts } from "./composer-drafts"
+import { createComposerDraft, useComposerDrafts, type ComposerDraft } from "./composer-drafts"
 import { useHistoryRecall } from "./composer-history"
 import { useMentionPicker } from "./composer-mentions"
 import { quoteInto } from "./quote"
 
-/** The Session commands the menu lists, each only when given. Errors are reported by the callee. */
+/**
+ * The Session commands the menu lists, each only when given. Errors are reported by the callee; one
+ * that resolves `false` failed or refused its words, and they go back into the field.
+ */
+type CommandRun = Promise<boolean | void>
 type SessionCommands = {
-  compact?: () => Promise<void>
-  usage?: () => Promise<void>
-  fork?: () => Promise<void>
+  compact?: () => CommandRun
+  usage?: () => CommandRun
+  fork?: () => CommandRun
   /** Receives the words after `/goal`; empty shows the goal. */
-  goal?: (words: string) => Promise<void>
+  goal?: (words: string) => CommandRun
   /** Receives the words after `/effort`; empty lists the choices. */
-  effort?: (words: string) => Promise<void>
+  effort?: (words: string) => CommandRun
   /** Receives the words after `/review`, the focus of the review; empty reviews everything. */
-  review?: (words: string) => Promise<void>
+  review?: (words: string) => CommandRun
   /** Receives the words after `/rename`, the new title; empty asks for one. */
-  rename?: (words: string) => Promise<void>
+  rename?: (words: string) => CommandRun
   /** Receives the words after `/btw`, a question asked beside the work. */
-  btw?: (words: string) => Promise<void>
+  btw?: (words: string) => CommandRun
   status?: () => void
-  copy?: () => Promise<void>
+  copy?: () => CommandRun
   diff?: () => void
   /** Receives the words after `/export`, a file name; empty names the file after the Session. */
   export?: (words: string) => void
@@ -137,15 +142,16 @@ const error = computed({ get: () => draft.value.error, set: (value) => { draft.v
 const composing = ref(false)
 const focused = ref(false)
 const dismissed = ref(false)
-const { images, pastes, files, empty: noAttachments, onPaste, onDrop, choose: chooseFiles, removeImage, removePaste, removeFile } = useComposerAttachments(draft, { enabled: () => props.attachments, storesPastes: () => props.storesPastes === true })
-const imageDialog = ref<HTMLDialogElement>()
+const { images, pastes, files, empty: noAttachments, onPaste, onDrop, choose: chooseFiles, add: addFiles, removeImage, removePaste, removeFile } = useComposerAttachments(draft, { enabled: () => props.attachments, storesPastes: () => props.storesPastes === true })
+const imagePreview = ref<InstanceType<typeof ImagePreviewDialog>>()
 const previewId = ref<number>()
 const previewImage = computed(() => images.value.find((image) => image.id === previewId.value))
-watch(previewImage, (image) => { if (image === undefined) imageDialog.value?.close() })
+watch(previewImage, (image) => { if (image === undefined) imagePreview.value?.close() })
 
 function showImage(id: number): void {
   previewId.value = id
-  imageDialog.value?.showModal()
+  const image = images.value.find((candidate) => candidate.id === id)
+  if (image !== undefined) imagePreview.value?.open(image.url)
 }
 const { candidates, active: candidateActive, open: mentionOpen, shown: mentionShown, update: updateMention, accept: acceptCandidate, insert: insertFile, move: moveCandidate, dismiss: dismissMention, reset: resetMention } = useMentionPicker({ field, draft, focused, search: () => shellCommand.value === undefined ? props.searchFiles : undefined, resize })
 const { recall, forget: forgetRecall } = useHistoryRecall({ field, draft, history: () => props.history ?? [], resize })
@@ -154,7 +160,7 @@ watch(() => props.draftKey, () => {
   resetMention()
   forgetRecall()
   fileDialog.value?.close()
-  imageDialog.value?.close()
+  imagePreview.value?.close()
   previewId.value = undefined
   void nextTick(resize)
 })
@@ -265,7 +271,7 @@ async function submit(): Promise<void> {
     text.value = ""
     await nextTick()
     resize()
-    await handler(words)
+    if (await handler(words) === false) restoreCommand(target, message)
     return
   }
   sending.value = true
@@ -384,9 +390,18 @@ async function runMenuEntry(entry: MenuEntry): Promise<void> {
   field.value?.focus()
 }
 
+/**
+ * A failed command's words go back into the draft that ran it, even after a switch to another Session,
+ * but only into an empty field: ahead of newly typed words they would turn those into its argument.
+ */
+function restoreCommand(target: ComposerDraft, words: string): void {
+  if (target.text === "") target.text = words
+}
+
 async function runCommand(name: string): Promise<void> {
   if (composing.value) return
   error.value = ""
+  const target = draft.value
   // WebKit takes a clipboard write only within the key press or click that asked for it.
   const copying = name === "copy" ? props.sessionCommands?.copy?.() : undefined
   const argument = ARGUMENT_COMMANDS.includes(name)
@@ -403,11 +418,12 @@ async function runCommand(name: string): Promise<void> {
       await router.push({ name: "chat-new", ...(cwd === undefined ? {} : { query: { cwd } }) })
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
+      restoreCommand(target, `/${name}`)
     }
   } else if (name === "permissions") modeMenu.value?.open()
-  else if (name === "copy") await copying
+  else if (name === "copy") { if (await copying === false) restoreCommand(target, `/${name}`) }
   else if (name === "export") props.sessionCommands?.export?.("")
-  else if (name === "compact" || name === "usage" || name === "fork") await props.sessionCommands?.[name]?.()
+  else if (name === "compact" || name === "usage" || name === "fork") { if (await props.sessionCommands?.[name]?.() === false) restoreCommand(target, `/${name}`) }
   else if (name === "status" || name === "diff" || name === "tasks" || name === "workflow") props.sessionCommands?.[name]?.()
 }
 
@@ -504,18 +520,22 @@ function openMenu(menu: "mode" | "model" | "attach"): void {
   else if (!sending.value && !draft.value.reading) upload.value?.click()
 }
 
-async function draftContinuation(): Promise<void> {
-  if (text.value.trim() === "") await insert(t("composer.continueInterrupted"))
-  else field.value?.focus()
+/** A file drag is a drop target here; text dragged into the field keeps the field's own handling. */
+function onDragOver(event: DragEvent): void {
+  if ([...(event.dataTransfer?.types ?? [])].includes("Files")) event.preventDefault()
 }
 
-defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draftContinuation })
+defineExpose({
+  focus: () => field.value?.focus(), quote, insert, openMenu,
+  /** Files dropped elsewhere on the pane attach here, as a drop on the composer would. */
+  attach: (dropped: File[]) => { if (props.attachments) void addFiles(dropped) },
+})
 </script>
 
 <template>
   <section class="composer-panel" :data-variant="variant ?? 'main'" :aria-label="t('chat.composer')">
     <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
-    <div class="composer-surface" :data-shell="shellCommand ? '' : undefined" @click.self="field?.focus()" @dragover.prevent @drop="onDrop">
+    <div class="composer-surface" :data-shell="shellCommand ? '' : undefined" @click.self="field?.focus()" @dragover="onDragOver" @drop="onDrop">
       <div v-if="images.length > 0 || pastes.length > 0 || files.length > 0" class="draft-attachments">
         <span v-for="image in images" :key="image.id" class="draft-chip">
           <button type="button" class="draft-thumb-trigger" :aria-label="t('composer.previewImage')" aria-haspopup="dialog" v-tooltip="t('composer.previewImage')" @click="showImage(image.id)">
@@ -622,12 +642,7 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draft
       </div>
     </div>
   </section>
-  <dialog ref="imageDialog" class="ui-dialog draft-image-preview" :aria-label="t('composer.previewImage')" @click.self="imageDialog?.close()" @keydown.esc.stop @close="previewId = undefined">
-    <div class="draft-preview-body">
-      <button type="button" class="ui-icon-button draft-preview-close" data-variant="secondary" data-size="sm" :aria-label="t('common.close')" autofocus @click="imageDialog?.close()"><X aria-hidden="true" /></button>
-      <img v-if="previewImage" :src="previewImage.url" :alt="t('composer.imageAttachment')" draggable="false">
-    </div>
-  </dialog>
+  <ImagePreviewDialog ref="imagePreview" :label="t('composer.previewImage')" :alt="t('composer.imageAttachment')" @close="previewId = undefined" />
   <WorkspaceFileDialog v-if="searchFiles" ref="fileDialog" :search="searchFiles" @select="insertFile" />
 </template>
 
@@ -662,10 +677,6 @@ defineExpose({ focus: () => field.value?.focus(), quote, insert, openMenu, draft
 .draft-thumb { width: 36px; height: 36px; border-radius: var(--control-xs-radius); object-fit: cover; }
 .draft-thumb-trigger { display: grid; flex: none; padding: 0; border: 0; border-radius: var(--control-xs-radius); background: none; cursor: zoom-in; }
 .draft-thumb-trigger:focus-visible { box-shadow: var(--focus-ring); }
-.draft-image-preview { width: fit-content; max-width: calc(100vw - var(--space-8)); padding: var(--space-2); }
-.draft-preview-body { display: grid; min-width: var(--space-12); justify-items: center; gap: var(--space-2); }
-.draft-preview-body img { display: block; max-width: calc(100vw - var(--space-12)); max-height: calc(100dvh - var(--space-12) - var(--control-sm) - var(--space-2)); object-fit: contain; border-radius: var(--control-xs-radius); }
-.draft-preview-close { justify-self: end; }
 .composer-surface[data-shell] { border-color: color-mix(in oklab, var(--info) 55%, var(--border)); }
 .composer-shell-hint { display: flex; margin: 0; padding: var(--space-1) var(--space-1) 0; }
 .command-keys { margin: var(--space-1) 0 0; padding: var(--space-2); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-xs); }

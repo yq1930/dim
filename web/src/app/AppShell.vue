@@ -11,6 +11,7 @@ import { useAutoArchive } from "./auto-archive"
 import { useAutoFix } from "./auto-fix"
 import EndLineDialog from "../features/panes/lines/EndLineDialog.vue"
 import NewLineDialog from "../features/panes/lines/NewLineDialog.vue"
+import { DETAIL_COVER_WIDTH } from "../features/panes/lines/line-state"
 import { overlayTitleBar, soloWindow } from "../desktop"
 import { settingsMessages } from "../i18n/settings"
 import { useConnectionStore } from "../stores/connection"
@@ -49,6 +50,8 @@ const sessionId = computed(() => typeof route.params.sessionId === "string" ? ro
 /** The routed Session's panes; the right panel shows only them. */
 const layout = computed(() => route.name === "chat-session" && sessionId.value !== undefined ? panes.of(sessionId.value) : undefined)
 const detailOpen = computed(() => layout.value?.open === true)
+/** The panel lies over the transcript, the shell being too narrow for both side by side. */
+const detailDrawer = computed(() => detailOpen.value && layout.value?.expanded !== true && ui.shellMode !== "compact" && ui.shellWidth < DETAIL_COVER_WIDTH)
 const splitId = computed(() => {
   const id = ui.splitSessionId
   return route.name === "chat-session" && id !== undefined && id !== sessionId.value && ui.splitAvailable && sessions.byId.has(id) ? id : undefined
@@ -240,7 +243,14 @@ function onKey(event: KeyboardEvent): void {
     if (event.defaultPrevented) return
     const menus = document.querySelectorAll<HTMLDetailsElement>(POPOVERS)
     for (const menu of menus) menu.open = false
-    const pane = menus.length === 0 ? interruptPane(event) : undefined
+    if (menus.length > 0) return
+    // The panel lying over the transcript closes first, so a key meant for it does not stop the run.
+    const id = sessionId.value
+    if (detailDrawer.value && id !== undefined && document.querySelector("dialog[open]") === null && drawerKey(event.target)) {
+      setTimeout(() => { if (!event.defaultPrevented) panes.close(id) })
+      return
+    }
+    const pane = interruptPane(event)
     // Once every listener has had the key: an approval prompt that took it as Reject keeps it.
     if (pane !== undefined) setTimeout(() => { if (!event.defaultPrevented) ui.requestInterrupt(pane) })
     return
@@ -272,6 +282,8 @@ onMounted(() => {
   window.addEventListener("keydown", onKey)
   window.addEventListener("lacus:command", onMenuCommand)
   window.addEventListener("focus", onFocus)
+  window.addEventListener("dragover", refuseStrayDrop)
+  window.addEventListener("drop", refuseStrayDrop)
   document.addEventListener("pointerdown", closeMenusOutside, true)
 })
 
@@ -280,8 +292,17 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey)
   window.removeEventListener("lacus:command", onMenuCommand)
   window.removeEventListener("focus", onFocus)
+  window.removeEventListener("dragover", refuseStrayDrop)
+  window.removeEventListener("drop", refuseStrayDrop)
   document.removeEventListener("pointerdown", closeMenusOutside, true)
 })
+
+/** A file dropped where nothing takes it would open in the app's place; such a drop is refused. */
+function refuseStrayDrop(event: DragEvent): void {
+  if (event.defaultPrevented || ![...(event.dataTransfer?.types ?? [])].includes("Files")) return
+  event.preventDefault()
+  if (event.type === "dragover" && event.dataTransfer) event.dataTransfer.dropEffect = "none"
+}
 
 function closeDrawerFromBackdrop(event: MouseEvent): void {
   if (event.target === drawer.value) ui.drawerOpen = false
@@ -309,6 +330,24 @@ function resizeBy(delta: number): void {
 function focusMain(): void {
   panes.focused = false
   ui.activePane = "main"
+}
+
+/** A key pressed in the panel lying over the transcript, or with nothing focused. */
+function drawerKey(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  return target === document.body || target === document.documentElement || target.closest(".detail-region") !== null
+}
+
+/** Controls keep the panel: the header's panel button toggles it itself, and a link in the transcript may open a view in it. */
+const KEEPS_DRAWER = 'a, button, input, select, textarea, summary, label, [role="button"], [contenteditable="true"]'
+
+/** A press on the transcript beside the panel lying over it closes the panel; a control pressed there keeps it. */
+function pressMain(event: PointerEvent): void {
+  focusMain()
+  const id = sessionId.value
+  if (!detailDrawer.value || id === undefined) return
+  if (event.target instanceof Element && event.target.closest(KEEPS_DRAWER) !== null) return
+  panes.close(id)
 }
 </script>
 
@@ -348,7 +387,7 @@ function focusMain(): void {
       :data-split="splitId !== undefined"
       :style="{ '--detail-width': `${ui.detailWidth}px` }"
     >
-      <main id="main" class="main-region" :aria-label="t('a11y.mainContent')" :data-active="splitId !== undefined && ui.activePane === 'main'" @pointerdown="focusMain" @focusin="focusMain">
+      <main id="main" class="main-region" :aria-label="t('a11y.mainContent')" :data-active="splitId !== undefined && ui.activePane === 'main'" @pointerdown="pressMain" @focusin="focusMain">
         <button v-if="!soloWindow && ui.sidebarCollapsed && ui.shellMode !== 'compact' && !settingsRoute" class="ui-icon-button sidebar-reopen" data-variant="ghost" data-size="md" type="button" :aria-label="t('sidebar.openMenu')" v-tooltip="withKeys(t('sidebar.openMenu'), 'toggleSidebar')" @click="ui.sidebarCollapsed = false">
           <PanelLeftOpen aria-hidden="true" />
         </button>

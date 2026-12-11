@@ -172,7 +172,7 @@ export type MemberOutcome = "completed" | "failed" | "cancelled"
 
 /** The Timeline facts the projection folds; every other kind is `other`. */
 export type EventContent =
-  | { kind: "input"; text?: string; user?: UserInput; skills?: string[]; blocks: RawBlock[] }
+  | { kind: "input"; text?: string; user?: UserInput; skills?: string[]; images?: ImageBlock[]; blocks: RawBlock[] }
   | { kind: "source-input"; text: string; mode?: string; blocks: RawBlock[] }
   | { kind: "input-applied"; inputId: string }
   | { kind: "input-deleted"; inputId: string }

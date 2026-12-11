@@ -5,6 +5,7 @@ import type { QueuedInput } from "../../../rpc/protocol"
 import { useChatStore } from "../../../stores/chat"
 import { useToastStore } from "../../../stores/toast"
 import { useComposerDrafts } from "./composer-drafts"
+import { restoreQueued } from "./queued-draft"
 
 const props = defineProps<{ sessionId: string; items: readonly QueuedInput[]; running: boolean; editable: boolean }>()
 const { t } = useI18n()
@@ -71,9 +72,12 @@ function editKeys(event: KeyboardEvent): void {
 async function withdraw(item: QueuedInput, steer: boolean): Promise<void> {
   if (busy.value) return
   busy.value = true
+  // The toast outlives this page: its action puts the words back in the Session they were queued in.
+  const sessionId = props.sessionId
   try {
-    const result = await chat.withdrawInput(props.sessionId, item.id, steer ? item.user : undefined)
+    const result = await chat.withdrawInput(sessionId, item.id, steer ? item.user : undefined)
     if (result.status === "notHeld") toast.push({ tone: "info", title: t("queue.notHeld") })
+    else if (!steer) toast.push({ tone: "info", title: t("queue.removed"), action: { label: t("queue.putBack"), run: () => restoreQueued(drafts.get(`session:${sessionId}:main`), [item]) } })
   } catch (cause) {
     toast.push({ tone: "danger", title: t("command.failed"), description: cause instanceof Error ? cause.message : String(cause) })
   } finally {
@@ -89,7 +93,7 @@ async function withdraw(item: QueuedInput, steer: boolean): Promise<void> {
       <ol class="queued-list">
         <li v-for="(item, index) in items" :key="item.id" class="queued-item">
           <span class="queued-index">{{ index + 1 }}</span>
-          <span class="queued-text">{{ item.text }}</span>
+          <span class="queued-text">{{ item.text.trim() === "" ? t("message.image") : item.text }}</span>
           <span v-for="skill in item.skills" :key="skill" class="queued-skill">{{ t("message.skillLoaded", { name: skill }) }}</span>
           <button v-if="editable" type="button" class="ui-button" data-size="sm" data-variant="ghost" :disabled="busy || draft !== undefined" @click="edit(item, $event)">{{ t("queue.edit") }}</button>
           <button v-if="index === 0 && running" type="button" class="ui-button" data-size="sm" data-variant="secondary" :disabled="busy" @click="withdraw(item, true)">{{ t("queue.steer") }}</button>

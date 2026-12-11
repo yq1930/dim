@@ -6,7 +6,11 @@ use dim_agent_capabilities::input_queue::{
 };
 use dim_agent_capabilities::timeline_tree::TreeCommands;
 use dim_agent_runtime::{BranchOptions, TimelineQuery};
-use dim_agent_types::{BranchSource, EventKind, InputMode};
+use dim_agent_types::{BranchSource, EventKind, InputBlock, InputMode};
+
+/// What a retry puts before the model: it asks again from where the line
+/// stopped, without the operator repeating their message.
+const RETRY_NOTE: &str = "<dim-retry>\nThe previous model request failed before it finished. Continue from where the conversation stopped: carry on with the request before this note, and do not redo work whose results are already above.\n</dim-retry>";
 
 impl Connection {
     /// Runs the Session's submit checks before writing operator input (Hooks
@@ -30,38 +34,57 @@ impl Connection {
         if params.text.is_some() && params.user.is_some() {
             return Err(RpcError::invalid("text and user are mutually exclusive"));
         }
+        if params.retry && (params.text.is_some() || params.user.is_some()) {
+            return Err(RpcError::invalid("retry carries no text or user"));
+        }
         let session = self.session(rpc, &params.session_id)?;
         let branch = params.branch_id.as_deref().unwrap_or("main");
         let publication = session.publication(branch).map_err(RpcError::from)?;
-        let user = params.user.or_else(|| {
-            params.text.map(|text| UserInput {
-                content: vec![ContentBlock::Text { text }],
-            })
-        });
-        let mut data = InputMessageData {
-            submission_id: params.submission_id,
-            user,
-            mode: params.mode,
-            ..InputMessageData::default()
-        };
-        match self
-            .submit_check(
-                rpc,
-                &session,
-                SubmitCheckRequest {
-                    entry: SubmitEntry::Submit,
-                    branch_id: branch.to_owned(),
-                    user: data.user.clone(),
-                    mode: data.effective_mode(),
-                },
-            )
-            .await?
-        {
-            SubmitCheckReply::Block { message } => {
-                return Err(RpcError::app(-32000, "input_blocked", message));
+        let data = if params.retry {
+            // No operator words, so no submit check: the note drives a turn
+            // on the context the failed one left.
+            InputMessageData {
+                submission_id: params.submission_id,
+                blocks: vec![InputBlock::Raw {
+                    text: RETRY_NOTE.into(),
+                    key: None,
+                    retire: false,
+                }],
+                mode: Some(InputMode::Queue),
+                ..InputMessageData::default()
             }
-            SubmitCheckReply::Proceed { blocks } => append_blocks(&mut data.user, blocks),
-        }
+        } else {
+            let user = params.user.or_else(|| {
+                params.text.map(|text| UserInput {
+                    content: vec![ContentBlock::Text { text }],
+                })
+            });
+            let mut data = InputMessageData {
+                submission_id: params.submission_id,
+                user,
+                mode: params.mode,
+                ..InputMessageData::default()
+            };
+            match self
+                .submit_check(
+                    rpc,
+                    &session,
+                    SubmitCheckRequest {
+                        entry: SubmitEntry::Submit,
+                        branch_id: branch.to_owned(),
+                        user: data.user.clone(),
+                        mode: data.effective_mode(),
+                    },
+                )
+                .await?
+            {
+                SubmitCheckReply::Block { message } => {
+                    return Err(RpcError::app(-32000, "input_blocked", message));
+                }
+                SubmitCheckReply::Proceed { blocks } => append_blocks(&mut data.user, blocks),
+            }
+            data
+        };
         let event = session.input(data, branch).await.map_err(RpcError::from)?;
         if self.protocol_version() == 3 {
             let mut published = publication.watch();

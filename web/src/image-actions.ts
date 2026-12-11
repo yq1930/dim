@@ -18,7 +18,7 @@ export function canCopyImage(): boolean {
  * within the click: the write starts at once and the bytes follow.
  */
 export function copyImage(src: string): Promise<void> {
-  return navigator.clipboard.write([new ClipboardItem({ "image/png": readImage(src).then(asPng) })])
+  return navigator.clipboard.write([new ClipboardItem({ "image/png": readImage(src).then((blob) => asPng(blob, src)) })])
 }
 
 /** Saves the picture at `src` under a name from its address; the name it went to, or undefined when cancelled. */
@@ -51,18 +51,33 @@ export function useImageActions() {
   }
 }
 
+/** A `data:` address decodes here: the page's content policy lets `fetch` reach only its own origin. */
+function inlineImage(src: string): Blob | undefined {
+  const match = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/.exec(src)
+  if (match === null) return undefined
+  const [, type = "", parameters = "", payload = ""] = match
+  if (!parameters.split(";").includes("base64")) return new Blob([decodeURIComponent(payload)], { type })
+  const binary = atob(payload)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return new Blob([bytes], { type })
+}
+
 async function readImage(src: string): Promise<Blob> {
+  const inline = inlineImage(src)
+  if (inline !== undefined) return inline
   const response = await fetch(src)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.blob()
 }
 
-async function asPng(blob: Blob): Promise<Blob> {
+/** `src` decodes a `data:` picture as it is: the desktop shell's content policy allows no `blob:` pictures. */
+async function asPng(blob: Blob, src: string): Promise<Blob> {
   if (blob.type === "image/png") return blob
-  const url = URL.createObjectURL(blob)
+  const url = src.startsWith("data:") ? undefined : URL.createObjectURL(blob)
   try {
     const image = new Image()
-    image.src = url
+    image.src = url ?? src
     await image.decode()
     const canvas = document.createElement("canvas")
     canvas.width = image.naturalWidth || 1024
@@ -70,7 +85,7 @@ async function asPng(blob: Blob): Promise<Blob> {
     canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height)
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob((png) => png === null ? reject(new Error("PNG encoding failed")) : resolve(png), "image/png"))
   } finally {
-    URL.revokeObjectURL(url)
+    if (url !== undefined) URL.revokeObjectURL(url)
   }
 }
 

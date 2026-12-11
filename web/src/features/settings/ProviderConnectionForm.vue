@@ -29,6 +29,11 @@ const proxy = ref("")
 const timeout = ref("")
 const enabled = ref(true)
 const models = ref("")
+/** The limits the listed models get where they declare none; a model without them stays out of the model menu. */
+const CONTEXT_LIMIT = "128000"
+const OUTPUT_LIMIT = "8192"
+const contextLimit = ref(CONTEXT_LIMIT)
+const outputLimit = ref(OUTPUT_LIMIT)
 const headers = ref<{ name: string; value: string; remove: boolean; existing: boolean }[]>([])
 const saving = ref(false)
 const error = ref("")
@@ -38,7 +43,7 @@ const baseline = ref("")
 const version = ref<number | null>(null)
 const accountOwned = computed(() => !!props.provider && props.provider.credentialAuthority !== "static")
 const authTypes = computed(() => props.drivers.find((d) => d.driverKind === driver.value)?.authTypes ?? [])
-function snapshot(): string { return JSON.stringify([id.value, name.value, driver.value, auth.value, authHeader.value, prefix.value, baseUrl.value, key.value, clearKey.value, accessKey.value, sessionToken.value, proxy.value, timeout.value, enabled.value, models.value, headers.value]) }
+function snapshot(): string { return JSON.stringify([id.value, name.value, driver.value, auth.value, authHeader.value, prefix.value, baseUrl.value, key.value, clearKey.value, accessKey.value, sessionToken.value, proxy.value, timeout.value, enabled.value, models.value, contextLimit.value, outputLimit.value, headers.value]) }
 function adopt(): void {
   const p = props.provider, c = p?.connection
   id.value = p?.providerId ?? crypto.randomUUID()
@@ -56,6 +61,8 @@ function adopt(): void {
   timeout.value = c?.timeoutMs?.toString() ?? ""
   enabled.value = p?.enabled ?? true
   models.value = ""
+  contextLimit.value = CONTEXT_LIMIT
+  outputLimit.value = OUTPUT_LIMIT
   headers.value = (c?.headerNames ?? []).map((name) => ({ name, value: "", remove: false, existing: true }))
   version.value = p?.version ?? null
   baseline.value = snapshot()
@@ -105,6 +112,7 @@ async function save(): Promise<void> {
     const p = props.provider
     const requestedModels = [...new Set(models.value.split(/[\n,]/).map((v) => v.trim()).filter(Boolean))]
     const entries: ModelEntry[] = requestedModels.map((modelId) => probed.value?.find((m) => m.modelId === modelId) ?? { modelId, displayName: modelId, status: "active", capabilities: { modalities: ["text"], toolCalling: true, streaming: true, structuredOutput: true, vision: false, audio: false, reasoning: false } })
+      .map((entry) => ({ ...entry, capabilities: { ...entry.capabilities, contextWindow: entry.capabilities.contextWindow ?? Number(contextLimit.value), maxOutputTokens: entry.capabilities.maxOutputTokens ?? Number(outputLimit.value) } }))
     const result = await connection.client.call(p ? "provider.update" : "provider.create", p ? { providerId: p.providerId, expectedVersion: version.value, patch: patch() } : { providerId: id.value, displayName: name.value, enabled: enabled.value, connection: newConnection(), models: entries }, readManagementProvider)
     key.value = ""
     accessKey.value = ""
@@ -157,6 +165,7 @@ onBeforeUnmount(() => { key.value = ""; accessKey.value = ""; sessionToken.value
       </template>
       <details><summary>{{ t("advanced") }}</summary><div class="settings-grid" style="margin-top: 12px"><label><span>{{ t("proxy") }}</span><input v-model="proxy" class="ui-field" autocomplete="off" type="url" /></label><label><span>{{ t("timeout") }}</span><input v-model="timeout" class="ui-field" type="number" min="1" step="1" :placeholder="t('default')" /></label></div></details>
       <label v-if="!provider"><span>{{ t("modelIds") }}</span><textarea v-model="models" class="ui-field" rows="4" /></label>
+      <div v-if="!provider" class="settings-grid"><label><span>{{ t("context") }}</span><input v-model="contextLimit" class="ui-field" type="number" min="1" step="1" required /></label><label><span>{{ t("output") }}</span><input v-model="outputLimit" class="ui-field" type="number" min="1" step="1" required /></label></div>
       <label class="settings-check"><input v-model="enabled" type="checkbox" />{{ t("enabled") }}</label>
     </fieldset>
     <p v-if="error" class="ui-banner" data-tone="danger" role="alert">{{ error }} <button v-if="conflict" class="ui-button" data-variant="ghost" type="button" @click="$emit('reload')">{{ t("reload") }}</button></p>

@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue"
 import { useI18n } from "vue-i18n"
+import { Users } from "lucide-vue-next"
 import type { ApprovalDecision, ApprovalRequest, MemberApprovalDescriptor } from "../../../rpc/protocol"
 import { RpcError } from "../../../rpc/client"
 import { useChatStore } from "../../../stores/chat"
 import { alwaysCommand, fileGrant } from "../../../approvals"
 import { approvalKeyDecision } from "../../panes/lines/line-state"
+import { memberTask } from "../../panes/members/member-state"
 import { diffLines, resolveToolDisplay } from "../transcript/tool-display"
 import { useComposerDrafts } from "./composer-drafts"
+import { takeFocus } from "./prompt-focus"
 
 /**
  * The tool approval prompt: it takes the composer's place, names the action,
@@ -26,7 +29,10 @@ const props = defineProps<{
   /** Approvals waiting on the line, this one included; more than one shows this one's place. */
   waiting?: number
 }>()
+const emit = defineEmits<{ openMember: [requestId: string] }>()
 const { t } = useI18n()
+const card = ref<HTMLElement>()
+const titleId = useId()
 const chat = useChatStore()
 const drafts = useComposerDrafts()
 const pending = ref(false)
@@ -54,13 +60,26 @@ async function loadMember(): Promise<boolean> {
   } catch (cause) {
     member.value = undefined
     retryable.value = !(cause instanceof RpcError && cause.code === -32601)
-    error.value = cause instanceof Error ? cause.message : "Cannot review member action"
+    error.value = cause instanceof Error ? cause.message : t("prompt.memberUnavailable")
     return false
   } finally { loading.value = false }
 }
 const action = computed(() => member.value?.call ?? props.request.call)
 const input = computed(() => action.value.input)
 const display = computed(() => resolveToolDisplay(action.value.name, input.value))
+const actionLabel = computed(() => display.value.labelKey === "prompt.useTool" ? action.value.name : t(display.value.labelKey))
+/** Who asks: the member's task by its first line, as the members panel names it. */
+const memberName = computed(() => {
+  const descriptor = member.value
+  if (descriptor === undefined) return ""
+  const members = chat.views?.[props.sessionId]?.members ?? []
+  const found = members.find((candidate) => candidate.requestId === descriptor.delegationId) ?? members.find((candidate) => candidate.sessionId === descriptor.member.sessionId)
+  const task = found === undefined ? "" : memberTask(found)
+  return task === "" ? t("members.member") : task
+})
+const title = computed(() => !isMember.value ? t("prompt.actionRequest", { action: actionLabel.value })
+  : member.value === undefined ? t("prompt.memberPending")
+    : t("prompt.memberActionRequest", { member: memberName.value, action: actionLabel.value }))
 
 function text(key: string): string | undefined {
   const value = input.value[key]
@@ -154,7 +173,17 @@ function detach(): void {
   listening = false
 }
 
-onMounted(() => { attach(); if (isMember.value) void loadMember() })
+onMounted(() => {
+  attach()
+  if (props.keyboard !== false) takeFocus(card.value)
+  if (isMember.value) void loadMember()
+})
+
+/** Closing the feedback field takes the focused field away; focus goes back to the card. */
+function closeFeedback(): void {
+  feedback.value = undefined
+  void nextTick(() => card.value?.focus({ preventScroll: true }))
+}
 onBeforeUnmount(() => {
   detach()
   if (feedback.value === undefined) drafts.forget(draftKey.value)
@@ -163,29 +192,23 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
 </script>
 
 <template>
-  <article class="prompt-card" data-inline-interaction-prompt>
+  <article ref="card" class="prompt-card" tabindex="-1" :aria-labelledby="titleId" data-inline-interaction-prompt>
     <header class="prompt-header">
-      <h2 class="prompt-title"><span class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ t("prompt.actionRequest", { action: display.labelKey === "prompt.useTool" ? request.call.name : t(display.labelKey) }) }}</h2>
+      <h2 :id="titleId" class="prompt-title"><Users v-if="isMember" class="prompt-member-icon" aria-hidden="true" /><span v-else class="wordmark prompt-brand" role="img" aria-label="Lacus"></span>{{ title }}</h2>
       <span class="ui-badge" data-tone="warning">{{ t("prompt.awaitingApproval") }}<template v-if="(waiting ?? 1) > 1"> 1/{{ waiting }}</template></span>
     </header>
-    <p v-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
-    <p v-else-if="request.reason" class="prompt-subtitle">{{ request.reason }}</p>
+    <p v-if="isMember && !member" class="prompt-subtitle">{{ loading ? t("prompt.memberLoading") : t("prompt.memberUnavailable") }}</p>
+    <p v-else-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
+    <p v-else-if="!isMember && request.reason" class="prompt-subtitle">{{ request.reason }}</p>
 
-    <div v-if="isMember" class="approval-panel">
-      <div class="approval-panel-header">Subagent tool approval · Leader branch: {{ request.branchId }}</div>
-      <template v-if="member">
-        <p>Member: {{ member.member.agentId }} · Session: {{ member.member.sessionId }} · Branch: {{ member.member.branchId }}</p>
-        <p>{{ member.call.name }}: {{ member.reason }}</p>
-        <pre class="approval-panel-body">{{ JSON.stringify(member.call.input, null, 2) }}</pre>
-      </template>
-      <p v-else>{{ loading ? "Loading member action..." : "Cannot review member action" }}</p>
-    </div>
-    <div v-else-if="display.renderer === 'command'" class="approval-command">
+    <!-- A member's action shows as the member's own call would: its command, diff or input. -->
+    <template v-if="!isMember || member">
+    <div v-if="display.renderer === 'command'" class="approval-command">
       <div><span class="approval-muted">$</span> {{ text("command") }}</div>
       <div v-if="text('cwd')" class="approval-muted">  cwd: {{ text("cwd") }}</div>
     </div>
     <div v-else-if="display.renderer === 'file'" class="approval-panel">
-      <div class="approval-panel-header">{{ text("path") ?? request.call.name }}</div>
+      <div class="approval-panel-header">{{ text("path") ?? action.name }}</div>
       <div v-if="edit.length" class="approval-panel-body">
         <div v-for="(line, index) in edit" :key="index" :class="line.sign === '-' ? 'approval-diff-del' : 'approval-diff-add'">{{ line.sign }} {{ line.text }}</div>
       </div>
@@ -203,17 +226,18 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
       </div>
     </div>
     <div v-else class="approval-panel">
-      <div class="approval-panel-header is-mono">{{ request.call.name }}</div>
+      <div class="approval-panel-header is-mono">{{ action.name }}</div>
       <pre class="approval-panel-body">{{ JSON.stringify(input, null, 2) }}</pre>
     </div>
-    <div v-if="!isMember && display.renderer !== 'generic' && extra.length" class="approval-panel">
+    <div v-if="display.renderer !== 'generic' && extra.length" class="approval-panel">
       <div class="approval-panel-body approval-muted"><div v-for="line in extra" :key="line.key">{{ line.key }}: {{ line.value }}</div></div>
     </div>
+    </template>
 
     <p v-if="error" class="prompt-error" role="alert">{{ error }}</p>
     <form v-if="feedback !== undefined" class="prompt-feedback" @submit.prevent="denyWithFeedback">
-      <input ref="feedbackField" v-model="feedback" class="ui-field" data-size="md" type="text" :placeholder="t('prompt.feedbackPlaceholder')" :aria-label="t('prompt.feedbackPlaceholder')" @keydown.esc.stop.prevent="feedback = undefined">
-      <button type="button" class="ui-button" data-size="md" data-variant="ghost" :disabled="pending" @click="feedback = undefined">{{ t("common.cancel") }}</button>
+      <input ref="feedbackField" v-model="feedback" class="ui-field" data-size="md" type="text" :placeholder="t('prompt.feedbackPlaceholder')" :aria-label="t('prompt.feedbackPlaceholder')" @keydown.esc.stop.prevent="closeFeedback">
+      <button type="button" class="ui-button" data-size="md" data-variant="ghost" :disabled="pending" @click="closeFeedback">{{ t("common.cancel") }}</button>
       <button type="submit" class="ui-button" data-size="md" data-variant="secondary" :disabled="pending">{{ t("prompt.rejectWithFeedback") }}</button>
     </form>
     <div v-else class="approval-options" role="group" :aria-label="t('prompt.approvalOptions')">
@@ -222,7 +246,8 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
       <button v-if="alwaysAllowed" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="pending" @click="respond('always')">{{ t("prompt.allowAlways") }}</button>
       <button type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :aria-label="t('prompt.reject')" :aria-keyshortcuts="keyboard !== false ? 'Escape N' : undefined" :data-key="keyboard !== false ? 'Esc' : undefined" :disabled="pending" @click="respond('deny')">{{ t("prompt.reject") }}</button>
       <button v-if="!isMember" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="pending" @click="openFeedback">{{ t("prompt.rejectAndSay") }}</button>
-      <button v-if="isMember && error && retryable" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="loading" @click="loadMember()">Retry</button>
+      <button v-if="isMember && member" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" @click="emit('openMember', member.delegationId)">{{ t("prompt.viewMember") }}</button>
+      <button v-if="isMember && error && retryable" type="button" class="ui-button approval-option" data-size="md" data-variant="ghost" :disabled="loading" @click="loadMember()">{{ t("prompt.retry") }}</button>
     </div>
   </article>
 </template>
@@ -233,4 +258,6 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
 .approval-option[data-key]::before { order: 1; content: attr(data-key); font: var(--text-xs) var(--font-mono); opacity: .82; }
 .prompt-feedback { display: flex; gap: var(--space-2); align-items: center; }
 .prompt-feedback > .ui-field { min-width: 0; flex: 1; }
+/* Where the Lacus wordmark opens the title, a member card opens with the members icon, on the same baseline. */
+.prompt-member-icon { width: 1em; height: 1em; margin-right: .3em; color: var(--muted-foreground); vertical-align: -.125em; }
 </style>

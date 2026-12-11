@@ -115,7 +115,9 @@ export function useComposerAttachments(draft: ComputedRef<ComposerDraft>, option
     }
   }
 
+  /** Files dropped on the composer attach; dragged text drops into the field as text. */
   function onDrop(event: DragEvent): void {
+    if (![...(event.dataTransfer?.types ?? [])].includes("Files")) return
     event.preventDefault()
     if (!options.enabled()) return
     void addFiles([...(event.dataTransfer?.files ?? [])])
@@ -128,7 +130,7 @@ export function useComposerAttachments(draft: ComputedRef<ComposerDraft>, option
   }
 
   return {
-    images, pastes, files, empty, onPaste, onDrop, choose,
+    images, pastes, files, empty, onPaste, onDrop, choose, add: addFiles,
     removeImage: (id: number) => { images.value = images.value.filter((image) => image.id !== id) },
     removePaste: (id: number) => { pastes.value = pastes.value.filter((paste) => paste.id !== id) },
     removeFile: (id: number) => { files.value = files.value.filter((file) => file.id !== id) },

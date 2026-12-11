@@ -47,6 +47,11 @@ export function sessionCalls(deps: {
     await client().call("session.submit", params, readAck)
   }
 
+  /** Runs the line again after a failed turn: the model reads a note to carry on, and nothing the operator wrote is sent again. */
+  async function retry(sessionId: string, branchId: string): Promise<void> {
+    await client().call("session.submit", { sessionId, branchId, submissionId: crypto.randomUUID(), retry: true }, readAck)
+  }
+
   async function stop(sessionId: string, branchId: string): Promise<void> {
     await client().call("session.stop", { sessionId, branchId, reason: "Stopped from the web workspace" }, readAck)
   }
@@ -273,5 +278,5 @@ export function sessionCalls(deps: {
     adoptModel(sessionId, result.model)
   }
 
-  return { submit, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, requestSuggestion, respondSuggestion, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, autoReviews, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
+  return { submit, retry, stop, createLine, endLine, memberApproval, respond, allowAlways, allowForSession, answerQuestion, setPlanning, reviewPlan, sessionMethods, requestSuggestion, respondSuggestion, compact, askAside, writeGoal, usage, usageReport, fork, prompts, searchFiles, readFile, turnChanges, rewindTurn, withdrawInput, editQueuedInput, autoReviews, sessionPermission, setPermission, setEffort, setAutoCompact, setModel, taskOutput, stopTask }
 }

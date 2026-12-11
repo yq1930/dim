@@ -7,6 +7,7 @@ import { useChatStore } from "../../../stores/chat"
 import { useConnectionStore } from "../../../stores/connection"
 import { useSessionsStore } from "../../../stores/sessions"
 import { usePanesStore } from "../../../stores/panes"
+import { useToastStore } from "../../../stores/toast"
 import { useUiStore } from "../../../stores/ui"
 import ApprovalPrompt from "../../session/composer/ApprovalPrompt.vue"
 import ComposerPanel from "../../session/composer/ComposerPanel.vue"
@@ -22,6 +23,7 @@ const connection = useConnectionStore()
 const ui = useUiStore()
 const panes = usePanesStore()
 const composer = ref<InstanceType<typeof ComposerPanel>>()
+const transcript = ref<InstanceType<typeof TimelineView>>()
 
 const view = computed(() => chat.views[props.sessionId])
 const branch = computed(() => view.value?.branches[props.branchId])
@@ -29,6 +31,8 @@ const line = computed(() => view.value?.lines.find((candidate) => candidate.id =
 const approvals = computed(() => view.value?.approvals.filter((request) => request.branchId === props.branchId) ?? [])
 const approval = computed(() => approvals.value[0])
 const approvalKeyboard = computed(() => ui.approvalKeyboard(props.sessionId, props.branchId, view.value?.approvals ?? []))
+/** Whether this line's question cards may take focus, by the approvals' rule. */
+const promptKeyboard = computed(() => ui.approvalKeyboard(props.sessionId, props.branchId, [{ branchId: props.branchId }]))
 const questions = computed(() => view.value?.questions.filter((ask) => ask.branchId === props.branchId) ?? [])
 const rulesAvailable = computed(() => connection.supports("permission.rules") && connection.supports("permission.set_rules"))
 const searchFiles = computed(() => view.value?.methods.includes("session.files.search") ? (query: string) => chat.searchFiles(props.sessionId, query) : undefined)
@@ -57,7 +61,24 @@ const stopping = computed(() => branch.value?.stopping ?? false)
 watch(() => [props.sessionId, props.branchId], () => chat.ensureLine(props.sessionId, props.branchId), { immediate: true })
 
 function send(text: string, attachments: DraftAttachments): Promise<void> {
+  transcript.value?.jumpToLatest()
   return chat.submit(props.sessionId, props.branchId, text, attachments)
+}
+
+/** Runs this line again after its latest turn failed; a second press waits for the first. */
+const toast = useToastStore()
+const retrying = ref(false)
+async function retryTurn(): Promise<void> {
+  if (retrying.value) return
+  retrying.value = true
+  transcript.value?.jumpToLatest()
+  try {
+    await chat.retry(props.sessionId, props.branchId)
+  } catch (cause) {
+    toast.push({ tone: "danger", title: cause instanceof Error ? cause.message : String(cause) })
+  } finally {
+    retrying.value = false
+  }
 }
 
 function quote(text: string): void {
@@ -138,6 +159,7 @@ function noModel(): void {
         :rewind="(turnId, paths) => chat.rewindTurn(sessionId, branchId, turnId, paths)"
       />
       <TimelineView
+        ref="transcript"
         :rows="rows"
         :running="running"
         :run-started-at="branch?.turnStartedAt"
@@ -153,13 +175,13 @@ function noModel(): void {
         @open-line="openLine"
         @open-member="(requestId) => panes.openMember(sessionId, requestId)"
         @quote="quote"
-        @draft-continuation="composer?.draftContinuation()"
+        @retry="retryTurn"
       />
       <div v-if="approval" class="line-approval">
-        <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" />
+        <ApprovalPrompt :key="JSON.stringify([approval.branchId, approval.requestId])" :session-id="sessionId" :request="approval" :keyboard="approvalKeyboard" :rules-available="rulesAvailable" :waiting="approvals.length" @open-member="(requestId) => panes.openMember(sessionId, requestId)" />
       </div>
       <div v-else-if="questions.length" class="line-approval question-prompts">
-        <QuestionPrompt v-for="question in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" />
+        <QuestionPrompt v-for="(question, index) in questions" :key="JSON.stringify([question.branchId, question.requestId, question.callId])" :session-id="sessionId" :question="question" :keyboard="promptKeyboard && index === 0" />
       </div>
       <ComposerPanel
         v-else-if="open"

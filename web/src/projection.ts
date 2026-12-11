@@ -13,7 +13,7 @@
  */
 import { GoalFold, type Goal } from "./goal"
 import { PlanningFold } from "./planning"
-import type { AskQuestion, DeliveredFile, ExecStatus, MemberOutcome, ModelId, ModelProgress, QueuedInput, SessionEvent, ToolResult } from "./rpc/protocol"
+import type { AskQuestion, DeliveredFile, ExecStatus, ImageBlock, MemberOutcome, ModelId, ModelProgress, QueuedInput, SessionEvent, ToolResult } from "./rpc/protocol"
 import { parseShellRecord, type ShellRecord } from "./rpc/shell"
 
 export type BackgroundTask = {
@@ -38,7 +38,7 @@ export type MemberTask = {
 export type ReviewMark = { reason: string; blocked: boolean }
 
 export type TimelineRow =
-  | { kind: "user"; key: string; text: string; skills?: string[]; at: number; sequence: number; cut: number }
+  | { kind: "user"; key: string; text: string; skills?: string[]; images?: readonly ImageBlock[]; at: number; sequence: number; cut: number }
   | { kind: "assistant"; key: string; text: string; streaming: boolean; sequence?: number }
   /** `startedAt` is when the request began, which a thought under way counts from; `elapsedMs` is the time from it to the written thought. */
   | { kind: "thinking"; key: string; text: string; streaming: boolean; startedAt?: number; elapsedMs?: number }
@@ -205,6 +205,7 @@ export class Projection {
               key: `user-${event.sequence}`,
               text,
               skills: content.skills,
+              ...(content.images === undefined ? {} : { images: content.images }),
               at: event.createAt,
               sequence: event.sequence,
               cut: Math.max(0, event.sequence - 1),

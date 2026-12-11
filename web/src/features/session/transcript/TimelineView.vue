@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch, type ComponentPublicInstance } from "vue"
 import { useI18n } from "vue-i18n"
 import { useVirtualizer } from "@tanstack/vue-virtual"
-import { Check, ChevronDown, ChevronUp, Copy, FileDiff, GitBranch, GitFork, LoaderCircle, Pin, Square, Users, Volume2 } from "lucide-vue-next"
+import { Check, ChevronDown, ChevronUp, Copy, FileDiff, GitBranch, GitFork, LoaderCircle, Pin, RotateCcw, Square, Users, Volume2 } from "lucide-vue-next"
 import type { TimelineRow, TranscriptRows } from "../../../projection"
 import type { SessionPrompt } from "../../../rpc/protocol"
 import { copyText } from "../../../clipboard"
+import ImagePreviewDialog from "../../../components/ImagePreviewDialog.vue"
 import MessageContextMenu from "./MessageContextMenu.vue"
 import TimelineAssistantMessage from "./TimelineAssistantMessage.vue"
 import TimelineUserMessage from "./TimelineUserMessage.vue"
@@ -35,6 +36,7 @@ import { formatElapsedSeconds, formatTimelineTimestamp, formatTurnTime, TIMELINE
  * `prompts`: every message the main line took (`session.prompts`). The rail lists them
  * beside the loaded ones, and `loadThrough` loads the history back to one the rail jumps to.
  * `forkable`: a turn's footer offers to fork the Session at the turn's end.
+ * `continuableTurn`: the end of the line's latest turn; when that turn failed, its notice offers to retry.
  */
 const props = defineProps<{
   rows?: readonly TimelineRow[]
@@ -61,15 +63,26 @@ const props = defineProps<{
   /** Shell mode runs started here that the timeline does not hold yet, or never will (`!!`). */
   shellRuns?: readonly ShellRun[]
 }>()
-const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number]; stopShell: [runId: string]; dismissShell: [runId: string]; draftContinuation: [] }>()
+const emit = defineEmits<{ quote: [text: string]; branch: [text: string, cut: number]; openLine: [branchId: string]; openMember: [requestId: string]; changes: [turnId: string]; review: []; commit: []; fork: [at: number]; stopShell: [runId: string]; dismissShell: [runId: string]; retry: [] }>()
 const { t, locale } = useI18n()
 const toast = useToastStore()
 const viewport = ref<HTMLElement>()
 const list = ref<HTMLElement>()
 const messageMenu = ref<InstanceType<typeof MessageContextMenu>>()
-/** The view follows new output while the reader is within this distance of the end. */
+/** One viewer for the whole timeline: a row unmounts as the view follows new output, which would take an open dialog with it. */
+const imagePreview = ref<InstanceType<typeof ImagePreviewDialog>>()
+/** Moving back down to within this distance of the end follows new output again. */
 const FOLLOW_THRESHOLD_PX = 96
 const following = ref(true)
+/** The view's scroll position at the last scroll event, to tell which way a scrollbar drag moved it. */
+let lastTop = 0
+/** The view's height at the last scroll: a scroll that comes with a change of it is the layout's, not the reader's. */
+let lastHeight: number | undefined
+/** Which way the reader last moved the view with the wheel, touch or keys, and when. */
+let handMove: { up: boolean; at: number } | undefined
+/** Whether the pointer is down on the view, as when dragging its scrollbar. */
+let pressing = false
+let touchY: number | undefined
 /**
  * Where the reader was in a Session's main transcript when the page last left it, and what they
  * had opened: the row at the top of the view and how far into it.
@@ -153,6 +166,9 @@ const virtualizer = useVirtualizer(computed(() => ({
 // estimated start, read as below, and its growth pushed the view down. Judge it
 // by its current start against where the viewport actually is.
 virtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+  // The last row grows at its end as a reply streams in, below whatever the reader looks at in it,
+  // so the view stays put; while following, the end is kept in view anyway.
+  if (item.index === instance.options.count - 1) return false
   instance.getTotalSize()
   return startsAbove(instance.measurementsCache[item.index]?.start ?? item.start)
 }
@@ -226,7 +242,7 @@ function jumpToMessage(sequence: number): boolean {
   }
   return false
 }
-defineExpose({ jumpToMessage })
+defineExpose({ jumpToMessage, jumpToLatest })
 
 /** Jumps to a rail marker's message, loading the history back to it first when it is not loaded. */
 async function jumpToMarker(marker: RailMarker): Promise<void> {
@@ -342,11 +358,68 @@ function measure(element: Element | ComponentPublicInstance | null): void {
   if (element instanceof Element) virtualizer.value.measureElement(element)
 }
 
+/**
+ * The view follows new output from the end. Any move up by the reader leaves it, however small, so
+ * output streaming in no longer pulls them back; moving back down near the end, or reaching it,
+ * follows again. A move the reader did not make leaves it only when it lands far from the end, and
+ * not when the view itself shrank, as when a prompt takes the composer's place: the resize then
+ * brings the end back into view.
+ */
 function onScroll(): void {
   const element = viewport.value
   if (element === undefined) return
-  following.value = element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_THRESHOLD_PX
-  readingOffset.value = element.scrollTop - (list.value?.offsetTop ?? 0) + element.clientHeight / 3
+  const top = element.scrollTop
+  const distance = element.scrollHeight - top - element.clientHeight
+  const up = pressing ? top < lastTop : handMove !== undefined && performance.now() - handMove.at < 500 ? handMove.up : undefined
+  const resizing = lastHeight !== undefined && lastHeight !== element.clientHeight
+  lastHeight = element.clientHeight
+  if (distance <= 1) following.value = true
+  else if (up === undefined ? distance > FOLLOW_THRESHOLD_PX && !resizing : up) following.value = false
+  else if (up === false && distance <= FOLLOW_THRESHOLD_PX) following.value = true
+  lastTop = top
+  readingOffset.value = top - (list.value?.offsetTop ?? 0) + element.clientHeight / 3
+}
+
+/** The reader moves the view: a move up stops following at once, before output can pull it back. */
+function moved(up: boolean): void {
+  settle()
+  handMove = { up, at: performance.now() }
+  if (up && (viewport.value?.scrollTop ?? 0) > 0) following.value = false
+}
+
+function onWheel(event: WheelEvent): void {
+  if (event.deltaY !== 0) moved(event.deltaY < 0)
+}
+
+const KEYS_UP = new Set(["ArrowUp", "PageUp", "Home"])
+const KEYS_DOWN = new Set(["ArrowDown", "PageDown", "End"])
+function onKey(event: KeyboardEvent): void {
+  settle()
+  const target = event.target
+  if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return
+  if (KEYS_UP.has(event.key) || (event.key === " " && event.shiftKey)) moved(true)
+  else if (KEYS_DOWN.has(event.key) || event.key === " ") moved(false)
+}
+
+function onTouchStart(event: TouchEvent): void {
+  settle()
+  touchY = event.touches[0]?.clientY
+}
+
+function onTouchMove(event: TouchEvent): void {
+  const y = event.touches[0]?.clientY
+  // A finger moving down brings earlier rows into view.
+  if (y !== undefined && touchY !== undefined && y !== touchY) moved(y > touchY)
+  touchY = y
+}
+
+function pressed(): void {
+  pressing = true
+  settle()
+}
+
+function released(): void {
+  pressing = false
 }
 
 async function toEnd(): Promise<void> {
@@ -392,7 +465,20 @@ function settle(): void {
   returning = undefined
 }
 
+// The cards and the queue below the view change its height without a scroll: keep the end in view.
+const resized = new ResizeObserver(() => {
+  if (returning === undefined && following.value) void toEnd()
+})
+window.addEventListener("pointerup", released)
+window.addEventListener("pointercancel", released)
+onBeforeUnmount(() => {
+  resized.disconnect()
+  window.removeEventListener("pointerup", released)
+  window.removeEventListener("pointercancel", released)
+})
+
 onMounted(() => {
+  if (viewport.value !== undefined) resized.observe(viewport.value)
   if (place !== undefined && !place.following && place.row !== undefined) {
     returning = { row: place.row, offset: place.offset }
     following.value = false
@@ -426,7 +512,7 @@ onBeforeUnmount(() => {
       </button>
       <span v-if="olderError" role="alert">{{ t("timeline.olderFailed") }}</span>
     </div>
-    <div ref="viewport" class="timeline app-scroll-viewport" @scroll.passive="onScroll" @wheel.passive="settle" @touchstart.passive="settle" @pointerdown="settle" @keydown="settle">
+    <div ref="viewport" class="timeline app-scroll-viewport" @scroll.passive="onScroll" @wheel.passive="onWheel" @touchstart.passive="onTouchStart" @touchmove.passive="onTouchMove" @pointerdown="pressed" @keydown="onKey">
       <p v-if="count === 0 && !running" class="timeline-empty">{{ empty ?? t("chat.emptyTimeline") }}</p>
       <div ref="list" class="virtual-timeline" :style="{ height: `${totalSize}px`, position: 'relative' }">
         <div
@@ -447,7 +533,7 @@ onBeforeUnmount(() => {
               @toggle="toggleGroup(entry.key, item.index)"
               @toggle-item="toggleItem"
             />
-            <TimelineUserMessage v-else-if="entry.row.kind === 'user'" :text="entry.row.text" :skills="entry.row.skills" :at="entry.row.at" :quotable="quotable" :branchable="branchable === true" @branch="onBranch(entry.row, $event)" @quote="emit('quote', $event)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
+            <TimelineUserMessage v-else-if="entry.row.kind === 'user'" :text="entry.row.text" :skills="entry.row.skills" :images="entry.row.images" :at="entry.row.at" :quotable="quotable" :branchable="branchable === true" @branch="onBranch(entry.row, $event)" @quote="emit('quote', $event)" @open-image="imagePreview?.open($event)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
             <TimelineAssistantMessage v-else-if="entry.row.kind === 'assistant'" :text="entry.row.text" :final="!entry.row.streaming" :message-id="entry.row.key" :actions="!turns.replies.has(entry.row.key)" @contextmenu.prevent="messageMenu?.open($event, entry.row)" />
             <button
               v-else-if="entry.row.kind === 'line'"
@@ -478,17 +564,15 @@ onBeforeUnmount(() => {
             <p v-else-if="entry.row.kind === 'source-idle'" class="timeline-line-notice">{{ t("timeline.lineWaiting", { id: entry.row.branch, status: entry.row.status }) }}</p>
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
             <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row">
-              <template v-if="incompleteStream(entry.row.text)">
-                <div class="stream-failure-heading">
-                  <strong role="alert">{{ t("timeline.streamInterrupted") }}</strong>
-                  <button v-if="!running && quotable && entry.row.turnEnd !== undefined && entry.row.turnEnd === continuableTurn" type="button" class="ui-button" data-variant="secondary" data-size="sm" @click="emit('draftContinuation')">{{ t("timeline.prepareContinuation") }}</button>
-                </div>
-                <details class="stream-failure-detail">
-                  <summary>{{ t("timeline.errorDetails") }}</summary>
-                  <p>{{ shown(entry.row.text) }}</p>
-                </details>
-              </template>
-              <span v-else role="alert">{{ shown(entry.row.text) }}</span>
+              <div class="error-heading">
+                <strong v-if="incompleteStream(entry.row.text)" role="alert">{{ t("timeline.streamInterrupted") }}</strong>
+                <span v-else role="alert">{{ shown(entry.row.text) }}</span>
+                <button v-if="!running && quotable && entry.row.turnEnd !== undefined && entry.row.turnEnd === continuableTurn" type="button" class="ui-button" data-variant="secondary" data-size="sm" @click="emit('retry')"><RotateCcw aria-hidden="true" />{{ t("timeline.retry") }}</button>
+              </div>
+              <details v-if="incompleteStream(entry.row.text)" class="stream-failure-detail">
+                <summary>{{ t("timeline.errorDetails") }}</summary>
+                <p>{{ shown(entry.row.text) }}</p>
+              </details>
             </div>
             <TimelineShellRun v-else-if="entry.row.kind === 'shell'" :command="shown(entry.row.command)" :output="shown(entry.row.output)" :outcome="entry.row" />
             <div v-else-if="entry.row.kind === 'turn-summary'" class="turn-summary">
@@ -560,6 +644,7 @@ onBeforeUnmount(() => {
       </button>
     </nav>
     <MessageContextMenu ref="messageMenu" :quotable="quotable" :branchable="branchable === true" @quote="emit('quote', $event)" @branch="(text, cut) => emit('branch', text, cut)" />
+    <ImagePreviewDialog ref="imagePreview" :label="t('message.viewImage')" :alt="t('message.image')" />
     <Transition name="jump-latest">
       <button v-if="!following" class="ui-icon-button jump-latest" data-variant="secondary" data-size="md" type="button" :aria-label="t('timeline.scrollToBottom')" v-tooltip="t('timeline.scrollToBottom')" @click="jumpToLatest">
         <ChevronDown aria-hidden="true" />
@@ -597,7 +682,9 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .jump-latest-enter-active { transition: none; }
 }
-.stream-failure-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.error-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.error-heading > span { flex: 1 1 16rem; min-width: 0; }
+.error-heading > .ui-button { margin-inline-start: auto; }
 .stream-failure-detail { margin-top: var(--space-2); color: var(--muted-foreground); }
 .stream-failure-detail summary { width: fit-content; cursor: pointer; }
 .stream-failure-detail p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }

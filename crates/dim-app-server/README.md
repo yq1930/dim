@@ -55,6 +55,12 @@ the checks again. This guarantee is specific to `session.submit`, not a retry
 policy for other methods or an assertion that a rejected request will succeed
 unchanged.
 
+`retry: true`, with no `text` or `user`, runs the line again after a failed
+turn. The input's only block is a `<dim-retry>` note asking the model to carry
+on from where the line stopped, so the operator's message is not sent twice.
+It skips the submit checks, which judge operator words, and clients do not
+show it.
+
 After commit, failure to confirm publication remains uncertain even on a live
 connection: `submission_unknown`, an opaque `-32603` publication/storage error,
 and every error outside the guaranteed set do not prove rejection. Transport

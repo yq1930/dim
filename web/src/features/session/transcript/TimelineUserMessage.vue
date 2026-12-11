@@ -3,11 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { Check, ChevronDown, Copy, GitBranch, Quote } from "lucide-vue-next"
 import { copyText } from "../../../clipboard"
+import type { ImageBlock } from "../../../rpc/protocol"
 import { useSecretMask } from "../../../secret-mask"
 import { formatTimelineTimestamp } from "./timeline-time"
 
-const props = defineProps<{ text: string; skills?: string[]; at: number; quotable: boolean; branchable: boolean }>()
-const emit = defineEmits<{ quote: [text: string]; branch: [text: string] }>()
+const props = defineProps<{ text: string; skills?: string[]; images?: readonly ImageBlock[]; at: number; quotable: boolean; branchable: boolean }>()
+const emit = defineEmits<{ quote: [text: string]; branch: [text: string]; openImage: [src: string] }>()
 const { t, locale } = useI18n()
 const shown = useSecretMask()
 const content = ref<HTMLElement>()
@@ -17,6 +18,8 @@ const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 const sentTime = computed(() => formatTimelineTimestamp(new Date(props.at), locale.value))
+const hasText = computed(() => props.text.trim() !== "")
+const sources = computed(() => (props.images ?? []).map((image) => `data:${image.source.mediaType};base64,${image.source.data}`))
 
 onMounted(async () => {
   await nextTick()
@@ -36,7 +39,12 @@ async function copy(): Promise<void> {
 <template>
   <article class="user-message" data-role="user">
     <strong class="sr-only">{{ t("chat.you") }}</strong>
-    <div class="user-bubble">
+    <div v-if="sources.length" class="user-images">
+      <button v-for="(src, index) in sources" :key="index" type="button" class="user-image" :aria-label="t('message.viewImage')" aria-haspopup="dialog" @click="emit('openImage', src)">
+        <img :src="src" :alt="t('message.image')" width="96" height="96" decoding="async" draggable="false">
+      </button>
+    </div>
+    <div v-if="hasText" class="user-bubble">
       <div ref="content" class="user-bubble-content" :class="{ 'is-clipped': overflows && !expanded }">{{ shown(text) }}</div>
       <button v-if="overflows" type="button" class="ui-button user-bubble-expand" data-variant="ghost" data-size="xs" :aria-expanded="expanded" @click="expanded = !expanded">
         <ChevronDown aria-hidden="true" :class="{ 'is-expanded': expanded }" />
@@ -48,14 +56,14 @@ async function copy(): Promise<void> {
     </div>
     <div class="user-actions">
       <span class="user-sent-time timestamp">{{ sentTime }}</span>
-      <button class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copy')" :aria-label="t('message.copy')" @click="copy">
+      <button v-if="hasText" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.copy')" :aria-label="t('message.copy')" @click="copy">
         <Check v-if="copied" class="is-copied" aria-hidden="true" />
         <Copy v-else aria-hidden="true" />
       </button>
-      <button v-if="branchable" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.branch')" :aria-label="t('message.branch')" @click="emit('branch', text)">
+      <button v-if="branchable && hasText" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.branch')" :aria-label="t('message.branch')" @click="emit('branch', text)">
         <GitBranch aria-hidden="true" />
       </button>
-      <button v-if="quotable" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.quote')" :aria-label="t('message.quote')" @click="emit('quote', text)">
+      <button v-if="quotable && hasText" class="ui-icon-button" data-variant="ghost" data-size="sm" type="button" v-tooltip="t('message.quote')" :aria-label="t('message.quote')" @click="emit('quote', text)">
         <Quote aria-hidden="true" />
       </button>
     </div>
@@ -66,6 +74,11 @@ async function copy(): Promise<void> {
 /* The bubble column is capped at 85%; the shared bubble spec lives in styles/timeline.css (.user-bubble). */
 .user-message { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; gap: var(--space-1); margin: 0; }
 .user-bubble { min-width: 0; }
+/* Fixed boxes: a row keeps its height while the pictures decode, so the scroll position holds. */
+.user-images { display: flex; max-width: 85%; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
+.user-image { display: block; width: 96px; height: 96px; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--muted); cursor: zoom-in; }
+.user-image:focus-visible { box-shadow: var(--focus-ring); }
+.user-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .user-bubble-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .user-bubble-content.is-clipped { max-height: 300px; overflow: hidden; }
 .user-bubble-expand { margin: var(--space-1) auto 0; }

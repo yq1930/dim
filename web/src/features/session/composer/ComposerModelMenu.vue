@@ -8,6 +8,7 @@ import { useModelsStore } from "../../../stores/models"
 import { useConnectionStore } from "../../../stores/connection"
 import { useToastStore } from "../../../stores/toast"
 import { withKeys } from "../../../app/shortcuts"
+import { moveInMenu } from "../../../components/menu-keys"
 
 /**
  * The model picker: the current provider's models, numbered for the keyboard,
@@ -125,6 +126,14 @@ function close(): void {
   if (details.value) details.value.open = false
 }
 
+/** Closes the menu after a choice; focus on one of its items, which hides with it, goes back to the trigger. */
+function closeToTrigger(): void {
+  const active = content.value?.ownerDocument?.activeElement
+  const inside = active != null && (details.value?.contains(active) === true || active.closest("[data-popover-part]") !== null)
+  close()
+  if (inside) details.value?.querySelector("summary")?.focus()
+}
+
 async function onToggle(): Promise<void> {
   submenu.value = undefined
   query.value = ""
@@ -168,12 +177,12 @@ async function openSubmenu(kind: Submenu, row: EventTarget | null, focus = false
 }
 
 function select(option: Option): void {
-  close()
+  closeToTrigger()
   if (!isCurrent(option)) emit("select", { providerId: option.providerId, modelId: option.modelId })
 }
 
 function chooseEffort(effort: string | undefined): void {
-  close()
+  closeToTrigger()
   if (effort !== props.effort) emit("effort", effort)
 }
 
@@ -205,6 +214,11 @@ function onKey(event: KeyboardEvent): void {
     details.value?.querySelector("summary")?.focus()
     return
   }
+  if (moveInMenu(event, event.currentTarget as HTMLElement)) {
+    // Moving on in the menu leaves an open submenu's row behind, so the submenu closes.
+    if (event.currentTarget === content.value && submenu.value !== undefined) closeSubmenu()
+    return
+  }
   if (event.target instanceof HTMLInputElement) return
   const number = Number(event.key)
   if (Number.isInteger(number) && number >= 1 && number <= primary.value.length) {
@@ -223,7 +237,7 @@ defineExpose({ open: () => {
     <span class="model-trigger-label">{{ triggerLabel }}</span>
   </span>
   <details v-else ref="details" class="composer-popover model-menu" :class="{ 'is-disabled': disabled }" @toggle="onToggle">
-    <summary class="ui-button model-trigger" data-variant="ghost" data-size="sm" :aria-disabled="disabled || undefined" v-tooltip="withKeys(highestEffort ? t('composer.effortHighestWarning') : model ? `${triggerLabel} · ${providerName}` : t('composer.command.models'), 'openModelMenu')">
+    <summary class="ui-button model-trigger" data-variant="ghost" data-size="sm" aria-haspopup="menu" :aria-disabled="disabled || undefined" v-tooltip="withKeys(highestEffort ? t('composer.effortHighestWarning') : model ? `${triggerLabel} · ${providerName}` : t('composer.command.models'), 'openModelMenu')">
       <span class="model-trigger-label">{{ triggerLabel }}</span>
       <span v-if="effortLabel" class="model-trigger-effort">{{ effortLabel }}<TriangleAlert v-if="highestEffort" aria-hidden="true" /></span>
     </summary>
@@ -258,6 +272,7 @@ defineExpose({ open: () => {
           <button
             type="button"
             class="ui-menu-item model-submenu-row"
+            role="menuitem"
             aria-haspopup="menu"
             :aria-expanded="submenu === 'effort'"
             :data-highlighted="submenu === 'effort' ? '' : undefined"
@@ -291,6 +306,7 @@ defineExpose({ open: () => {
           <button
             type="button"
             class="ui-menu-item model-submenu-row"
+            role="menuitem"
             aria-haspopup="menu"
             :aria-expanded="submenu === 'more'"
             :data-highlighted="submenu === 'more' ? '' : undefined"
@@ -334,8 +350,8 @@ defineExpose({ open: () => {
       </template>
       <hr class="ui-menu-separator">
       <div class="model-actions" @mouseenter="submenu = undefined">
-        <button v-if="model && connection.supports('provider.select') && connection.supports('provider.selection')" type="button" class="ui-menu-item" :disabled="savingDefault || connection.phase !== 'connected'" @click="makeDefault"><Star aria-hidden="true" />{{ t("composer.setDefault") }}</button>
-        <RouterLink class="ui-menu-item" to="/settings/providers" @click="close"><Settings aria-hidden="true" />{{ t("composer.modelSettings") }}</RouterLink>
+        <button v-if="model && connection.supports('provider.select') && connection.supports('provider.selection')" type="button" role="menuitem" class="ui-menu-item" :disabled="savingDefault || connection.phase !== 'connected'" @click="makeDefault"><Star aria-hidden="true" />{{ t("composer.setDefault") }}</button>
+        <RouterLink class="ui-menu-item" role="menuitem" to="/settings/providers" @click="close"><Settings aria-hidden="true" />{{ t("composer.modelSettings") }}</RouterLink>
       </div>
     </div>
   </details>

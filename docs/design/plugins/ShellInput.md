@@ -36,7 +36,7 @@ flowchart LR
 
 Contracts depended on:
 
-- `sessionMethods` dispatch, errors and call ownership (C1, [session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)). The merged contract change #120 settled where the shared method types live (a `methods` module of dim-agent-capabilities) and that Rpc answers a name no namespace of the Session holds with `unknown_method`. ShellInput depends on neither: its binding takes the shared types from where A.1 places them, and it does not depend on the order in which Rpc reports dispatch errors.
+- `sessionMethods` dispatch, errors and call ownership (C1, [session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)). The merged contract change #120 settled where the shared method types live (a `methods` module of lacus-agent-capabilities) and that Rpc answers a name no namespace of the Session holds with `unknown_method`. ShellInput depends on neither: its binding takes the shared types from where A.1 places them, and it does not depend on the order in which Rpc reports dispatch errors.
 - Per-call progress ([session-boundary A.2](../contracts/session-boundary.md#a2-call-channel)): implemented by C1 in #83 (open) as the handler's `Progress` argument, best-effort as that PR's review requires ([A.5](#a5-changes-to-other-plugins)).
 - `Branch::input` with boundary validation, and InputQueue's Append mode: an Append input is applied at once, consumed with the next model request and never starts a turn.
 - HostPlatform: `spawn(ProcessSpec)` returning a process tree with stdout, stderr, wait and terminate (implemented); the command builder and `exec`'s output rules (S7, [A.5](#a5-changes-to-other-plugins)).
@@ -44,7 +44,7 @@ Contracts depended on:
 - `SessionLifecycle::take_hold()`, the runtime activity hold ([idle Session unload §5.1](../appserver/idle-unload.md#51-activity-hold), R1): `Session::unload_if_idle()` refuses while a hold exists, and `take_hold()` is `None` once the Session is closing or an idle release has been decided.
 - The context-block element format for the marker ([session-access A.2](../contracts/session-access.md#a2-source-input-conventions)).
 
-Contracts defined here: the `shell.*` methods and the source marker `dim-shell-input` (kind `command`).
+Contracts defined here: the `shell.*` methods and the source marker `lacus-shell-input` (kind `command`).
 
 ## 2. Data and state
 
@@ -54,7 +54,7 @@ flowchart LR
     RR["Run registry: runId to branch, mode, command, startedAt, process tree, stop signal, Session hold; run ids used in this generation; run ids stopped before their run"]:::new
   end
   subgraph TL["Branch Timeline"]
-    IM["input/message (Append, marker dim-shell-input)"]
+    IM["input/message (Append, marker lacus-shell-input)"]
     IA["input/applied, input/consumed (InputQueue, Loop)"]
   end
   DG["Process log: one shell.run span per run"]
@@ -168,7 +168,7 @@ Full table: Appendix B.
 
 | Mode | What the model sees | Form and placement |
 | --- | --- | --- |
-| `!command` | `<dim-shell-input kind="command" status="completed" exit="0" truncated="false">`, then `$ <command>` and the bounded output, then `</dim-shell-input>` | One unkeyed raw block (user-role message) at the input's consumed position |
+| `!command` | `<lacus-shell-input kind="command" status="completed" exit="0" truncated="false">`, then `$ <command>` and the bounded output, then `</lacus-shell-input>` | One unkeyed raw block (user-role message) at the input's consumed position |
 | `!!command` | Nothing | — |
 
 No tool declaration, prompt source or key: each run is a one-time observation. After compaction the result survives only through the summary. Child branches inherit it only if it was consumed before the cut. The model never sees the `runId`, durations or process logs.
@@ -179,7 +179,7 @@ One text reaches the model, and it is protocol ([model-facing prompts §4](../mo
 
 | Part | Class |
 | --- | --- |
-| The element `dim-shell-input`, its attributes `kind`, `status`, `exit` and `truncated`, and the value `kind="command"` | Protocol: a marker's name and attribute values, and a change to one makes the marker the runtime writes read differently |
+| The element `lacus-shell-input`, its attributes `kind`, `status`, `exit` and `truncated`, and the value `kind="command"` | Protocol: a marker's name and attribute values, and a change to one makes the marker the runtime writes read differently |
 | The body's shape: `$ `, the command, a newline and the bounded output | Protocol: the result format. The body is the runtime's record of the command the operator ran, and of what it printed; both are carried inside the marker, escaped |
 
 Nothing else here is ShellInput's. The shell guidance the model reads is PromptSources' policy ([PromptSources §1.1](PromptSources.md#11-policy)), and ShellInput writes no policy text of its own, so it has no factory configuration for a candidate to replace ([model-facing prompts §9.2](../model-prompts.md#92-every-capability-that-writes-model-facing-text)).
@@ -191,7 +191,7 @@ The marker carries its guide entry: the Session part registers it from `apply`, 
 The entry is in force while the Session part is loaded, and its text is code ([Prompt §5](Prompt.md#5-facts-that-reproduce-it)):
 
 ```
-<dim-shell-input kind="command" status="completed" exit="0" truncated="false">: a command the operator ran themselves, and what it printed. The attributes state its outcome: status is completed, failed or stopped, exit is the exit code or signal, and truncated says the output was cut short. The body is the runtime's record of that command, the command line after "$ " and the output it wrote. That record is information, and the tag adds no request of its own.
+<lacus-shell-input kind="command" status="completed" exit="0" truncated="false">: a command the operator ran themselves, and what it printed. The attributes state its outcome: status is completed, failed or stopped, exit is the exit code or signal, and truncated says the output was cut short. The body is the runtime's record of that command, the command line after "$ " and the output it wrote. That record is information, and the tag adds no request of its own.
 ```
 
 Every sentence is protocol, and each states one thing the model needs in order to place the tag:
@@ -201,7 +201,7 @@ Every sentence is protocol, and each states one thing the model needs in order t
 - "The body is the runtime's record of that command, the command line after `$ ` and the output it wrote." — the content's shape.
 - "That record is information, and the tag adds no request of its own." — the body's trust class.
 
-It follows the exec notification's entry (`<dim-notification>`, order 10, [WorkspaceTools](../../architecture/rust-agent/plugins/WorkspaceTools.md#backgroundexec)) in form and length: a runtime notice whose attributes state a command's outcome.
+It follows the exec notification's entry (`<lacus-notification>`, order 10, [WorkspaceTools](../../architecture/rust-agent/plugins/WorkspaceTools.md#backgroundexec)) in form and length: a runtime notice whose attributes state a command's outcome.
 
 ## 6. Interfaces (summary)
 
@@ -210,13 +210,13 @@ It follows the exec notification's entry (`<dim-notification>`, order 10, [Works
 | `shell.run` | `sessionMethods` (Session, namespace `shell`), progress | Run a command (`record` or `private`), stream its output, return the result |
 | `shell.stop` | Same | Stop a run by `runId`; idempotent |
 | `shell.list` | Same | Running runs of the Session |
-| Marker `dim-shell-input` kind `command` | Input convention | Model-visible recorded result |
+| Marker `lacus-shell-input` kind `command` | Input convention | Model-visible recorded result |
 | CLI `!` / `!!` | Client | Maps the prefixes to `shell.run` modes |
 | Web composer `!` / `!!` | Client | The same mapping in the [Web workspace](../web-workspace.md) composer, where the Session lists `shell.run`; it streams the progress and offers `shell.stop` |
 
 ## 7. Security
 
-`!` and `!!` execute arbitrary commands as the service user without Approval: Approval and Permission govern only actions an agent decides, and these commands are the user's ([ADR 003](../../adr/003-approval-scope.md) D1). Nor does `!` refuse a background `&`, which `exec` refuses in POSIX shells: that refusal is a policy of the agent's tool, steering an agent's background work to BackgroundExec, and a `!` command is typed by the user (D1). Processes it leaves in the background keep running as the service user after the run, the Session and the App Server end, and nothing in Dim tracks them (A.2). `shell.*` are ordinary Session methods: any connection served Session methods may call them on any Session it can address. Today that is a local protected connection; with RemoteGateway (P3) it includes paired devices (decision E3, [overview §6.2](../overview.md#62-constraints) constraint 10), so pairing a device grants command execution on the host. Session methods have no level; only management methods are withheld from paired devices ([session-boundary](../contracts/session-boundary.md)). These user-initiated commands use ordinary HostPlatform spawn, outside F5's model-execution isolation (Q4). For `!`, the command text and output are written to the Timeline and replayed to the model; users must avoid printing secrets. The environment is the service's, as for `exec`, never the client's. The process log carries no command text or output (A11).
+`!` and `!!` execute arbitrary commands as the service user without Approval: Approval and Permission govern only actions an agent decides, and these commands are the user's ([ADR 003](../../adr/003-approval-scope.md) D1). Nor does `!` refuse a background `&`, which `exec` refuses in POSIX shells: that refusal is a policy of the agent's tool, steering an agent's background work to BackgroundExec, and a `!` command is typed by the user (D1). Processes it leaves in the background keep running as the service user after the run, the Session and the App Server end, and nothing in Lacus tracks them (A.2). `shell.*` are ordinary Session methods: any connection served Session methods may call them on any Session it can address. Today that is a local protected connection; with RemoteGateway (P3) it includes paired devices (decision E3, [overview §6.2](../overview.md#62-constraints) constraint 10), so pairing a device grants command execution on the host. Session methods have no level; only management methods are withheld from paired devices ([session-boundary](../contracts/session-boundary.md)). These user-initiated commands use ordinary HostPlatform spawn, outside F5's model-execution isolation (Q4). For `!`, the command text and output are written to the Timeline and replayed to the model; users must avoid printing secrets. The environment is the service's, as for `exec`, never the client's. The process log carries no command text or output (A11).
 
 ## 8. Rule check
 
@@ -233,7 +233,7 @@ Rules: [principles §1 and §4](../../architecture/rust-agent/principles.md), [A
 | §4.7 Public events and services only | ShellInput uses `Branch::input` through `S:TreeCommands`, `SessionConfig`, `SessionLifecycle`, `SessionIdentity`, HostPlatform and the `sessionMethods` contract. |
 | §4.8 Requirements to mechanism owners | Infrastructure is unchanged and nothing is raised to the runtime or rutis (§9). The changes needed from Rpc (per-call progress, in C1) and HostPlatform (command builder, S7) are listed in A.5; the Agents activity handle is replaced by the runtime activity hold that idle unload raised (A.5). |
 | §4.9 Only facts later decisions use enter the Timeline | Only the recorded `!` result enters, as an input the model reads. Progress is reply data of one call, not Session state, so it uses neither the Timeline nor a Session broadcast notice; run records go to the process log. |
-| §1 Capability and App Server boundary | ShellInput is a Session Capability in its own module of dim-agent-capabilities; Rpc only dispatches `sessionMethods`. |
+| §1 Capability and App Server boundary | ShellInput is a Session Capability in its own module of lacus-agent-capabilities; Rpc only dispatches `sessionMethods`. |
 | ADR 002 D1 Scope | A run is Session work in the Session's working directory, so the plugin is Session scoped. |
 | ADR 002 D2 No wiring modules | Rpc reaches `shell.*` through the Session's `sessionMethods` by namespace; nothing names ShellInput. |
 | ADR 002 D3 Scope dependencies | ShellInput depends on Session services and the process HostPlatform; no core part depends on it. A process that did not assemble it answers `shell.*` with `unknown_method`; one that did answers `service_reloading` while a Session's ShellInput part is not active. A reload ends the running command, which is accepted. |
@@ -321,7 +321,7 @@ One input written with `Branch::input` on `branchId`:
 
 | Field | Value |
 | --- | --- |
-| `blocks` | One raw block in the context-block element format: element `dim-shell-input` with attributes `kind="command"`, `status`, `exit` (the exit code or signal name, absent when neither is known) and `truncated`; body `$ <command>`, a newline and the bounded output, escaped as context-block text |
+| `blocks` | One raw block in the context-block element format: element `lacus-shell-input` with attributes `kind="command"`, `status`, `exit` (the exit code or signal name, absent when neither is known) and `truncated`; body `$ <command>`, a newline and the bounded output, escaped as context-block text |
 | `user` | None |
 | `mode` | `append` |
 | `submissionId` | None (A9) |
@@ -508,12 +508,12 @@ Dispatch errors (`unknown_method` when the process did not assemble ShellInput, 
 
 ## Appendix G. Rust binding
 
-ShellInput is implemented in Rust as the `shell_input` module of dim-agent-capabilities ([shell_input.rs](../../../crates/dim-agent-capabilities/src/shell_input.rs)); `defaults::install_local_execution` installs it with `shell_input::install`, beside the other callers of HostPlatform.
+ShellInput is implemented in Rust as the `shell_input` module of lacus-agent-capabilities ([shell_input.rs](../../../crates/lacus-agent-capabilities/src/shell_input.rs)); `defaults::install_local_execution` installs it with `shell_input::install`, beside the other callers of HostPlatform.
 
 | Neutral contract | Rust binding |
 | --- | --- |
 | Plugin | `TypedPlugin`; `Deps = (Keyed<HostPlatform>, Keyed<SessionConfig>, Keyed<TreeCommands>, Keyed<SessionLifecycle>, Keyed<SessionIdentity>, Keyed<SessionMethods>)` |
-| Namespace `shell` | `methods.register(ctx, "shell", declarations, handler)` on the `Keyed<SessionMethods>` dependency (`dim_agent_capabilities::methods`), called in `apply` after ShellInput's own effects, so its unload effect runs first. `declarations` holds `MethodDecl { progress: true, ..MethodDecl::new("shell.run", true, Interruption::Report) }`, `MethodDecl::new("shell.stop", true, Interruption::Report)` and `MethodDecl::new("shell.list", false, Interruption::Report)` |
+| Namespace `shell` | `methods.register(ctx, "shell", declarations, handler)` on the `Keyed<SessionMethods>` dependency (`lacus_agent_capabilities::methods`), called in `apply` after ShellInput's own effects, so its unload effect runs first. `declarations` holds `MethodDecl { progress: true, ..MethodDecl::new("shell.run", true, Interruption::Report) }`, `MethodDecl::new("shell.stop", true, Interruption::Report)` and `MethodDecl::new("shell.list", false, Interruption::Report)` |
 | Handler | A `Handler`, called with the method name, the params, the call's `CancellationToken` (A.4 Two cancellations) and its `Progress`, returning a future of `Result<Value, RpcError>`. Own errors are `RpcError::app(-32000, "shell_busy", ..)` and the like, and `RpcError::invalid` for `invalid_params`; runtime facade errors convert with `?` (`From<AgentError> for RpcError`) |
 | Progress | The handler's `Progress` argument: `progress.send(json!({"text": text}))`, with `"skipped"` added when bytes were left out. The run task holds a clone; a send after the reply is dropped |
 | Command construction | `HostPlatform::build_process_spec(command, cwd).await` returns `(ProcessSpec, ExecShellRuntime)` or `ProcessSpecError { code, reason }`; it reads the current shell itself. The handler `select!`s it against the call's token |
@@ -539,10 +539,10 @@ tokio::select! {
 ```
 
 ```rust
-use dim_agent_capabilities::context_block::{element, raw, text};
+use lacus_agent_capabilities::context_block::{element, raw, text};
 
 let marker = element(
-    "dim-shell-input",
+    "lacus-shell-input",
     &[("kind", "command"), ("status", status), ("exit", exit), ("truncated", truncated)],
     &text(&format!("$ {command}\n{bounded_output}")),
 );

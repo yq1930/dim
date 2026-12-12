@@ -4,7 +4,7 @@
 //! release, never a close (idle unload §5.1, R1).
 mod local_support;
 
-use dim_agent_runtime::*;
+use lacus_agent_runtime::*;
 use local_support::*;
 use std::{sync::Arc, time::Duration};
 
@@ -219,7 +219,7 @@ async fn a_closed_child_branch_no_longer_refuses_an_idle_release() {
             session.sequence("main").unwrap(),
             BranchOptions {
                 prompt: "child".into(),
-                source: dim_agent_types::BranchSource::Host {
+                source: lacus_agent_types::BranchSource::Host {
                     operation_id: "child".into(),
                 },
             },

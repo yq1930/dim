@@ -15,7 +15,7 @@
 ## 2. 执行边界
 
 - 当前运行实例只做进程级只读观察；不停止、不注入、不修改它的配置或 home。
-- 复现实验始终显式指定独立 `--home`，不使用产品 home `~/.dimcode`，不删除真实 Session。
+- 复现实验始终显式指定独立 `--home`，不使用产品 home `~/.lacus`，不删除真实 Session。
 - 先记录版本、进程身份与工作负载，再采样。不把 CLI、App Server、Node、MCP 和工具进程的内存混算。
 - 不输出环境变量、完整命令行、配置正文、凭据或模型请求。采样只记录大小、数量、时间和调用栈，不增加业务内容日志。
 - 数据保存在权限受限的本地目录，不提交 heaptrack 文件、数据库或原始日志。即使不含堆正文，采样仍可能包含本地路径等敏感元数据，分享前审查。
@@ -30,7 +30,7 @@
 ps -eo pid,ppid,rss,comm --sort=-rss | head -n 30
 ```
 
-`RSS` 单位为 KiB。根据父子关系和进程名，分别确认终端客户端、App Server、Node 运行时和工具进程；进程名只是线索，不足以唯一确认身份。当前代码中的 daemon 可能显示为 `dimcode-server`，不一定叫 `dim-app-server`。
+`RSS` 单位为 KiB。根据父子关系和进程名，分别确认终端客户端、App Server、Node 运行时和工具进程；进程名只是线索，不足以唯一确认身份。当前代码中的 daemon 可能显示为 `lacus-server`，不一定叫 `lacus-app-server`。
 
 确认目标后，将下面的 `12345` 替换成实际 PID：
 
@@ -63,13 +63,13 @@ sudo apt update
 sudo apt install heaptrack heaptrack-gui
 ```
 
-以下命令中的 `/absolute/path/to/dimcode` 是实际原生二进制的占位符，不是 npm 的 JavaScript 包装器。根据 `/proc/<pid>/exe` 和安装目录确认它；若显示 `(deleted)`，先找回同一版本安装产物，不改用任意其他版本。不要直接对 `npm`、`npx` 或启动脚本采样。
+以下命令中的 `/absolute/path/to/lacus` 是实际原生二进制的占位符，不是 npm 的 JavaScript 包装器。根据 `/proc/<pid>/exe` 和安装目录确认它；若显示 `(deleted)`，先找回同一版本安装产物，不改用任意其他版本。不要直接对 `npm`、`npx` 或启动脚本采样。
 
 在终端一设置：
 
 ```sh
-BIN='/absolute/path/to/dimcode'
-CASE=$(mktemp -d /tmp/dim-memory.XXXXXX)
+BIN='/absolute/path/to/lacus'
+CASE=$(mktemp -d /tmp/lacus-memory.XXXXXX)
 umask 077
 mkdir -p "$CASE/home/rust" "$CASE/data"
 printf 'Experiment directory: %s\n' "$CASE"
@@ -128,7 +128,7 @@ heaptrack -o "$CASE/data/heaptrack.server" \
 
 两种模式的客户端和服务器必须匹配。客户端的 home 是 `$CASE/home`；服务器的 native home 是其下的 `rust`，不要互换。若连接失败，先检查原终端的启动错误和版本，不让 CLI 静默另起一个未采样的 daemon 后继续实验。
 
-当前接口和 home 关系依据：[App Server 启动](../../crates/dim-app-server/README.md#L11)、[CLI 连接入口](../../crates/dim-cli/src/client.rs#L176)。安装版本的对应实现仍需核对。
+当前接口和 home 关系依据：[App Server 启动](../../crates/lacus-app-server/README.md#L11)、[CLI 连接入口](../../crates/lacus-cli/src/client.rs#L176)。安装版本的对应实现仍需核对。
 
 ### 4.4 不能复现时的处理
 
@@ -228,7 +228,7 @@ heaptrack 回答“哪里分配”，通常不回答“现在谁持有”。Rust
 
 - Timeline 的驻留和读取边界见[存储约定](../../docs/architecture/rust-agent/timeline-storage.md#L117)，不要把“历史应持久保存”误解成“历史必须全量常驻”。
 - 现有[测量分配器](../../xtask/src/allocation.rs#L12)只覆盖走 Rust 全局分配器的申请字节，不是 RSS，不含 SQLite 自有 C 分配或 Node 堆；可作交叉验证，不能拿差值直接断言碎片。
-- 若需隔离恢复、历史读取和卸载路径，可复用 [restore_cost](../../crates/dim-app-server/examples/restore_cost.rs#L10)。它是缩小问题范围的实验，不等于真实产品复现。
+- 若需隔离恢复、历史读取和卸载路径，可复用 [restore_cost](../../crates/lacus-app-server/examples/restore_cost.rs#L10)。它是缩小问题范围的实验，不等于真实产品复现。
 
 ### 6.3 符号不足与非 Rust 增长
 

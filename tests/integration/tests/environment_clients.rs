@@ -1,9 +1,9 @@
 mod local_support;
 
-use dim_agent_capabilities::environment_clients::{
+use lacus_agent_capabilities::environment_clients::{
     ClientChannel, ClientPresence, ClientsChanged, SessionClientsSource, clients_changes,
 };
-use dim_agent_runtime::Session;
+use lacus_agent_runtime::Session;
 use local_support::*;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -46,7 +46,7 @@ async fn until_block(session: &Session, needle: &str) {
                 .iter()
                 .flat_map(|input| &input.blocks)
                 .any(|block| {
-                    let dim_agent_types::InputBlock::Raw { text, .. } = block;
+                    let lacus_agent_types::InputBlock::Raw { text, .. } = block;
                     text.contains(needle)
                 });
             if found {
@@ -109,7 +109,7 @@ async fn presence_is_appended_and_unchanged_counts_do_not_duplicate() {
     let text = request_text(requests(&session).await.last().unwrap());
     assert!(
         text.contains(
-            "<dim-state source=\"dim/environment/clients\">No client connection is attached.</dim-state>"
+            "<lacus-state source=\"lacus/environment/clients\">No client connection is attached.</lacus-state>"
         ),
         "{text}"
     );

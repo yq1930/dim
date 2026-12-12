@@ -42,7 +42,7 @@ storage it is the same document in the settings table, written through
 
 The line client and the terminal UI carry the switch:
 
-- `dimcode recording` prints whether it is on; `dimcode recording on|off`
+- `lacus recording` prints whether it is on; `lacus recording on|off`
   switches it and prints the resulting state (the file path when on).
 - `/settings recording` and `/settings recording on|off` switch it from the
   terminal UI without printing.
@@ -86,7 +86,7 @@ applied is logged as a warning and leaves the previous state.
 [ADR 005](../adr/005-observability.md) D1 keeps the Timeline and process logs;
 [ADR 016](../adr/016-model-request-log.md) supersedes its "no third channel" for
 this opt-in record and leaves the other two layers unchanged. The record is never
-read back into Dim.
+read back into Lacus.
 
 ## Verification
 

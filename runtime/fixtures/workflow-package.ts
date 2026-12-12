@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { mock } from 'node:test'
 import { definePlugin, type Context } from '@arcships/rutis'
 import { z } from 'zod'
-import workflow from '@dimcode/workflow'
+import workflow from '@lacus/workflow'
 import type { FileError, FileLease, ManagementMethods, PluginFiles, Sessions } from '../../npm/plugin.js'
 
 const control = z.object({ phase: z.enum(['before_input', 'reply_write', 'before_launch', 'stage_input', 'stage_history', 'delete_reply']).optional(), host: z.string().optional(), port: z.number().int().optional(), count: z.number().int().min(1).optional(), failReplace: z.literal('workflow/runs.version').optional(), tick: z.number().int().nonnegative().optional() })

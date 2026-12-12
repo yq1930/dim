@@ -1,6 +1,6 @@
 # Web
 
-状态：已实现为 `dim-app-server` 内置 Rust 插件。总体设计：[overview](../overview.md)（Web）。阶段：P2。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。
+状态：已实现为 `lacus-app-server` 内置 Rust 插件。总体设计：[overview](../overview.md)（Web）。阶段：P2。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。
 
 Web 是一个 Session 插件，向模型提供 `web_search` 与 `web_fetch`，这两个工具由它注册到本 Session 的 `toolRegistry`（[工具贡献](../../../architecture/rust-agent/tool-contributions.md)；[session-boundary A.5](../contracts/session-boundary.md#a5-工具贡献)，[ADR 002 D5](../../adr/002-plugin-scope.md)）。搜索交给已配置的内置搜索适配器；抓取下载一个公开页面并返回有界文本。Web 不持有跨 Session 共享的状态，不写任何 Timeline 事件（每次调用与结果本身已是工具调用事实），并在使用时从自己的 Settings 来源 `web` 读取业务配置，因此编辑配置不会重载任何东西（[ADR 002 D4](../../adr/002-plugin-scope.md)）。
 
@@ -20,7 +20,7 @@ flowchart LR
     Exec["ToolBinding、ToolExecutor、Approval、Permission"]
   end
   Web -->|"使用时读取来源 web"| Settings
-  Web -->|"默认 / dim-oauth 搜索"| Managed
+  Web -->|"默认 / account 搜索"| Managed
   Web -->|"注册自己的工具"| ToolRegistry
   Exec --> ToolRegistry
   Exec -->|"execute(ToolCall)、取消请求"| Web
@@ -32,9 +32,9 @@ flowchart LR
 | `web` | 进程，当 home 存在时 | `settings`、`partRegistry` | 登记 Settings 来源 `web` 与 Session 部件 `Web` |
 | `Web` | Session | `settings`、`toolRegistry`、`managedProviders` | 把 `web_search` 与 `web_fetch` 注册到 `toolRegistry`；持有本 Session 的抓取缓存；不提供任何名称 |
 
-**依赖的契约：** 已实现的 [C4 工具绑定](../../../design/session-typescript.md)、[Settings 具名服务与 row 来源声明](../appserver/settings-service.md)、[托管 Provider 契约](../../../../crates/dim-app-server/README.md#managed-provider-contract)及 Permission 既有的 `network` 风险。#150 提供工具，#166/#175 提供 Settings，#177 提供 Settings 事件。Web 不消费 Session 广播，不等待 #168。**本文定义的契约：** 两个工具、结果格式和 `web` 业务文档。
+**依赖的契约：** 已实现的 [C4 工具绑定](../../../design/session-typescript.md)、[Settings 具名服务与 row 来源声明](../appserver/settings-service.md)、[托管 Provider 契约](../../../../crates/lacus-app-server/README.md#managed-provider-contract)及 Permission 既有的 `network` 风险。#150 提供工具，#166/#175 提供 Settings，#177 提供 Settings 事件。Web 不消费 Session 广播，不等待 #168。**本文定义的契约：** 两个工具、结果格式和 `web` 业务文档。
 
-Web 是 App Server 的内置进程 row。该 row 登记 Settings 来源 `web` 与 Session 部件，不增加 Web 专属注册表或宿主端口。当 `searchService` 缺省（默认）或为 `{"kind": "dim-oauth"}` 时，`web_search` 通过 `managedProviders` 发起带认证的 relay 查询，使 OAuth 令牌留在 Rust 托管 Provider 内；当 `searchService` 显式配置为 `brave` 等适配器时，Web 直接请求该适配器。工具按调用读取 Settings，已有事件无需为此再建订阅或缓存失效协议。非致命配置诊断放入既有 `ToolResult.structuredContent`。
+Web 是 App Server 的内置进程 row。该 row 登记 Settings 来源 `web` 与 Session 部件，不增加 Web 专属注册表或宿主端口。当 `searchService` 缺省（默认）或为 `{"kind": "account"}` 时，`web_search` 通过 `managedProviders` 发起带认证的 relay 查询，使 OAuth 令牌留在 Rust 托管 Provider 内；当 `searchService` 显式配置为 `brave` 等适配器时，Web 直接请求该适配器。工具按调用读取 Settings，已有事件无需为此再建订阅或缓存失效协议。非致命配置诊断放入既有 `ToolResult.structuredContent`。
 
 搜索 API 密钥是 `searchService.apiKey`，Web Settings 来源中的仅用户字段（[settings-service §1.2](../appserver/settings-service.md#12-决定密钥归其所有者)）。Unix 上的文件存储 profile 以 0600 权限写用户文档。原生 profile 将其作为 `user/web` 存入 SQLite；权限边界是产品 home，Unix 新建目录使用 0700，Windows 继承父目录 DACL；已有目录权限保持不变，数据库没有独立的 0600 保证。`userOnly` 限制写入，不屏蔽本地读取：该字段只经客户端方法 `settings.update` 写入，Web 从不写；本地客户端可经 `settings.read` 读回，远程与配对客户端不能。Web 每次调用随文档读取密钥，从不保留，也不把它放入声明、结果、`structuredContent`、诊断、错误或日志。
 
@@ -102,7 +102,7 @@ sequenceDiagram
   participant Q as 搜索服务
   X->>W: execute(ToolCall：query、filters)
   W->>S: 读取 searchService
-  alt 缺省（默认）或 dim-oauth
+  alt 缺省（默认）或 account
     W->>M: webSearch(query, count)
     alt 已登录且可用
       M->>Q: 带认证 POST /web-search
@@ -122,7 +122,7 @@ sequenceDiagram
   end
 ```
 
-Web 启用时 `web_search` 始终被声明；默认（`searchService` 缺省或为 `{"kind": "dim-oauth"}`）经 `managedProviders` 向托管提供方请求账户搜索，在有可用账号或配置可用服务之前以 `search_unavailable` 失败（A3）。Lacus 账户本身不提供搜索服务，请在设置中配置支持的搜索适配器。更改在下一次调用时生效。
+Web 启用时 `web_search` 始终被声明；默认（`searchService` 缺省或为 `{"kind": "account"}`）经 `managedProviders` 向托管提供方请求账户搜索，在有可用账号或配置可用服务之前以 `search_unavailable` 失败（A3）。Lacus 账户本身不提供搜索服务，请在设置中配置支持的搜索适配器。更改在下一次调用时生效。
 
 ## 4. 时序与冲突
 
@@ -217,7 +217,7 @@ home 存在时，App Server 登记进程 row `web`。其 apply 向 `partRegistry
 }
 ```
 
-执行沿工具 handler，并带上该调用的取消令牌。每次调用读取 user scope 的 `web` 来源。读取失败，或已存文档无法反序列化为 web 文档时，调用以 `settings_unavailable` 失败，不建立连接。Web 不用默认值顶替该文档。配置了 API 密钥适配器时，密钥是 `searchService.apiKey`。当 `searchService` 缺省或为 `{"kind":"dim-oauth"}` 时，`web_search` 调用 `managedProviders`，不读取 OAuth 令牌。
+执行沿工具 handler，并带上该调用的取消令牌。每次调用读取 user scope 的 `web` 来源。读取失败，或已存文档无法反序列化为 web 文档时，调用以 `settings_unavailable` 失败，不建立连接。Web 不用默认值顶替该文档。配置了 API 密钥适配器时，密钥是 `searchService.apiKey`。当 `searchService` 缺省或为 `{"kind":"account"}` 时，`web_search` 调用 `managedProviders`，不读取 OAuth 令牌。
 
 Settings 将 `format: "uri"` 作为注解。Web 在构造 HTTP 请求时解析 `searchService.endpoint` 和 `proxy`，不重新校验 Settings 文档。端点无法解析时，`web_search` 返回 `search_unavailable`；代理无法解析时，`web_search` 返回 `search_unavailable`，`web_fetch` 返回 `connect_failed`。均不建立连接、不回退为直连，诊断不包含配置值。
 
@@ -317,7 +317,7 @@ Characters: <start>-<end> of <total>
 
 | 项目 | 规则 |
 | --- | --- |
-| 方法与头部 | 仅 `GET`；`User-Agent: dim-web/<version>`；`Accept` 优先 HTML 与文本；不带 cookie、凭据或 referrer（A8） |
+| 方法与头部 | 仅 `GET`；`User-Agent: lacus-web/<version>`；`Accept` 优先 HTML 与文本；不带 cookie、凭据或 referrer（A8） |
 | 限制 | 连接 10 s；整个调用 30 s；解码后正文至多 5 MiB，之后关闭连接并设置 `download_limited`（A5） |
 | 状态码 | 2xx 转换；3xx 按重定向规则；4xx/5xx 为错误 `http_status`，带状态码与原因短语，不含正文 |
 | 重定向 | 至多 5 跳，每跳重新校验。指向不同主机（小写化、去掉前导 `www.`）的重定向不跟随：非错误提示 `Redirected to <url>; call web_fetch with that URL to follow it.`（A10） |
@@ -345,7 +345,7 @@ Fake-IP DNS 答案同样受此策略约束。合成的基准测试地址（`198.
 
 | 字段 | 类型 | 默认值 |
 | --- | --- | --- |
-| `searchService` | `{ kind: "brave" \| "deepseek" \| "tavily" \| "dim-oauth", endpoint?: string, apiKey?: string }` 或缺省；仅用户。除 `dim-oauth` 外的适配器都需要 `apiKey`；`endpoint` 替换其默认地址 | 缺省（已登录时经 `managedProviders` 使用 `dim-oauth`；否则 `web_search` 返回 `search_unavailable`） |
+| `searchService` | `{ kind: "brave" \| "deepseek" \| "tavily" \| "account", endpoint?: string, apiKey?: string }` 或缺省；仅用户。除 `account` 外的适配器都需要 `apiKey`；`endpoint` 替换其默认地址 | 缺省（已登录时经 `managedProviders` 使用 `account`；否则 `web_search` 返回 `search_unavailable`） |
 | `allowPrivateHosts` | string[] | `[]` |
 | `proxy` | string（URL） | 缺省 |
 
@@ -451,7 +451,7 @@ Fake-IP DNS 答案同样受此策略约束。合成的基准测试地址（`198.
 | 配置诊断 | 非致命且仅供 UI/持久化的配置诊断放入 ToolResult.structuredContent；模型需要采取动作的信息仍必须放在 content，不新增通道 |
 | HTML 转文本 | 扫描器，不是浏览器。后面出现 `>` 的 `<` 即开始一个标签，正文里单独的 `<` 也算。script、style 与导航在这次扫描之前用正则去掉。 |
 | 内容编码 | 解码 `gzip`、`deflate` 与 `identity`。`br` 与其他编码以 `connect_failed` 失败。不完整的 gzip、带 zlib 封装的 deflate 或原始 deflate 流均以 `connect_failed` 失败；若已经达到下载上限，则返回截断后的正文并带 `download_limited`。服务器省略 zlib 封装时回退为原始 deflate。 |
-| User-Agent | `dim-web/` 加上 `dim-app-server` 的包版本 |
+| User-Agent | `lacus-web/` 加上 `lacus-app-server` 的包版本 |
 
 ## 附录 G. Rust 绑定
 

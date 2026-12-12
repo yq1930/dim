@@ -27,11 +27,11 @@
 
 ## 2. F1 目前如何决定 [代码]
 
-- `ProductContextModel`（[context_model.rs](../../../../crates/dim-agent-capabilities/src/context_model.rs)）：
+- `ProductContextModel`（[context_model.rs](../../../../crates/lacus-agent-capabilities/src/context_model.rs)）：
   `output_tokens` 取 `config.maxTokens`，否则取目录的 `maxOutputTokens`；`threshold_tokens =
   0.8 × (context_window − output_tokens)`；`count_tokens` 是 system、工具声明和消息各部分序列化 JSON
   的字节数除以 4，每个图片部分加 1,600。下文记 `B = context_window − output_tokens` 为输入预算。
-- `ContextPolicy::prepare`（[context_policy.rs](../../../../crates/dim-agent-capabilities/src/context_policy.rs)）
+- `ContextPolicy::prepare`（[context_policy.rs](../../../../crates/lacus-agent-capabilities/src/context_policy.rs)）
   在每个请求边界把估算与阈值比较一次。估算为上一个前缀相同请求的 provider `prompt_tokens`
   加新消息的本地 `count_tokens`（`provider_baseline`）；没有可用基线时（首个请求、压缩完成后、模型或
   配置变化后）用完整本地估算。Aimux 对 Anthropic 报告的 `prompt_tokens` 是
@@ -43,13 +43,13 @@
   （`estimate(&request, model, &[])`，无基线），仅当 `≥ context_window` 时带预算事实失败。Loop 随后以
   `recovery` 重试一次，强制以 `fallback` 压缩。
 - provider 报告的溢出（`context_length_exceeded`、Anthropic 的 "prompt is too long"）被归为永久错误且不带
-  预算事实（[stream.rs](../../../../crates/dim-agent-aimux/src/stream.rs)），回合直接失败，不进入恢复。
+  预算事实（[stream.rs](../../../../crates/lacus-agent-aimux/src/stream.rs)），回合直接失败，不进入恢复。
   设计把 provider 溢出留在 F1 之外（§10）。
 - read 与 exec 工具每个结果最多内联 30,000 字符（`READ_INLINE_MAX_CHARS`、`INLINE_OUTPUT_CHAR_LIMIT`）。
 - 摘要请求使用自己的 system prompt，把转录作为一条用户消息的文本发送
-  （[summary_strategy.rs](../../../../crates/dim-agent-capabilities/src/summary_strategy.rs)）。
-- provider 端口在一个 Anthropic 请求上最多标记两个缓存断点（[request.rs](../../../../crates/dim-agent-aimux/src/request.rs)，
-  [Anthropic 提示缓存断点](../../../../crates/dim-agent-aimux/README.md#anthropic-提示缓存断点)）：System 末尾
+  （[summary_strategy.rs](../../../../crates/lacus-agent-capabilities/src/summary_strategy.rs)）。
+- provider 端口在一个 Anthropic 请求上最多标记两个缓存断点（[request.rs](../../../../crates/lacus-agent-aimux/src/request.rs)，
+  [Anthropic 提示缓存断点](../../../../crates/lacus-agent-aimux/README.md#anthropic-提示缓存断点)）：System 末尾
   （工具声明与 System 合成一个缓存前缀），以及最后一条用户或工具结果消息的最后一个块（每一轮读取上一轮前缀、
   只写入新的尾部）。确切规则——显式 System 断点原样保留，消息断点只在请求仍不超过 API 的四个时加——以 crate
   README 为准。两者都用 API 默认的五分钟生命周期；自动前缀缓存的厂商（OpenAI 及多数 OpenAI 兼容厂商）
@@ -103,7 +103,7 @@ threshold = B − reserve
   误差上界（预留覆盖不到的情形见 §6.4）。400k 及以上窗口时这也是 Codex 的触发点。
 - **20 % 上限。** 小窗口承受不起 16k；上限让 32k 模型保持现状。
 - **1M 窗口暂不设绝对上限。** 两个公开数据点相互矛盾（Claude Code 接近 1M 才压缩，Anthropic API 默认
-  150k）。在 Dim 没有评估摘要质量与长上下文退化之前，更早的触发更适合作为用户设置。这是本建议中最不
+  150k）。在 Lacus 没有评估摘要质量与长上下文退化之前，更早的触发更适合作为用户设置。这是本建议中最不
   确定的部分。
 - [判断，待定] `output_tokens` 默认取目录的 `maxOutputTokens`，所以 200k 窗口、64k 输出的模型
   `B = 136k`，输出上限相对窗口很大的模型会比窗口看起来早得多地压缩。Anthropic 在 Claude 4.5 及以后接受
@@ -115,14 +115,14 @@ threshold = B − reserve
 
 ### 4.1 K = 2 轮的问题 [代码、判断]
 
-- **轮的大小没有上界。** Dim 的一轮是一条用户输入加任意多次模型调用和工具批。一个长的自主轮可能比整个
+- **轮的大小没有上界。** Lacus 的一轮是一条用户输入加任意多次模型调用和工具批。一个长的自主轮可能比整个
   预算还大；两个短轮可能只有几百 token。按轮计数要么保留过多，要么过少。
 - **死区。** 只要正在运行的轮属于最近两轮之一，阈值压缩就不能切进它：`retain_limit` 在上一轮开始处或
   之前；轮数不足两轮时没有上限，策略在阈值之上的每个新边界都返回 `skipped: nothing_to_compact`。请求
   持续增长，直到 `validate` 的完整本地估算达到整个窗口，恢复才切进该轮。如果内容被低估（日志、lock
   文件、部分分词器上的 CJK；§6），provider 会先以永久的溢出错误拒绝请求，回合失败。
 - **baseline 不在计数内。** keyed baseline（切点前每个 keyed 输入块的最新值，
-  [history.rs](../../../../crates/dim-agent-capabilities/src/history.rs)）在每次投影时都重放在 replacement
+  [history.rs](../../../../crates/lacus-agent-capabilities/src/history.rs)）在每次投影时都重放在 replacement
   之后、保留条目之前。它从不被摘要，是每次压缩后保留规则看不到的固定成本。
 
 ### 4.2 建议 [判断]
@@ -154,12 +154,12 @@ threshold = B − reserve
   （[prompt-caching](https://code.claude.com/docs/en/prompt-caching#compacting-the-conversation)）。Anthropic
   API 建议在 system prompt 末尾放断点，使其在多次压缩间保持缓存
   （[compaction-threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)）。
-- [代码] Dim 的投影把 replacement 放在最前，然后是 baseline 和保留尾部，所以压缩最多保留 system 与工具前缀
+- [代码] Lacus 的投影把 replacement 放在最前，然后是 baseline 和保留尾部，所以压缩最多保留 system 与工具前缀
   的缓存。摘要请求的 system prompt 不同且把转录渲染成文本，与对话没有共同前缀。它的全部输入——策略自己的
   System 与承载转录的那条用户消息——按 1.25× 写入缓存，而被替换的转录不会再被读取，因为压缩会替换掉它。
   摘要请求那条用户消息上的消息断点就是这次写入的标记；System 断点写不进缓存，因为策略自己的 System 短于
   该模型的最小可缓存长度
-  （[Anthropic 提示缓存断点](../../../../crates/dim-agent-aimux/README.md#anthropic-提示缓存断点)）。
+  （[Anthropic 提示缓存断点](../../../../crates/lacus-agent-aimux/README.md#anthropic-提示缓存断点)）。
   因此摘要调用的输入按 1.25 倍输入价计费，而不是 1 倍，这是把每个请求同样标记换来的已知代价。
 - [判断] 提前压缩是否更贵，取决于之后发生什么。断点到位后，普通调用以读取价 `r`（0.1，Opus 5.5 与
   Sonnet 5.5 为 0.05）读取与上一次调用共有的前缀，只按 1.25× 写入新增的尾部，所以提前压缩在每次后续调用上
@@ -254,7 +254,7 @@ Claude 的分词器不公开，token 计数 API 需要凭据，因此未测 Clau
 
 - **图片。** Anthropic 按 `⌈w/28⌉ × ⌈h/28⌉` 计视觉 token，标准档模型最多 1,568，Claude 4.7 及以后最多
   4,784（[vision](https://platform.claude.com/docs/en/build-with-claude/vision#resolution-and-token-cost)）。
-  1,600 对标准档准确，对高分辨率档最多偏低 3 倍。Dim 发送前不缩放图片。由于首次调用后触发使用 provider
+  1,600 对标准档准确，对高分辨率档最多偏低 3 倍。Lacus 发送前不缩放图片。由于首次调用后触发使用 provider
   基线，只有新加入的图片被估算；保持 1,600，由预留吸收少量图片的误差。
 - **思考内容。** thinking 部分及其签名会被序列化进估算。部分模型会剥离之前轮次的 thinking 且不计数
   （[context-windows](https://platform.claude.com/docs/en/build-with-claude/context-windows#the-context-window-with-thinking)），
@@ -283,9 +283,9 @@ Claude 的分词器不公开，token 计数 API 需要凭据，因此未测 Clau
 
 | 文件 | 现状 | 建议 |
 | --- | --- | --- |
-| `crates/dim-agent-capabilities/src/context_model.rs` | `const THRESHOLD_RATIO: f64 = 0.8;`，`threshold_tokens = THRESHOLD_RATIO × B` | `const RESERVE_RATIO: f64 = 0.10;` `const RESERVE_MIN_TOKENS: f64 = 16_000.;` `const RESERVE_MAX_RATIO: f64 = 0.20;`，`threshold_tokens = B − (RESERVE_RATIO × B).max(RESERVE_MIN_TOKENS).min(RESERVE_MAX_RATIO × B)`，其中 `B = (context_window − output_tokens).max(0)` |
+| `crates/lacus-agent-capabilities/src/context_model.rs` | `const THRESHOLD_RATIO: f64 = 0.8;`，`threshold_tokens = THRESHOLD_RATIO × B` | `const RESERVE_RATIO: f64 = 0.10;` `const RESERVE_MIN_TOKENS: f64 = 16_000.;` `const RESERVE_MAX_RATIO: f64 = 0.20;`，`threshold_tokens = B − (RESERVE_RATIO × B).max(RESERVE_MIN_TOKENS).min(RESERVE_MAX_RATIO × B)`，其中 `B = (context_window − output_tokens).max(0)` |
 | 同上 | `BYTES_PER_TOKEN = 4.`、`IMAGE_TOKENS = 1_600.` | 不变 |
-| `crates/dim-agent-capabilities/src/context_policy.rs` | `const RETAINED_TURNS: usize = 2;`，`retain_limit(context)` 按轮数 | `const RETAINED_SHARE: f64 = 0.25;`，`retain_limit` 为 baseline 加保留条目（用窗口事实计数）`≤ RETAINED_SHARE × B` 的最早合法切点，否则为最晚合法切点。这需要 `compact_step` 先算切点再定上限（它已有模型事实） |
+| `crates/lacus-agent-capabilities/src/context_policy.rs` | `const RETAINED_TURNS: usize = 2;`，`retain_limit(context)` 按轮数 | `const RETAINED_SHARE: f64 = 0.25;`，`retain_limit` 为 baseline 加保留条目（用窗口事实计数）`≤ RETAINED_SHARE × B` 的最早合法切点，否则为最晚合法切点。这需要 `compact_step` 先算切点再定上限（它已有模型事实） |
 | 同上，`host.rs` 中的 `CompactionInput::cut` | 只有 `fallback` 时取最晚合法切点 | 形状不变：按 token 规则，只要存在合法切点就存在上限内的切点，`fallback` 只保留"恢复"的含义 |
 | 同上，手动步骤 | 与自动相同的上限 | 上限取最近一轮的 `turn/start`，若 token 规则保留更少则用它 |
 | `ContextPolicy::validate` | 完整本地估算，`≥ context_window` 时失败 | 用分支已提交事件上的 provider 基线估算，`> B` 时失败 |

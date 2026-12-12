@@ -1,6 +1,6 @@
 # Questions
 
-Owner: [dim-agent-questions](../../../../crates/dim-agent-questions/src/lib.rs).
+Owner: [lacus-agent-questions](../../../../crates/lacus-agent-questions/src/lib.rs).
 Registers the `ask_user` tool with ToolRegistry and the Session method
 namespace `session.question` (`session.question.respond`) with `sessionMethods`. The
 model asks the user 1 to 4 multiple-choice questions and waits; a client
@@ -107,7 +107,7 @@ reuses its id.
 
 ## Installation
 
-`dim_agent_questions::install` records the tool name and the namespace and
+`lacus_agent_questions::install` records the tool name and the namespace and
 installs the Session part. A Session declares `ask_user` when it mounts it:
 without a mount list (`SessionConfig.tools`) it does, and with one when the list
 names it. The product and configured App Server profiles install it and their
@@ -117,7 +117,7 @@ product profiles do.
 
 ## Tests
 
-[questions_flow.rs](../../../../crates/dim-agent-questions/tests/questions_flow.rs)
+[questions_flow.rs](../../../../crates/lacus-agent-questions/tests/questions_flow.rs)
 drives the Agent runtime with a scripted model: answers and a decline as the
 results the model reads, rejected answers, two concurrent answers, invalid
 input, a non-interactive Session, a duplicate call id and an already fired
@@ -126,13 +126,13 @@ reloads, a call to the unloaded generation and the next request asking through
 the new one, `session.close` with a restore, the same call id on two branches,
 and a late answer and decline to a settled call whose id a later request
 reuses, which leave the later call waiting for its own answer.
-[transport_flow/questions.rs](../../../../crates/dim-app-server/tests/transport_flow/questions.rs)
+[transport_flow/questions.rs](../../../../crates/lacus-app-server/tests/transport_flow/questions.rs)
 covers the method through Rpc and `session.methods`, the `step/tool-result` a
 client reads, a non-interactive Session, the fork refusal at a pending
 question, and a second client's late answer and decline to a call id the model
 reuses in the next turn, with the answer the model then reads. The configured
 binary flow in
-[transport_flow.rs](../../../../crates/dim-app-server/tests/transport_flow.rs)
+[transport_flow.rs](../../../../crates/lacus-app-server/tests/transport_flow.rs)
 checks that the product tools include `ask_user`.
 
 ## Rule check

@@ -3,12 +3,12 @@
 //! the plugin's unload takes them out of every instance. A minimal host has
 //! a registry of its own; a plugin of the host hands it to the test, which
 //! mounts producers that register there.
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::{
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::{
     AgentBuilder, AgentConfig, BranchOptions, Names, PartRegistry, PartScope, Session,
     SessionConfig, SessionIdentity, TimelineIdentity,
 };
-use dim_agent_types::BranchSource;
+use lacus_agent_types::BranchSource;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, ErrorKind, FiberView, Key, TypeKey};
 use rutis::{Ctx, Plugin};
 use std::sync::{Arc, Mutex};
@@ -19,8 +19,8 @@ type Log = Arc<Mutex<Vec<String>>>;
 
 fn builder() -> AgentBuilder {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     builder
 }
 
@@ -75,7 +75,7 @@ struct Producer {
     registry: Arc<PartRegistry>,
     scope: PartScope,
     name: &'static str,
-    generator: dim_agent_runtime::Generator,
+    generator: lacus_agent_runtime::Generator,
 }
 impl Plugin for Producer {
     type Deps = ();
@@ -94,7 +94,7 @@ async fn produce(
     registry: Arc<PartRegistry>,
     scope: PartScope,
     name: &'static str,
-    generator: dim_agent_runtime::Generator,
+    generator: lacus_agent_runtime::Generator,
 ) -> FiberView {
     let view = root.plugin(Producer {
         registry,
@@ -102,7 +102,7 @@ async fn produce(
         name,
         generator,
     });
-    dim_agent_runtime::wait_active(
+    lacus_agent_runtime::wait_active(
         root,
         std::slice::from_ref(&view),
         Duration::from_secs(5),
@@ -146,7 +146,7 @@ impl DynPlugin for Recorder {
         })
     }
 }
-fn recorder(log: &Log) -> dim_agent_runtime::Generator {
+fn recorder(log: &Log) -> lacus_agent_runtime::Generator {
     let log = log.clone();
     Arc::new(move |mount| {
         Ok(Some(
@@ -290,7 +290,7 @@ async fn a_generator_may_mount_nothing_for_an_instance() {
     let root = agent.root().clone();
     let log = Log::default();
     let inner = recorder(&log);
-    let generator: dim_agent_runtime::Generator = Arc::new(move |mount| {
+    let generator: lacus_agent_runtime::Generator = Arc::new(move |mount| {
         if !mount.session.system_prompt.contains("recorded") {
             return Ok(None);
         }

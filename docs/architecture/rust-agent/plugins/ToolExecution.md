@@ -4,7 +4,7 @@ The ToolExecution plugin registers two branch parts: ToolBinding, which adopts t
 
 ## ToolBinding
 
-Owner: [tool_binding.rs](../../../../crates/dim-agent-capabilities/src/tool_binding.rs).
+Owner: [tool_binding.rs](../../../../crates/lacus-agent-capabilities/src/tool_binding.rs).
 Adopts a Session tool set into branch model configuration and pins handlers to
 requests so later registry changes cannot silently replace executing tools.
 ToolBinding carries the declarations it adopts and owns no wording. It fixes
@@ -95,7 +95,7 @@ task, mutex, lifecycle phase or protocol field is needed.
 
 ## ToolExecutor
 
-Owner: [tool_executor.rs](../../../../crates/dim-agent-capabilities/src/tool_executor.rs).
+Owner: [tool_executor.rs](../../../../crates/lacus-agent-capabilities/src/tool_executor.rs).
 Executes a committed tool batch against pinned handlers after approval, isolates
 individual call failures and publishes correlated results.
 
@@ -144,9 +144,9 @@ effect before it retries, and reports the work neither as done nor as never run.
 
 ### Tests
 
-[interrupt_flow.rs](../../../../crates/dim-agent-capabilities/tests/interrupt_flow.rs):
+[interrupt_flow.rs](../../../../crates/lacus-agent-capabilities/tests/interrupt_flow.rs):
 `a_tool_call_already_committed_when_the_interrupt_arrives_is_not_executed`;
-[review_flows.rs](../../../../crates/dim-agent-capabilities/tests/review_flows.rs):
+[review_flows.rs](../../../../crates/lacus-agent-capabilities/tests/review_flows.rs):
 `one_tool_panic_does_not_abandon_other_native_cleanup_or_reorder_actual_results`.
 
 <!-- generated:plugin ToolExecutor — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->

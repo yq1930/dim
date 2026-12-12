@@ -1,13 +1,13 @@
 [package]
-name = "dim-agent-integration-tests"
+name = "lacus-agent-integration-tests"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
 [dev-dependencies]
-dim-agent-runtime = { workspace = true, features = ["testing"] }
-dim-agent-capabilities = { workspace = true, features = ["testing"] }
-dim-agent-types.workspace = true
+lacus-agent-runtime = { workspace = true, features = ["testing"] }
+lacus-agent-capabilities = { workspace = true, features = ["testing"] }
+lacus-agent-types.workspace = true
 rutis.workspace = true
 rutis-loader.workspace = true
 rutis-bridge.workspace = true

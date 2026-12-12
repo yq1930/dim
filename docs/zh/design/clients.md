@@ -1,6 +1,6 @@
 # 客户端
 
-状态：草案。本文是 Dim 客户端的总体视图：有哪些客户端、它们共用什么、每个客户端覆盖哪些能力，以及哪些缺口还没有设计。本文不重复下层契约，每一行都链接到负责它的文档。总体设计：[总体设计](overview.md)；计划：[路线图](../../design/roadmap.md) §3.7（客户端负责线）。
+状态：草案。本文是 Lacus 客户端的总体视图：有哪些客户端、它们共用什么、每个客户端覆盖哪些能力，以及哪些缺口还没有设计。本文不重复下层契约，每一行都链接到负责它的文档。总体设计：[总体设计](overview.md)；计划：[路线图](../../design/roadmap.md) §3.7（客户端负责线）。
 
 到目前为止，客户端工作都是按功能分别设计的。本文把这些设计汇总起来，记下它们彼此之间、以及与代码之间不一致的地方，并列出规划客户端负责线之前需要做的决定（§6）。
 
@@ -11,7 +11,7 @@
 ```mermaid
 flowchart TB
   subgraph C["客户端"]
-    CLI["原生 CLI dimcode<br/>行模式、滚动式、全屏"]
+    CLI["原生 CLI lacus<br/>行模式、滚动式、全屏"]
     WEB["Web 工作区<br/>第一阶段，回环入口"]
     DESK["Desktop<br/>独立仓库"]:::outside
     ACP["ACP<br/>支持子集已实现"]
@@ -38,17 +38,17 @@ flowchart TB
 
 | 客户端 | 位置 | 形态 | 状态 | 设计 |
 | --- | --- | --- | --- | --- |
-| 原生 CLI `dimcode` | `crates/dim-cli`、`crates/dimcode` | 一个可执行文件里有三种界面：行模式客户端（`--no-tui` 或没有终端）、滚动式终端界面（默认）和全屏终端界面；`/tui` 在进程内切换两种终端界面 | 已实现 | [Tui](../../design/plugins/Tui.md)、[CLI 命令](cli-commands.md)、[原生 CLI 契约](../../../crates/dim-cli/README.md) |
-| Web 工作区 | `web/`（Vue 3），入口在 `crates/dim-app-server/src/web_entry.rs` | 经仅限回环地址的 web 入口访问的浏览器前端，由 `dimcode web` 或 `/web` 打开 | 第一阶段已实现 | [Web 工作区](../../design/web-workspace.md) |
+| 原生 CLI `lacus` | `crates/lacus-cli`、`crates/lacus` | 一个可执行文件里有三种界面：行模式客户端（`--no-tui` 或没有终端）、滚动式终端界面（默认）和全屏终端界面；`/tui` 在进程内切换两种终端界面 | 已实现 | [Tui](../../design/plugins/Tui.md)、[CLI 命令](cli-commands.md)、[原生 CLI 契约](../../../crates/lacus-cli/README.md) |
+| Web 工作区 | `web/`（Vue 3），入口在 `crates/lacus-app-server/src/web_entry.rs` | 经仅限回环地址的 web 入口访问的浏览器前端，由 `lacus web` 或 `/web` 打开 | 第一阶段已实现 | [Web 工作区](../../design/web-workspace.md) |
 | Desktop | 独立仓库 | 桌面应用 | 不在本仓库 | 本仓库只负责它使用的 App Server 契约（§5） |
-| ACP | `crates/dim-acp` | 可复用接入方宿主 rutis 插件；`dimcode acp` 是 stdio 入口，经公开 RPC v3 连接共享 daemon | 支持子集已实现，未发布（#436，PR #441）；acpx 基本聊天已验收；Lody MCP GUI 待登录后验收 | [AcpGateway](plugins/AcpGateway.md)、[验收](../../design/acp-gateway-acceptance.md) |
+| ACP | `crates/lacus-acp` | 可复用接入方宿主 rutis 插件；`lacus acp` 是 stdio 入口，经公开 RPC v3 连接共享 daemon | 支持子集已实现，未发布（#436，PR #441）；acpx 基本聊天已验收；Lody MCP GUI 待登录后验收 | [AcpGateway](plugins/AcpGateway.md)、[验收](../../design/acp-gateway-acceptance.md) |
 | 远程设备 | — | 经 RemoteGateway 配对的设备；将吸收第一阶段的 web 入口 | 草案，P3，未实现 | [RemoteGateway](plugins/RemoteGateway.md) |
 
 ## 2. 客户端共用的部分
 
 | 契约 | 负责文档 |
 | --- | --- |
-| 线路协议 v3：分帧、`hello` 与功能声明、通知 | `crates/dim-app-server/src/protocol.rs`（没有文字版参考，见 §4 第 4 条）；[App Server README](../../../crates/dim-app-server/README.md) |
+| 线路协议 v3：分帧、`hello` 与功能声明、通知 | `crates/lacus-app-server/src/protocol.rs`（没有文字版参考，见 §4 第 4 条）；[App Server README](../../../crates/lacus-app-server/README.md) |
 | Session 方法与管理方法之分，以及每种入口提供哪些方法 | [Session 边界](contracts/session-boundary.md)（A.3 入口）、[管理方法](../../design/appserver/management-methods.md) |
 | 读取 Session：先 `session.attach`，再按固定的头部读 `session.history`，然后接收实时的 `session.event`、`session.state`、`session.model.progress`；由客户端自己折叠。attach 的回复携带该 Session 的 `SessionInfo`，其中 `model` 取自该 Session 最近采纳的配置，而 `session.summaries` 的条目在 #795 完成前仍报告创建时的模型，因此打开已知 Session 的客户端从它取模型，不读目录；重载期间标题字段缺失、`running` 为 false，随后的通知将其更正 | [Session 访问](contracts/session-access.md)、[CLI 命令](cli-commands.md)；#276 的处理结论 |
 | 不属于 Timeline 事实的广播通知（`session.notice`，例如标题） | [Session 广播通知](appserver/session-notices.md) |
@@ -60,14 +60,14 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 
 ## 3. 能力覆盖
 
-行按[功能清单](../../feature-list.md)的章节排列。功能清单描述的是 `dimcode` 的目标能力，本表补上其他客户端。图例：**已实现**；**部分**：实现了一部分；**已设计**：有设计、未实现；**无**：既没有设计也没有实现；**不做**：已决定不在范围内；**—**：对该客户端不适用或不计划。Desktop 不在本表跟踪范围内（§5）。
+行按[功能清单](../../feature-list.md)的章节排列。功能清单描述的是 `lacus` 的目标能力，本表补上其他客户端。图例：**已实现**；**部分**：实现了一部分；**已设计**：有设计、未实现；**无**：既没有设计也没有实现；**不做**：已决定不在范围内；**—**：对该客户端不适用或不计划。Desktop 不在本表跟踪范围内（§5）。
 
 ### 3.1 Provider 与模型
 
 | 能力 | CLI | Web | 来源 |
 | --- | --- | --- | --- |
 | 登录、登出（OAuth，守护进程描述的每个提供方） | 已实现 | — | [提供方账号](cli-commands.md#提供方账号) |
-| API-key Provider 的添加/编辑/测试/启用/禁用/切换 | 已实现；删除：CLI 中无（服务端已支持）；模型列表编辑：`/models` → `Edit models` 与 `dimcode models PROVIDER` | 已实现，含模型列表与偏好写入（`provider.models.*`、`provider.preferences.update`） | [Provider 管理](appserver/provider-management.md) |
+| API-key Provider 的添加/编辑/测试/启用/禁用/切换 | 已实现；删除：CLI 中无（服务端已支持）；模型列表编辑：`/models` → `Edit models` 与 `lacus models PROVIDER` | 已实现，含模型列表与偏好写入（`provider.models.*`、`provider.preferences.update`） | [Provider 管理](appserver/provider-management.md) |
 | 切换模型 | 已实现 | 已实现 | `session.model.update` |
 | 推理强度、快速模式 | 已实现（`/effort`、`/fast`，以及 `/models` 中用 ←/→ 调整） | — | [模型配置](../../design/model-configuration.md) |
 | 子 agent 模型策略 | 已完成（`/models` → Subagent models） | — | [子 agent 模型策略](../../design/subagent-model-policy.md)、#263 |
@@ -78,13 +78,13 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 | 能力 | CLI | Web | 来源 |
 | --- | --- | --- | --- |
 | 新建、恢复、Session 列表 | 已实现；`/resume` 打开时只列当前工作区，`Ctrl+S` 依次循环当前工作区、提供时的当前仓库 worktree 与所有工作区 | 已实现（按目录分组） | [CLI 命令](cli-commands.md#resume-选择面板) |
-| 导出对话 | 行模式客户端和 `dimcode session export` 已实现；终端界面内：无 | — | [CLI 命令](cli-commands.md) |
+| 导出对话 | 行模式客户端和 `lacus session export` 已实现；终端界面内：无 | — | [CLI 命令](cli-commands.md) |
 | `/timeline` 与消息操作 | TUI 已实现；它同时取代了 `/history` 的翻页 | — | [Timeline UI §4.6](timeline-ui.md#46-timeline跳到某条消息) |
 | 标题 | 自动生成：已实现（可选的 SessionTitle 包）；手动重命名：已设计 | — | [SessionTitle](plugins/SessionTitle.md) |
 | Fork | CLI 中已设计（服务端 `session.fork` 已实现） | 后续阶段 | [Session 删除与 fork](appserver/session-deletion-and-fork.md) |
 | 删除与清理 | CLI 中已设计（服务端 `session.delete` 已实现） | 后续阶段 | 同上 |
 | 文件回滚、文件与对话一起回滚 | 不做 | 不做 | [总体设计](overview.md)附录 A |
-| 请求快照导出 | 已实现（`dimcode export`）；过滤条件：已设计 | — | [Timeline 导出](appserver/timeline-export.md) |
+| 请求快照导出 | 已实现（`lacus export`）；过滤条件：已设计 | — | [Timeline 导出](appserver/timeline-export.md) |
 
 ### 3.3 会话内交互
 
@@ -120,8 +120,8 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 | `/stats` | 不做 | — | [总体设计](overview.md)附录 A |
 | `/debug`、调试日志配置 | 无（只有 daemon 的 `daemon.log`） | — | |
 | `/tui` 模式切换 | 已实现 | — | [Tui](../../design/plugins/Tui.md) |
-| 版本 | `dimcode --version` | — | |
-| Web 访问（`/web`、`dimcode web`） | 已实现 | — | [Web 工作区](../../design/web-workspace.md) |
+| 版本 | `lacus --version` | — | |
+| Web 访问（`/web`、`lacus web`） | 已实现 | — | [Web 工作区](../../design/web-workspace.md) |
 
 ## 4. 缺口与冲突
 
@@ -138,7 +138,7 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 
 | 说法 | 位置 | 事实 |
 | --- | --- | --- |
-| 只设计了滚动式界面；只有全屏才有的项目（回滚、鼠标、`/stats`）不在范围内 | [总体设计](overview.md)第 15 行、附录 A | 全屏终端界面、它的鼠标模式和 `/tui` 都已实现，并写在[原生 CLI 契约](../../../crates/dim-cli/README.md)里；回滚和 `/stats` 没有实现 |
+| 只设计了滚动式界面；只有全屏才有的项目（回滚、鼠标、`/stats`）不在范围内 | [总体设计](overview.md)第 15 行、附录 A | 全屏终端界面、它的鼠标模式和 `/tui` 都已实现，并写在[原生 CLI 契约](../../../crates/lacus-cli/README.md)里；回滚和 `/stats` 没有实现 |
 | F6 不实现全屏界面 | [CLI 命令](cli-commands.md) | 同上 |
 | `/web` 是 RemoteGateway 的新工作 | [总体设计](overview.md)附录 A | 已由第一阶段的 web 入口交付 |
 | 远程入口从不提供管理方法；入口表里没有 web 入口 | [Session 边界](contracts/session-boundary.md) A.3、[RemoteGateway](plugins/RemoteGateway.md) | web 入口提供[Web 工作区 §2.5](../../design/web-workspace.md#25-protocol-on-the-entry) 定义的只读模型发现方法 |

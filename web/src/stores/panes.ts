@@ -25,7 +25,7 @@ export type SessionPanes = {
 export type PaneCommand = "newTerminal" | "nextTerminal" | "prevTerminal" | "toggleFileList" | "goToFile"
 type PaneRequest = { sessionId: string; view: DetailView; command: PaneCommand }
 
-const STORAGE_KEY = "dim-web.panes.v1"
+const STORAGE_KEY = "lacus-web.panes.v1"
 /** Sessions whose panes and transcript view are remembered; past this the least recently changed are forgotten. */
 const SESSIONS_MAX = 200
 const FILES_MAX = 20

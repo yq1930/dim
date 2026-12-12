@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 test('compiled Rust targets forward arguments, failures and reject missing or ambiguous artifacts', (t) => {
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'dim test artifacts '));
+  const temporary = mkdtempSync(path.join(os.tmpdir(), 'lacus test artifacts '));
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   const artifacts = path.join(temporary, 'artifacts.jsonl');
   const record = { reason: 'compiler-artifact', profile: { test: true }, target: { name: 'flow' }, manifest_path: path.join(temporary, 'Cargo.toml'), executable: process.execPath };
@@ -26,7 +26,7 @@ test('compiled Rust targets forward arguments, failures and reject missing or am
 });
 
 test('compiled workspace targets overlap in pairs and finish the queue after a failure', (t) => {
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'dim parallel artifacts '));
+  const temporary = mkdtempSync(path.join(os.tmpdir(), 'lacus parallel artifacts '));
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   const artifacts = path.join(temporary, 'artifacts.jsonl');
   const records = ['first', 'second', 'third'].map(name => {
@@ -75,7 +75,7 @@ test('compiled workspace targets overlap in pairs and finish the queue after a f
 
 test('compiled targets stream output and stop descendants on timeout or cancellation', { skip: process.platform === 'win32', timeout: 15_000 }, async (t) => {
   for (const cancel of [false, true]) {
-    const temporary = mkdtempSync(path.join(os.tmpdir(), 'dim bounded artifacts '));
+    const temporary = mkdtempSync(path.join(os.tmpdir(), 'lacus bounded artifacts '));
     const artifacts = path.join(temporary, 'artifacts.jsonl');
     const pidFile = path.join(temporary, 'descendant');
     writeFileSync(artifacts, JSON.stringify({ reason: 'compiler-artifact', profile: { test: true }, target: { name: 'held' }, manifest_path: path.join(temporary, 'Cargo.toml'), executable: process.execPath }));
@@ -87,7 +87,7 @@ test('compiled targets stream output and stop descendants on timeout or cancella
       setInterval(()=>{},1000);
     `;
     const child = spawn(process.execPath, [path.join(import.meta.dirname, 'run-rust-test.mjs'), artifacts, 'held', '--eval', fixture], {
-      env: { ...process.env, DIM_TEST_TIMEOUT_MS: cancel ? '10000' : '2000' }, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, LACUS_TEST_TIMEOUT_MS: cancel ? '10000' : '2000' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     t.after(() => {
       child.kill('SIGKILL');
@@ -114,7 +114,7 @@ test('compiled targets stream output and stop descendants on timeout or cancella
 });
 
 test('developer entry runs without Node or plugin packages and preserves terminal invocation', { skip: process.platform === 'win32' }, (t) => {
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'dim dev flow '));
+  const temporary = mkdtempSync(path.join(os.tmpdir(), 'lacus dev flow '));
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   const repo = path.join(temporary, 'public source');
   const workspace = path.join(temporary, 'caller workspace');
@@ -123,10 +123,10 @@ test('developer entry runs without Node or plugin packages and preserves termina
   const calls = path.join(temporary, 'native-calls.jsonl');
   for (const directory of [repo, workspace, bin, path.join(repo, 'target/debug')]) mkdirSync(directory, { recursive: true });
   cpSync(path.resolve(import.meta.dirname, '../dev'), path.join(repo, 'dev'));
-  writeFileSync(path.join(repo, '.env.dev'), "DIMCODE_HOME=/unused/configured-home\nDIMCODE_PROVIDER=configured-provider\nDIMCODE_MODEL=configured-model\n");
+  writeFileSync(path.join(repo, '.env.dev'), "LACUS_HOME=/unused/configured-home\nLACUS_DEV_PROVIDER=configured-provider\nLACUS_DEV_MODEL=configured-model\n");
   writeFileSync(path.join(bin, 'cargo'), '#!/bin/bash\necho "build output"\nexit 0\n', { mode: 0o755 });
   writeFileSync(path.join(bin, 'node'), '#!/bin/bash\nexit 91\n', { mode: 0o755 });
-  writeFileSync(path.join(repo, 'target/debug/dimcode'), `#!${process.execPath}
+  writeFileSync(path.join(repo, 'target/debug/lacus'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args.slice(-2).join(' ') === 'daemon stop') {
@@ -137,7 +137,7 @@ if (args.slice(-2).join(' ') === 'daemon stop') {
 }
 `, { mode: 0o755 });
   const model = path.join(workspace, 'model config.json');
-  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, DIMCODE_HOME: home, DIMCODE_MODEL_CONFIG: '', DIMCODE_PROVIDER: 'openai', DIMCODE_MODEL: 'test-model', TEST_CALLS: calls };
+  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, LACUS_HOME: home, LACUS_MODEL_CONFIG: '', LACUS_DEV_PROVIDER: 'openai', LACUS_DEV_MODEL: 'test-model', TEST_CALLS: calls };
   const run = (args, overrides = {}) => spawnSync(path.join(repo, 'dev'), args, { cwd: workspace, env: { ...env, ...overrides }, encoding: 'utf8', input: 'piped text\n' });
   const coldRepo = path.join(temporary, 'cold source');
   mkdirSync(coldRepo);
@@ -171,7 +171,7 @@ if (args.slice(-2).join(' ') === 'daemon stop') {
 });
 
 test('development home starts without writing an isolation policy', { skip: process.platform === 'win32' }, (t) => {
-  const temporary = mkdtempSync(path.join(os.tmpdir(), 'dim dev isolation '));
+  const temporary = mkdtempSync(path.join(os.tmpdir(), 'lacus dev isolation '));
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   const repo = path.join(temporary, 'public source');
   const bin = path.join(temporary, 'tools');
@@ -179,8 +179,8 @@ test('development home starts without writing an isolation policy', { skip: proc
   for (const directory of [repo, bin, path.join(repo, 'target/debug')]) mkdirSync(directory, { recursive: true });
   cpSync(path.resolve(import.meta.dirname, '../dev'), path.join(repo, 'dev'));
   writeFileSync(path.join(bin, 'cargo'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
-  writeFileSync(path.join(repo, 'target/debug/dimcode'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, DIMCODE_HOME: home, DIMCODE_MODEL_CONFIG: '', DIMCODE_PROVIDER: '', DIMCODE_MODEL: '' };
+  writeFileSync(path.join(repo, 'target/debug/lacus'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, LACUS_HOME: home, LACUS_MODEL_CONFIG: '', LACUS_DEV_PROVIDER: '', LACUS_DEV_MODEL: '' };
   const run = (...args) => spawnSync(path.join(repo, 'dev'), ['--prompt', 'hello', ...args], { env, encoding: 'utf8', input: '' });
   const created = run();
   assert.equal(created.status, 0, created.stderr);
@@ -189,7 +189,7 @@ test('development home starts without writing an isolation policy', { skip: proc
   writeFileSync(configured, '{}');
   const configured_home = path.join(temporary, 'configured home');
   const configured_run = spawnSync(path.join(repo, 'dev'), ['--model-config', configured, '--prompt', 'hello'], {
-    env: { ...env, DIMCODE_HOME: configured_home },
+    env: { ...env, LACUS_HOME: configured_home },
     encoding: 'utf8',
     input: '',
   });
@@ -214,8 +214,8 @@ function pluginCheckout(t, prefix) {
   writeFileSync(path.join(repo, 'runtime/default-plugins.json'),
     `${JSON.stringify({ plugins: { goal: 'plugins/goal', 'session-title': 'plugins/session-title' } })}\n`);
   for (const name of ['goal', 'session-title']) {
-    writeFileSync(path.join(repo, `runtime/plugins/${name}/package.json`), `${JSON.stringify({ name: `@dim/${name}`, private: true })}\n`);
-    writeFileSync(path.join(repo, `runtime/plugins/${name}/package-lock.json`), `${JSON.stringify({ name: `@dim/${name}`, lockfileVersion: 3 })}\n`);
+    writeFileSync(path.join(repo, `runtime/plugins/${name}/package.json`), `${JSON.stringify({ name: `@lacus/${name}`, private: true })}\n`);
+    writeFileSync(path.join(repo, `runtime/plugins/${name}/package-lock.json`), `${JSON.stringify({ name: `@lacus/${name}`, lockfileVersion: 3 })}\n`);
   }
   for (const name of ['goal', 'session-title', 'workflow']) {
     writeFileSync(path.join(repo, `runtime/plugins/${name}/index.ts`), `export const name = '${name}';\n`);
@@ -225,13 +225,13 @@ function pluginCheckout(t, prefix) {
   const npm = (status) => writeFileSync(path.join(bin, 'npm'),
     `#!/bin/bash\nprintf '%s\\n' "$PWD" >> "${log}"\nmkdir -p "$PWD/node_modules"\nexit ${status}\n`, { mode: 0o755 });
   npm(0);
-  writeFileSync(path.join(repo, 'target/debug/dimcode'), `#!${process.execPath}
+  writeFileSync(path.join(repo, 'target/debug/lacus'), `#!${process.execPath}
 const args = process.argv.slice(2);
 if (args.slice(-2).join(' ') === 'daemon stop') process.exit(0);
-console.log(JSON.stringify({ defaultPlugins: process.env.DIMCODE_DEFAULT_PLUGINS ?? null }));
+console.log(JSON.stringify({ defaultPlugins: process.env.LACUS_DEFAULT_PLUGINS ?? null }));
 `, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, DIMCODE_HOME: home, DIMCODE_MODEL_CONFIG: '', DIMCODE_PROVIDER: '', DIMCODE_MODEL: '' };
-  delete env.DIMCODE_DEFAULT_PLUGINS;
+  const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, LACUS_HOME: home, LACUS_MODEL_CONFIG: '', LACUS_DEV_PROVIDER: '', LACUS_DEV_MODEL: '' };
+  delete env.LACUS_DEFAULT_PLUGINS;
   const run = (overrides = {}) => spawnSync(path.join(repo, 'dev'), ['--prompt', 'hello'], { cwd: temporary, env: { ...env, ...overrides }, encoding: 'utf8', input: '' });
   const installs = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : [];
   return { temporary, repo, bin, home, log, staged: path.join(repo, 'staging/dev-plugins'), run, installs, npm };
@@ -253,7 +253,7 @@ const leftovers = (output, relative, kind) => {
 };
 
 test('a run stages the default plugins and updates them only when needed', { skip: process.platform === 'win32' }, (t) => {
-  const checkout = pluginCheckout(t, 'dim dev plugins ');
+  const checkout = pluginCheckout(t, 'lacus dev plugins ');
   const first = checkout.run();
   assert.equal(first.status, 0, first.stderr);
   assert.equal(JSON.parse(first.stdout).defaultPlugins, path.join(checkout.staged, 'default-plugins.json'));
@@ -272,7 +272,7 @@ test('a run stages the default plugins and updates them only when needed', { ski
   assert.equal(edited.status, 0, edited.stderr);
   assert.equal(readFileSync(path.join(checkout.staged, 'plugins/goal/index.ts'), 'utf8'), "export const name = 'goal edited';\n");
   assert.equal(checkout.installs().length, 2);
-  writeFileSync(path.join(checkout.repo, 'runtime/plugins/goal/package-lock.json'), `${JSON.stringify({ name: '@dim/goal', lockfileVersion: 3, revision: 2 })}\n`);
+  writeFileSync(path.join(checkout.repo, 'runtime/plugins/goal/package-lock.json'), `${JSON.stringify({ name: '@lacus/goal', lockfileVersion: 3, revision: 2 })}\n`);
   const locked = checkout.run();
   assert.equal(locked.status, 0, locked.stderr);
   assert.equal(checkout.installs().length, 3);
@@ -281,9 +281,9 @@ test('a run stages the default plugins and updates them only when needed', { ski
 });
 
 test('a developer-selected default plugin file is used without staging', { skip: process.platform === 'win32' }, (t) => {
-  const checkout = pluginCheckout(t, 'dim dev configured ');
+  const checkout = pluginCheckout(t, 'lacus dev configured ');
   const configured = path.join(checkout.temporary, 'configured/default-plugins.json');
-  const result = checkout.run({ DIMCODE_DEFAULT_PLUGINS: configured });
+  const result = checkout.run({ LACUS_DEFAULT_PLUGINS: configured });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).defaultPlugins, configured);
   assert.equal(existsSync(path.join(checkout.repo, 'staging')), false);
@@ -291,11 +291,11 @@ test('a developer-selected default plugin file is used without staging', { skip:
 });
 
 test('a missing npm or a failed update runs without the default plugins', { skip: process.platform === 'win32' }, (t) => {
-  const checkout = pluginCheckout(t, 'dim dev unavailable ');
+  const checkout = pluginCheckout(t, 'lacus dev unavailable ');
   const staged = checkout.run();
   assert.equal(staged.status, 0, staged.stderr);
   writeFileSync(path.join(checkout.staged, 'plugins/goal/marker'), 'kept');
-  writeFileSync(path.join(checkout.repo, 'runtime/plugins/goal/package-lock.json'), `${JSON.stringify({ name: '@dim/goal', lockfileVersion: 3, revision: 2 })}\n`);
+  writeFileSync(path.join(checkout.repo, 'runtime/plugins/goal/package-lock.json'), `${JSON.stringify({ name: '@lacus/goal', lockfileVersion: 3, revision: 2 })}\n`);
   checkout.npm(1);
   const failed = checkout.run();
   assert.equal(failed.status, 0, failed.stderr);

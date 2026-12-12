@@ -1,6 +1,6 @@
 # SideQuestion
 
-Status: Implemented as a built-in Rust part in `dim-agent-capabilities`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
+Status: Implemented as a built-in Rust part in `lacus-agent-capabilities`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
 
 SideQuestion serves `/btw`: the user asks a quick question beside the work, and gets an answer without stopping or steering the turn. The answer goes back to the caller only. It enters no Timeline event, no storage and no model context, so the next real request is the same with or without it.
 
@@ -10,7 +10,7 @@ SideQuestion serves `/btw`: the user asks a quick question beside the work, and 
 | --- | --- | --- | --- |
 | `SideQuestion` | Session | `S:SessionMethods`, `S:TreeCommands`, `P:ModelHost`, `P:ProviderConnectionResolver` | `session.btw` with `sessionMethods` |
 
-The product root installs it beside PromptSuggestion ([`crates/dim-app-server/src/cli.rs`](../../../crates/dim-app-server/src/cli.rs)), where the model is the process one. It owns no state.
+The product root installs it beside PromptSuggestion ([`crates/lacus-app-server/src/cli.rs`](../../../crates/lacus-app-server/src/cli.rs)), where the model is the process one. It owns no state.
 
 ## 2. Flow
 

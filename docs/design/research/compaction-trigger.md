@@ -30,12 +30,12 @@ Every statement carries its kind of evidence:
 
 ## 2. How F1 decides today [Code]
 
-- `ProductContextModel` ([context_model.rs](../../../crates/dim-agent-capabilities/src/context_model.rs)):
+- `ProductContextModel` ([context_model.rs](../../../crates/lacus-agent-capabilities/src/context_model.rs)):
   `output_tokens` is `config.maxTokens` or the catalog `maxOutputTokens`; `threshold_tokens =
   0.8 × (context_window − output_tokens)`; `count_tokens` is the serialized JSON bytes of system,
   tools and message parts divided by 4, plus 1,600 per image part. Call `B = context_window −
   output_tokens` the input budget.
-- `ContextPolicy::prepare` ([context_policy.rs](../../../crates/dim-agent-capabilities/src/context_policy.rs))
+- `ContextPolicy::prepare` ([context_policy.rs](../../../crates/lacus-agent-capabilities/src/context_policy.rs))
   compares an estimate with the threshold once per request boundary. The estimate is the last
   provider `prompt_tokens` for an identical-prefix request plus a local `count_tokens` of the new
   messages (`provider_baseline`), or a full local count when there is no usable baseline (the first
@@ -52,15 +52,15 @@ Every statement carries its kind of evidence:
   forces a compaction with `fallback`.
 - A provider-reported overflow (`context_length_exceeded`, Anthropic's "prompt is too long") is
   classified as permanent and carries no budget facts
-  ([stream.rs](../../../crates/dim-agent-aimux/src/stream.rs)), so it fails the turn without
+  ([stream.rs](../../../crates/lacus-agent-aimux/src/stream.rs)), so it fails the turn without
   recovery. The design keeps provider overflow out of F1 (§10).
 - The read and exec tools inline at most 30,000 characters per result
   (`READ_INLINE_MAX_CHARS`, `INLINE_OUTPUT_CHAR_LIMIT`).
 - The summarizer request has its own system prompt and one user message with the transcript as
-  text ([summary_strategy.rs](../../../crates/dim-agent-capabilities/src/summary_strategy.rs)).
+  text ([summary_strategy.rs](../../../crates/lacus-agent-capabilities/src/summary_strategy.rs)).
 - The provider port marks up to two Anthropic cache breakpoints on a request
-  ([request.rs](../../../crates/dim-agent-aimux/src/request.rs),
-  [Anthropic cache breakpoints](../../../crates/dim-agent-aimux/README.md#anthropic-提示缓存断点)): the end
+  ([request.rs](../../../crates/lacus-agent-aimux/src/request.rs),
+  [Anthropic cache breakpoints](../../../crates/lacus-agent-aimux/README.md#anthropic-提示缓存断点)): the end
   of the System, so the tool declarations and the System are one cached prefix, and the last block of
   the last user or tool-result message, so each turn reads the previous prefix and writes only the new
   tail. The exact rule — an explicit System breakpoint is kept, and the message mark is added only
@@ -124,7 +124,7 @@ threshold = B − reserve
 - **20 % cap.** Small windows cannot afford 16k; the cap keeps a 32k model where it is today.
 - **No absolute upper trigger for 1M windows.** The two documented data points disagree (Claude
   Code compacts near 1M; the Anthropic API defaults to 150k). Without an evaluation of summary
-  quality versus long-context degradation in Dim, a user setting is the better place for an
+  quality versus long-context degradation in Lacus, a user setting is the better place for an
   earlier trigger. This is the least certain part of the recommendation.
 - [Judgment, open] `output_tokens` defaults to the catalog `maxOutputTokens`, so a 200k model with
   64k output gives `B = 136k`, and a model whose output limit is large relative to its window
@@ -138,7 +138,7 @@ threshold = B − reserve
 
 ### 4.1 Problems with K = 2 turns [Code, Judgment]
 
-- **Turn size is unbounded.** A Dim turn is one user input followed by any number of model calls
+- **Turn size is unbounded.** A Lacus turn is one user input followed by any number of model calls
   and tool batches. A long autonomous turn can be larger than the whole budget; two short turns
   can be a few hundred tokens. A turn count therefore keeps either too much or too little.
 - **The dead zone.** While the running turn is one of the last two, no threshold compaction can
@@ -149,7 +149,7 @@ threshold = B − reserve
   under-estimated (logs, lock files, CJK on some tokenizers; §6), the provider rejects the request
   first with a permanent overflow error and the turn fails.
 - **The baseline is outside the count.** The keyed baseline (latest value of each keyed input
-  block before the cut, [history.rs](../../../crates/dim-agent-capabilities/src/history.rs)) is
+  block before the cut, [history.rs](../../../crates/lacus-agent-capabilities/src/history.rs)) is
   replayed after the replacement and before the kept entries on every projection. It is never
   summarized, so it is a fixed cost after every compaction that the retention rule does not see.
 
@@ -190,7 +190,7 @@ threshold = B − reserve
   reads the cached prefix ([prompt-caching](https://code.claude.com/docs/en/prompt-caching#compacting-the-conversation)).
   The Anthropic API recommends a breakpoint at the end of the system prompt so it stays cached
   across compactions ([compaction-threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)).
-- [Code] Dim's projection puts the replacement first, then the baseline, then the kept tail, so a
+- [Code] Lacus's projection puts the replacement first, then the baseline, then the kept tail, so a
   compaction keeps at most the system and tool prefix cached. Its summarizer request has a
   different system prompt and renders the transcript as text, so it shares no prefix with the
   conversation. Its whole input — the strategy's own System and the single user message that carries
@@ -198,7 +198,7 @@ threshold = B − reserve
   the compaction replaces it. The message breakpoint on that user message is what makes the write;
   the System breakpoint caches nothing, because the strategy's own System is shorter than the
   model's minimum cacheable prefix
-  ([Anthropic cache breakpoints](../../../crates/dim-agent-aimux/README.md#anthropic-提示缓存断点)). So
+  ([Anthropic cache breakpoints](../../../crates/lacus-agent-aimux/README.md#anthropic-提示缓存断点)). So
   the summary call's input costs 1.25 times its input price instead of 1: the accepted cost of
   marking every request the same way.
 - [Judgment] Whether compacting earlier costs more depends on what follows. With the breakpoints in
@@ -317,7 +317,7 @@ method:
 - **Images.** Anthropic counts `⌈w/28⌉ × ⌈h/28⌉` visual tokens, at most 1,568 on standard-tier
   models but up to 4,784 on Claude 4.7 and later
   ([vision](https://platform.claude.com/docs/en/build-with-claude/vision#resolution-and-token-cost)).
-  1,600 is right for standard-tier models and up to 3× low for high-resolution ones. Dim does not
+  1,600 is right for standard-tier models and up to 3× low for high-resolution ones. Lacus does not
   resize images before sending. Because the trigger uses the provider baseline after the first
   call, only newly added images are estimated; keep 1,600 and let the reserve absorb a few.
 - **Thinking.** Thinking parts and their signatures are serialized into the estimate. Some models
@@ -357,9 +357,9 @@ limit updated together.
 
 | File | Now | Proposed |
 | --- | --- | --- |
-| `crates/dim-agent-capabilities/src/context_model.rs` | `const THRESHOLD_RATIO: f64 = 0.8;` and `threshold_tokens = THRESHOLD_RATIO × B` | `const RESERVE_RATIO: f64 = 0.10;` `const RESERVE_MIN_TOKENS: f64 = 16_000.;` `const RESERVE_MAX_RATIO: f64 = 0.20;` and `threshold_tokens = B − (RESERVE_RATIO × B).max(RESERVE_MIN_TOKENS).min(RESERVE_MAX_RATIO × B)` with `B = (context_window − output_tokens).max(0)` |
+| `crates/lacus-agent-capabilities/src/context_model.rs` | `const THRESHOLD_RATIO: f64 = 0.8;` and `threshold_tokens = THRESHOLD_RATIO × B` | `const RESERVE_RATIO: f64 = 0.10;` `const RESERVE_MIN_TOKENS: f64 = 16_000.;` `const RESERVE_MAX_RATIO: f64 = 0.20;` and `threshold_tokens = B − (RESERVE_RATIO × B).max(RESERVE_MIN_TOKENS).min(RESERVE_MAX_RATIO × B)` with `B = (context_window − output_tokens).max(0)` |
 | same | `BYTES_PER_TOKEN = 4.`, `IMAGE_TOKENS = 1_600.` | Unchanged |
-| `crates/dim-agent-capabilities/src/context_policy.rs` | `const RETAINED_TURNS: usize = 2;`, `retain_limit(context)` by turn count | `const RETAINED_SHARE: f64 = 0.25;` and `retain_limit` = the earliest legal cut whose baseline plus kept entries count `≤ RETAINED_SHARE × B` with the window facts, else the latest legal cut. This needs `compact_step` to compute cuts before the limit (it already has the model facts) |
+| `crates/lacus-agent-capabilities/src/context_policy.rs` | `const RETAINED_TURNS: usize = 2;`, `retain_limit(context)` by turn count | `const RETAINED_SHARE: f64 = 0.25;` and `retain_limit` = the earliest legal cut whose baseline plus kept entries count `≤ RETAINED_SHARE × B` with the window facts, else the latest legal cut. This needs `compact_step` to compute cuts before the limit (it already has the model facts) |
 | same, `CompactionInput::cut` in `host.rs` | The latest legal cut only under `fallback` | Unchanged in shape: with the token rule a within-limit cut exists whenever any legal cut exists, so `fallback` keeps meaning only "recovery" |
 | same, manual step | Same limit as automatic | Limit at the `turn/start` of the latest turn, or the token-rule cut if that keeps less |
 | `ContextPolicy::validate` | Full local estimate, fails at `≥ context_window` | Provider-baseline estimate from the branch's committed events, fails at `> B` |

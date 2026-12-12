@@ -14,7 +14,7 @@ import { useGitStore } from "./git"
  */
 export type Workspace = { cwd: string; name: string; sessions: SessionSummary[]; updatedAt: number }
 
-const RECENT_KEY = "dim-web.workspaces.v1"
+const RECENT_KEY = "lacus-web.workspaces.v1"
 function readRecentWorkspaces(): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]")

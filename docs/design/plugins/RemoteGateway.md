@@ -42,7 +42,7 @@ RemoteGateway only authenticates upgrades and records the device on the connecti
 | `TransportPlugin` (change) | Process | existing; nothing of RemoteGateway | existing `ListenAddresses`; added `entryHost` |
 | `ConnectionPlugin` / `RpcPlugin` (change) | Process | existing | `ConnectionEntry {name, deviceId}`; Rpc never serves management methods to a connection that carries a `deviceId` |
 
-Contracts defined here: device records and tokens, pairing and rotation HTTP endpoints, `remote.*` methods, the `remote-devices.json` format. Contracts depended on: Transport's `entryHost` service with its call-scoped `authenticate` and `handle` requests (proposed Transport change, [language-neutral](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral) in A.1, Rust binding in Appendix G; the dependency runs one way, RemoteGateway on Transport), Connection's entry record, the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, never served to paired devices), `pluginFiles` (extended) ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)), PluginManager turning the plugin itself on and off ([PluginManager](PluginManager.md), [ADR 007](../../adr/007-plugin-configuration.md)), and Settings typed operations on the business source `remote` for whether the entry is open and the listener settings, whose schema RemoteGateway declares (ADR 002 D4). RemoteGateway knows no Session method's meaning and no other plugin.
+Contracts defined here: device records and tokens, pairing and rotation HTTP endpoints, `remote.*` methods, the `remote-devices.json` format. Contracts depended on: Transport's `entryHost` service with its call-scoped `authenticate` and `handle` requests (proposed Transport change, [language-neutral](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral) in A.1, Rust binding in Appendix G; the dependency runs one way, RemoteGateway on Transport), Connection's entry record, the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, never served to paired devices), `pluginFiles` (extended) ([App Server README](../../../crates/lacus-app-server/README.md#trusted-plugin-storage)), PluginManager turning the plugin itself on and off ([PluginManager](PluginManager.md), [ADR 007](../../adr/007-plugin-configuration.md)), and Settings typed operations on the business source `remote` for whether the entry is open and the listener settings, whose schema RemoteGateway declares (ADR 002 D4). RemoteGateway knows no Session method's meaning and no other plugin.
 
 ## 2. Data and state
 
@@ -71,7 +71,7 @@ flowchart TB
   classDef new fill:#d3f9d8,stroke:#2b8a3e,color:#000
 ```
 
-Two switches, owned apart. Whether the RemoteGateway plugin is on is structural plugin configuration, kept by PluginManager: it decides whether Dim has the remote feature at all, and it is on by default. Whether the entry is open is RemoteGateway's business configuration: the field `open` of its Settings source `remote`, default `false` and user-only (an owner write on behalf of a tool cannot change it), next to `bind`, `tls` and `plaintext` ([ADR 002 D4](../../adr/002-plugin-scope.md)). RemoteGateway reads the source when it starts and follows its changes: `open` turning true opens the entry, turning false closes it, and a listener-setting change while open rebinds the listener (close and reopen the entry); none of these reloads the plugin (A16). While the entry is closed, the plugin keeps running, so `remote.*` (devices, revocation, status) stays available. Turning the plugin off closes the entry with its row and removes `remote.*`; nothing depends on RemoteGateway, so no other plugin reloads. Device records are host-local security material in `pluginFiles` (extended: atomic replace, lock, format version, owner-only file); a corrupt or unreadable file fails closed. Offers and live connections are in memory and lost on reload or restart. The Timeline holds only facts that Session owners write for remote calls, without device attribution (A2).
+Two switches, owned apart. Whether the RemoteGateway plugin is on is structural plugin configuration, kept by PluginManager: it decides whether Lacus has the remote feature at all, and it is on by default. Whether the entry is open is RemoteGateway's business configuration: the field `open` of its Settings source `remote`, default `false` and user-only (an owner write on behalf of a tool cannot change it), next to `bind`, `tls` and `plaintext` ([ADR 002 D4](../../adr/002-plugin-scope.md)). RemoteGateway reads the source when it starts and follows its changes: `open` turning true opens the entry, turning false closes it, and a listener-setting change while open rebinds the listener (close and reopen the entry); none of these reloads the plugin (A16). While the entry is closed, the plugin keeps running, so `remote.*` (devices, revocation, status) stays available. Turning the plugin off closes the entry with its row and removes `remote.*`; nothing depends on RemoteGateway, so no other plugin reloads. Device records are host-local security material in `pluginFiles` (extended: atomic replace, lock, format version, owner-only file); a corrupt or unreadable file fails closed. Offers and live connections are in memory and lost on reload or restart. The Timeline holds only facts that Session owners write for remote calls, without device attribution (A2).
 
 ## 3. Flows
 
@@ -181,7 +181,7 @@ No model-visible effect of its own. Content from remote clients enters the model
 | `GET /ws` | WebSocket | App Server protocol v3 for paired devices: all Session methods |
 | `remote.status/pair/devices/revoke/rotate_token` | Management methods | Local administration of the entry and devices; the entry is opened and closed through the user-only field `open` of the Settings source `remote` |
 | `entryHost` (call-scoped `authenticate`, `handle`), `ConnectionEntry` | Transport/Connection change (process service, data record) | Authenticated entries; device connections are never served management methods |
-| CLI | `/remote`, `/web`, `dimcode remote`, `dimcode web` | User entries |
+| CLI | `/remote`, `/web`, `lacus remote`, `lacus web` | User entries |
 
 Details: [Appendix A](#appendix-a-interface-details).
 
@@ -215,7 +215,7 @@ Rules: [principles §1 and §4](../../architecture/rust-agent/principles.md), [A
 
 ### 9.1 Call-scoped requests from provider to caller
 
-Withdrawn: rutis is an external dependency, so no requirement is raised to it. RemoteGateway and Transport solve authentication and handling with dim-side services.
+Withdrawn: rutis is an external dependency, so no requirement is raised to it. RemoteGateway and Transport solve authentication and handling with lacus-side services.
 
 | Item | Content |
 | --- | --- |
@@ -272,7 +272,7 @@ Tokens: 32 random bytes, base64url; SHA-256 hashes compared in constant time. Pa
 | Identity | `ConnectionEntry.deviceId` for diagnostics and revocation; grants nothing beyond the entry's method set |
 | Reverse requests | None: client requests, server notifies (#5) |
 
-Compatibility (sources: `LOCAL_EXECUTION_METHODS`, `Call::is_management` in [protocol.rs](../../../crates/dim-app-server/src/protocol.rs); `validate_call` in [connection.rs](../../../crates/dim-app-server/src/connection.rs)):
+Compatibility (sources: `LOCAL_EXECUTION_METHODS`, `Call::is_management` in [protocol.rs](../../../crates/lacus-app-server/src/protocol.rs); `validate_call` in [connection.rs](../../../crates/lacus-app-server/src/connection.rs)):
 
 | Client | Before | After |
 | --- | --- | --- |
@@ -290,7 +290,7 @@ Compatibility (sources: `LOCAL_EXECUTION_METHODS`, `Call::is_management` in [pro
 | `remote.revoke` | `{deviceId}` | `{}` after record removed and connections closed | Report |
 | `remote.rotate_token` | `{deviceId?}` (absent: all) | `{}` after flag persisted and connections closed | Report |
 
-RemoteGateway has no start or stop method. The entry is opened and closed by the user-only field `open` of the business source `remote`. RemoteGateway opens the entry in its own task after activation, never in `apply`: a failed open (bind failure, unreadable TLS file) is recorded in `remote.status.error`, the entry stays closed, and the plugin keeps running. The plugin itself is turned on and off with PluginManager's `plugin.enable` / `plugin.disable` ([PluginManager A.1](PluginManager.md#a1-methods-managementmethods-namespace-plugin)); while it is off, `remote.*` is not registered. `open` and the listener settings `bind`, `tls`, `plaintext` are written through Settings typed operations into the business source `remote`, under the schema RemoteGateway declares (which rejects a non-loopback `bind` without `tls` or `plaintext: true`). The CLI `/remote` and `dimcode remote start` write the settings with `open: true`, then read `remote.status`; `dimcode remote stop` writes `open: false`. A business-source change while the entry runs rebinds the listener: RemoteGateway closes and reopens the entry with the new settings (connections detach) without reloading the plugin (A16).
+RemoteGateway has no start or stop method. The entry is opened and closed by the user-only field `open` of the business source `remote`. RemoteGateway opens the entry in its own task after activation, never in `apply`: a failed open (bind failure, unreadable TLS file) is recorded in `remote.status.error`, the entry stays closed, and the plugin keeps running. The plugin itself is turned on and off with PluginManager's `plugin.enable` / `plugin.disable` ([PluginManager A.1](PluginManager.md#a1-methods-managementmethods-namespace-plugin)); while it is off, `remote.*` is not registered. `open` and the listener settings `bind`, `tls`, `plaintext` are written through Settings typed operations into the business source `remote`, under the schema RemoteGateway declares (which rejects a non-loopback `bind` without `tls` or `plaintext: true`). The CLI `/remote` and `lacus remote start` write the settings with `open: true`, then read `remote.status`; `lacus remote stop` writes `open: false`. A business-source change while the entry runs rebinds the listener: RemoteGateway closes and reopens the entry with the new settings (connections detach) without reloading the plugin (A16).
 
 ### A.5 Capability mechanics
 

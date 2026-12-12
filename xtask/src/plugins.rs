@@ -7,7 +7,7 @@
 //! each after its own `Dependencies` (or `依赖`) table. `check` requires every
 //! business plugin and part in that profile to be documented and checks each
 //! block and table against the diagnostics.
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     defaults,
     execution_settings::ExecutionSettingsHost,
     file_storage::FileStorage,
@@ -24,7 +24,7 @@ use dim_agent_capabilities::{
     skills::{MemorySkillSettings, SkillsCatalogPlugin},
     workspace_tools::WorkspaceToolsConfig,
 };
-use dim_agent_runtime::{testing::MinimalHost, *};
+use lacus_agent_runtime::{testing::MinimalHost, *};
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, ErrorKind, Key, TypeKey};
 use serde_json::Value;
@@ -168,7 +168,7 @@ fn graph_file(root: &Path) -> PathBuf {
 /// Assembles the local execution profile as the product composition root
 /// does, with scripted model hosts, and returns its diagnostics per scope.
 pub async fn local_graph() -> Result<BTreeMap<&'static str, Value>> {
-    let dir = std::env::temp_dir().join(format!("dim-xtask-local-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lacus-xtask-local-{}", std::process::id()));
     let (storage, work) = (dir.join("storage"), dir.join("work"));
     std::fs::create_dir_all(&storage)?;
     std::fs::create_dir_all(&work)?;
@@ -200,12 +200,12 @@ pub async fn local_graph() -> Result<BTreeMap<&'static str, Value>> {
         WorkspaceToolsConfig {
             output_root: dir.join("outputs"),
         },
-        dim_agent_capabilities::timeline_tree::BranchToolConfig::default(),
+        lacus_agent_capabilities::timeline_tree::BranchToolConfig::default(),
     );
-    dim_agent_capabilities::prompt_suggestion::install_local(&mut builder);
-    dim_agent_capabilities::hooks::install(&mut builder);
-    dim_agent_attachments::install(&mut builder);
-    dim_agent_questions::install(&mut builder);
+    lacus_agent_capabilities::prompt_suggestion::install_local(&mut builder);
+    lacus_agent_capabilities::hooks::install(&mut builder);
+    lacus_agent_attachments::install(&mut builder);
+    lacus_agent_questions::install(&mut builder);
     builder.plugin(|names| Ok(Box::new(SkillsCatalogPlugin::new(names)?)));
     let agent = MinimalHost::start_with(&builder, |root, _| {
         root.provide_as::<SkillSettingsHost>(Arc::new(SkillSettingsHost(Arc::new(
@@ -466,7 +466,7 @@ fn dependency_rows(text: &str) -> BTreeSet<String> {
     rows
 }
 
-/// `dim_agent_x::m::Name<dim_agent_y::T>#key@main` → `B:Name<T>#key`.
+/// `lacus_agent_x::m::Name<lacus_agent_y::T>#key@main` → `B:Name<T>#key`.
 fn code(service: &str) -> String {
     let (path, scope) = match service.rsplit_once('@') {
         Some((path, "main")) => (path, "B"),
@@ -581,7 +581,7 @@ mod tests {
     #[test]
     fn documentation_check_requires_complete_profile_and_exact_dependencies() {
         let root = std::env::temp_dir().join(format!(
-            "dim-plugin-doc-check-{}-{}",
+            "lacus-plugin-doc-check-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

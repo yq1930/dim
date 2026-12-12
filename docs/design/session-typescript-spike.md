@@ -5,18 +5,18 @@ Scope: issue #63, PR #99. This is a transport and lifecycle experiment, not the 
 Status: measured spike. The [production binding design](session-typescript.md) specifies the
 implemented tool/method subset; native broadcast implementation and full C4 acceptance remain open.
 
-The probe uses the pinned rutis 0.10 runtime and loader, actual Dim Sessions, instance-scoped named services, the existing Session broadcast and a TypeScript `definePlugin` part. All experimental bindings stay in the example and fixture. No production capability, core lifecycle, dependency audit or persistence format changes.
+The probe uses the pinned rutis 0.10 runtime and loader, actual Lacus Sessions, instance-scoped named services, the existing Session broadcast and a TypeScript `definePlugin` part. All experimental bindings stay in the example and fixture. No production capability, core lifecycle, dependency audit or persistence format changes.
 
 ## Reproduce
 
 ```sh
 npm ci --prefix runtime --ignore-scripts
-env -u RUSTC_WRAPPER CARGO_INCREMENTAL=0 cargo run --locked -p dim-app-server --example session_typescript_spike
+env -u RUSTC_WRAPPER CARGO_INCREMENTAL=0 cargo run --locked -p lacus-app-server --example session_typescript_spike
 ```
 
 The example uses the in-memory store and mock model/host, with no product home, credentials or network model calls. It returns JSON timings and fails if its flow assertions fail. Measurements include bridge serialization and dispatch; they are local observations rather than performance promises.
 
-Source: [Rust host](../../crates/dim-app-server/examples/session_typescript_spike.rs), [TypeScript part](../../runtime/spikes/session-part.ts).
+Source: [Rust host](../../crates/lacus-app-server/examples/session_typescript_spike.rs), [TypeScript part](../../runtime/spikes/session-part.ts).
 
 ## Results
 
@@ -54,7 +54,7 @@ Not measured: concurrent throughput, process RSS, runtime-crash recovery, Window
 - Existing runtime rows export `HostDispatch`, not native `ToolContribution`. The tool DTO experiment calls the exported object directly and deserializes its declaration/result at the Rust boundary. It does not prove the ToolRegistry / ToolExecutor path.
 - The small `definePlugin` context exposes `use`, `provide` and `effect`, but this is not the limit of rutis event support. Native node rows support `events: {out, in}` ([node guide](https://github.com/arcships/rutis/blob/main/docs/guide/nodes.en.md#what-a-link-can-do)); Cordis offers `Events` forwarding and mount `events`/`emits` ([Cordis guide](https://github.com/arcships/rutis/blob/main/docs/guide/cordis.en.md)). The probe's experimental `notice` service is only a transport fixture. Product C4 must use the native event path, establish how its TS rows subscribe to dynamically named Session channels, and review delivery/cleanup semantics; the fixture does not prove that binding or justify a new rutis requirement.
 - C4 requires reception of existing Session facts, without arbitrary TS publication or a dependency on C6's additional Notice record. Row-owned work ends through existing `closing()` and disposal. A Session-internal row has no guaranteed `Closed` delivery: the [broadcast contract](../architecture/rust-agent/event-driven-flows.md#6-session-广播) requires a context that outlives the Session for that guarantee.
-- The separate native-peer transport experiment uses one shared loopback listener, with one native peer/link and Node I/O worker per foreign row, alongside the shared raw runtime channel. A per-row listener is an unselected composition. This evidence covers transport rather than actual Dim Session record encoding, structural handoff or activation; those product choices remain unapproved.
+- The separate native-peer transport experiment uses one shared loopback listener, with one native peer/link and Node I/O worker per foreign row, alongside the shared raw runtime channel. A per-row listener is an unselected composition. This evidence covers transport rather than actual Lacus Session record encoding, structural handoff or activation; those product choices remain unapproved.
 - Two rows sharing the same synthetic Session channel reveal a further composition limit: one Rust emission forwarded through both native peer links reaches each row twice on the shared Cordis bus. After one row unloads, the remaining row receives one copy of the next emission. Distinct-channel isolation does not establish correct same-Session fanout; native projection/scoping must be settled without a consumer deduplication layer.
 - A direct typed-source listener → native peer `events.forward` calibration uses an event name derived from the existing peer identity. Two same-source rows each receive one copy; a third row receives only the other synthetic Session source, and remaining rows continue after one unloads. No separate event-name field, generation counter or intermediate NodeEvent is needed. The strict original module Config explicitly admits the fixture's Link fields. Actual C4 input still has no standard event opt-in/parameter slot; that field contract, actual Session encoding, activation and in-flight same-row cleanup remain unselected and unverified.
 - The existing broadcaster returns after `emit`; rutis maintains the channel's ordered dispatch task and awaits listeners outside the Dispatcher. A native wait can delay that notification chain. The public connection does not offer a synchronous send-only ticket, so spawning a task per fact is not evidence of ordered sending. Unsubscribe does not drain an already captured callback, and cancelling a native wait cannot undo TS consumption.

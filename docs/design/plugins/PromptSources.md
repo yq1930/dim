@@ -10,17 +10,17 @@ Each source is one name with an owner, a delivery and a class ([model-facing pro
 
 | Source | Delivery | Order | Author | Class |
 | --- | --- | --- | --- | --- |
-| `dim/base` | System | 0 | PromptSources | Policy |
-| `dim/session` | System | 50 | The host or the profile | Content |
-| `dim/instructions/project` | Context (`<dim-rule>`) | 100 | The project | Content |
-| `dim/instructions/user` | Context (`<dim-rule>`) | 110 | The user | Content |
-| `dim/environment/context` | State (`<dim-state>`) | 200 | PromptSources | Facts, plus two guidance texts (§1.2) |
-| `dim/environment/date` | State (`<dim-state>`) | 210 | PromptSources | Fact |
-| `dim/language` | State (`<dim-state>`) | 220 | PromptSources | Fact (designed, §3) |
+| `lacus/base` | System | 0 | PromptSources | Policy |
+| `lacus/session` | System | 50 | The host or the profile | Content |
+| `lacus/instructions/project` | Context (`<lacus-rule>`) | 100 | The project | Content |
+| `lacus/instructions/user` | Context (`<lacus-rule>`) | 110 | The user | Content |
+| `lacus/environment/context` | State (`<lacus-state>`) | 200 | PromptSources | Facts, plus two guidance texts (§1.2) |
+| `lacus/environment/date` | State (`<lacus-state>`) | 210 | PromptSources | Fact |
+| `lacus/language` | State (`<lacus-state>`) | 220 | PromptSources | Fact (designed, §3) |
 
 ### 1.1 Policy
 
-`dim/base` is policy: the identity sentence and the rules — safety, tone, objectivity, engineering, git, working method, ending a turn, and the linking conventions. It is guidance about how to work; the runtime behaves the same whatever it says.
+`lacus/base` is policy: the identity sentence and the rules — safety, tone, objectivity, engineering, git, working method, ending a turn, and the linking conventions. It is guidance about how to work; the runtime behaves the same whatever it says.
 
 The shell guidance is policy too. It is the sentence the environment source carries for the operator's shell (`Use POSIX shell syntax. …`, or the PowerShell, cmd, Git Bash and other editions), plus the file-encoding guidance on Windows: how to quote, how to invoke a path with spaces, which legacy encodings to ask the read tool for. None of it states a runtime fact.
 
@@ -34,7 +34,7 @@ The environment source states facts: the working directory, each of the Session'
 
 ### 1.3 Content
 
-`dim/session` is the host's or the profile's system prompt: carried, never edited. The user's and the project's `AGENTS.md` are the instruction bodies: read as files, escaped with the context-block escape rule so their text cannot forge a marker, and carried verbatim — the project's with a one-line header naming its path and that it applies to that directory and below, the user's with a header naming it as `~/AGENTS.md`. The project body is the nearest `AGENTS.md` of the working directory followed by the nearest one of each additional directory, each with its own header; a file already carried and the user's own `AGENTS.md` are not carried again. Neither is summarized, rewritten or trimmed beyond the surrounding whitespace. A missing or unreadable file produces no entry rather than an empty one.
+`lacus/session` is the host's or the profile's system prompt: carried, never edited. The user's and the project's `AGENTS.md` are the instruction bodies: read as files, escaped with the context-block escape rule so their text cannot forge a marker, and carried verbatim — the project's with a one-line header naming its path and that it applies to that directory and below, the user's with a header naming it as `~/AGENTS.md`. The project body is the nearest `AGENTS.md` of the working directory followed by the nearest one of each additional directory, each with its own header; a file already carried and the user's own `AGENTS.md` are not carried again. Neither is summarized, rewritten or trimmed beyond the surrounding whitespace. A missing or unreadable file produces no entry rather than an empty one.
 
 ## 2. Policy at the factory configuration
 
@@ -42,7 +42,7 @@ The factory configuration carries the three policy texts, in the shape [the summ
 
 | Member | Replaces |
 | --- | --- |
-| `base` | `dim/base`'s identity and rules |
+| `base` | `lacus/base`'s identity and rules |
 | `shell_guidance` | The shell guidance the environment source carries, per shell edition |
 | `file_encoding_guidance` | The file-encoding guidance the environment source carries |
 
@@ -52,10 +52,10 @@ A candidate is installed through the shipped assembly — the same plugin, const
 
 The source names the language the model writes to the operator in ([model-facing prompts §7](../model-prompts.md#7-language)). It settles the case where the operator's environment language and their messages' language disagree — English logs or code pasted into a Chinese session — by making the answer language an explicit choice instead of an inference from the last message.
 
-**The block.** Source `dim/language`, delivery State, order 220, so it follows the environment and the date. Its body is one sentence, the language named in English:
+**The block.** Source `lacus/language`, delivery State, order 220, so it follows the environment and the date. Its body is one sentence, the language named in English:
 
 ```text
-<dim-state source="dim/language">The operator set this session's reply language to Simplified Chinese.</dim-state>
+<lacus-state source="lacus/language">The operator set this session's reply language to Simplified Chinese.</lacus-state>
 ```
 
 The body states the setting itself, and asks for nothing: a state block is read as the situation, never as an instruction, and it names the language the model writes to the operator in ([model-facing prompts §7](../model-prompts.md#7-language)). The language names are the ones the operator selects — English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Bahasa Indonesia, German, French, Spanish, Portuguese (Brazil), Portuguese (Portugal). The sentence's wording is policy: it is judged against the current text when the source is built ([model-facing prompts §8](../model-prompts.md#8-judging-a-change)), and this design does not build it.
@@ -100,7 +100,7 @@ The body states the setting itself, and asks for nothing: a state block is read 
 /// none of them, so the built-in texts are in force.
 #[derive(Clone, Default)]
 pub struct PromptSourcesConfig {
-    /// `dim/base` in place of the built-in identity and rules.
+    /// `lacus/base` in place of the built-in identity and rules.
     pub base: Option<Arc<str>>,
     /// The shell guidance the environment source carries, per edition.
     pub shell_guidance: Option<Arc<dyn Fn(ShellEdition) -> String + Send + Sync>>,
@@ -120,4 +120,4 @@ impl PromptSourcesPlugin {
 }
 ```
 
-The language source's binding is one more arm of the source loader: name `dim/language`, delivery `State`, order 220, body from the operator's setting when one is carried and no entry when none is.
+The language source's binding is one more arm of the source loader: name `lacus/language`, delivery `State`, order 220, body from the operator's setting when one is carried and no entry when none is.

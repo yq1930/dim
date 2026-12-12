@@ -6,8 +6,8 @@ use crate::{
     Result, now,
     service::{Grant, Service},
 };
-use dim_agent_capabilities::file_storage::{FileLease, FileStorage, FileStorageError};
-use dim_app_server::managed_provider::{AccountSnapshot, AccountView, ManagedError};
+use lacus_agent_capabilities::file_storage::{FileLease, FileStorage, FileStorageError};
+use lacus_app_server::managed_provider::{AccountSnapshot, AccountView, ManagedError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{io, sync::Arc, time::Duration};

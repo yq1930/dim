@@ -1,4 +1,4 @@
-use dim_agent_runtime::{BRANCH_GROUP, Names, names};
+use lacus_agent_runtime::{BRANCH_GROUP, Names, names};
 use rutis::host::{CtxHost, Key};
 use rutis::{Ctx, Plugin};
 use std::sync::{

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The browser preview of the Web workspace with hot reload, in one command:
-// an isolated `dimcode web` entry and the Vite dev server that forwards /api
+// an isolated `lacus web` entry and the Vite dev server that forwards /api
 // and /ws to it (web/README.md). Ctrl+C stops both and the home's daemon.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -13,8 +13,8 @@ import { parseArgs } from 'node:util';
 
 const USAGE = `用法：node scripts/web-preview.mjs [--home 目录] [--backend 路径] [--port 端口] [--no-open]
 
-  --home DIR      预览用的独立数据目录，默认 ~/.dimcode-preview
-  --backend PATH  直接使用这个 dimcode，不编译 target/release/dimcode
+  --home DIR      预览用的独立数据目录，默认 ~/.lacus-preview
+  --backend PATH  直接使用这个 lacus，不编译 target/release/lacus
   --port N        Vite 端口，默认 5173，被占用时自动另选
   --no-open       只打印预览地址，不打开浏览器`;
 
@@ -40,7 +40,7 @@ if (options.help) {
 
 const repo = path.resolve(import.meta.dirname, '..');
 const web = path.join(repo, 'web');
-const home = path.resolve(options.home ?? path.join(os.homedir(), '.dimcode-preview'));
+const home = path.resolve(options.home ?? path.join(os.homedir(), '.lacus-preview'));
 const assets = path.join(home, 'preview-web');
 const lock = path.join(home, 'preview.pid');
 const preferredPort = Number(options.port ?? 5173);
@@ -88,8 +88,8 @@ if (backend === undefined) {
   const env = { ...process.env, CARGO_INCREMENTAL: '0' };
   delete env.RUSTC_WRAPPER;
   console.log('编译后端（代码没变时约 1 秒）…');
-  run('cargo', ['build', '--locked', '--release', '-p', 'dimcode'], env);
-  backend = path.join(repo, 'target', 'release', 'dimcode');
+  run('cargo', ['build', '--locked', '--release', '-p', 'lacus'], env);
+  backend = path.join(repo, 'target', 'release', 'lacus');
 }
 if (!existsSync(backend)) fail(`找不到后端：${backend}`);
 
@@ -99,13 +99,13 @@ if (!existsSync(vite)) {
   run('npm', ['ci', '--prefix', web, '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org']);
 }
 
-const entryEnv = { ...process.env, DIMCODE_WEB_ASSETS: assets };
+const entryEnv = { ...process.env, LACUS_WEB_ASSETS: assets };
 // As ./dev does: the default plugins, staged once and refreshed when they change.
-if (!entryEnv.DIMCODE_DEFAULT_PLUGINS) {
+if (!entryEnv.LACUS_DEFAULT_PLUGINS) {
   const stage = path.join(repo, 'staging', 'dev-plugins');
   const staged = spawnSync(process.execPath, [path.join(repo, 'scripts', 'stage-plugins.mjs'), stage, '--update'],
     { cwd: repo, stdio: ['ignore', 'ignore', 'inherit'] });
-  if (staged.status === 0) entryEnv.DIMCODE_DEFAULT_PLUGINS = path.join(stage, 'default-plugins.json');
+  if (staged.status === 0) entryEnv.LACUS_DEFAULT_PLUGINS = path.join(stage, 'default-plugins.json');
   else console.warn('默认插件没有准备好，这次预览不带默认插件。');
 }
 
@@ -207,7 +207,7 @@ try {
 
   const server = spawn(vite, ['--port', String(vitePort), '--strictPort', '--clearScreen', 'false'], {
     cwd: web,
-    env: { ...process.env, DIM_WEB_TARGET: `http://127.0.0.1:${entryPort}` },
+    env: { ...process.env, LACUS_WEB_TARGET: `http://127.0.0.1:${entryPort}` },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   children.push(server);

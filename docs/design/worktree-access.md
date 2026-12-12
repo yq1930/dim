@@ -3,7 +3,7 @@
 Scope: Session 的工作区范围识别，以及跨 Session 保留的 worktree 使用关联。
 Related issue: #911。
 Rules: [设计规则](../architecture/rust-agent/principles.md)、[ADR 002](../adr/002-plugin-scope.md)、
-[插件契约](plugin-contract.md)、[Dim 如何使用 rutis](rutis-usage.md)。
+[插件契约](plugin-contract.md)、[Lacus 如何使用 rutis](rutis-usage.md)。
 
 ## 1. 目标与边界
 
@@ -16,7 +16,7 @@ Session cwd，不切换配置来源，也不把同一仓库的所有目录预先
 审批的关系仍由 [Permission](../architecture/rust-agent/plugins/Permission.md#policy-contract)
 决定。显式文件授权仍按原路径生效，不被复制到另一个 worktree。
 
-Git 提供仓库关系，Dim 记录 Session 使用关系。普通 `exec` 创建的 worktree 可以被识别；
+Git 提供仓库关系，Lacus 记录 Session 使用关系。普通 `exec` 创建的 worktree 可以被识别；
 识别不依赖专用创建工具、shell 命令解析、前后清单比较或 agent 自报路径。Git 无法证明
 创建者，首次发现它的 Session 不被记录为创建者。
 

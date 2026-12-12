@@ -131,7 +131,7 @@ This retains the existing inactive-owner limitation tracked by
 classification. Correct the structural configuration before restarting the owner.
 
 Every call resolves its selector before I/O. The only visible project directory
-is `<cwd>/.dimcode/workflows`; a package exposes only `<packageRoot>/workflows`,
+is `<cwd>/.lacus/workflows`; a package exposes only `<packageRoot>/workflows`,
 read-only. `path` is one UTF-8 `.yaml` basename, without separators, `.` or `..`.
 The four methods are asynchronous:
 
@@ -140,7 +140,7 @@ The four methods are asynchronous:
 | `read` | `{root, path}` | Bytes, received as `Uint8Array` by TypeScript |
 | `list` | `{root}` | Definition-directory entries `[{name, kind}]`, where `kind` is `file`, `directory` or `other` |
 | `replace` | `{root: {project: canonicalCwd}, path, bytes}` | `void`, after existing atomic replacement and durability check |
-| `createDirectory` | `{root: {project: canonicalCwd}}` | `void`, after ensuring `.dimcode`, then `.dimcode/workflows`, through existing non-recursive creates |
+| `createDirectory` | `{root: {project: canonicalCwd}}` | `void`, after ensuring `.lacus`, then `.lacus/workflows`, through existing non-recursive creates |
 
 The plain Rust methods take serde request types. `read` returns
 `std::result::Result<rutis_bridge::session::Bytes, WorkflowFilesError>`;
@@ -154,7 +154,7 @@ existing generated future cancellation; it does not undo a committed mutation.
 The native binding constructs fixed prefixes after checking the selector; it
 accepts no home/database root index, absolute filename or replacement prefix.
 Package mutations are refused. It cannot access user `workflow.json`, pluginFiles'
-store, project Settings documents or `dimcode.sqlite`, even if their parent is
+store, project Settings documents or `lacus.sqlite`, even if their parent is
 also an authorized FileStorage root. Directory creation ensures only the two
 fixed project ancestors, without creating siblings or replacing non-directories.
 
@@ -191,7 +191,7 @@ Session readiness retain the accepted [process binding](process-typescript.md#51
 | Source | Discovery and identity | Writes and enablement |
 | --- | --- | --- |
 | User | Source `workflow`, user file `workflow.json`; entry key is the definition name | Workflow's existing typed Settings CAS |
-| Project | Authorized cwd from `settings.projects`; `.dimcode/workflows/<name>.yaml`; basename is the name | `workflow.save source:project` uses FileStorage; user-local enablement is required separately |
+| Project | Authorized cwd from `settings.projects`; `.lacus/workflows/<name>.yaml`; basename is the name | `workflow.save source:project` uses FileStorage; user-local enablement is required separately |
 | Plugin | Explicit installed package roots on the Workflow process row; `workflows/<name>.yaml`; identity is package id plus basename | Read-only to Workflow; installation/enablement comes from trusted host configuration |
 
 The Settings document is
@@ -298,7 +298,7 @@ closing storage.
 | Workflow / Scheduler | Concrete Settings/source/package rows and business flows; actual recovery evidence |
 
 Use the existing `rutis_bridge::build::Exports` list in
-[`crates/dim-app-server/build.rs`](../../crates/dim-app-server/build.rs):
+[`crates/lacus-app-server/build.rs`](../../crates/lacus-app-server/build.rs):
 `.service("sessionPermissions", "crate::agents::SessionPermissions")` and
 `.service("workflowFiles", "crate::settings::WorkflowFiles")`.
 `catalog.export_all(exports::all())` already installs that route. The owner
@@ -340,7 +340,7 @@ business assertions are completed with the subsequent plugin implementation):
    fixture. Protected client enablement works, owner enablement fails. Direct
    generated `workflowFiles` calls return Uint8Array/list/void and throw the
    specified `WorkflowFilesError` codes without envelopes. They cannot access
-   `workflow.json`, pluginFiles' store, `dimcode.sqlite`,
+   `workflow.json`, pluginFiles' store, `lacus.sqlite`,
    project Settings files or mutate package YAML, including guessed home/database
    root indices, absolute paths and traversal. Another row's package id and an
    absent caller are refused. Only the two fixed project directories can be
@@ -447,5 +447,5 @@ attempt marker stays in the agreed format until a format decision removes it.
 No external capability request is established. If an actual acceptance flow
 cannot be implemented with the locked APIs, record the reproduction, the
 existing API that fails, required generic behavior, ordering effect and owner
-in a Dim issue before proposing a rutis dependency. Do not turn untested
+in a Lacus issue before proposing a rutis dependency. Do not turn untested
 behavior into a request for a new protocol.

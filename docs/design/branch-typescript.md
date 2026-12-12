@@ -10,7 +10,7 @@ its Session part writes input by branch id and the branch owner decides (§Open)
 A TypeScript branch part consumes its own branch's committed events through the existing
 Dispatcher, rebuilds from the branch's committed history, and submits validated input through
 `Branch::input`. It uses the existing Rust services by name, as a Rust part injects them: there is
-no binding layer, branch handle, registry or setup service of Dim's own. The exported services are
+no binding layer, branch handle, registry or setup service of Lacus's own. The exported services are
 marked `#[rutis::service]` on their Rust types; rutis generates their dispatch and TypeScript
 declarations from the Rust definitions.
 
@@ -111,7 +111,7 @@ fact: cancelling then only stops the caller waiting, and TimelineTree finishes t
 
 A TypeScript plugin's row registers its branch part with `partRegistry` from its `apply`, and every
 branch mounts one copy, in the existing nested `BRANCH_GROUP`
-([How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)):
+([How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)):
 
 ```ts
 await ctx.use<PartRegistry>('partRegistry').registerDefinition('branch', 'GoalBranch', branch)
@@ -159,7 +159,7 @@ same-module snapshots, online metadata, disablement and Pending apply unchanged.
 
 ## Verification
 
-`crates/dim-app-server/tests/transport_flow/branch_typescript.rs` runs a real Node branch part
+`crates/lacus-app-server/tests/transport_flow/branch_typescript.rs` runs a real Node branch part
 (`runtime/fixtures/branch-part.ts`) on persistent storage:
 
 - In two Sessions sharing the runtime, each `main` part reads its own identity, follows
@@ -189,15 +189,15 @@ Existing C4 tools, methods, observation and Settings flows keep their own `node_
 | §4 rule 5 | Batches and per-event order are the Dispatcher's; no bridge acknowledgement is added. |
 | §4 rule 6 | Model context changes only through adopted inputs and tool results. |
 | §4 rule 7 | Parts use existing public services by name; no private state or other branch's Dispatcher. |
-| §4 rule 8 | No new mechanism in Dim; the generic capability (rutis#440) and the alias fix are rutis's. |
+| §4 rule 8 | No new mechanism in Lacus; the generic capability (rutis#440) and the alias fix are rutis's. |
 | §4 rule 9 | The binding adds no event type, notice or persistence format; extension events are #2's. |
 | §1 | Business state and tasks belong to the branch part; App Server owns assembly and the export list. |
 | ADR 002 D1–D5 | Branch behavior follows the branch lifetime; no wiring Capability; dependencies point to the branch or enclosing scopes; placement is structural; contracts are the native serde forms. |
 
 ## Source references
 
-- [Dispatcher](../../crates/dim-agent-runtime/src/core/dispatcher.rs), [Timeline](../../crates/dim-agent-runtime/src/core/timeline.rs), [TimelineIdentity and BranchLifecycle](../../crates/dim-agent-runtime/src/config.rs)
-- [TimelineTree / TreeCommands](../../crates/dim-agent-capabilities/src/timeline_tree.rs)
-- [InputQueue rebuild](../../crates/dim-agent-capabilities/src/input_queue.rs)
-- [Declaration generator](../../xtask/src/types.rs) and [row placement](../../crates/dim-app-server/src/session_typescript.rs)
+- [Dispatcher](../../crates/lacus-agent-runtime/src/core/dispatcher.rs), [Timeline](../../crates/lacus-agent-runtime/src/core/timeline.rs), [TimelineIdentity and BranchLifecycle](../../crates/lacus-agent-runtime/src/config.rs)
+- [TimelineTree / TreeCommands](../../crates/lacus-agent-capabilities/src/timeline_tree.rs)
+- [InputQueue rebuild](../../crates/lacus-agent-capabilities/src/input_queue.rs)
+- [Declaration generator](../../xtask/src/types.rs) and [row placement](../../crates/lacus-app-server/src/session_typescript.rs)
 - [Goal consumer contracts](plugins/Goal.md)

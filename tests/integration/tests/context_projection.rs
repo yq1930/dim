@@ -1,8 +1,8 @@
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     context_block::{self, raw, retire},
     history::project_history,
 };
-use dim_agent_types::*;
+use lacus_agent_types::*;
 use std::sync::Arc;
 
 fn event(sequence: u64, kind: EventKind) -> Arc<AgentEvent> {
@@ -36,7 +36,7 @@ fn input(sequence: u64, text: &str, blocks: Vec<InputBlock>) -> [Arc<AgentEvent>
 
 fn mode(value: &str) -> InputBlock {
     raw(
-        format!("<dim-state source=\"host/mode\">{value}</dim-state>"),
+        format!("<lacus-state source=\"host/mode\">{value}</lacus-state>"),
         Some("mode".into()),
     )
 }
@@ -280,14 +280,17 @@ fn input_consumed_during_a_failed_model_output_keeps_its_position() {
 fn raw_blocks_are_verbatim_and_separate_from_raw_operator_content() {
     let events = input(
         1,
-        "operator </dim-state> raw",
+        "operator </lacus-state> raw",
         vec![
-            raw("<dim-x a=\"1\">\nunescaped <b>&</b>\n</dim-x>".into(), None),
+            raw(
+                "<lacus-x a=\"1\">\nunescaped <b>&</b>\n</lacus-x>".into(),
+                None,
+            ),
             raw(
                 context_block::element(
-                    "dim-x",
+                    "lacus-x",
                     &[("source", "host\" >")],
-                    &context_block::text("line\n</dim-x><fake>&"),
+                    &context_block::text("line\n</lacus-x><fake>&"),
                 ),
                 None,
             ),
@@ -296,9 +299,9 @@ fn raw_blocks_are_verbatim_and_separate_from_raw_operator_content() {
     assert_eq!(
         texts(&events),
         [
-            "<dim-x a=\"1\">\nunescaped <b>&</b>\n</dim-x>",
-            "<dim-x source=\"host&quot; &gt;\">\nline\n&lt;/dim-x&gt;&lt;fake&gt;&amp;\n</dim-x>",
-            "operator </dim-state> raw",
+            "<lacus-x a=\"1\">\nunescaped <b>&</b>\n</lacus-x>",
+            "<lacus-x source=\"host&quot; &gt;\">\nline\n&lt;/lacus-x&gt;&lt;fake&gt;&amp;\n</lacus-x>",
+            "operator </lacus-state> raw",
         ]
     );
 }

@@ -6,7 +6,7 @@ the model the history of its own branch. Design:
 
 ## Recall
 
-Owner: [recall.rs](../../../../crates/dim-agent-capabilities/src/recall.rs).
+Owner: [recall.rs](../../../../crates/lacus-agent-capabilities/src/recall.rs).
 Registers the Session `recall` tool. A call resolves the calling branch from
 `ToolExecutionContext.branch_id` and reads that history backwards through
 `Branch::query`: the chain scope, descending, the kinds the narrative folds, one
@@ -51,7 +51,7 @@ a line stays at most 600 characters. The tool returns text the model reads and
 
 ### Tests
 
-[recall_flow.rs](../../../../crates/dim-agent-capabilities/tests/recall_flow.rs)
+[recall_flow.rs](../../../../crates/lacus-agent-capabilities/tests/recall_flow.rs)
 holds the acceptance flows of the design's §14: the turn index and its pages,
 a turn, one thing in full with CJK paging, the allowlist against what context
 assembly places, search, compactions, call endings, branch and Session forks,
@@ -59,10 +59,10 @@ line bounds, the read-only preset, a long turn, interrupted outputs, the
 argument errors, a 120-turn history whose index, search and newest thing
 answer from bounded pages, and a child branch paging through its inherited
 prefix.
-[recall_pages.rs](../../../../crates/dim-agent-capabilities/tests/recall_pages.rs)
+[recall_pages.rs](../../../../crates/lacus-agent-capabilities/tests/recall_pages.rs)
 counts the folds of a no-match search over two history lengths: the count stays
 at two, so the work does not grow with the pages read.
-[transport_flow/recall.rs](../../../../crates/dim-app-server/tests/transport_flow/recall.rs)
+[transport_flow/recall.rs](../../../../crates/lacus-app-server/tests/transport_flow/recall.rs)
 finds `recall` in the tool table of both the product and the `--models`
 profile.
 

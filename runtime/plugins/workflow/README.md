@@ -20,11 +20,11 @@ The base CLI's development, alpha and release payloads do not bundle Workflow or
 No external distribution channel or standalone packaging scheme is defined; that work is tracked
 in #1091.
 
-The plugin directory carries [dim-plugin.json](dim-plugin.json). After the checkout setup above,
+The plugin directory carries [lacus-plugin.json](lacus-plugin.json). After the checkout setup above,
 install it explicitly through PluginManager with
-`dimcode plugin install /absolute/path/to/dim/runtime/plugins/workflow --id workflow`.
+`lacus plugin install /absolute/path/to/lacus/runtime/plugins/workflow --id workflow`.
 The base CLI does not acquire the Node runtime on its first start, so install it first with
-`dimcode runtime install node` (or the `/runtime` panel); until then the plugin's row stays pending.
+`lacus runtime install node` (or the `/runtime` panel); until then the plugin's row stays pending.
 An embedding host may build a row from the manifest's `code` fields for
 `ServerConfig.session_typescript.rows`. A Session without a
 mount list (`SessionConfig.tools`) declares `workflow` once its Session part registers it; a Session with one
@@ -57,7 +57,7 @@ a running workflow keeps its accepted definition and parameter snapshot.
 
 ```json
 {
-  "schema": "dim.workflow/v1",
+  "schema": "lacus.workflow/v1",
   "name": "review",
   "description": "Analyze and summarize a target",
   "parameters": [{"name":"target","required":true}],
@@ -142,12 +142,12 @@ changes that accepted input/terminal-fact contract.
 
 ```sh
 node runtime/node_modules/typescript/bin/tsc -p runtime/plugins/workflow/tsconfig.json
-cargo test --locked -p dim-app-server --test transport_flow node_workflow -- --ignored
+cargo test --locked -p lacus-app-server --test transport_flow node_workflow -- --ignored
 ```
 
 Actual Node/App Server flows are in
-[workflow.rs](../../../crates/dim-app-server/tests/transport_flow/workflow.rs), using public Node CI's
-`DIM_TEST_NODE`, `DIM_TEST_JS_RUNTIME` and `DIM_TEST_RUTIS_SDK` settings and disposable homes.
+[workflow.rs](../../../crates/lacus-app-server/tests/transport_flow/workflow.rs), using public Node CI's
+`LACUS_TEST_NODE`, `LACUS_TEST_JS_RUNTIME` and `LACUS_TEST_RUTIS_SDK` settings and disposable homes.
 They exercise stage Sessions, published reports, resubmission across row/runtime replacement, crashes and failed
 record replacement. Native retention flows use actual Session deletion, file read/replace failures,
 fixed-row replacement and the real maintenance callback. The fixture advances Node interval timers
@@ -161,7 +161,7 @@ can leave an unidentified Session; it is not relaunched or recovered by a new re
 
 ## Acceptance coverage
 
-The [native flows](../../../crates/dim-app-server/tests/transport_flow/workflow.rs) use real
+The [native flows](../../../crates/lacus-app-server/tests/transport_flow/workflow.rs) use real
 Node rows, Settings, file authority, S2 calls, publication and Session history.
 
 | Public behavior | Evidence |

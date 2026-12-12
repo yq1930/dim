@@ -1,6 +1,6 @@
 # ShellInput
 
-Owner: [shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs).
+Owner: [shell_input.rs](../../../../crates/lacus-agent-capabilities/src/shell_input.rs).
 Runs the commands a user types as `!command` and `!!command` in the Session's
 working directory, through the Session methods `shell.run`, `shell.stop` and
 `shell.list` (namespace `shell`, registered with the Session's
@@ -48,7 +48,7 @@ the wire either.
 
 No events of its own and no Dispatcher subscription. A `record` run writes one
 input after its process tree is released and its output read: an Append raw
-block `<dim-shell-input kind="command" status exit? truncated>` holding
+block `<lacus-shell-input kind="command" status exit? truncated>` holding
 `$ <command>` and the bounded output, escaped as context-block text. It is
 written once and never retried. InputQueue applies it at once and Loop consumes
 it with the next model request; it starts no turn.
@@ -124,7 +124,7 @@ the command builder.
 
 ## Tests
 
-[shell_input.rs](../../../../crates/dim-app-server/tests/transport_flow/shell_input.rs):
+[shell_input.rs](../../../../crates/lacus-app-server/tests/transport_flow/shell_input.rs):
 `shell_methods_need_the_assembly_and_check_their_requests`,
 `a_private_run_replies_exec_bounded_output_and_writes_nothing`,
 `one_run_per_session_until_it_ends_or_is_stopped`,

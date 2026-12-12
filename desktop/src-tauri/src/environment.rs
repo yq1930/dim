@@ -16,7 +16,7 @@ use std::{
 
 /// Brackets the variables in the probe's output, so whatever rc files print
 /// around them is ignored.
-const DELIMITER: &str = "_DIM_SHELL_ENV_DELIMITER_";
+const DELIMITER: &str = "_LACUS_SHELL_ENV_DELIMITER_";
 /// How long one candidate shell may take to print its variables.
 const SHELL_TIMEOUT: Duration = Duration::from_secs(10);
 /// Tried in order after the account's login shell.
@@ -31,7 +31,7 @@ const PROBE_ENVIRONMENT: [(&str, &str); 3] = [
 /// Variables that describe the probe shell rather than the user's setup.
 const SESSION_KEYS: [&str; 4] = ["PWD", "OLDPWD", "SHLVL", "_"];
 /// Desktop sets these for the service itself.
-const LAUNCHER_PREFIXES: [&str; 2] = ["DIM_", "DIMCODE_"];
+const LAUNCHER_PREFIX: &str = "LACUS_";
 /// An environment that names any of these keeps its own proxy.
 const PROXY_NAMES: [&str; 6] = [
     "HTTPS_PROXY",
@@ -212,9 +212,7 @@ fn merge(variables: &mut BTreeMap<OsString, OsString>, shell: Vec<(OsString, OsS
         let name = key.to_string_lossy();
         if SESSION_KEYS.contains(&name.as_ref())
             || PROBE_ENVIRONMENT.iter().any(|(probe, _)| *probe == name)
-            || LAUNCHER_PREFIXES
-                .iter()
-                .any(|prefix| name.starts_with(prefix))
+            || name.starts_with(LAUNCHER_PREFIX)
         {
             continue;
         }

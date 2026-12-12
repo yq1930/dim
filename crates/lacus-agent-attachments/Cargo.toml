@@ -1,0 +1,12 @@
+[package]
+name = "lacus-agent-attachments"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+lacus-agent-capabilities.workspace = true
+lacus-agent-runtime.workspace = true
+rutis.workspace = true
+serde.workspace = true

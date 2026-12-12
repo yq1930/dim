@@ -35,7 +35,7 @@
 | 通道 | 承载者 | 作者 | 生命周期 | 信任 |
 | --- | --- | --- | --- | --- |
 | system 前缀 | Prompt：注册的 System 来源，在根分支启动时采用 | base：PromptSources；Session 的 system prompt：宿主或 profile；skills 指令：Skills | Session 内静态 | 指令 |
-| 规则与状态块（`<dim-rule>`、`<dim-state>`） | Prompt：Append 输入、带 key、压缩后重放 | 该来源所属的能力；用户与项目指令的正文是用户或项目自己的 | 按 key：被替换、撤回或过期 | 规则：在作用域内约束。状态：情况 |
+| 规则与状态块（`<lacus-rule>`、`<lacus-state>`） | Prompt：Append 输入、带 key、压缩后重放 | 该来源所属的能力；用户与项目指令的正文是用户或项目自己的 | 按 key：被替换、撤回或过期 | 规则：在作用域内约束。状态：情况 |
 | 工具声明 | ToolBinding 与 ToolRegistry：配置的 tools 部分 | 每个工具的所有者，内建或贡献 | 已采用的配置 | 该工具的指令 |
 | 运行时写入的输入（标记） | 输入路径：InputQueue，然后 Loop | 写它的能力——TimelineTree、Collaboration、BackgroundExec、ShellInput，以及每个贡献插件 | 历史条目；压缩可能替换它们 | 信息，从不是权限 |
 | 操作者输入 | 输入路径 | 操作者 | 历史 | 操作者的话 |
@@ -94,7 +94,7 @@
 ### 6.1 覆盖什么
 
 - **每条通道的信任类别**：指令、在作用域内约束的规则、描述情况的状态、信息、材料，以及操作者的话。
-- **通道规则**：操作者的话只出现在他们自己的消息里，运行时添加的一切都单独到达、带标记、经过转义。唯一例外是压缩追加到被缩短输入上的 `[input <id>]` 句柄，recall 工具按它打开全文。指南里"运行时添加的一切都在单独的消息里到达"那句话（[input-guide.txt:5](../../../crates/dim-agent-capabilities/src/input-guide.txt)）与这个句柄矛盾；要求的规则是更正后的那条。
+- **通道规则**：操作者的话只出现在他们自己的消息里，运行时添加的一切都单独到达、带标记、经过转义。唯一例外是压缩追加到被缩短输入上的 `[input <id>]` 句柄，recall 工具按它打开全文。指南里"运行时添加的一切都在单独的消息里到达"那句话（[input-guide.txt:5](../../../crates/lacus-agent-capabilities/src/input-guide.txt)）与这个句柄矛盾；要求的规则是更正后的那条。
 - **转义**：运行时之外的内容伪造不出标记；标记内部未转义的标签是运行时自己放的。
 - **摘要之后的重述**：摘要之后的 state 与 rule 是仍然生效的版本，不是新的变化。
 - **对每个标记**：它是什么、是谁的话、怎么对待、什么时候失效、属于哪条信任规则。
@@ -187,7 +187,7 @@
 - Prompt 提供能力贡献其标记条目的手段：在贡献者自己的 `apply` 里注册、卸载时撤回；生效条目能从事实重建；条目在写入者装载或卸载处生效或结束，其间指南固定，并在每个分支的 open 处采用一次、在每个组合发生变化的开放分支上采用，组合没有变化的分支保持原样（§6.2）。机制由 Prompt 设计。
 - **贡献通道是一份契约。** 它的形态语言中立，所以经插件桥接贡献的插件同样能贡献其标记条目，而 Rust 只是它的一个绑定（ADR 002 D5、ADR 006）。本文只把这份契约提给 Prompt，不定义它；它的形态是 Prompt 的设计（§10）。
 - **组合只有一份。** 框架与生效的条目是一份组合，采用的 System 与宿主准备的请求都带着它；宿主准备的路径怎样读到它，是 Prompt 的设计，在 ADR 002 D3 之内。
-- PromptSources 把 `dim/base` 与 shell 指导保持为策略，放在它的工厂配置里以便候选运行（§8.1）；环境与日期来源只陈述事实；指令正文是用户或项目的话，转义后承载、从不编辑。
+- PromptSources 把 `lacus/base` 与 shell 指导保持为策略，放在它的工厂配置里以便候选运行（§8.1）；环境与日期来源只陈述事实；指令正文是用户或项目的话，转义后承载、从不编辑。
 - PromptSources 提供"Agent prompt language"的状态来源，块的形态由它设计（§7）。
 - Prompt 与 PromptRegistry 只承载文字，不拥有任何一条（§2 第 2 条）。
 
@@ -200,7 +200,7 @@
 - 它把策略文本放在自己的工厂配置里，好让候选走 shipped 装配（§8.1）。install 调用注册该配置的名字并提供其值；profile 不调用它而放置的 part 既不声明也不读取，内置文本生效。
 - 协议改随行为、流程测试、以及旧形式恢复历史的兼容一起交付（§4）。
 
-SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/lib.rs`）是辅助标题调用的 system 文本，不进入 Session 的模型上下文——标题请求不是 Session 请求（§3 的通道）。
+SessionTitle 不在范围内：它的 `SYSTEM`（`crates/lacus-session-title/src/lib.rs`）是辅助标题调用的 system 文本，不进入 Session 的模型上下文——标题请求不是 Session 请求（§3 的通道）。
 
 ### 9.3 ToolRegistry 与 ToolBinding
 

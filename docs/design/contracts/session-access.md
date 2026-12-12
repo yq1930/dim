@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- | --- |
 | `sessions` (Agents) | Process | Supplement; maps to the existing `acquire` and facade, plus `launch` |
 | `SessionConfig` field `interactive` | Session record | Supplement |
-| Session facade ([agent.rs](../../../crates/dim-agent-runtime/src/agent.rs), [branch.rs](../../../crates/dim-agent-runtime/src/branch.rs)) | Session, branch | Existing |
+| Session facade ([agent.rs](../../../crates/lacus-agent-runtime/src/agent.rs), [branch.rs](../../../crates/lacus-agent-runtime/src/branch.rs)) | Session, branch | Existing |
 | InputQueue | Branch | Change: consumes `input/withdraw`, writes `input/deleted`; withdrawal service |
 
 Contracts defined here are the `sessions` service with `LaunchRequest`, `InputWrite`, `RawBlock`, `HistoryRequest`, `HistoryPage`, `LookupReply`, `WithdrawRequest`, `WithdrawReply` and `SessionsError`; the `SessionConfig` field `interactive` and the `interactive` parameter of `session.create`; the source marker, key and `submissionId` conventions; and the withdrawal contract. Contracts used are the runtime facade, Agents loading, the `input/message` data and consumption contract, the existing context-block element format and the Session input path.
@@ -63,7 +63,7 @@ Contracts defined here are the `sessions` service with `LaunchRequest`, `InputWr
 | `SessionConfig` with `interactive` | Agents, Session record | From the record on restore |
 | Inputs and their applied, consumed and deleted facts; InputQueue's held set | InputQueue, Loop | From local history on reload: an input is held while it has neither `input/applied` nor `input/deleted` |
 | Leases held during a `sessions` call | Agents | Runtime only |
-| Keyed block effect | History projection ([history.rs](../../../crates/dim-agent-capabilities/src/history.rs)) | From the fixed prefix and compaction facts |
+| Keyed block effect | History projection ([history.rs](../../../crates/lacus-agent-capabilities/src/history.rs)) | From the fixed prefix and compaction facts |
 | Caller progress (runs, pending `submissionId`s) | Caller's process storage | Caller's document |
 
 An input is pending from its `input/message` until either `input/applied` followed by `input/consumed`, or `input/deleted`, references its event id. `input/withdraw` alone never changes whether an input is pending; only InputQueue's result fact does. Every "pending input" derivation (Goal, AcpGateway, Scheduler, Workflow) uses exactly this rule.
@@ -82,7 +82,7 @@ sequenceDiagram
   C->>AI: launch {policy, starter}
   AI->>AI: cap policy by the starter's current policy
   AI-->>C: {sessionId, policy}
-  C->>AI: input {sessionId, main, queue, marker dim-scheduler, submissionId}
+  C->>AI: input {sessionId, main, queue, marker lacus-scheduler, submissionId}
   AI->>S: input
   S->>TL: input/message
   TL-->>L: input/applied, turn/start, input/consumed
@@ -134,7 +134,7 @@ Full table: Appendix B.
 
 | Input form | What the model sees | Placement |
 | --- | --- | --- |
-| Marker block | One user-role message with the verbatim `<dim-<source> kind="...">` element | First, at the input's consumed position |
+| Marker block | One user-role message with the verbatim `<lacus-<source> kind="...">` element | First, at the input's consumed position |
 | Other raw blocks | One user-role message each, verbatim, in order | After the marker |
 | User content (text, images) | One user message | After all blocks of the same input |
 | Keyed block (`Live`) | As a raw block; the latest block per key stays in effect | Consumed position |
@@ -281,7 +281,7 @@ Implemented: every method above, served by Agents' directory part (S2, #98; `del
 
 | Item | Rule |
 | --- | --- |
-| Marker | The first raw block is the element `<dim-<source> kind="..." ...>body</dim-<source>>` in the existing context-block format. It is model-facing text written by the producing plugin; shared components never parse it, and only the producing plugin may interpret its own content (for example Goal folding its own blocks) |
+| Marker | The first raw block is the element `<lacus-<source> kind="..." ...>body</lacus-<source>>` in the existing context-block format. It is model-facing text written by the producing plugin; shared components never parse it, and only the producing plugin may interpret its own content (for example Goal folding its own blocks) |
 | Keys | `RawBlock.key` with `use: live` or `retire`, per branch Timeline. The writer chooses the full key; by convention it starts with the writer's own prefix (overview constraint 14), and nothing checks it |
 | Submission identity | `<source>:<uuid>`, generated per logical submission. A branch accepts each identity once: a resubmission writes nothing and replies the first input's receipt, also after the input is consumed or withdrawn. `sessions.lookup` (same semantics as `session.input_lookup`) finds a committed input (`accepted`, `unknown`) without writing. Error `ambiguous` (from `input` or `lookup`) means several inputs share the identity, written before branches accepted each once. The identity is the `submission_id` field of the committed `input/message`, so it commits, forks and is deleted with the input; no separate record exists ([sessions service §6.3](../appserver/sessions-service.md#where-the-submission-identity-lives), #32) |
 | Never possible | Writing events other than `input/message`, `input/withdraw` through `withdraw` and `stop/interrupt` through `stop`; writing `input/deleted`; editing history |
@@ -409,7 +409,7 @@ while the first write is still unpublished.
 
 | Neutral | Rust |
 | --- | --- |
-| `sessions` | Typed `AgentIndex` methods (Agents) over the `Session` facade ([agent.rs](../../../crates/dim-agent-runtime/src/agent.rs), [branch.rs](../../../crates/dim-agent-runtime/src/branch.rs)); Agents' directory part exposes them by name ([sessions service, Appendix A](../appserver/sessions-service.md#appendix-a-rust-binding)) |
+| `sessions` | Typed `AgentIndex` methods (Agents) over the `Session` facade ([agent.rs](../../../crates/lacus-agent-runtime/src/agent.rs), [branch.rs](../../../crates/lacus-agent-runtime/src/branch.rs)); Agents' directory part exposes them by name ([sessions service, Appendix A](../appserver/sessions-service.md#appendix-a-rust-binding)) |
 | `launch` | `AgentIndex::launch(LaunchRequest) -> Result<LaunchReply, SessionsError>` |
 | per-call acquire | `AgentIndex::acquire(id)` (existing, crate-internal) returning a `SessionUse` lease |
 | `input` | `Session::input(InputMessageData, branch)` (existing; returns the committed input for an id the branch already holds); a key is `InputBlock::Raw { key: Some(name), retire }` |
@@ -440,7 +440,7 @@ pub struct SessionConfig {
     #[serde(default = "default_interactive", skip_serializing_if = "is_interactive")]
     pub interactive: bool,
 }
-pub enum Withdrawal {                     // dim_agent_capabilities::input_queue (S1)
+pub enum Withdrawal {                     // lacus_agent_capabilities::input_queue (S1)
     Deleted { sequence: u64 },            // sequence of input/deleted
     NotHeld,                              // unknown, applied or already deleted
 }

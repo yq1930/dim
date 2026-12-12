@@ -4,9 +4,9 @@ The WorkspaceTools plugin registers WorkspaceTools in every Session and FileRead
 
 ## WorkspaceTools
 
-Owner: [workspace_tools/mod.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/mod.rs),
-[files.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/files.rs),
-[exec.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/exec.rs).
+Owner: [workspace_tools/mod.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/mod.rs),
+[files.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/files.rs),
+[exec.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/exec.rs).
 Provides ToolHost for read, write, edit, glob, grep, present, exec and exec_stop, and registers the
 leaf namespace `session.exec.output` with `sessionMethods` for the active
 command's bounded tail preview. It also registers the namespace `session.files`
@@ -33,7 +33,7 @@ the domain new ones enter.
 | `S:SessionConfig` | cwd, collaboration role and declared tools. |
 | `S:SessionIdentity` | Session-specific output directory. |
 | `S:SessionMethods` | Register the `session.exec.output` namespace, until this part unloads. |
-| `S:GuideEntries` | Register the `dim-file-rewind` entry for a Session that declares `write` or `edit`, until this part unloads. |
+| `S:GuideEntries` | Register the `lacus-file-rewind` entry for a Session that declares `write` or `edit`, until this part unloads. |
 
 Exec looks up the optional `S:FileAccessFacts` service when preparing a process,
 to recognize its resolved cwd and obtain confirmed additional workspace roots
@@ -125,7 +125,7 @@ output rules, exposed without changing their behavior.
 
 `present` validates up to eight existing regular files in the canonical
 workspace or Session output directory. Its successful tool result carries the
-absolute paths and optional descriptions in `structuredContent.dimDeliveredFiles`.
+absolute paths and optional descriptions in `structuredContent.lacusDeliveredFiles`.
 The result text names the same paths for the model. Clients can show file
 actions from this result when its turn ends.
 
@@ -133,7 +133,7 @@ actions from this result when its turn ends.
 
 `read` returns a PNG, JPEG, WebP or GIF file as an image block and one text
 line, recognized from the file's content rather than its extension
-([images.rs](../../../../crates/dim-agent-capabilities/src/images.rs)). The line
+([images.rs](../../../../crates/lacus-agent-capabilities/src/images.rs)). The line
 gives the path and the pixel size after any EXIF orientation; an image that had
 to be re-encoded also gives the size sent, in pixels and bytes; an animation
 says only its first frame was sent; `offset` or `limit` on an image adds one
@@ -242,7 +242,7 @@ There is no similarity match: text the model has not seen is never replaced.
 
 ### File rewind
 
-Owner: [files/rewind.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/files/rewind.rs);
+Owner: [files/rewind.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/files/rewind.rs);
 the contract is the [file rewind design](../../../design/file-rewind.md).
 
 Under the path's coordinator admission, `write` and `edit` run in two blocking
@@ -471,14 +471,14 @@ stopped."
 "Could not keep a copy of <path> before changing it: <reason>. The file was not
 changed.", protocol: it states the guarantee that the file is unchanged.
 
-A rewind's record is the marker `dim-file-rewind`: one line per file, `restored
+A rewind's record is the marker `lacus-file-rewind`: one line per file, `restored
 <path>` or `removed <path>`, paths escaped as runtime tags escape content. The
 element, the two words and the line form are protocol. Its guide entry, registered
 for a Session that declares `write` or `edit` (a Session without a mount list
 declares both), is protocol throughout:
 
 ```
-<dim-file-rewind>: the operator undid file changes that write and edit made in an earlier turn. Each line names one file: restored means it again holds its content from before that turn, and removed means that turn created it and it was deleted. Files not listed, and changes made by commands, are as they were. Your earlier reads of the listed files no longer match them. This is information, not a request.
+<lacus-file-rewind>: the operator undid file changes that write and edit made in an earlier turn. Each line names one file: restored means it again holds its content from before that turn, and removed means that turn created it and it was deleted. Files not listed, and changes made by commands, are as they were. Your earlier reads of the listed files no longer match them. This is information, not a request.
 ```
 
 - "the operator undid file changes that write and edit made in an earlier turn" — what the tag is.
@@ -498,11 +498,11 @@ tool that starts writing one into `content` moves that text into this section.
 
 ### Tests
 
-[workspace_files.rs](../../../../crates/dim-agent-capabilities/tests/workspace_files.rs),
+[workspace_files.rs](../../../../crates/lacus-agent-capabilities/tests/workspace_files.rs),
 [local_execution.rs](../../../../tests/integration/tests/local_execution.rs),
 [local_product.rs](../../../../tests/integration/tests/local_product.rs).
 
-[workspace_files.rs](../../../../crates/dim-agent-capabilities/tests/workspace_files.rs)
+[workspace_files.rs](../../../../crates/lacus-agent-capabilities/tests/workspace_files.rs)
 also drives `read` over images: a PNG and its line, an image recognized ahead of
 the binary-extension refusal, a JPEG scaled within both limits, an image
 re-encoded when its base64 exceeds the limit, the 3,750,000-byte exact fit sent
@@ -511,11 +511,11 @@ animated WebP's first frame made upright, a wide screenshot kept PNG, an
 animated GIF's first frame, transparent pixels on white, a WebP EXIF chunk
 larger than its file refused, a missing file reported as `file_not_found`, the
 pixel guard before decoding, and the refusals.
-[read_image_flow.rs](../../../../crates/dim-app-server/tests/read_image_flow.rs)
+[read_image_flow.rs](../../../../crates/lacus-app-server/tests/read_image_flow.rs)
 runs a model's `read` on a PNG: a vision model receives the image block, and a
 model without image input receives the placeholder.
 
-The App Server's [native execution flow](../../../../crates/dim-app-server/tests/transport_flow/shell_input.rs)
+The App Server's [native execution flow](../../../../crates/lacus-app-server/tests/transport_flow/shell_input.rs)
 reads a live capture through C1, holds its real SQLite terminal commit, checks
 bounds and branch/Session ownership, then verifies replay and close behavior.
 The existing idle-unload/recovery flow in `local_execution.rs` also checks an
@@ -532,7 +532,7 @@ empty live preview and unavailable historical captures.
 
 ## FileReads
 
-Owner: [workspace_tools/file_reads.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/file_reads.rs).
+Owner: [workspace_tools/file_reads.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/file_reads.rs).
 Records canonical-path bindings for files read on this branch: raw-byte revision,
 encoding, BOM and line endings. Existing-file `edit` admission requires a binding
 established by that branch. Existing-file `write` admission requires one whose
@@ -561,11 +561,11 @@ a filesystem lock, permission grant or cross-process compare-and-swap.
 
 ### Tests
 
-[workspace_files.rs](../../../../crates/dim-agent-capabilities/tests/workspace_files.rs):
+[workspace_files.rs](../../../../crates/lacus-agent-capabilities/tests/workspace_files.rs):
 `writes_require_a_fresh_read_on_the_same_branch`,
 `a_failed_offload_does_not_bind_the_file`,
 `edits_and_writes_preserve_bom_and_line_endings`.
-[context_flow/compacted_bindings.rs](../../../../crates/dim-agent-capabilities/tests/context_flow/compacted_bindings.rs):
+[context_flow/compacted_bindings.rs](../../../../crates/lacus-agent-capabilities/tests/context_flow/compacted_bindings.rs):
 `a_write_after_a_compaction_that_cut_its_read_is_refused_until_the_file_is_read_again`,
 `a_compaction_that_keeps_the_read_leaves_the_write_admitted`,
 `an_edit_after_a_compaction_that_cut_its_read_succeeds`,
@@ -582,7 +582,7 @@ a filesystem lock, permission grant or cross-process compare-and-swap.
 
 ## BackgroundExec
 
-Owner: [workspace_tools/background.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs).
+Owner: [workspace_tools/background.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs).
 Owns commands transferred from foreground execution, their terminal records and
 bounded completion notices on the calling branch.
 
@@ -623,7 +623,7 @@ this finite read through its existing Session methods contribution.
 
 One text reaches the model, and it is mixed
 ([model-facing prompts §4](../../../design/model-prompts.md#4-protocol-and-policy)):
-the notice's element `dim-notification`, its attributes `source="exec"` and `task`,
+the notice's element `lacus-notification`, its attributes `source="exec"` and `task`,
 the `Background command "<name>" <status>.` line, the `Output preview:` line and
 the full-result hint are protocol; "It is information, not a new request." and
 "If the work it belongs to is no longer wanted, note the result and do not restart

@@ -4,8 +4,8 @@ import tailwindcss from "@tailwindcss/vite"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-/** The `dimcode web` entry the dev server forwards /api and /ws to. */
-const target = process.env.DIM_WEB_TARGET ?? "http://127.0.0.1:43201"
+/** The `lacus web` entry the dev server forwards /api and /ws to. */
+const target = process.env.LACUS_WEB_TARGET ?? "http://127.0.0.1:43201"
 const unused = fileURLToPath(new URL("./src/vendor/unused-optional.ts", import.meta.url))
 
 export default defineConfig({

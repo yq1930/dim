@@ -6,7 +6,7 @@
 
 ## 1. 入口
 
-### 1.1 `Timeline` 服务（`crates/dim-agent-runtime/src/core/timeline.rs`）
+### 1.1 `Timeline` 服务（`crates/lacus-agent-runtime/src/core/timeline.rs`）
 
 | 读 | 定义 | 生产调用点 |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ flowchart LR
   subgraph TS[TypeScript]
     goal[goal/branch.ts]
   end
-  subgraph CAP[dim-agent-capabilities]
+  subgraph CAP[lacus-agent-capabilities]
     recall[recall.rs]
     hist[history.rs]
     prep[context_preparation.rs]
@@ -75,12 +75,12 @@ flowchart LR
     ctxm[context_methods.rs]
     reads[file_reads.rs]
   end
-  subgraph APP[dim-app-server]
+  subgraph APP[lacus-app-server]
     conn[connection/tree.rs]
     agents[agents.rs]
     collab[collaboration.rs]
   end
-  subgraph RT[dim-agent-runtime]
+  subgraph RT[lacus-agent-runtime]
     Agent[Session facade]
     Branch[Branch facade]
     Disp[Dispatcher]

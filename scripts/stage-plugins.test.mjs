@@ -83,7 +83,7 @@ test('the default list stages only its content plugin and runs no npm ci', {skip
   for (const name of ['goal','workflow']) {
     assert.equal(existsSync(path.join(output,'plugins',name)),false,name);
   }
-  assert(existsSync(path.join(output,'plugins/plugin-authoring/dim-plugin.json')));
+  assert(existsSync(path.join(output,'plugins/plugin-authoring/lacus-plugin.json')));
   const defaults=JSON.parse(readFileSync(path.join(output,'default-plugins.json')));
   assert.deepEqual(Object.keys(defaults.plugins),['plugin-authoring','project-init']);
 });
@@ -309,7 +309,7 @@ test('a lock with no owner is taken over without waiting', {skip:process.platfor
   const {updateStage}=await import(pathToFileURL(path.join(root,'scripts/stage-plugins.mjs')).href);
   updateStage(output,{waitMilliseconds:400,pollMilliseconds:50});
   assert.equal(existsSync(lock),false);
-  assert(existsSync(path.join(output,'plugins/plugin-authoring/dim-plugin.json')));
+  assert(existsSync(path.join(output,'plugins/plugin-authoring/lacus-plugin.json')));
 });
 
 test('a lock owned by this process is stale', {skip:process.platform==='win32'}, async (t)=>{
@@ -435,7 +435,7 @@ test('a recorded directory outside the stage is refused before anything changes'
   assert.match(refused.stderr,/retired/);
   assert.match(refused.stderr,/outside/);
   assert.equal(readFileSync(path.join(outside,'keep.txt'),'utf8'),'kept');
-  assert(existsSync(path.join(output,'plugins/plugin-authoring/dim-plugin.json')));
+  assert(existsSync(path.join(output,'plugins/plugin-authoring/lacus-plugin.json')));
   assert.equal(readFileSync(record,'utf8'),before);
 });
 
@@ -456,7 +456,7 @@ test('a recorded stage root is refused before anything changes', {skip:process.p
   assert.notEqual(refused.status,0);
   assert.match(refused.stderr,/retired/);
   assert.equal(readFileSync(record,'utf8'),before);
-  assert(existsSync(path.join(output,'plugins/plugin-authoring/dim-plugin.json')));
+  assert(existsSync(path.join(output,'plugins/plugin-authoring/lacus-plugin.json')));
 });
 
 test('a recorded parent directory does not remove the plugins inside it', {skip:process.platform==='win32'}, (t)=>{
@@ -473,7 +473,7 @@ test('a recorded parent directory does not remove the plugins inside it', {skip:
   writeFileSync(record,`${JSON.stringify(data)}\n`);
   const updated=run('stage-plugins.mjs',[output,'--update'],env);
   assert.equal(updated.status,0,updated.stderr);
-  assert(existsSync(path.join(output,'plugins/plugin-authoring/dim-plugin.json')));
+  assert(existsSync(path.join(output,'plugins/plugin-authoring/lacus-plugin.json')));
   const after=JSON.parse(readFileSync(record));
   assert.equal('retired' in after.plugins,false);
 });

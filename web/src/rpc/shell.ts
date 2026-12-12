@@ -42,14 +42,14 @@ export function readShellProgress(value: unknown): { text: string; skipped: numb
   return { text: str(source, "text", "shell.run progress"), skipped: typeof skipped === "number" && skipped > 0 ? skipped : 0 }
 }
 
-const OPEN = "<dim-shell-input "
-const CLOSE = "</dim-shell-input>"
+const OPEN = "<lacus-shell-input "
+const CLOSE = "</lacus-shell-input>"
 
 function unescape(text: string): string {
   return text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", "\"").replaceAll("&amp;", "&")
 }
 
-/** The run in a `<dim-shell-input kind="command">` input; anything else is not one. A multi-line command reads as its first line. */
+/** The run in a `<lacus-shell-input kind="command">` input; anything else is not one. A multi-line command reads as its first line. */
 export function parseShellRecord(text: string): ShellRecord | undefined {
   if (!text.startsWith(OPEN) || !text.endsWith(CLOSE)) return undefined
   const rest = text.slice(OPEN.length, -CLOSE.length)

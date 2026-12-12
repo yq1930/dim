@@ -3,20 +3,20 @@
 Status: Implemented in #275, whose first commit was this design for
 review. Decision: [ADR 005](../../adr/005-observability.md) D3, step 3
 of D6 (#274). Scope: a read-only reader in the App Server's storage
-module, run as a one-shot mode of the `dim-app-server` binary, and the CLI command `dimcode export`. No plugin, no
+module, run as a one-shot mode of the `lacus-app-server` binary, and the CLI command `lacus export`. No plugin, no
 RPC method, no Timeline fact.
 
 ## 1. Summary
 
-`dimcode export SESSION_ID` writes one Session's whole Timeline as versioned JSONL: a header, the branch directory,
+`lacus export SESSION_ID` writes one Session's whole Timeline as versioned JSONL: a header, the branch directory,
 then every event of every branch in branch-local sequence with its before trace, and an end line. It is the read path
 for complete runs (ADR 005 D1): evaluation and troubleshooting read it together with `daemon.log`, and neither defines
 a format of its own.
 
-- **Entry point.** The CLI runs its sibling `dim-app-server` binary in a one-shot export mode. The reader is the
+- **Entry point.** The CLI runs its sibling `lacus-app-server` binary in a one-shot export mode. The reader is the
   store's own Timeline reader, in the same build as the daemon that wrote the store, so it follows storage format
   changes (§2).
-- **Source.** The live home (`<home>/rust/dimcode.sqlite`) or a consistent copy given with `--database`. The database
+- **Source.** The live home (`<home>/rust/lacus.sqlite`) or a consistent copy given with `--database`. The database
   is opened read-only, without the daemon's lease and without an upgrade; the whole read is one SQLite read
   transaction, so an export of a live home is a snapshot (§4).
 - **Content.** Only that Session's Timeline, in the existing serializations of events, before traces and branch
@@ -31,28 +31,28 @@ content), a viewer, an evaluation harness, and reading trace archive files writt
 
 | Option | Reads through the store's reader | Ships in the released CLI | Live home or copy, read-only | Verdict |
 | --- | --- | --- | --- | --- |
-| A. `dimcode export` runs `app-server --export-timeline` | Yes: the storage module's reader, same build as the daemon | Yes: the bundled CLI includes the App Server subcommand | Yes: a one-shot process opens any path read-only; no daemon involved | **Chosen** |
-| B. `dim-cli` links `dim-app-server` and opens the store itself | Yes | Yes | Yes | Rejected: the CLI becomes a second store owner and links the whole App Server (runtime, plugins, SQLite) into a client that today only speaks the protocol |
+| A. `lacus export` runs `app-server --export-timeline` | Yes: the storage module's reader, same build as the daemon | Yes: the bundled CLI includes the App Server subcommand | Yes: a one-shot process opens any path read-only; no daemon involved | **Chosen** |
+| B. `lacus-cli` links `lacus-app-server` and opens the store itself | Yes | Yes | Yes | Rejected: the CLI becomes a second store owner and links the whole App Server (runtime, plugins, SQLite) into a client that today only speaks the protocol |
 | C. A daemon method, such as `session.timeline.export` | Yes | Yes | No: the daemon opens its database read-write under its lease and upgrades older formats, so it cannot read a copy read-only; it needs a running daemon on that home | Rejected: also adds a protocol surface that must page large exports under the 16 MiB frame limit |
 
-A follows the existing pattern of `dim-app-server --connect-pipe`, a one-shot client mode of the same binary that
+A follows the existing pattern of `lacus-app-server --connect-pipe`, a one-shot client mode of the same binary that
 loads no product state. The CLI already finds the sibling binary, and `--server PATH` overrides it, so the CLI and
-the reader always come from one build. `dimcode export` is the command name that
+the reader always come from one build. `lacus export` is the command name that
 [CLI commands](../cli-commands.md) reserved for the request snapshot export. Every final model request is a
 `model/call` fact (ADR 005 D1), so this export carries those snapshots; the snapshot filters stay out of scope.
 
-`dimcode session export` stays what it is: a conversation export of `main` through the running daemon's
+`lacus session export` stays what it is: a conversation export of `main` through the running daemon's
 `session.history`, in Markdown or JSON.
 
 ## 3. Structure
 
 ```
- dimcode export S [--output F] [--database D] [--home H]
-   │  D defaults to H/rust/dimcode.sqlite (H: --home, DIMCODE_HOME, ~/.dimcode)
+ lacus export S [--output F] [--database D] [--home H]
+   │  D defaults to H/rust/lacus.sqlite (H: --home, LACUS_HOME, ~/.lacus)
    │  opens F create-new and private, or keeps its own stdout
    │  starts no daemon and opens no socket
    ▼
- dim-app-server --export-timeline S --database D      one process, no plugins
+ lacus-app-server --export-timeline S --database D      one process, no plugins
    │
    ▼
  SqliteStorage::open_read_only(D)
@@ -90,7 +90,7 @@ binary's `main`; the daemon's paths do not change.
    upgrade step starts from (v13, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27 and v28 for v29), with a matching marker. Upgrades add tables and
    derived rows, remove unused indexes, rewrite stored Provider model limits and replace the marker without rewriting existing facts, so the reader that a daemon uses after an upgrade reads these stores
    unchanged; the export reads them as they are and does not upgrade them. Any other schema or marker (a newer
-   dimcode's store, a changed schema, the legacy TypeScript store) fails with `unsupported Timeline storage format`,
+   lacus's store, a changed schema, the legacy TypeScript store) fails with `unsupported Timeline storage format`,
    and the database is left as it was.
 
 ```
@@ -102,8 +102,8 @@ binary's `main`; the daemon's paths do not change.
 ```
 
 **Copies.** The live home needs no copy. To export elsewhere or later, copy with SQLite's backup API (for example
-`sqlite3 dimcode.sqlite ".backup copy.sqlite"`) while the daemon runs, or copy `dimcode.sqlite` together with any
-`dimcode.sqlite-wal` beside it after `dimcode daemon stop` (`daemon.shutdown`). A clean shutdown normally checkpoints
+`sqlite3 lacus.sqlite ".backup copy.sqlite"`) while the daemon runs, or copy `lacus.sqlite` together with any
+`lacus.sqlite-wal` beside it after `lacus daemon stop` (`daemon.shutdown`). A clean shutdown normally checkpoints
 the WAL into the database and removes it, but not while another connection, such as a running export, still has the
 database open. Copying the files of a running daemon is not a snapshot (ADR 005 D3). Then pass the copy with
 `--database`.
@@ -158,7 +158,7 @@ the export to the Timeline.
 
 - The header's `sensitive: true` travels with the content.
 - With `--output PATH`, the CLI creates the file with create-new semantics and mode 0600 on Unix, as
-  `dimcode session export` does, and never overwrites. Relative paths use the CLI's current directory. On success it
+  `lacus session export` does, and never overwrites. Relative paths use the CLI's current directory. On success it
   prints `Exported Timeline (sensitive): PATH` to stderr. If the export fails, the CLI removes the file it created.
 - Without `--output`, the JSONL goes to stdout; the user chooses where it lands.
 - The help text and the CLI README state that the export holds prompts, code and tool output, and that API keys are
@@ -176,7 +176,7 @@ an owner is in `daemon.log` as the D4 spans.
 
 | Case | Result |
 | --- | --- |
-| No database at the path | `No dimcode database at PATH`; exit 1 |
+| No database at the path | `No lacus database at PATH`; exit 1 |
 | Unsupported format | `unsupported Timeline storage format at PATH; the database was not changed`; exit 1 |
 | No such Session | `Session S is not in PATH`; exit 1 |
 | The stored Timeline fails validation | The reader's error, as a restore would report it; exit 1 |
@@ -188,12 +188,12 @@ Exit 1 is the CLI's existing code for configuration and transport errors. The ex
 
 ## 10. Changes to other documents
 
-- [CLI commands](../cli-commands.md): `dimcode export` is this export (it was reserved for the request snapshot
+- [CLI commands](../cli-commands.md): `lacus export` is this export (it was reserved for the request snapshot
   export); the "Other target commands" paragraph changes accordingly.
-- [CLI README](../../../crates/dim-cli/README.md): the command, its options and the sensitivity note.
-- [App Server README](../../../crates/dim-app-server/README.md): the `--export-timeline` mode.
+- [CLI README](../../../crates/lacus-cli/README.md): the command, its options and the sensitivity note.
+- [App Server README](../../../crates/lacus-app-server/README.md): the `--export-timeline` mode.
 - [ADR 005](../../adr/005-observability.md) and the [ADR index](../../adr/README.md): step 3 implemented.
-- [Feature list](../../feature-list.md): `dimcode export` exports a Session's Timeline.
+- [Feature list](../../feature-list.md): `lacus export` exports a Session's Timeline.
 - [Documentation index](../../INDEX.md): this page.
 
 ## 11. Rule check
@@ -210,7 +210,7 @@ Exit 1 is the CLI's existing code for configuration and transport errors. The ex
 | §4 rule 7 (public events and services) | The CLI uses the binary's documented mode; the export reads only the store's own module |
 | §4 rule 8 (infrastructure unchanged) | Timeline, Dispatcher, event envelope, storage format, assembly and the Session facade are unchanged. The reader is SessionStore's own, D3 decides the export, and the only addition is a read-only open of the existing store |
 | §4 rule 9 (only decision facts in the Timeline) | No fact is added; timing stays out of the Timeline (§8) |
-| AGENTS.md v4 rule 4 (ordinary callers read through `Session` or `Branch`) | The export is not a caller inside a running Agent; it is the store's reader, which D3 names as the read path, and nothing outside dim reads the tables |
+| AGENTS.md v4 rule 4 (ordinary callers read through `Session` or `Branch`) | The export is not a caller inside a running Agent; it is the store's reader, which D3 names as the read path, and nothing outside Lacus reads the tables |
 | [ADR 002](../../adr/002-plugin-scope.md) D1 (scope follows state) | No plugin: the export runs outside the plugin graph, like `--connect-pipe` |
 | ADR 002 D2 to D5 (no wiring modules, dependency direction, configuration, language-neutral contracts) | No assembly and no configuration is added; the reader stays in the App Server's storage module and uses the runtime's types; the JSONL lines are a language-neutral contract defined here (§5) |
 | ADR 005 D3 | §2 (store's reader, released CLI), §4 (live home or copy, read-only, formats), §5 (versioned JSONL, existing serializations), §6 (only the Timeline), §7 (sensitive), §8 (interval names) |
@@ -221,7 +221,7 @@ None. Storage gains a read-only open inside its own module; no other owner chang
 
 ## 13. Acceptance (flow tests)
 
-Disposable databases and an isolated home only, never `~/.dimcode`; no timing thresholds.
+Disposable databases and an isolated home only, never `~/.lacus`; no timing thresholds.
 
 1. **Multi-branch Session with compaction and tool calls.** A Session with tool calls, a completed compaction and a
    child branch, written by a real App Server. The export has one header, one branch line per stored branch whose
@@ -237,7 +237,7 @@ Disposable databases and an isolated home only, never `~/.dimcode`; no timing th
    home at the same point.
 5. **No settings or credential data.** A provider record with an inline API key and a settings document, each holding
    a unique marker, are stored before the run; neither marker appears in the export.
-6. **CLI.** `dimcode export` with an isolated `--home` and the built server writes the same lines to `--output` and
+6. **CLI.** `lacus export` with an isolated `--home` and the built server writes the same lines to `--output` and
    to stdout, refuses an existing output path, removes its file when the export fails, and starts no daemon.
 
 No product plugin registers a `before` transform, so a test plugin's transform supplies the before traces of item 1.
@@ -249,7 +249,7 @@ in the App Server's `transport_flow`, and `export_writes_the_timeline_without_st
 
 | # | Decision | Alternatives | Reason |
 | --- | --- | --- | --- |
-| D1 | `dimcode export` runs the sibling binary's one-shot mode | CLI links the store; daemon method | §2 |
+| D1 | `lacus export` runs the sibling binary's one-shot mode | CLI links the store; daemon method | §2 |
 | D2 | One read transaction for the whole export | Per-read autocommit as the daemon reads | A live home export must be one point in time; per-read snapshots could mix heads and events |
 | D3 | Read the current format and the formats this build upgrades from, without upgrading | Current format only | Upgrades never rewrite rows, so the daemon's reader already reads them; refusing would force a user to start a daemon, which upgrades the store, just to export it |
 | D4 | One line per branch and per event, with an end line | One JSON document; no end line | Large Sessions stream without holding everything; the end line detects a truncated file |

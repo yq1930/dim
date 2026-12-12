@@ -10,7 +10,7 @@ App Server reads over it. No Session or branch part. Rules: [design rules §4](.
 
 ## 1. Summary
 
-A picker cannot tell a user's own conversation from a Session an editor created over ACP or from a Session Dim created
+A picker cannot tell a user's own conversation from a Session an editor created over ACP or from a Session Lacus created
 for its own work. After a large legacy import the last kind is most of the list, and most of those rows carry the same
 delegation prompt as their preview, so `/resume` reads as one repeated conversation.
 
@@ -49,7 +49,7 @@ It does not own:
 | --- | --- |
 | `client` | A client asked for a conversation Session through `session.create` and declared no more specific origin |
 | `acp` | An editor created it over ACP (`session/new`), which sends `session.create {origin: "acp"}` |
-| `internal` | Dim created it for its own work: a Collaboration member, whose leader is its parent, or a Session a process plugin launched through `sessions.launch` |
+| `internal` | Lacus created it for its own work: a Collaboration member, whose leader is its parent, or a Session a process plugin launched through `sessions.launch` |
 | `unknown` | The store does not record it: the Session predates the field, or an import did not map the source's provenance |
 
 `internal` is the class #557 calls *child Sessions*. The value is not named
@@ -112,7 +112,7 @@ catalog read and without the Session being listed.
 ### 3.4 `session.create {origin}`
 
 `session.create` accepts `origin?: "client" | "acp"`; absent means `client`. `internal` and `unknown` are refused as
-`invalid_params`: a client does not create Dim's internal work and cannot declare provenance it does not have. The
+`invalid_params`: a client does not create Lacus's internal work and cannot declare provenance it does not have. The
 parameter is sent only when the daemon advertises `session.create.origin`, because an older daemon rejects unknown
 create parameters; a client that sends it blind fails its whole creation.
 
@@ -315,7 +315,7 @@ Format of [design rules §4 rule 8](../architecture/rust-agent/principles.md).
 - [AcpGateway](../plugins/AcpGateway.md#a5-client-labels): A.5 stops reporting the missing field and describes what
   `session/new` sends.
 - [Clients](../clients.md#34-system-management): the `/settings` row for ACP Session display.
-- [CLI commands](../cli-commands.md) and the [native CLI contract](../../../crates/dim-cli/README.md): `/resume`'s
+- [CLI commands](../cli-commands.md) and the [native CLI contract](../../../crates/lacus-cli/README.md): `/resume`'s
   filters and labels and the `/settings` switch, once the client implements them.
 - [Agents sessions service](sessions-service.md#61-launch): the origin a launched Session records.
 - [Overview](../overview.md#b2-app-server-process-plugins): the Rpc row's `session.create` parameters.

@@ -40,7 +40,7 @@ Recall 就像客户端里的会话视图，只是讲给模型而不是展示给�
 
 ### 3.1 固定的读取
 
-每次调用开始时，工具读取 `head = branch.sequence()`（已发布序号）和 `events = branch.history(Some(head))`：对子分支，是父分支到 fork 点为止的事件（继承前缀）加上它自己的事件；对 fork 出的 Session 的 `main`，是复制来的事实、它的 `session/forked`，再加上它自己的事件。两者都是 fork 之前的历史，Recall 像读其他历史一样读取。其余一切都基于这一份固定的列表计算，所以一次调用不会混用两个 head。这与 `wait` 已有的做法一致（[wait.rs](../../../../crates/dim-agent-capabilities/src/wait.rs)）：一个 Session 工具从 `ToolExecutionContext.branch_id` 经 `TreeCommands` 找到调用方分支。Recall 不应用压缩，遍历的是整个列表。
+每次调用开始时，工具读取 `head = branch.sequence()`（已发布序号）和 `events = branch.history(Some(head))`：对子分支，是父分支到 fork 点为止的事件（继承前缀）加上它自己的事件；对 fork 出的 Session 的 `main`，是复制来的事实、它的 `session/forked`，再加上它自己的事件。两者都是 fork 之前的历史，Recall 像读其他历史一样读取。其余一切都基于这一份固定的列表计算，所以一次调用不会混用两个 head。这与 `wait` 已有的做法一致（[wait.rs](../../../../crates/lacus-agent-capabilities/src/wait.rs)）：一个 Session 工具从 `ToolExecutionContext.branch_id` 经 `TreeCommands` 找到调用方分支。Recall 不应用压缩，遍历的是整个列表。
 
 在行结束的过程中，`branch/end` 不讲，`end` 调用像其他调用一样讲述。
 
@@ -65,7 +65,7 @@ Recall 就像客户端里的会话视图，只是讲给模型而不是展示给�
 
 后五种从未进入模型上下文，但它们属于发生过的事：用户的决定，以及对话的形状。
 
-起点是每个输出、每次调用的第一个事件，而不是它们的完成事件，因为中断或失败可能让二者在完成前结束。这与 `project_history` 已有的折叠一致（[history.rs](../../../../crates/dim-agent-capabilities/src/history.rs)）：
+起点是每个输出、每次调用的第一个事件，而不是它们的完成事件，因为中断或失败可能让二者在完成前结束。这与 `project_history` 已有的折叠一致（[history.rs](../../../../crates/lacus-agent-capabilities/src/history.rs)）：
 
 - 回复收集它的 `step/text` 片段；之后的 `step/model-content` 用最终内容替换它们。`step/model-output-end` 以 completed、failed 或 cancelled 结束它。thinking 丢弃。折叠后文本为空的请求（只有调用或只有 thinking）不成为回复行；其调用各自讲述。
 - 调用从 `step/tool-use-start` 取得名字。若 `step/tool-use` 已到达，参数取自它；否则参数从未提交，不显示。因输出失败而被关闭的调用会得到 `model_provider` 写入的、不带 `call_event_id` 的关闭结果，因此结局为 `not run`（§3.4）。
@@ -99,16 +99,16 @@ Recall 就像客户端里的会话视图，只是讲给模型而不是展示给�
 
 | 标记 | 行 |
 | --- | --- |
-| `<dim-branch-message from="L" to="P">` | `line L: <文本>`；本行在其本轮第一个模型步骤之后读到时为 `line L (while you were working): <文本>` |
+| `<lacus-branch-message from="L" to="P">` | `line L: <文本>`；本行在其本轮第一个模型步骤之后读到时为 `line L (while you were working): <文本>` |
 | 同一标记带 `final="true"` | `line L's final message: <文本>` |
-| `<dim-branch-idle branch="L" status="…">` | `line L's turn ended (<status>) without a message to you` |
-| `<dim-branch-ended branch="L">` | `line L was ended from outside` |
+| `<lacus-branch-idle branch="L" status="…">` | `line L's turn ended (<status>) without a message to you` |
+| `<lacus-branch-ended branch="L">` | `line L was ended from outside` |
 
 时间措辞由输入的位置决定，而不是它的模式：在本轮第一个模型步骤之前被消费的输入，是被一条没有在工作的行读到的，所以唤醒空闲行的消息读作 `line L: <文本>`；同一轮在某个模型步骤之后读到的才带措辞。带用户内容的输入按同一规则得到 `user (while you were working): <文本>`。
 
 标记是输入中第一个以这些标签开头的块，所以带着结束通知的花名册更新读作结束通知。带标记的输入无论以哪种模式到达，都不读作 `user: …`；展开时给出它的所有块全文，所以消息正文、开通时的任务和花名册本身都在 `open` 之后。
 
-Recall 按块文本的开头标签与属性，以及 `InputBlock::Raw` 的 `key` 和 `retire` 字段，通用地读取运行时块；它不认识任何生产者，所以新增一种块不需要改它。例如带一条 Prompt 规则的输入读作 `dim-rule source=AGENTS.md scope=branch op=replace (current): …`，Goal 的续行读作 `dim-goal kind=continuation count=2 limit=20 …: …`，都来自这些生产者已经写出的文本。展开一个输入时，先给出其用户内容全文，再按顺序给出每个块的全文，适用时各带 `(current version in your context)` 或 `(ended)`，与其他事一样按字符分页。
+Recall 按块文本的开头标签与属性，以及 `InputBlock::Raw` 的 `key` 和 `retire` 字段，通用地读取运行时块；它不认识任何生产者，所以新增一种块不需要改它。例如带一条 Prompt 规则的输入读作 `lacus-rule source=AGENTS.md scope=branch op=replace (current): …`，Goal 的续行读作 `lacus-goal kind=continuation count=2 limit=20 …: …`，都来自这些生产者已经写出的文本。展开一个输入时，先给出其用户内容全文，再按顺序给出每个块的全文，适用时各带 `(current version in your context)` 或 `(ended)`，与其他事一样按字符分页。
 
 **工具调用的结局**是折叠后的状态，取第一个适用的：
 
@@ -259,7 +259,7 @@ Earlier: before=a7730e5f-91c4-4d2b-b6e8-3f0a7c2d5e19. Open one: open=<id>.
 14:03 9b1e4d70-2c8f-4e15-a3b7-8d6f0e1c9a52 user: Use the staging bucket, never prod. Name files YYYY-MM-DD-report.csv, e.g. 2026-10-01-report.csv.
 14:03 51c0aa3e-7d29-4b8c-9e04-1f6a3c8b2d71 you: I'll check the API limits first.
 14:04 3f9a2c1b-6e4d-4f80-b2a9-0c7e5d1f8b36 you called web_fetch url=https://example.com/api/limits → ok: "Rate limits: 600 requests per minute per key…"
-14:10 8d2f6b04-3a1e-4c97-8b5d-e2f0a6c4d913 dim-rule source=AGENTS.md scope=branch op=replace (current): Use pnpm, not npm.
+14:10 8d2f6b04-3a1e-4c97-8b5d-e2f0a6c4d913 lacus-rule source=AGENTS.md scope=branch op=replace (current): Use pnpm, not npm.
 14:12 c0e95a71-8b3f-4d26-a1c8-5e9d7f0b3a64 you called shell command="aws s3 cp report.csv s3://prod-reports/…" → denied by the user
 14:20 77ab3e19-4f0c-4e8a-9d2b-6c1e8a5f7b30 the user interrupted the turn
 End of turn. Open one: open=<id>.
@@ -320,8 +320,8 @@ End of turn. Open one: open=<id>.
 
 ## 10. 安全与权限
 
-- **风险类别 `session`。** 在 read-only 与 workspace-write 预设下直接允许，无需询问（[permission.rs](../../../../crates/dim-agent-capabilities/src/permission.rs)），与 `wait` 相同。它返回已经进入过本分支模型上下文的内容，以及 §3.2 中少数经历事件；不涉及文件、进程或网络。
-- **信任边界：分支当前配置的模型。** 结果发往调用时所配置的 provider 和模型，它不一定是最初接收这些内容的那一个；分支可以采纳另一个模型（`session.agent.update`；[configuration.rs](../../../../crates/dim-app-server/src/agents/configuration.rs)）。这与分支已有的边界相同：切换之后，下一个请求会把整个投影上下文发给新的 provider。Recall 把这一边界扩展到已不在上下文中的事件，每次一个有界的调用。必须让早期内容不被另一个 provider 看到的用户，应为它新开一个 Session。
+- **风险类别 `session`。** 在 read-only 与 workspace-write 预设下直接允许，无需询问（[permission.rs](../../../../crates/lacus-agent-capabilities/src/permission.rs)），与 `wait` 相同。它返回已经进入过本分支模型上下文的内容，以及 §3.2 中少数经历事件；不涉及文件、进程或网络。
+- **信任边界：分支当前配置的模型。** 结果发往调用时所配置的 provider 和模型，它不一定是最初接收这些内容的那一个；分支可以采纳另一个模型（`session.agent.update`；[configuration.rs](../../../../crates/lacus-app-server/src/agents/configuration.rs)）。这与分支已有的边界相同：切换之后，下一个请求会把整个投影上下文发给新的 provider。Recall 把这一边界扩展到已不在上下文中的事件，每次一个有界的调用。必须让早期内容不被另一个 provider 看到的用户，应为它新开一个 Session。
 - **不可信内容。** 旧事件可能包含抓取的网页或注入的文本。它们以工具结果中带标签的行返回，与首次读取时的地位相同。
 - **Tracing。** 除工具调用和结果事实外，没有其他内容。
 
@@ -338,7 +338,7 @@ End of turn. Open one: open=<id>.
 | 设计规则 §4 第 7 条（公开事件与服务） | 使用 `TreeCommands`、Branch 门面，以及公开事件和它们的关联 id。不读任何插件的内部状态。 |
 | 设计规则 §4 第 8 条（基础设施不变） | Timeline、Dispatcher、信封、装配、门面和投影类型都不变。 |
 | 设计规则 §4 第 9 条（只有后续决定要用的事实进 Timeline） | 不新增事件。 |
-| 设计规则 §1（Capability 与 App Server 边界） | 是 `dim-agent-capabilities` 中的 Session Capability，装在 `defaults::install_local_execution` 中、与 `wait` 并列，所以 App Server 的产品 profile 和 `--models` profile 都有它。 |
+| 设计规则 §1（Capability 与 App Server 边界） | 是 `lacus-agent-capabilities` 中的 Session Capability，装在 `defaults::install_local_execution` 中、与 `wait` 并列，所以 App Server 的产品 profile 和 `--models` profile 都有它。 |
 | ADR 002 D1（作用域随状态） | Session：它提供工具，不持有状态；数据属于分支，每次调用读取。 |
 | ADR 002 D2（不设接线模块） | 一个注册的工具。 |
 | ADR 002 D3（依赖方向） | 只依赖核心。它缺席时只少了这个工具（C3 省略规则）。 |
@@ -376,7 +376,7 @@ End of turn. Open one: open=<id>.
 
 ## 14. 验收（流程测试）
 
-流程测试放在 `crates/dim-agent-capabilities/tests`，使用测试策略；另加一个 `crates/dim-app-server/tests` 中的 App Server 测试，确认产品 profile 和 `--models` profile 的工具表中都有 `recall`：
+流程测试放在 `crates/lacus-agent-capabilities/tests`，使用测试策略；另加一个 `crates/lacus-app-server/tests` 中的 App Server 测试，确认产品 profile 和 `--models` profile 的工具表中都有 `recall`：
 
 1. **轮次索引。** 无参数调用按最近在前列出各轮，带时间、id、第一段用户文本、工具及次数和结局；沿 `before=` 往前翻直到 `Nothing earlier.`。
 2. **一轮。** 展开一轮时按顺序讲出用户原文、回复、每次调用连同其结局的一行，以及一次中断，各带时间和 id。
@@ -410,7 +410,7 @@ End of turn. Open one: open=<id>.
 ## 附录 A. Rust 绑定
 
 ```rust
-// dim-agent-capabilities/src/recall.rs（新增）
+// lacus-agent-capabilities/src/recall.rs（新增）
 pub const RECALL_TOOL: &str = "recall";
 pub fn feature() -> Feature {
     Feature::new("Recall").session("Recall", |names| Ok(Box::new(RecallPlugin::new(names)?)))
@@ -429,6 +429,6 @@ impl DynPlugin for RecallPlugin {
 struct RecallTool(Arc<TreeCommands>);
 impl ToolHandler for RecallTool { /* §3–§6 */ }
 
-// dim-agent-capabilities/src/defaults.rs，install_local_execution，与 wait::install 并列
+// lacus-agent-capabilities/src/defaults.rs，install_local_execution，与 wait::install 并列
 crate::recall::install(builder);   // builder.require_feature(recall::feature())
 ```

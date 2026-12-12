@@ -4,17 +4,17 @@
 
 ## 1. 插件、部件与 Capability 有界
 
-新功能是一个插件，按状态归谁拆成若干部件（[ADR 002](../../adr/002-plugin-scope.md)），每个部件放在其状态所有者所在的作用域（第 2 节）。部件如何作为 rutis 插件装载、如何按名字声明和提供服务、如何跨语言，见 [Dim 如何使用 rutis](../../design/rutis-usage.md)；本文只讲 Dim 的架构规则。
+新功能是一个插件，按状态归谁拆成若干部件（[ADR 002](../../adr/002-plugin-scope.md)），每个部件放在其状态所有者所在的作用域（第 2 节）。部件如何作为 rutis 插件装载、如何按名字声明和提供服务、如何跨语言，见 [Lacus 如何使用 rutis](../../design/rutis-usage.md)；本文只讲 Lacus 的架构规则。
 
 **Capability** 是按序号从某条分支的事实折叠状态（注入 `dispatcher`），或写自己领域的事实（注入 `timeline`）的部件，即分支 Timeline 上的状态机；时间总线的规则约束它（通常适用哪些规则，见[插件契约 §6](../../design/plugin-contract.md#6-capability)）。只提供工具或方法、只写输入的 Session 部件不是 Capability，就是普通部件。是否为 Capability 不声明、没有 role 字段，也不由装载机制强制，由评审和审计检查（ADR 006 D6）。
 
 **App Server 只负责装配和对外入口**（Rpc、Transport、Agents 等），不放新功能的业务代码。新插件放在各自的 crate，或作为其他语言的插件包，由 App Server 按配置装载。
 
-部件声明全部依赖，含只用于装载顺序的依赖（声明方式见 [Dim 如何使用 rutis](../../design/rutis-usage.md)）。`apply` 取得资源后立即登记释放，再注册服务与订阅，把句柄交给业务状态和回调。`apply` 完成即服务与订阅可用；输入消费和后台业务在 Session 或分支发布（`activated`）之后才启动。部件之间的协调通过提交事实、按序消费事实或声明的命名服务完成。
+部件声明全部依赖，含只用于装载顺序的依赖（声明方式见 [Lacus 如何使用 rutis](../../design/rutis-usage.md)）。`apply` 取得资源后立即登记释放，再注册服务与订阅，把句柄交给业务状态和回调。`apply` 完成即服务与订阅可用；输入消费和后台业务在 Session 或分支发布（`activated`）之后才启动。部件之间的协调通过提交事实、按序消费事实或声明的命名服务完成。
 
 所有可装配的运行能力和跨插件服务均由插件提供，包括文件访问、数据库和代码执行。普通模块只作为所属插件内部的函数、类型与算法实现，不能藏有绕过依赖声明的全局服务、资源或订阅。资源归属是单父树，服务依赖是允许多个上游的无环图；根、校验、失效重载以及唯一事件总线的目标约束见[单树装配](single-tree.md#产品装配约束目标)。能力的事件声明是描述契约，不参与注册、派发或写入（[ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)）。不增第二套服务容器、事件总线或生命周期管理器。
 
-当前的 Rust 写法（rutis 0.16.0 上的 `TypedPlugin`，以 `Keyed<T>` 等按名字声明依赖，插件向部件登记处登记部件）见 AGENTS.md 的 “Current Rust binding”、[Dim 如何使用 rutis 附录 A](../../design/rutis-usage.md#appendix-a-rust-binding) 与[单树合同](single-tree.md#rutis)。它是绑定，不是规则。
+当前的 Rust 写法（rutis 0.16.0 上的 `TypedPlugin`，以 `Keyed<T>` 等按名字声明依赖，插件向部件登记处登记部件）见 AGENTS.md 的 “Current Rust binding”、[Lacus 如何使用 rutis 附录 A](../../design/rutis-usage.md#appendix-a-rust-binding) 与[单树合同](single-tree.md#rutis)。它是绑定，不是规则。
 
 ## 2. 作用域的含义
 
@@ -73,7 +73,7 @@
    - 需求能用基础设施自己的职责来说明，不依赖任何功能的业务含义；
    - 实现和验证都在基础设施内完成，不为某个功能设特例。
 
-   达不到闭环的，是功能自己的设计问题，不改基础设施。机制所有者是 dim 运行时。rutis 是外部依赖：设计按它现有的能力求解，不向它提需求。需求写明：
+   达不到闭环的，是功能自己的设计问题，不改基础设施。机制所有者是 Lacus 运行时。rutis 是外部依赖：设计按它现有的能力求解，不向它提需求。需求写明：
    - 哪个功能被哪条现有规则或合同挡住（引用条目）；
    - 考虑过哪些现有机制，各自为什么不行；
    - 需要的通用能力，不带业务含义；
@@ -103,4 +103,4 @@ Approval 与 Permission 只管 agent 决策引起的动作（工具调用）；�
 
 ## 6. 验证
 
-需求变化时，旧断言按新需求修改或删除，测试跟随实现。日常行为验证用各 crate 的 `crates/*/tests` 与仓库根的 `tests/integration`（跨包扩展、公开流程）。事件格式样本位于 `crates/dim-agent-types/tests/fixtures/`，是冻结的兼容基线：保留原始公开 wire 样本及其来源，不随实现变更更新；契约测试（`crates/dim-agent-types/tests/*_contract.rs`）对这些样本做反序列化与序列化校验，`cargo run -p dim-agent-types --example compat -- --emit` 输出原生 Rust 样本的 v1 wire 形式供对照。对冻结事件结构的扩展须经设计决定，并在契约测试中登记。
+需求变化时，旧断言按新需求修改或删除，测试跟随实现。日常行为验证用各 crate 的 `crates/*/tests` 与仓库根的 `tests/integration`（跨包扩展、公开流程）。事件格式样本位于 `crates/lacus-agent-types/tests/fixtures/`，是冻结的兼容基线：保留原始公开 wire 样本及其来源，不随实现变更更新；契约测试（`crates/lacus-agent-types/tests/*_contract.rs`）对这些样本做反序列化与序列化校验，`cargo run -p lacus-agent-types --example compat -- --emit` 输出原生 Rust 样本的 v1 wire 形式供对照。对冻结事件结构的扩展须经设计决定，并在契约测试中登记。

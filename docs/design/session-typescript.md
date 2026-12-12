@@ -11,7 +11,7 @@ The [process-row and management binding](process-typescript.md) uses the same
 embedding input and runtime. A TypeScript or Python plugin is one process row; from its `apply` it registers
 its Session and branch parts with `partRegistry` as plugin definitions, and each Session (or branch,
 [branch binding](branch-typescript.md)) mounts one copy
-([How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). Below, a
+([How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). Below, a
 "Session row" is a Session part's copy in one Session.
 
 ## Scope and ownership
@@ -39,13 +39,13 @@ remain unchanged. This work does not expose arbitrary runtime services through t
 
 The initial usable entry is the public App Server embedding API:
 `serve(builder, ServerConfig { session_typescript: Some(...), .. })`. It runs an actual App Server and its
-normal Rpc path. The [embedding example](../../crates/dim-app-server/examples/session_typescript.rs)
+normal Rpc path. The [embedding example](../../crates/lacus-app-server/examples/session_typescript.rs)
 uses a protected Unix connection and a disposable storage home. General CLI installation,
 marketplaces and editable plugin intent remain PluginManager work.
 
 The input contains the Node runtime's paths (`node`, `jsRuntime`, `anchor`, absolute paths), from
 which the App Server builds the launch command of the `session-node` connection row
-([How Dim uses rutis A.4](rutis-usage.md#a4-runtimes-and-sessions)), an optional Python runtime (`python`: an interpreter with the `rutis` package and
+([How Lacus uses rutis A.4](rutis-usage.md#a4-runtimes-and-sessions)), an optional Python runtime (`python`: an interpreter with the `rutis` package and
 the project directory its `py:<module>` rows are imported from) and `rows`, an array of ordinary
 loader row objects. One Node runtime, and one Python runtime if configured, is shared across the
 rows and Sessions. Its runtime name differs from an account runtime;
@@ -58,7 +58,7 @@ existing `rutis_bridge::runtime::RowSchema.provides` shape**: the services the r
 provides by name. A row is a process row and has no `group`; the App Server rejects one.
 It may add `instanceNames`, `{"<name>": "session" | "branch"}`, listing the names its parts provide
 inside each Session or branch, which the catalog needs before the runtime starts
-([How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). The host
+([How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). The host
 does not pass `instanceNames` to the loader. Only a package that owns
 Settings sources adds `settings` (below):
 
@@ -81,7 +81,7 @@ no `settings` member ([settings-service §3.1](appserver/settings-service.md#31-
 The catalog registers every name a row provides, if it does not hold it yet, as a shared service in
 the row's group (a process name for a TypeScript row), and every `instanceNames` entry in its group,
 so each instance has its own copy
-([How Dim uses rutis §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)). Tools and method
+([How Lacus uses rutis §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)). Tools and method
 namespaces are not in `provides`: a row registers each tool with `toolRegistry` ([Tools](#tools))
 and each method namespace with `sessionMethods` ([Session methods](#session-methods)) from its
 code. The host derives no namespace from a row's declaration, and authors maintain no array of

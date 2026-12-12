@@ -1,6 +1,6 @@
 # PromptSuggestion
 
-Owner: [prompt_suggestion.rs](../../../../crates/dim-agent-capabilities/src/prompt_suggestion.rs).
+Owner: [prompt_suggestion.rs](../../../../crates/lacus-agent-capabilities/src/prompt_suggestion.rs).
 Offers the message the user would plausibly send next, as a Session notice. Design:
 [PromptSuggestion](../../../design/plugins/PromptSuggestion.md).
 
@@ -12,7 +12,7 @@ folds each `main` turn's last `model/call` and `model/content`, and serves
 `session.suggestion` namespace of `sessionMethods`. A request checks its gates,
 including the one that reads `main`'s `ContextPreparation::usage` and refuses a
 head that would compact first, clones the turn's last request with
-[`suggestion_request`](../../../../crates/dim-agent-capabilities/src/prompt_suggestion.rs),
+[`suggestion_request`](../../../../crates/lacus-agent-capabilities/src/prompt_suggestion.rs),
 resolves the connection, calls `ModelHost`, reads one line and validates it. The
 result leaves as `session.notice` with source `PromptSuggestion`: `offer` with
 `{turnId, text}`, or `cleared` with `{turnId, reason}`. No Timeline event, no

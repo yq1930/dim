@@ -49,7 +49,7 @@ in loader rows, events, diagnostics, Sessions or Timelines.
 启动说明 `<database>.startup`（Unix 上以 0600 创建；Windows 不自定义权限，沿用
 home 目录继承的 ACL；正常打开不写）。说明只描述本次启动看到的路径、标记、当前
 构建支持的格式和恢复办法，不复制历史日志，也不含业务内容或凭据。第一行是
-`dimcode-startup-failure v1 pid=<pid>`，后面是正文。
+`lacus-startup-failure v1 pid=<pid>`，后面是正文。
 
 **为什么是旁路文件，而不是子进程 stderr。** CLI 以 detached 方式启动守护进程：
 `setsid`，stdin/stdout 为 null，stderr 直接追加到 `daemon.log`。守护进程比客户端
@@ -125,7 +125,7 @@ Cannot open native store <path>.
 结构不相符时，读出单一标记写 `v<marker>`，读不出则只写 `unrecognized`。
 
 - **写入与清理**：拒绝前用同目录临时文件写入并原子替换；写入失败不改变返回值，原错误照常返回。正常打开、升级成功和其他启动失败不写说明。成功打开（含升级成功）时，存储 owner 删除遗留说明；删除失败不影响启动，下一次成功打开再清理。说明的读取、打印和其余清理属于 CLI 启动，见 [CLI 命令 §守护进程启动失败](../cli-commands.md#daemon-startup-failure)；说明不进入日志历史。
-- **位置**：说明是库的同级文件，不是新数据库格式，也不是 `daemon.log` 的一部分。CLI 启动的守护进程使用 `<native home>/dimcode.sqlite`，所以 CLI 读取 `<native home>/dimcode.sqlite.startup`。直接以 `--database` 启动的守护进程把说明写在它的库旁，CLI 的启动路径不读取。
+- **位置**：说明是库的同级文件，不是新数据库格式，也不是 `daemon.log` 的一部分。CLI 启动的守护进程使用 `<native home>/lacus.sqlite`，所以 CLI 读取 `<native home>/lacus.sqlite.startup`。直接以 `--database` 启动的守护进程把说明写在它的库旁，CLI 的启动路径不读取。
 - **不自动恢复**：不删除、重建、降级、重置标记或复制库；`--home PATH` 只建立另一个环境。终端说明只给兼容构建和 `--home` 两条路；开发说明继续使用 `./dev` 的隔离 home。
 - **验证**：`storage_flow` 用一次性库覆盖全部分支：v35 标记的未知结构被拒绝、库字节不变，说明为“更新格式”；当前格式的库把标记改成 v29，以及 v13 结构配 v32 标记，都得到“标记与结构不符”而不是“更新格式”；当前格式的空标记表得到 `v34 (format marker is missing or ambiguous)`；未知结构配可读标记 v20 得到 `v20 (unrecognized schema)`，没有可读标记得到 `unrecognized`；v12 和已移除的 v14 得到“过旧”；正常打开和升级成功删除遗留说明，失败替换上一次留下的说明。CLI 启动流程另覆盖终端打印、PID、权限和控制字符，见 [CLI 命令 §守护进程启动失败](../cli-commands.md#daemon-startup-failure)。
 
@@ -145,7 +145,7 @@ Cannot open native store <path>.
 
 fork 与 Session 删除各用一条复制连接，按 256 个逻辑序号（内容按 1024 个哈希）分块提交，每块之间让写入轮取得写锁。复制连接与写连接一样在 macOS 上设置 `fullfsync`。fork 的中间块以 `synchronous=NORMAL` 提交，最后插入 `agent_sessions` 的事务以 `FULL` 提交：它的 fsync（macOS 上为 F_FULLFSYNC）覆盖此前写入 WAL 的全部帧，中断只留下不可达的行，不会出现可见但不完整的 Session。删除先在一个 `FULL` 事务中移除使 Session 可见的行（文件与输出归属、授权、标题、目录、owner、session 与分支），再以 `NORMAL` 分块删除事件、快照和内容；中断只留下不可达的行，重试同一 id 即可清除。两者都不改变持久化格式。
 
-删除 Session 只释放库内页，数据库文件本身不缩小。维护入口是 `dimcode daemon vacuum [--database PATH]`：守护进程未运行时它取同一把维护锁，校验当前格式的精确结构后执行 `VACUUM`，打印操作前后数据库与 WAL 的字节数之和。`VACUUM` 重写整个库，需要约等于库大小的临时空间；守护进程持锁时该命令拒绝执行，也不升级或创建库。
+删除 Session 只释放库内页，数据库文件本身不缩小。维护入口是 `lacus daemon vacuum [--database PATH]`：守护进程未运行时它取同一把维护锁，校验当前格式的精确结构后执行 `VACUUM`，打印操作前后数据库与 WAL 的字节数之和。`VACUUM` 重写整个库，需要约等于库大小的临时空间；守护进程持锁时该命令拒绝执行，也不升级或创建库。
 
 ## Session archive v34 格式决定
 
@@ -296,9 +296,9 @@ Importing legacy settings files does not authorize migrating users' databases.
 
 ### 目录与内容
 
-Managed `providers.record` is `{kind:"managed", account, models, modelConfigOverrides, disabledModelIds, version, modelPreferences?}`. The optional `modelPreferences` stores per-model client preferences under the #329 format decision; missing means none. Each model is `{entry, protocol, unavailableReason, zdr}`; the plugin returns the normalized `ModelEntry` and public host protocol. Only non-secret account identity is stored here. Refresh and access tokens remain in the separately supplied plugin's account store. Managed and static variants share the existing `providers` table; the v10 table and column layout is unchanged, with the format marker advanced to v11. Provider catalog replacement and user overrides are owned by the App Server, as described in the [Provider contract](../../../crates/dim-app-server/README.md).
+Managed `providers.record` is `{kind:"managed", account, models, modelConfigOverrides, disabledModelIds, version, modelPreferences?}`. The optional `modelPreferences` stores per-model client preferences under the #329 format decision; missing means none. Each model is `{entry, protocol, unavailableReason, zdr}`; the plugin returns the normalized `ModelEntry` and public host protocol. Only non-secret account identity is stored here. Refresh and access tokens remain in the separately supplied plugin's account store. Managed and static variants share the existing `providers` table; the v10 table and column layout is unchanged, with the format marker advanced to v11. Provider catalog replacement and user overrides are owned by the App Server, as described in the [Provider contract](../../../crates/lacus-app-server/README.md).
 
-静态目录的 record 为 `{kind, displayName, driverKind, auth, credentialAuthority, baseUrl, network, headers, credential, models, remoteModels, endpointTypes, modelConfigOverrides, disabledModelIds, enabled, definitionFingerprint, version, userModels?, modelPreferences?, endpointOverrides?}`。可选的 `userModels`、`modelPreferences`、`endpointOverrides` 沿 #329 格式决定保存用户模型、偏好和端点覆盖，缺失表示无对应配置。`kind` 为 `builtin` 或 `custom`；models 和覆盖均为完整 `ModelEntry`；`definitionFingerprint` 是 bundled 定义的 SHA-256，自定义记录为 null。`credentialAuthority` 为 `static`、`openai_codex` 或 `grok`，缺省仅解释为静态来源；后两者只允许对应内置 Provider 的固定非秘密绑定，credential 必须为空。`credential` 可保存静态凭据或不透明秘密引用，但不写回引用解析结果；`network` 保存逐连接代理与超时，只读 `provider.list` 不返回代理 URL；`provider.management` 只返回去除 user info 的 `proxyUrl`，代理认证仍不返回，展示值不得自动写回。`remoteModels` 标记已取得的独立模型快照，避免 bundled 升级覆盖；`endpointTypes` 保存显式协议映射，派生路由不落盘。凭据和 header 值只由 resolver 使用，管理面仅返回非秘密摘要。写入及读取边界校验模型、地址和请求头，外层 SQL 版本须与 record.version 一致；seed、编辑和删除规则见[Provider合同](../../../crates/dim-app-server/README.md)。
+静态目录的 record 为 `{kind, displayName, driverKind, auth, credentialAuthority, baseUrl, network, headers, credential, models, remoteModels, endpointTypes, modelConfigOverrides, disabledModelIds, enabled, definitionFingerprint, version, userModels?, modelPreferences?, endpointOverrides?}`。可选的 `userModels`、`modelPreferences`、`endpointOverrides` 沿 #329 格式决定保存用户模型、偏好和端点覆盖，缺失表示无对应配置。`kind` 为 `builtin` 或 `custom`；models 和覆盖均为完整 `ModelEntry`；`definitionFingerprint` 是 bundled 定义的 SHA-256，自定义记录为 null。`credentialAuthority` 为 `static`、`openai_codex` 或 `grok`，缺省仅解释为静态来源；后两者只允许对应内置 Provider 的固定非秘密绑定，credential 必须为空。`credential` 可保存静态凭据或不透明秘密引用，但不写回引用解析结果；`network` 保存逐连接代理与超时，只读 `provider.list` 不返回代理 URL；`provider.management` 只返回去除 user info 的 `proxyUrl`，代理认证仍不返回，展示值不得自动写回。`remoteModels` 标记已取得的独立模型快照，避免 bundled 升级覆盖；`endpointTypes` 保存显式协议映射，派生路由不落盘。凭据和 header 值只由 resolver 使用，管理面仅返回非秘密摘要。写入及读取边界校验模型、地址和请求头，外层 SQL 版本须与 record.version 一致；seed、编辑和删除规则见[Provider合同](../../../crates/lacus-app-server/README.md)。
 
 `agents.profile` 是 `AgentProfile`：`{name, description, systemPrompt, tools?, model?}`；`model` 若存在为 `{providerId, modelId}`。`agent_sessions.config` 是 `SessionConfig`：`{permissionPolicy, cwd, model, systemPrompt, tools?, collaborationRole, interactive?, env?, additionalDirectories?}`；两者的 `tools` 是字符串数组形式的挂载列表，没有挂载列表时省略（[Session 访问 A.3](../contracts/session-access.md#a3-sessionconfig-fields)，格式决定见 [#364 v19 格式决定](#364-v19-格式决定)）；其中 `model` 是 `ModelSelection {providerId, modelId, config?, metadata?}`，创建时固定完整模型参数，省略参数的身份记录仍可读取。`permissionPolicy` 为 `{preset, allowedTools, disallowedTools}`（兼容规则见下段），`collaborationRole` 为 `leader` 或 `member`。可选字段 `interactive`（布尔，缺省 `true`）由[路线图](../roadmap.md) C2 加入，已实现，格式决定如下：保持 v13，不升级到 v14，这是配置 JSON 中增量的可选字段；缺少它的已存储记录表示 `true`，因为该字段出现之前创建的每个 Session 都是客户端 Session；只写入 `false`，交互式记录不含该字段，与该字段出现之前写入的记录格式相同；这一省略规则写在 `SessionConfig` 的 serde 定义上，原生存储是它唯一的序列化方，在其他地方暴露 `SessionConfig` 须另行决定；旧版守护进程忽略该字段，会把非交互记录读成交互式，这一点可以接受。字段合同见 [Session 访问 A.3](../contracts/session-access.md#a3-sessionconfig-fields)。可选字段 `env`（变量名到值的对象）和 `additionalDirectories`（规范化的绝对路径数组）由[环境](../environments.md#23-session-creation)加入，格式决定与 `interactive` 相同：保持当前格式版本，是配置 JSON 中增量的可选字段；只在非空时写入，缺少时表示没有；旧版守护进程忽略它们，这样的 Session 只用 `cwd` 运行，也不带这些变量，这一点可以接受。`timeline_branches.info` 是 `BranchRecord`：`main` 为 `{id:"main"}`，子分支为 `{id, parent, branch_point, create_anchor}`；后两项是父分支的本地序号。运行时的 `TimelineInfo` 是它加上 `source`，该字段不落盘。JSON 字段名按各类型的 serde 定义，不能由 SQL 列名的拼写推断。
 
@@ -309,7 +309,7 @@ SQL schema 和格式标记不变，读取不重写记录。策略对象中的未
 旧记录按保存的预设执行，包括曾受更严格覆盖字段限制的记录；不映射旧字段、不添加提示。
 字段语义属于 [Permission 合同](../../architecture/rust-agent/plugins/Permission.md#policy-contract)。
 
-`context/configured` 的 `ModelConfiguration` 分别固定模型与工具部分：模型使用上述参数，`tools` 为已采用声明，可选 `toolSources` 为 `{key,version}[]` 的来源版本；没有来源时省略。模型更新保留已采用的工具部分，工具采用保留模型部分，完整合同见[App Server合同](../../../crates/dim-app-server/README.md)。
+`context/configured` 的 `ModelConfiguration` 分别固定模型与工具部分：模型使用上述参数，`tools` 为已采用声明，可选 `toolSources` 为 `{key,version}[]` 的来源版本；没有来源时省略。模型更新保留已采用的工具部分，工具采用保留模型部分，完整合同见[App Server合同](../../../crates/lacus-app-server/README.md)。
 
 `timeline_content.body` 的 `node` 是 `{parent,message}`：`message` 是一条消息，`parent` 是前一条消息所在节点的地址，首条消息为 `null`，所以一个节点标识从首条到它的整段消息前缀（v17）。消息正文 `{role,content}` 与 v16 的 `message` 种类相同，`role` 为 `user`/`assistant`/`tool_result`，`content` 为文本或 `MessagePart[]`；v16 写入的 `message` 行照常可读，v17 不再写入。`tools` 是 `ToolDefinition[]`，每项为 `{name,description,inputSchema,source,risk?,metadata?,fileChanges?}`，嵌套的 schema/metadata/fileChanges 保持现有类型定义；`system` 是文本或 `SystemPromptPart[]`，当前部件为 `{type:"text",text,cache_control?}`。各类正文均直接按对应运行时类型的 JSON 序列化，节点只多出 `parent`。
 
@@ -356,11 +356,11 @@ Completed compaction facts contain source through, `retain_from` (the Timeline
 event id of the first event kept verbatim), `replacement`, `strategy`, baseline
 and diagnostics, not snapshots. Disposable snapshots commit separately without
 affecting fact durability. `RecoverySnapshot={sequence,event_id,interpreter,state}`;
-the default `dim/context-projection/v4` interpreter encodes `{payload,sha256}`,
+the default `lacus/context-projection/v4` interpreter encodes `{payload,sha256}`,
 with the complete ProjectionCheckpoint JSON string below as payload. SQLite
 continues to treat state as opaque TEXT; the snapshot change needed no new database format.
 
-摘要算法为 SHA-256：先写入 UTF-8 `dim/recovery-snapshot/v1` 和一个 NUL，再写入 sequence 的 8 字节大端编码，随后依次写入 event_id、interpreter、payload；每个字符串先写入 UTF-8 字节长度的 8 字节大端编码，再写入原始字节。sha256 保存小写十六进制。解释器在解码 payload 前校验摘要，覆盖 resume、全部状态及锚点身份。旧 v1 无校验快照、按条目 ID 记录切点的 v2 快照，以及 resume 不带事件 ID 的 v3 快照直接绕过，不通过补算摘要升级；v4 不接受裸检查点或缺失摘要。历史事实及摘要文本不受影响。
+摘要算法为 SHA-256：先写入 UTF-8 `lacus/recovery-snapshot/v1` 和一个 NUL，再写入 sequence 的 8 字节大端编码，随后依次写入 event_id、interpreter、payload；每个字符串先写入 UTF-8 字节长度的 8 字节大端编码，再写入原始字节。sha256 保存小写十六进制。解释器在解码 payload 前校验摘要，覆盖 resume、全部状态及锚点身份。旧 v1 无校验快照、按条目 ID 记录切点的 v2 快照，以及 resume 不带事件 ID 的 v3 快照直接绕过，不通过补算摘要升级；v4 不接受裸检查点或缺失摘要。历史事实及摘要文本不受影响。
 
 `HistoryRenderer` 同时拥有 `encode_checkpoint` 和 `decode_checkpoint`，自定义格式必须成对提供并管理自己的 interpreter 标识。完整性校验检测编码后发生的损坏，不是认证或生产者语义证明：可信 builder 必须生成与完整事实重放等价的状态，并通过差分测试验证。已知 builder 语义缺陷需要修复并更换解释器版本，不能给错误状态重算摘要。有效快照仍只读取恢复位置以后的事实，不在每次读取时重复完整重放。
 
@@ -386,7 +386,7 @@ ProjectionCheckpoint = {
 
 `ContextBaselineEntry={key,sourceEvent,message}`；`InputMessageData={submission_id?,user?,blocks?,mode?}`，`user.content` 是文本/图片块列表。`blocks` 项只有原文一种：`{type:"raw",text,key?,retire?}`，`text` 是能力写入的最终文本，`key` 表示仍然有效的内容，`retire:true` 结束该 key；语义见[架构约定](../../architecture/README.md)。
 
-`ContextConfiguredData={timeline,revision,previous?,prompt?,settings,system?,system_source?}`，`settings={providerId,modelId,tools?,toolSources?,config?,metadata?}`；`toolSources` 是 `{key,version}[]`，为空时省略。`Message` 是 `{role,content}`，`content` 是文本或 `MessagePart[]`；`MessagePart` 保持 `text`、`image`、`tool_use`、`tool_result`、`thinking` 的标记联合；text / thinking / tool_use 可保存闭合 `providerMetadata`，原生签名、Responses item 身份及 summary 分组见 [模型宿主](../../../crates/dim-agent-aimux/README.md)。内部 `step/model-content` 保存成功输出的完整有序 parts；增量事件仍服务流式显示。
+`ContextConfiguredData={timeline,revision,previous?,prompt?,settings,system?,system_source?}`，`settings={providerId,modelId,tools?,toolSources?,config?,metadata?}`；`toolSources` 是 `{key,version}[]`，为空时省略。`Message` 是 `{role,content}`，`content` 是文本或 `MessagePart[]`；`MessagePart` 保持 `text`、`image`、`tool_use`、`tool_result`、`thinking` 的标记联合；text / thinking / tool_use 可保存闭合 `providerMetadata`，原生签名、Responses item 身份及 summary 分组见 [模型宿主](../../../crates/lacus-agent-aimux/README.md)。内部 `step/model-content` 保存成功输出的完整有序 parts；增量事件仍服务流式显示。
 
 ### 读取校验
 
@@ -404,7 +404,7 @@ ProjectionCheckpoint = {
 
 - **只改可丢弃快照的 payload**：`resume` 从 `{branch_id, sequence}` 变为 `{branch_id, sequence, event_id}`，`event_id` 是该 resume 点的 Timeline 事件 ID。读取按 `event_id`（`from_event`）定位该事件并从此处续读祖先链，记录的位置只在按 ID 查不到该事件时使用。SQL 结构、`timeline_snapshots` 的列、其余持久化 JSON、内容寻址与事实字节都不变。
 - **不改版本**：`timeline_snapshots.state` 对 SQLite 是不透明 `TEXT`，快照是可丢弃的派生缓存，标识它编码的是 `interpreter` 而不是存储版本。旧读取器不解析 `state`，旧写入器不重写已有快照行，存储不变量不变，因此保持版本的条件都成立。
-- **解释器升版**：默认解释器从 `dim/context-projection/v3` 升到 `dim/context-projection/v4`。v3 的 payload 没有 `event_id`，且摘要覆盖 payload，不能给旧行重算摘要。
+- **解释器升版**：默认解释器从 `lacus/context-projection/v3` 升到 `lacus/context-projection/v4`。v3 的 payload 没有 `event_id`，且摘要覆盖 payload，不能给旧行重算摘要。
 - **旧快照**：v3 及更早的快照不被选中（候选查询按 `interpreter` 过滤）、不转换、不回填，随 Session 删除或回滚消失；读取回退完整事实重放，completed 事实与 replacement 不受影响。
 - **resume 落在合并输出行**：没有保留条目时 `projection_checkpoint` 回退到上下文的最后一个事件，其种类不受限，可能是位于合并 `output` 行内的 `step/text` 或 `step/thinking`，这些行的 `timeline_events.event_id` 为 NULL。读取按 ID 经查询查找该事件（ID 选择会检查合并行内的记录），查不到时用记录的位置；两条路径都从同一事件开始重放，结果与完整重放一致。
 - **验证**：`storage_flow.rs` 的 `a_resume_inside_a_merged_output_row_restores_the_full_context` 在一次性库中让两个增量合并成一行，核对 resume 落在该行的第二个事件上、恢复的上下文等于完整重放；`a_v3_snapshot_is_bypassed_and_left_as_stored` 核对 v3 快照不被选中且行字节不变；`timeline_flow.rs` 的 `a_checkpoint_resumes_at_the_event_its_id_names` 与 `a_resume_id_the_store_does_not_hold_keeps_the_recorded_position` 核对按 ID 续读与按位置兜底。既有快照命中、缺失、损坏、摘要不符、越界回退事实重放的流程测试不变并通过。
@@ -427,7 +427,7 @@ ProjectionCheckpoint = {
   - 恰为 v15 的库直接打开。
   - 其他库（更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **单向**：v13 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。这是增量改动，代价可以接受；另一种做法是拒绝所有 v13 库，会丢失用户的 Session。之后的格式各自追加从前一版本出发的一步。
-- **升级日志**：升级事务提交后，打开存储的调用方得知已升级，守护进程向 stderr 写一行 `Upgraded native store <path> from format v13 to v15; earlier dimcode versions cannot open it.`。只有执行升级的那次启动写这一行。它直接写 stderr，不走 `tracing`，因为守护进程默认的日志过滤只保留错误。CLI 启动的守护进程的 stderr 就是数据库目录下私有的 `daemon.log`，回退旧版本的用户能在旧守护进程的拒绝信息旁找到原因。
+- **升级日志**：升级事务提交后，打开存储的调用方得知已升级，守护进程向 stderr 写一行 `Upgraded native store <path> from format v13 to v15; earlier lacus versions cannot open it.`。只有执行升级的那次启动写这一行。它直接写 stderr，不走 `tracing`，因为守护进程默认的日志过滤只保留错误。CLI 启动的守护进程的 stderr 就是数据库目录下私有的 `daemon.log`，回退旧版本的用户能在旧守护进程的拒绝信息旁找到原因。
 - **验证**：测试用 v13 结构的冻结副本和下面的完整记录示例构建一次性 v13 库，升级后核对结构恰为 v15、业务行逐行不变，从不打开用户已有的库（`storage_flow.rs` 的 `a_v13_store_upgrades_in_place_once`）。
 
 ### S5c 格式决定
@@ -455,7 +455,7 @@ ProjectionCheckpoint = {
   - 结构恰为 v13 且标记为 13 的库，在同一事务内先走 S5a 的一步，再走本步，直接成为 v16。
   - 恰为 v16 的库直接打开。
   - 其他库（标记不符的 v15 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
-- **单向**：不做备份，与 S5a 相同（开发阶段的决定）。v15 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。升级日志沿用 S5a 的那一行，写明原版本：`Upgraded native store <path> from format v15 to v16; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与 S5a 相同（开发阶段的决定）。v15 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。升级日志沿用 S5a 的那一行，写明原版本：`Upgraded native store <path> from format v15 to v16; earlier lacus versions cannot open it.`
 - **验证**：测试用 v15 结构的冻结副本和完整记录示例构建一次性 v15 库，升级后核对结构恰为 v16、业务行逐行不变、新表为空；v13 库一次升级到 v16；标记不符或升级到一半的 v15、v16 结构被拒绝并保留；从不打开用户已有的库（`storage_flow.rs` 的 `a_v15_store_upgrades_in_place_once`、`a_v13_store_upgrades_in_place_once` 与 `unsupported_legacy_or_changed_schema_is_rejected_without_migration`）。
 
 ### #193 v17 格式决定
@@ -473,7 +473,7 @@ ProjectionCheckpoint = {
   - 其他库（标记不符的 v16 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **混存**：v16 行保持原样且永久可读，不做回填。升级后一个分支写下的第一条请求行，其上一个请求是没有节点的 v16 行，于是为每条消息写一个节点：每个分支一次完整列表，之后的请求共用它。两种行可混存于同一分支与同一库，分叉照原样复制。
 - **分叉**：除被复制事件直接引用的内容行外，还复制每个被引用列表从最后一个节点到首个节点途经的全部节点，在分叉事务内用一条对 `(session_id, hash)` 的递归查询完成；切点之后的请求新增、且没有更早请求共用的节点不复制。分叉随后写下的 `session/forked` 不带请求、不引用内容，闭包不因它复制任何行。
-- **单向**：不做备份，与 S5a、S5b 相同。v16 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库：其启动门禁比较精确的 SQL 结构，`agent_store_format` 的 `CHECK (version = 17)` 已不同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v16 to v17; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与 S5a、S5b 相同。v16 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库：其启动门禁比较精确的 SQL 结构，`agent_store_format` 的 `CHECK (version = 17)` 已不同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v16 to v17; earlier lacus versions cannot open it.`
 - **验证**：测试用 v16 结构的冻结副本和完整记录示例构建一次性 v16 库，升级后核对结构恰为 v17、业务行逐行不变，再续写一条请求行，核对它写出完整列表、旧行仍可读；v15、v13 库一次升级到 v17；标记不符或升级到一半的 v16、v17 结构被拒绝并保留；从不打开用户已有的库（`storage_flow.rs` 的 `a_v16_store_upgrades_in_place_once`、`a_v15_store_upgrades_in_place_once`、`a_v13_store_upgrades_in_place_once` 与 `unsupported_legacy_or_changed_schema_is_rejected_without_migration`）。
 
 ### #2 v18 格式决定
@@ -490,7 +490,7 @@ ProjectionCheckpoint = {
   - 恰为 v18 的库直接打开。
   - 其他库（标记不符的 v17 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **旧版本的失败方式**：v17 守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝整个 v18 库：其启动门禁比较精确的 SQL 结构，`agent_store_format` 的 `CHECK (version = 18)` 已不同。留在 v17 时，它会打开该库，到恢复含扩展事件的 Session 时才按[格式不可读](../../architecture/rust-agent/timeline-storage.md#6-故障)拒绝该 Session 并保留数据；v18 让这一失败在启动时出现，并由版本号说明原因。
-- **单向**：不做备份，与 S5a、S5b、#193 相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v17 to v18; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与 S5a、S5b、#193 相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v17 to v18; earlier lacus versions cannot open it.`
 - **验证**：测试用 v17 结构和完整记录示例构建一次性 v17 库，升级后核对结构恰为 v18、标记为 18、业务行逐行不变；v16、v15、v13 库一次升级到 v18；标记不符的 v17、v18 结构被拒绝并保留；扩展事件各占一行、保存 `data` 的原字节、两侧的输出增量不跨它合并，经 Session 恢复原样读出；从不打开用户已有的库（`storage_flow.rs` 的 `a_v17_store_upgrades_in_place_once`、`a_v16_store_upgrades_in_place_once`、`a_v15_store_upgrades_in_place_once`、`a_v13_store_upgrades_in_place_once`、`unsupported_legacy_or_changed_schema_is_rejected_without_migration` 与 `extension_events_keep_their_own_rows_and_restore_unchanged`）。
 
 ### #364 v19 格式决定
@@ -507,7 +507,7 @@ ProjectionCheckpoint = {
   - 恰为 v19 的库直接打开。
   - 其他库照旧拒绝并保留。
 - **旧版本的失败方式**：v18 守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝整个 v19 库，不会到恢复某个 Session 或读取某个 Agent 时才失败。
-- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v18 to v19; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v18 to v19; earlier lacus versions cannot open it.`
 - **验证**：测试用 v18 结构和完整记录示例构建一次性 v18 库，升级后核对结构恰为 v19、标记为 19、业务行逐行不变；v17、v16、v15、v13 库一次升级到 v19；标记不符的 v18、v19 结构被拒绝并保留；从不打开用户已有的库（`storage_flow.rs` 的 `a_v18_store_upgrades_in_place_once` 及其他各步的同名测试与 `unsupported_legacy_or_changed_schema_is_rejected_without_migration`）。
 
 ### #32 格式决定
@@ -515,7 +515,7 @@ ProjectionCheckpoint = {
 #32 的格式决定：**不改格式**，v18 不变。`submission_id` 留在 `input/message` 的 `data` 中，不另建提交记录表（[sessions 服务 §6.3](sessions-service.md#where-the-submission-identity-lives)）。
 
 - **已有库**：已写入的行原样有效，不迁移，不改写。
-- **冻结样本**：`crates/dim-agent-types/tests/fixtures/` 不变。v1 wire 的 `input/message` 只有 `{text,mode?}`，没有该字段的视图。
+- **冻结样本**：`crates/lacus-agent-types/tests/fixtures/` 不变。v1 wire 的 `input/message` 只有 `{text,mode?}`，没有该字段的视图。
 - **以后加索引时**：若查找延迟需要索引，按 `timeline_tool_use_starts` 的方式从事件正文派生表达式索引，字段仍留在事件中。SQL 结构随之改变，届时单独做格式决定。
 
 ### #329 格式决定
@@ -550,7 +550,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
   - 恰为 v20 的库直接打开。
   - 其他库（标记不符的 v19 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **旧版本的失败方式**：v19 守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝整个 v20 库，因为其启动门禁比较精确的 SQL 结构，而 `agent_store_format` 的 `CHECK (version = 20)` 已不同。它不会等到恢复含这两种事件的 Session 时才失败。
-- **单向**：不做备份，与之前各步相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v19 to v20; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与之前各步相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v19 to v20; earlier lacus versions cannot open it.`
 - **验证**：
   - 用 v19 结构和完整记录示例构建一次性 v19 库，升级后核对结构恰为 v20、标记为 20、业务行逐行不变。
   - v18、v17、v16、v15、v13 库一次升级到 v20。
@@ -581,7 +581,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
   - 恰为 v21 的库直接打开。
   - 其他库（标记不符的结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **旧版本的失败方式**：v20 守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝整个 v21 库，因为其启动门禁比较精确的 SQL 结构，而 `agent_store_format` 的 `CHECK (version = 21)` 已不同。它不会等到恢复含这两种值的 Session 时才失败。
-- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v20 to v21; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v20 to v21; earlier lacus versions cannot open it.`
 - **验证**：用 v20 结构和完整记录示例构建一次性 v20 库，升级后核对结构恰为 v21、标记为 21、业务行逐行不变；v19、v18、v17、v16、v15、v13 库一次升级到 v21；标记不符的 v20、v21 结构和升级到一半的库被拒绝并保留；从不打开用户已有的库（`storage_flow.rs` 的 `a_v20_store_upgrades_in_place_once` 及其他各步的同名测试、`unsupported_legacy_or_changed_schema_is_rejected_without_migration`）。
 
 ### #580 v22 格式决定
@@ -591,7 +591,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
 - **持久化值**：`JsonSchema.type` 可以省略，组合关键字（例如 `oneOf`、`const`）原样保存；显式 `type: null` 仍非法。该类型同时用于 `context/configured.settings.tools` 和模型请求在 `timeline_content` 中的 `tools` 内容行。
 - **不能留在 v21**：旧读取器要求 schema 节点带 `type`，无法恢复包含无类型组合节点的 Session；旧格式门禁必须在启动时拒绝新库，不能等到 Session 恢复时才失败。
 - **升级路径**：沿用 `IMMEDIATE` 启动准入事务，只将 `agent_store_format` 的约束和唯一标记改为 22，不读取或改写任何业务行、内容地址或快照。精确匹配且标记相符的 v21 库原地升级；v20、v19、v18、v17、v16、v15、v13 库先走既有步骤。空库创建 v22，v22 直接打开，未知或标记不符的库拒绝并保留。失败回滚。
-- **单向**：v21 daemon 按现有精确 SQL 结构检查拒绝 `CHECK (version = 22)`，不会尝试解码新值；不做降级或备份。升级提交后沿用一次性 stderr 日志：`Upgraded native store <path> from format v21 to v22; earlier dimcode versions cannot open it.`
+- **单向**：v21 daemon 按现有精确 SQL 结构检查拒绝 `CHECK (version = 22)`，不会尝试解码新值；不做降级或备份。升级提交后沿用一次性 stderr 日志：`Upgraded native store <path> from format v21 to v22; earlier lacus versions cannot open it.`
 - **验证**：`storage_flow.rs` 的 `a_v21_store_upgrades_in_place_once_and_restores_typeless_tool_schemas` 使用一次性 v21 库，核对所有原有业务行不变、新结构和标记、再次打开不再升级，并在采用工具配置和模型请求两条路径写入无 `type` 的组合 schema，关闭后恢复 Session，逐值核对。既有各版本升级与非法结构保留测试覆盖准入路径；冻结 wire fixtures 不变。
 
 ### #911 v33 格式决定
@@ -628,7 +628,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
 #708 的读取边界：`timeline_events` 增加两个 0/1 冗余开关，从 v30 原地升级。
 
 - **新增结构**：`context_render`、`context_state` 两列（`INTEGER NOT NULL DEFAULT 0`）和 `timeline_events_render`、`timeline_events_state`、`timeline_events_positions` 三个部分索引。
-- **填充**：核心事件的两列是其 key 的纯函数（`dim_agent_types::context_flags`）；扩展事件的两列取事件自己的值——信封多两个可选布尔 `context_render`、`context_state`，缺省 false，为 false 时不写，由写事件的插件给出，核心不推算。CORE 事件的 wire 结构不变，扩展事件的 payload 契约不变。
+- **填充**：核心事件的两列是其 key 的纯函数（`lacus_agent_types::context_flags`）；扩展事件的两列取事件自己的值——信封多两个可选布尔 `context_render`、`context_state`，缺省 false，为 false 时不写，由写事件的插件给出，核心不推算。CORE 事件的 wire 结构不变，扩展事件的 payload 契约不变。
 - **回填**：升级事务内加列后按 `CONTEXT_RENDER_KEYS`、`CONTEXT_STATE_KEYS` 填核心事件；已有的扩展事件没有这两个字段，保持 0。提交前库不可用，提交后整体生效。写入、fork、离线导入都按事件自己的值填这两列。
 - **升级**：空库创建 v31；精确匹配且标记相符的 v30 库在现有启动准入事务内执行上述步骤，重建标记表并写入 31。更早的受支持格式先执行已有步骤。失败回滚，旧业务行不变。
 - **单向**：v30 守护进程拒绝 v31 库；不降级。准入仍要求精确 SQL 结构及对应标记。
@@ -642,7 +642,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
   - 它是 Session 的创建来源，创建事务写入一次后不再改变，取值与写入方见 [Session 分类 §3.1–§3.2](session-classification.md#32-which-creation-entry-writes-which-value)。默认值只为让 `ALTER TABLE` 能加非空列；每个写入方都显式列出该列，读到 `unknown` 是"本库没有记录来源"这一事实，不是占位。
   - `CHECK` 使新增取值成为一次格式变更：旧读取器不会遇到读不懂的值，拒绝发生在启动而不在读某一行时。
   - 子 Session 的父仍是 v27 的 `agent_sessions.leader_session_id`，本步不重复记录。
-- **为什么必须落盘**：ACP 与 Dim 自己创建的 Session 目前没有任何持久来源标记。`clientKind` 是连接属性，不是 Session 的属性；`interactive` 是运行语义，客户端也可以创建非交互 Session；`collaboration_role` 是成员的运行语义，把导入的子 Session 设成 Member 会凭空造出一个协作关系。三者都不能当分类标签。迁移还需要写入映射后的来源与父，因此这个值必须在库里。
+- **为什么必须落盘**：ACP 与 Lacus 自己创建的 Session 目前没有任何持久来源标记。`clientKind` 是连接属性，不是 Session 的属性；`interactive` 是运行语义，客户端也可以创建非交互 Session；`collaboration_role` 是成员的运行语义，把导入的子 Session 设成 Member 会凭空造出一个协作关系。三者都不能当分类标签。迁移还需要写入映射后的来源与父，因此这个值必须在库里。
 - **为什么不放别处**：放 `SessionConfig` 会让一个插件可读的运行类型携带目录显示数据，而 fork 原样复制它的文本、ACP 来源会被分叉继承；放 `session_catalog` 则与该表"每列都从事件推导"的性质冲突，创建来源不是事件，回填或重建都取不回来。理由见 [Session 分类 D1](session-classification.md#9-decisions)。
 - **升级**：沿用 `IMMEDIATE` 启动准入事务。
   - 空库直接建 v30，该列连同上面的约束与默认值写入 `agent_sessions` 的建表语句。
@@ -651,7 +651,7 @@ Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额�
   - 其余旧行保持 `unknown`：升级不根据 `interactive`、Agent 归属或消息文本猜来源。
 - **写入方**：`session.create` 写 `client`，或用请求里的 `acp`；Collaboration 成员创建写 `internal` 并同时写 leader；`sessions.launch` 写 `internal`；`session.fork` 写 `client`，不复制来源；迁移写 `unknown`，映射后的值由迁移自己的设计写入（可能把 `unknown` 替换一次，之后再不改）。这些写入都使用显式列名，包括迁移与分叉的插入语句。
 - **不能留在 v29**：启动要求精确 SQL 结构，v29 守护进程会拒绝多出该列的库；这正是"旧读取器无法解释新值"时的既有行为。
-- **单向**：不做备份、降级或迁移选项，与之前各步相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v29 to v30; earlier dimcode versions cannot open it.`
+- **单向**：不做备份、降级或迁移选项，与之前各步相同。升级日志沿用 S5a 的那一行：`Upgraded native store <path> from format v29 to v30; earlier lacus versions cannot open it.`
 - **验证**：
   - 用 v29 结构构建一次性库，其中一个成员 Session（`leader_session_id` 非空）与一个普通 Session；升级后核对结构与标记恰为 v30、成员行 `origin='internal'`、普通行 `origin='unknown'`、其他列逐行不变，重复打开不再升级。
   - v28、v27、v26、v25、v24、v23、v22、v21、v20、v19、v18、v17、v16、v15、v13 库一次升级到 v30。
@@ -717,7 +717,7 @@ SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
   - 恰为 v24 的库直接打开。
   - 其他库（标记不符的结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **旧版本的失败方式**：v23 守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝整个 v24 库，因为其启动门禁比较精确的 SQL 结构，而 `agent_store_format` 的 `CHECK (version = 24)` 已不同。它不会等到恢复含该字段的 Session 时才失败。
-- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v23 to v24; earlier dimcode versions cannot open it.`
+- **单向**：不做备份，与之前各步相同。升级日志沿用同一行：`Upgraded native store <path> from format v23 to v24; earlier lacus versions cannot open it.`
 - **验证**：用 v23 结构和完整记录示例构建一次性 v23 库，升级后核对结构恰为 v24、标记为 24、业务行逐行不变；v22、v21、v20、v19、v18、v17、v16、v15、v13 库一次升级到 v24；标记不符的 v23、v24 结构和升级到一半的库被拒绝并保留；没有 `system_source` 的旧 `context/configured` 记录照原样重放并保留其 System；从不打开用户已有的库（`storage_flow.rs` 的 `a_v23_store_upgrades_in_place_once` 及其他各步的同名测试、`unsupported_legacy_or_changed_schema_is_rejected_without_migration`）。
 
 ### #556 v23 格式决定
@@ -743,7 +743,7 @@ SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
   - 其他库（标记不符的 v22 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **回填的一次性代价**：回填为每个 Session 读一次 `main`：最后一个已提交批次给出 `updated_at_ms`，起始于前 256 个事件内的批次里找第一条用户输入作为 `preview`；没有已提交 `main` 批次的 Session 得到 `created_at_ms` 与 NULL 预览，与创建时写下的一行相同。这与今天一次完整目录读同阶——导入 Session 的最后一个批次是完整的 `context/compaction`，本步把它解码一次。按 #556 的测量，2,300 个导入 Session 的库上约 3 秒，2.3 GB 的库上超过 20 秒；它只在升级的那次启动支付，此后的目录读不再解码任何事件。
 - **单向**：不做备份，与之前各步相同。旧守护进程以现有的"unsupported SQLite schema … preserved"错误在启动时拒绝升级后的库。
-- **升级日志**：沿用 S5a 的那一行：`Upgraded native store <path> from format v22 to v23; earlier dimcode versions cannot open it.`
+- **升级日志**：沿用 S5a 的那一行：`Upgraded native store <path> from format v22 to v23; earlier lacus versions cannot open it.`
 - **验证**：
   - 用 v22 结构和完整记录示例构建一次性 v22 库，升级后核对结构恰为 v23、标记为 23、业务行逐行不变，`session_catalog` 每个 Session 一行且与事件一致，没有已提交 `main` 批次的 Session 得到 `created_at_ms` 与 NULL。
   - v21、v20、v19、v18、v17、v16、v15、v13 库一次升级到 v23。
@@ -772,7 +772,7 @@ SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
 - **改写的位置**：`providers.record` 的 JSON 由 Provider 拥有的记录转换函数改写，存储层只负责在准入事务内对每条记录调用它，不解析 Provider 的字段。
 - **升级后从哪里取得值**：缺省键的上限由有效目录按来源补齐，不写回记录——默认项与用户模型走既有捆绑匹配，托管目录模型走同一 `BundledCatalog::fallback`，描述覆盖未自行声明的上限取自其基础项（[Provider 管理 §3.5](provider-management.md#35-declared-model-limits)）。补上的标记使保留的上限不会被捆绑匹配替换：与捆绑目录同 ID 的用户模型升级后仍取用户声明的窗口；远程清单里没有任何来源声明的私有模型变为未声明，由管理面报告原因。
 - **单向**：旧二进制按既有精确 SQL 结构检查拒绝整个新库，报现有的 "unsupported SQLite schema … preserved" 错误；不会到读取某个 Provider 时才失败。不做降级或备份。
-- **升级日志**：沿用 S5a 的那一行：`Upgraded native store <path> from format v25 to v26; earlier dimcode versions cannot open it.`
+- **升级日志**：沿用 S5a 的那一行：`Upgraded native store <path> from format v25 to v26; earlier lacus versions cannot open it.`
 - **验证**：
   - 在一次性 v25 库中写入 Provider 记录，覆盖远程清单（`remoteModels` 为真）中声明了两项、仅窗口与两项皆无的条目，只改名的描述覆盖，带标记的覆盖，导入器原样复制的描述覆盖（不写标记，两项为 `200000`/`32000` 的输入值），`remoteModels` 为假的自建模型的条目，带标记与不带标记的用户模型（不含标记的分别持有旧假定值对、`32000`/`16384` 的混合对与 `64000`/`8000` 的输入值），一个与捆绑目录同 ID 但窗口不同的用户模型，以及一条托管记录；升级后按写在测试里的固定 JSON 值逐条核对：清单与托管记录只删除没有任何来源声明的上限（未列入标记且 `metadata.raw` 未声明），描述覆盖、自建模型与用户模型按每项上限判定（输入值保留并补标记，恰好等于假定值的字段删除为未声明），标记与结构为新版本，其余取值不变，再次打开不再升级。旧版提供方导入由 `provider_flow.rs` 的 `provider.import_legacy` 流程核对。
   - 有效目录中与捆绑目录同 ID 的用户模型仍取用户声明的窗口，命中捆绑目录的模型取值与升级前相同；扫描不到的模型带 `missingLimits` 且不可选；前者由本步的存储测试经投影核对，其余由 Provider 流程测试保护。
@@ -820,7 +820,7 @@ SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
 | `timeline_events_context` | `(session_id, branch_id, sequence) WHERE context_render = 1 OR context_state = 1` | 只取渲染器或 checkpoint 折叠消费的行（v32；v31 的两个部分索引各取其一） |
 | `timeline_events_positions` | `(session_id, branch_id, kind, sequence) WHERE kind IN ('turn/start', 'context/compaction-start', 'context/compaction')` | 策略定位：轮次开始与压缩边界（v31） |
 
-正向页的 `after` 与 `through` 须为批次边界。事件查询的起点是事件序号，落在合并行内部时从覆盖它的物理行开始读、再按序号过滤，且页按事件数截断、不与原子批次对齐（[插件契约 §5.4](../plugin-contract.md#54-the-event-query)），见 [读取边界](context-read-and-compaction.md#4-读取边界)。区间查询先按主键定位起点之前或等于起点的最后一条物理行，以其 `sequence` 为下界、区间终点为上界，按 `sequence` 读取；没有前驱行时以下界起点读取，并以 `last_sequence >= 起点` 排除不相交的前驱行。合并行覆盖页起点时完整解码，再按内部 sequence 过滤；反向页须纳入 `sequence < before <= last_sequence` 的跨界行，并停在原子批次边界。正向读取按 256 个逻辑序号分段，恢复校验按 64 条物理行分段，每段结束释放读连接；请求列表的遍历每加载至多 256 个节点也释放一次，下一次持有从中断处继续。单条物理行完整解码，允许超过通常页大小。流程测试用 `EXPLAIN QUERY PLAN` 核对正向读取主键的上下界；`timeline_acceptance paged-reads` 测量长历史读/恢复与并发提交延迟；`restore_cost` 在一次性库上经 mock 模型轮次增长 Session，按历史规模测量恢复耗时，并拆分目录校验、事件读取与 `branch/resume` 写入，同时报告每条事件的存储字节数（`cargo run --release --locked -p dim-app-server --example restore_cost -- [plain|tools|product] [1001,3001,10001] [7]`；`product` 使用产品上下文窗口与摘要压缩）；`single-append` 与 `single-partial` 测量单个请求的冷读与重开后第一次写入（`-- [single-append|single-partial] [2000,20000] [7] [chain|last]`）。`timeline_acceptance crashes` 与 `powerloss` 的中断批次含一个请求，恢复后校验行可读、序号连续、每个列表的节点俱在，并核对重启后写入与未中断写入的行逐字节一致。反向历史接口仍为独立协议草案。
+正向页的 `after` 与 `through` 须为批次边界。事件查询的起点是事件序号，落在合并行内部时从覆盖它的物理行开始读、再按序号过滤，且页按事件数截断、不与原子批次对齐（[插件契约 §5.4](../plugin-contract.md#54-the-event-query)），见 [读取边界](context-read-and-compaction.md#4-读取边界)。区间查询先按主键定位起点之前或等于起点的最后一条物理行，以其 `sequence` 为下界、区间终点为上界，按 `sequence` 读取；没有前驱行时以下界起点读取，并以 `last_sequence >= 起点` 排除不相交的前驱行。合并行覆盖页起点时完整解码，再按内部 sequence 过滤；反向页须纳入 `sequence < before <= last_sequence` 的跨界行，并停在原子批次边界。正向读取按 256 个逻辑序号分段，恢复校验按 64 条物理行分段，每段结束释放读连接；请求列表的遍历每加载至多 256 个节点也释放一次，下一次持有从中断处继续。单条物理行完整解码，允许超过通常页大小。流程测试用 `EXPLAIN QUERY PLAN` 核对正向读取主键的上下界；`timeline_acceptance paged-reads` 测量长历史读/恢复与并发提交延迟；`restore_cost` 在一次性库上经 mock 模型轮次增长 Session，按历史规模测量恢复耗时，并拆分目录校验、事件读取与 `branch/resume` 写入，同时报告每条事件的存储字节数（`cargo run --release --locked -p lacus-app-server --example restore_cost -- [plain|tools|product] [1001,3001,10001] [7]`；`product` 使用产品上下文窗口与摘要压缩）；`single-append` 与 `single-partial` 测量单个请求的冷读与重开后第一次写入（`-- [single-append|single-partial] [2000,20000] [7] [chain|last]`）。`timeline_acceptance crashes` 与 `powerloss` 的中断批次含一个请求，恢复后校验行可读、序号连续、每个列表的节点俱在，并核对重启后写入与未中断写入的行逐字节一致。反向历史接口仍为独立协议草案。
 
 `session_owners.session_id` 与 `agents.agent_id` 两个 ID 列的 SQL 可空缺口见表结构。永久关闭字段与旧记录回填尚未设计。
 
@@ -828,7 +828,7 @@ SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
 
 下例是一条 Session `s1`、主分支 `main` 和子分支 `child` 的全部原生表记录，用于核对存储关系，不代表完整的对话执行序列。为便于阅读，`profile`、`config`、`info` 和事件 `body` 这几个实际为 `TEXT` 的列在展示时解析为 JSON；写入时各自是完整 JSON 字符串，类型规定省略的可选字段照常省略。ID/时间是示例值。`timeline_content.body` 保留实际写入的字符串形式，因此下面各 hash 可以按上文算法复核。`main` 第 4 条 `model/call` 是升级前 v16 写入的行，`child` 第 3 条是升级后 v17 写入的行，示例同时展示两种行混存。
 
-The example retains an old `dim/context-projection/v1` snapshot: the default v4
+The example retains an old `lacus/context-projection/v1` snapshot: the default v4
 interpreter bypasses that unchecked cache and restores from facts. Existing v13
 databases needed no migration for this snapshot interpreter change. `s1` owns
 one Session file, stored at `<db>.session-files/<file_id>/<name>`; its name and
@@ -977,7 +977,7 @@ current manual title.
      }}}
   ],
   "timeline_snapshots": [{"session_id": "s1", "branch_id": "main", "sequence": 3,
-    "interpreter": "dim/context-projection/v1", "event_id": "e3",
+    "interpreter": "lacus/context-projection/v1", "event_id": "e3",
     "state": "{\"resume\":{\"branch_id\":\"main\",\"sequence\":2,\"event_id\":\"e2\"},\"state\":{\"retain_from\":\"e2\",\"prompts\":{\"entries\":[],\"revision\":null,\"system_revision\":null,\"system\":\"\",\"turns\":[],\"tasks\":[]},\"delivered\":[],\"inputs\":[[\"e1\",{\"user\":{\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}}]],\"configuration\":null,\"output\":[],\"open_tools\":[],\"output_open\":false}}"
   }],
   "session_files": [{"file_id": "0b4e7d2c-5a1f-4c3e-9f6a-2d8b1e7c4a90", "node": null, "writer": null}],

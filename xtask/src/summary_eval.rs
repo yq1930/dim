@@ -23,7 +23,8 @@
 use crate::app_server;
 use crate::rule::{self, Comparison, Counts, Worse};
 use crate::scenario_eval::text_tokens;
-use dim_agent_capabilities::{
+use futures_util::StreamExt;
+use lacus_agent_capabilities::{
     context_block,
     context_model::ProductContextModel,
     history::{HistoryEntry, summary_message},
@@ -37,12 +38,11 @@ use dim_agent_capabilities::{
         LengthSentence, ProductSummaryStrategyConfig, SummaryReasoning, SummaryStrategy, TargetRule,
     },
 };
-use dim_agent_types::{
+use lacus_agent_types::{
     BaselineSource, CompactionTrigger, Message, MessageContent, MessagePart, ModelConfig, ModelId,
     ModelRequest, ModelSelection, ReplacementParts, Role,
 };
-use dim_app_server::provider::ProviderService;
-use futures_util::StreamExt;
+use lacus_app_server::provider::ProviderService;
 use serde_json::{Value, json};
 use std::{
     cmp::Ordering,
@@ -254,10 +254,10 @@ fn isolated_home(path: &Path) -> Result<PathBuf> {
         .map_err(|error| format!("--home {}: {error}", path.display()))?;
     let mut products = Vec::new();
     if let Some(user) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
-        products.push(PathBuf::from(&user).join(".dimcode-alpha"));
-        products.push(PathBuf::from(user).join(".dimcode"));
+        products.push(PathBuf::from(&user).join(".lacus-alpha"));
+        products.push(PathBuf::from(user).join(".lacus"));
     }
-    if let Some(path) = std::env::var_os("DIMCODE_HOME") {
+    if let Some(path) = std::env::var_os("LACUS_HOME") {
         products.push(PathBuf::from(path));
     }
     for product in products {
@@ -772,7 +772,7 @@ impl PreparedStep {
                 tool_context: message.role == Role::ToolResult,
                 baseline: Arc::from([]),
                 event_id: format!("m{index}"),
-                position: dim_agent_types::TimelinePosition {
+                position: lacus_agent_types::TimelinePosition {
                     branch_id: "main".into(),
                     sequence: index as u64 + 1,
                 },
@@ -1226,7 +1226,7 @@ async fn judge_probes(
     let mut config = judge.config.clone().unwrap_or_default();
     config.temperature = Some(0.);
     request.config = Some(config);
-    request.system = Some(Arc::new(dim_agent_types::SystemPrompt::Text(
+    request.system = Some(Arc::new(lacus_agent_types::SystemPrompt::Text(
         JUDGE_SYSTEM.into(),
     )));
     let request = Arc::new(request);
@@ -1294,7 +1294,7 @@ pub(crate) struct Completion {
     pub thinking_bytes: usize,
     /// The usage the stream last reported: the prompt, cached and completion
     /// tokens one call counted.
-    pub usage: Option<dim_agent_types::Usage>,
+    pub usage: Option<lacus_agent_types::Usage>,
 }
 
 pub(crate) async fn complete_detailed(
@@ -1972,13 +1972,13 @@ fn item_table(rows: &[Value]) -> Option<String> {
 #[cfg(all(test, feature = "eval-tests"))]
 mod tests {
     use super::*;
-    use dim_agent_capabilities::host::{
+    use lacus_agent_capabilities::host::{
         HostFuture, ModelConnection, ModelDriver, ModelStopReason, ResolveModelConnection,
         ResolvedModelConnection, StrategyDiagnostics,
     };
-    use dim_agent_types::{CompactionStrategyRecord, ModelCapabilitySnapshot};
-    use dim_app_server::model_catalog::FieldUpdate;
-    use dim_app_server::provider::{CreateProvider, PreferencesPatch};
+    use lacus_agent_types::{CompactionStrategyRecord, ModelCapabilitySnapshot};
+    use lacus_app_server::model_catalog::FieldUpdate;
+    use lacus_app_server::provider::{CreateProvider, PreferencesPatch};
     use std::sync::Mutex;
 
     /// The verdicts are read from a JSON array, with prose and a bracketed
@@ -2375,7 +2375,7 @@ mod tests {
     #[test]
     fn an_empty_case_directory_is_refused() {
         let directory =
-            std::env::temp_dir().join(format!("dim-summary-eval-empty-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-summary-eval-empty-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let error = match read_cases(&directory) {
             Err(error) => error.to_string(),
@@ -2789,13 +2789,13 @@ mod tests {
                 index + 1
             );
             assert_eq!(
-                text.matches("<dim-summary>").count(),
+                text.matches("<lacus-summary>").count(),
                 1,
                 "step {} does not carry one summary envelope:\n{text}",
                 index + 1
             );
             assert_eq!(
-                text.matches("&lt;dim-summary&gt;").count(),
+                text.matches("&lt;lacus-summary&gt;").count(),
                 0,
                 "step {} carries an escaped summary envelope:\n{text}",
                 index + 1

@@ -178,7 +178,7 @@ These are proposals, not changes already authorized by the foundations. Agent
 facades retain their observable contracts even though their host implementation
 must be adapted. No rutis extension is requested. The coordinated
 [rutis 0.16 upgrade](rutis-0.16-upgrade.md) is implemented; that does not authorize
-the new Dim scope or catalog placement proposed here.
+the new Lacus scope or catalog placement proposed here.
 
 ### Storage compatibility
 

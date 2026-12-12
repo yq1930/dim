@@ -8,7 +8,7 @@ Decision status: Proposed.
 
 They do not say what reads when no `Timeline` exists, and three places read then, around the service:
 
-- `session.history` for a Session the process does not hold (`dim-app-server/src/agents.rs`, `history_page`) falls to `SessionStore::read_page_without_request_bodies`, which calls `SqliteTimelineStore` directly.
+- `session.history` for a Session the process does not hold (`lacus-app-server/src/agents.rs`, `history_page`) falls to `SessionStore::read_page_without_request_bodies`, which calls `SqliteTimelineStore` directly.
 - An ended line's page falls to the same page read when the host keeps a store, and to `TimelineTree`'s own `read_page` when it does not.
 - `TimelineTree` reads `branch/ended`, `branch/end` and `branch/create` through `TimelineStore::read` and `read_page` while restoring lines.
 
@@ -34,7 +34,7 @@ A line that ended still belongs to a live Session, and `TimelineTree` owns its e
 
 ### D4. The only read outside a Session is the database export
 
-`dimcode --export-timeline` reads a database file and writes it out. It mounts nothing, has no Session and no line, and says so. There is no general process-level history API: every other read either belongs to a live Session or is the ended-line read of D2.
+`lacus --export-timeline` reads a database file and writes it out. It mounts nothing, has no Session and no line, and says so. There is no general process-level history API: every other read either belongs to a live Session or is the ended-line read of D2.
 
 ### D5. The store port is reachable from the Timeline and from TimelineTree
 
@@ -44,7 +44,7 @@ A line that ended still belongs to a live Session, and `TimelineTree` owns its e
 
 A read takes its facts from storage one page at a time: a page is consumed and dropped before the next is fetched, and its size belongs to the caller. This bounds what a read takes from the store, not what a consumer keeps. The query contract lets a consumer fold a prefix from pages (plugin contract §5.4), and an export materializes what it writes; both are accumulation by design, not a second read of the store.
 
-Two readers accumulate beyond one page and are named in the design document: `dim export` collects every page of a Session, and `chain_through` keeps the prefix the fork check folds (#1065). The opening copy that kept `1..=head` in memory was removed with #1063.
+Two readers accumulate beyond one page and are named in the design document: `lacus export` collects every page of a Session, and `chain_through` keeps the prefix the fork check folds (#1065). The opening copy that kept `1..=head` in memory was removed with #1063.
 
 ## Consequences
 

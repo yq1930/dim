@@ -50,12 +50,12 @@ budget breach.
 | Warm attach | A second attach in the same generation while the Session is loaded and leased; no restore |
 
 The first request that names a Session gets a lease through `Agents::acquire`
-([agents.rs:758](../../../crates/dim-app-server/src/agents.rs#L758)); `acquire` authorizes the
-project, restores an unloaded Session ([agents.rs:795](../../../crates/dim-app-server/src/agents.rs#L795))
+([agents.rs:758](../../../crates/lacus-app-server/src/agents.rs#L758)); `acquire` authorizes the
+project, restores an unloaded Session ([agents.rs:795](../../../crates/lacus-app-server/src/agents.rs#L795))
 and announces it to Collaboration. `Connection::handle` performs that acquisition before it dispatches
-the call ([connection.rs:632](../../../crates/dim-app-server/src/connection.rs#L632)); the attach
+the call ([connection.rs:632](../../../crates/lacus-app-server/src/connection.rs#L632)); the attach
 handler then builds the reply and installs the subscription
-([subscription.rs:405](../../../crates/dim-app-server/src/connection/subscription.rs#L405)).
+([subscription.rs:405](../../../crates/lacus-app-server/src/connection/subscription.rs#L405)).
 
 ```text
 client                Connection::handle          Agents::acquire        Agent restore                         attach
@@ -105,18 +105,18 @@ and neither depends on the Desktop client.
 The instrumented first-restore split is measured by `restore_cost`:
 
 ```text
-cargo run --release --locked -p dim-app-server --example restore_cost -- \
+cargo run --release --locked -p lacus-app-server --example restore_cost -- \
     product 1001,5001,6865,10001 5
-cargo run --release --locked -p dim-app-server --example restore_cost -- \
+cargo run --release --locked -p lacus-app-server --example restore_cost -- \
     plain 1001,5001,10001 5
 ```
 
 The cold attach total is measured by `attach_cost` (this PR):
 
 ```text
-cargo run --release --locked -p dim-app-server --example attach_cost -- \
+cargo run --release --locked -p lacus-app-server --example attach_cost -- \
     plain 1001,5001,6865,10001 5
-cargo run --release --locked -p dim-app-server --example attach_cost -- \
+cargo run --release --locked -p lacus-app-server --example attach_cost -- \
     product 1001,5001,6865,10001 5
 ```
 
@@ -128,9 +128,9 @@ count reported is the head at the first cold attach. The third argument is the r
 model. Neither contacts a provider.
 
 `ATTACH_COST_ROOT` selects the parent of the disposable home. The default is `/tmp`, and the example
-creates `dim-attach-<uuid>` below it, sets mode 0700, and removes it at the end; a root that would make
+creates `lacus-attach-<uuid>` below it, sets mode 0700, and removes it at the end; a root that would make
 the socket path longer than 80 bytes fails before `serve`. The example refuses a root inside
-`~/.dimcode` before creating anything. The example's `session.submit` carries `branchId: "main"` for
+`~/.lacus` before creating anything. The example's `session.submit` carries `branchId: "main"` for
 protocol v3.
 
 ### 3.3 Cold attach

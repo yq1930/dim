@@ -1,6 +1,6 @@
 # 请求增量存储（原生格式 v17）
 
-状态：已在 #224 实现，原生格式 v17。实现修正了四处表述，各在其所在位置：准备阶段同时序列化新节点（§6.1），请求行序列化其事件时不含请求内容（§6.1、§6.3），一个读取器服务整个校验轮（§7.1、§7.2），验收阈值以测量报告而非断言（§18）。#193 的第 2 阶段，按该 issue 最新评论中商定的方向。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 3 阶段是另一份运行时提议（§15）。负责线：Agents/存储（yyhhyyyyyy）。评审：zerob13、eric8810。范围：原生 `TimelineStore` 实现内部（`SqliteTimelineStore`，[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 与 [codec.rs](../../../../crates/dim-app-server/src/storage/codec.rs)），以及本设计将其升级到 v17 的[存储格式](../../../design/appserver/native-storage-format.md)。本修订用内容表中的消息列表取代初稿中请求行之间的增量（§16 D1、§17）。
+状态：已在 #224 实现，原生格式 v17。实现修正了四处表述，各在其所在位置：准备阶段同时序列化新节点（§6.1），请求行序列化其事件时不含请求内容（§6.1、§6.3），一个读取器服务整个校验轮（§7.1、§7.2），验收阈值以测量报告而非断言（§18）。#193 的第 2 阶段，按该 issue 最新评论中商定的方向。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 3 阶段是另一份运行时提议（§15）。负责线：Agents/存储（yyhhyyyyyy）。评审：zerob13、eric8810。范围：原生 `TimelineStore` 实现内部（`SqliteTimelineStore`，[timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs) 与 [codec.rs](../../../../crates/lacus-app-server/src/storage/codec.rs)），以及本设计将其升级到 v17 的[存储格式](../../../design/appserver/native-storage-format.md)。本修订用内容表中的消息列表取代初稿中请求行之间的增量（§16 D1、§17）。
 
 ## 1. 概要
 
@@ -59,8 +59,8 @@ release 构建，Apple M4，一次性数据库上的 `SqliteTimelineStore`，`de
 | 请求内容按内容哈希存入 Session 内的内容表，每种内容一份；事件正文只保存内容编号（“请求内容”行） | [timeline-storage §2](../../../architecture/rust-agent/timeline-storage.md#2-存储编码) | 消息成为 `timeline_content` 中的列表节点，按 v16 的 `SHA-256(kind NUL body)` 规则寻址，每个 Session 只存一份；事件行保存最后一个节点的地址、长度，以及 `tools` 与 `system` 的地址。共享的单位由一条消息变为“某个前缀之后的一条消息”；§19 在实现时改写该行措辞 |
 | 每次读取或每轮校验一个解码内容缓存，至多 64 MiB，调用结束即释放（“读取”行） | [timeline-storage §2](../../../architecture/rust-agent/timeline-storage.md#2-存储编码) | 节点经该缓存加载。此外一次读取只保留一个已还原的请求及其节点地址（§7.1） |
 | 请求留在事件里：`model/call` 携带交给模型的最终请求 | [ADR 005 D1](../../../adr/005-observability.md#d1-two-observation-layers)（Timeline 保存“final model requests (`model/call`)”） | 请求既不推导，也不延迟加载 |
-| ContextPolicy 读取最近一个精确请求 | [context_policy.rs](../../../../crates/dim-agent-capabilities/src/context_policy.rs) 的 `ContextPolicy::estimate` 把 provider、model、能力快照、tools、system、config 与 metadata 同上一个 `model/call` 比较，并要求 `messages.starts_with` 其消息 | 解码出的请求与写入的相等（§18 验收 1） |
-| 事件类型与冻结样本 `crates/dim-agent-types/tests/fixtures/events.json`、`events.ts` 及 `*_contract.rs` 测试 | [设计规则 §6](../../../architecture/rust-agent/principles.md#6-验证)，AGENTS.md 规则 6 | 不动 |
+| ContextPolicy 读取最近一个精确请求 | [context_policy.rs](../../../../crates/lacus-agent-capabilities/src/context_policy.rs) 的 `ContextPolicy::estimate` 把 provider、model、能力快照、tools、system、config 与 metadata 同上一个 `model/call` 比较，并要求 `messages.starts_with` 其消息 | 解码出的请求与写入的相等（§18 验收 1） |
+| 事件类型与冻结样本 `crates/lacus-agent-types/tests/fixtures/events.json`、`events.ts` 及 `*_contract.rs` 测试 | [设计规则 §6](../../../architecture/rust-agent/principles.md#6-验证)，AGENTS.md 规则 6 | 不动 |
 | Timeline（序号、原子批次、提交与发布、before）、Dispatcher（只有热窗口）、`TimelineStore` trait 及其读取语义、能力从 `local(..=S)` 重建 | [timeline-storage §1、§3、§4](../../../architecture/rust-agent/timeline-storage.md)、[时间总线](../../../architecture/rust-agent/time-bus.md)、[单树](../../../architecture/rust-agent/single-tree.md) | 存储之外的代码不变。对完好的数据，每次读取返回相同的事件、相同的顺序与批次、相同的错误；只有请求内容损坏时的存储错误换了文字（§8） |
 | 检查点读取“不扫描快照恢复位置之前的请求正文” | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) 有界读取表 | 请求行只由它自己的引用及其到达的内容行还原，从不经过其他事件行，所以读取的事件行照旧从 `resume` 开始。它加载的内容是所返回请求的消息，v16 经同样这些行的引用加载的正是这些（§10、验收 3a） |
 | 按段读取，每段释放读连接；不在读连接上解码无限历史（“每段结束释放读连接 … 不在锁内解码无限历史”） | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) | 事件行照旧按段读取（256 个序号，校验时 64 行）。遍历列表每加载至多 256 个节点就释放读连接，再从下一个地址继续；两次持锁之间由该读取调用保留遍历到一半的状态，就像 #213 保留其缓存一样（§7.2、验收 3a） |
@@ -79,7 +79,7 @@ release 构建，Apple M4，一次性数据库上的 `SqliteTimelineStore`，`de
 只有每个请求以前一个请求开头，共享才有收益。三项现有合同保证两次压缩之间如此：
 
 - **投影只追加。** 事件只经已采用的输入与工具结果进入模型上下文（AGENTS.md 规则 10，[设计规则 §4](../../../architecture/rust-agent/principles.md#4-通过时间线扩展行为) 第 6 条），历史渲染把它们放在末尾。`context/prepare` 的请求就是其 `through` 处渲染出的历史。
-- **准备只能追加。** ContextPreparation 拒绝不以渲染历史开头的准备结果（“Context preparation must preserve the timeline history prefix; additional messages may be appended”，[context_preparation.rs](../../../../crates/dim-agent-capabilities/src/context_preparation.rs)）。因此除非 ContextPolicy 在中间压缩，`model/call` 的请求延续其 `context/prepare`。
+- **准备只能追加。** ContextPreparation 拒绝不以渲染历史开头的准备结果（“Context preparation must preserve the timeline history prefix; additional messages may be appended”，[context_preparation.rs](../../../../crates/lacus-agent-capabilities/src/context_preparation.rs)）。因此除非 ContextPolicy 在中间压缩，`model/call` 的请求延续其 `context/prepare`。
 - **ContextPolicy 已依赖这一点。** 它的 provider 基线只在 `request.messages` 以上一个 `model/call` 的消息开头时适用。
 
 完成的压缩替换列表开头（replacement、基线、保留的尾部），所以压缩后的那个请求与上一个请求没有公共前缀，开始一个新列表（§10）。`system` 或 `tools` 变化（prompt 修订、工具采用）时，为新值写一条内容行。
@@ -88,7 +88,7 @@ release 构建，Apple M4，一次性数据库上的 `SqliteTimelineStore`，`de
 
 一个临时探针（不提交）在一次性数据库上用转发的 `TimelineStore` 包住 `SqliteTimelineStore`。每次 `append` 时，它把每个请求与同一分支上的上一个请求比较：先 `Arc::ptr_eq` 再 `==` 求公共前缀，比较 `system` 与 `tools`，并检查上一个请求的 `Arc` 是否仍然存活，也就是 `Weak` 记忆会看到的情况。它还构建精确的 v17 节点与引用。release 构建，Apple M4。配置：
 
-- **普通**与**工具**：`defaults::mock_hosts` 与 `defaults::install`，使用 [`restore_cost`](../../../../crates/dim-app-server/examples/restore_cost.rs) 的轮次；不压缩。
+- **普通**与**工具**：`defaults::mock_hosts` 与 `defaults::install`，使用 [`restore_cost`](../../../../crates/lacus-app-server/examples/restore_cost.rs) 的轮次；不压缩。
 - **产品窗口**：产品窗口事实（`ProductContextModel`）与摘要策略（`ProductSummaryStrategyPlugin`）、`IdentityContext`、`HistoryRenderer::default()`、`MockTools`，以及窗口 32,000 token、输出 2,000 token 的能力快照。模型驱动像 `EchoModel` 一样回显，对摘要请求回答一段每次不同的简短摘要。轮次在普通文本与 `tool:echo` 之间交替，每轮带 1,000 字节，所以窗口会填满，约每 20 轮压缩一次。
 
 统计每一个请求行：
@@ -260,7 +260,7 @@ node body      = { parent: string | null, message: Message }                    
 
 没有可匹配的保留请求时，请求遍历其整个列表：每条消息加载一个节点，每条消息从后往前各实体化一次，不触及其他请求。每个节点在加载时校验（§8）。遍历每加载至多 256 个节点就释放连接；读取调用保留已取得的消息和下一个地址，在下一次持锁时继续，就像 #213 在页与页之间保留其缓存一样，所以并发写入方至多等待一次持锁。`tools` 与 `system` 各加载一次。
 
-这在每次读取调用中只发生一次，用于其第一个请求：从历史中间开始的页、按事件 ID 读取、`trace`、快照锚点、从 `resume` 起的检查点后缀读取、分支自己的段（与祖先分开读取）。校验轮按 ID 顺序检查各分支，所以一个分支的第一个请求遍历到遇见前一个分支保留下来的请求为止。按序检查之后，校验轮再次读取每个 completed 压缩的准备边界行；这些节点仍在 #213 的缓存中，除非缓存在此期间被清空。写入方记忆未命中时也是同样的遍历，在其写事务之前进行（§6.1）。`read_page` 用单独的读取检查调用方给出的两个边界，与 v16 相同（[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 的 `read_page`），所以一次分页调用至多这样还原三个请求：两个边界行（若为请求行）和它的第一个请求。
+这在每次读取调用中只发生一次，用于其第一个请求：从历史中间开始的页、按事件 ID 读取、`trace`、快照锚点、从 `resume` 起的检查点后缀读取、分支自己的段（与祖先分开读取）。校验轮按 ID 顺序检查各分支，所以一个分支的第一个请求遍历到遇见前一个分支保留下来的请求为止。按序检查之后，校验轮再次读取每个 completed 压缩的准备边界行；这些节点仍在 #213 的缓存中，除非缓存在此期间被清空。写入方记忆未命中时也是同样的遍历，在其写事务之前进行（§6.1）。`read_page` 用单独的读取检查调用方给出的两个边界，与 v16 相同（[timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs) 的 `read_page`），所以一次分页调用至多这样还原三个请求：两个边界行（若为请求行）和它的第一个请求。
 
 ### 7.3 读取路径
 
@@ -360,7 +360,7 @@ node body      = { parent: string | null, message: Message }                    
   50  context/prepare            [S b1 u18 ... u20 a20 u21]       2 new nodes, 9
 ```
 
-锚定在 42 的快照记录 `resume` 30，即第一条保留的历史条目的事件。`resume` 不晚于该次压缩的 `through`（[timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#压缩检查点)、[history.rs](../../../../crates/dim-agent-capabilities/src/history.rs) 的 `projection_checkpoint`），所以 30 与 42 之间的请求行写入时还没有任何快照选定它，它们的列表一直回到 `u1`。
+锚定在 42 的快照记录 `resume` 30，即第一条保留的历史条目的事件。`resume` 不晚于该次压缩的 `through`（[timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#压缩检查点)、[history.rs](../../../../crates/lacus-agent-capabilities/src/history.rs) 的 `projection_checkpoint`），所以 30 与 42 之间的请求行写入时还没有任何快照选定它，它们的列表一直回到 `u1`。
 
 检查点读取照旧从 30 开始。其中第一个请求行由遍历该行自己的列表还原：只读内容行，每次持锁至多加载 256 个节点。不读取在 30 之前结束的任何行，也不读取 30 之前的任何请求行，这正是 [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) 对检查点读取的约定。它加载的节点是该读取返回的请求的消息，v16 经这些行的引用加载的正是这些。之后的行（包括 43 处的新列表）从所保留的请求按序继续。
 
@@ -381,7 +381,7 @@ node body      = { parent: string | null, message: Message }                    
 | 精确的 v15 或 v13 结构及其标记 | 现有步骤，然后执行本步骤，同一事务内 |
 | 其他 | 照旧拒绝并保留 |
 
-升级是单向的，与 S5a、S5b 的决定一致：v16 守护进程以现有的“unsupported SQLite schema … preserved”错误拒绝已升级的库。升级提交后，守护进程向 stderr 写一次 `Upgraded native store <path> from format v16 to v17; earlier dimcode versions cannot open it.`。在 `sqlite.rs` 中这是 `UPGRADES` 里的一项 `(16, &[])`，以及 `FORMAT = 17`。
+升级是单向的，与 S5a、S5b 的决定一致：v16 守护进程以现有的“unsupported SQLite schema … preserved”错误拒绝已升级的库。升级提交后，守护进程向 stderr 写一次 `Upgraded native store <path> from format v16 to v17; earlier lacus versions cannot open it.`。在 `sqlite.rs` 中这是 `UPGRADES` 里的一项 `(16, &[])`，以及 `FORMAT = 17`。
 
 不回填：转换 v16 行要读取并改写业务行，而升级不得如此；#213 已限制其读取成本。
 
@@ -444,7 +444,7 @@ node body      = { parent: string | null, message: Message }                    
 
 | 模块或内容 | 改动 | 理由 |
 | --- | --- | --- |
-| `dim-app-server` 存储（`codec.rs`、`timeline.rs`、`sqlite.rs`） | 列表的编码与解码、写入方记忆、在有界持锁内遍历列表、分叉的节点闭包、`FORMAT = 17` 与一个升级步骤 | 格式是存储自己的事（timeline-storage §2） |
+| `lacus-app-server` 存储（`codec.rs`、`timeline.rs`、`sqlite.rs`） | 列表的编码与解码、写入方记忆、在有界持锁内遍历列表、分叉的节点闭包、`FORMAT = 17` 与一个升级步骤 | 格式是存储自己的事（timeline-storage §2） |
 | `TimelineStore` trait、Timeline、Dispatcher、事件类型、样本、能力、协议 | 无 | §3 |
 | 新增公开内容 | 无 | 持久化 JSON 是存储内部的，由其标记管理版本；没有事件、服务、方法、wire 字段或配置 |
 
@@ -520,7 +520,7 @@ node body      = { parent: string | null, message: Message }                    
 
 7. **两次压缩之间的大量模型调用。** 普通与工具 Session 不压缩地增长到约 1k、3k、10k 条事件（`restore_cost`）。报告每个规模下的恢复加首次 idle、每次读取耗时与每条事件的字节数，并与 #213 的数据对照。10k 时每条事件的字节数与 1k 相差不超过 10%，普通轮 10k 条事件时，每次读取耗时不超过 #213 的 40%，恢复加首次 idle 不超过其一半（此处所用机器上为 1,779 ms），在同一台机器上测量。产品窗口配置中，每次读取耗时不超过 v16 的 1.2 倍，每条事件的字节数低于 v16。
 8. **确定性。** 同一段历史（含子分支、一次压缩与请求草稿）分别在启用写入方记忆、禁用记忆（`testing` 钩子）、中途重启的情况下写入，`timeline_events` 与 `timeline_content` 各行逐字节相同。
-9. **冻结合同。** `crates/dim-agent-types/tests/fixtures/` 与 `*_contract.rs` 测试不被改动，且通过。
+9. **冻结合同。** `crates/lacus-agent-types/tests/fixtures/` 与 `*_contract.rs` 测试不被改动，且通过。
 10. **升级。** 空库建为 v17。一次性 v16 库原地升级为精确的 v17 结构，所有行逐字节不变，并只报告一次；v15 与 v13 库在一个事务内到达 v17；标记不符、升级到一半、更旧与未知的结构被拒绝并保留；v16 守护进程拒绝 v17 库时使用现有错误。
 
 ## 19. 对其他文档的改动

@@ -1,6 +1,6 @@
 # Notifications
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session).
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session).
 
 Notifications pushes short text messages to group bots the user set up in Settings: a WeCom (企业微信) group bot, a Feishu (Lark) custom bot and a DingTalk custom bot. It sends when a task of an interactive leader Session completes or fails, when that Session waits for an approval, an answer or a plan review, and when a scheduled run ends. Sending runs in the App Server process, so it does not need an open window. Notifications writes no Timeline event and offers the model no tool.
 

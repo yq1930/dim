@@ -22,7 +22,7 @@ Rules: [design rules](../architecture/rust-agent/principles.md)、[ADR 002](../a
 
 ## 2. 问题与证据
 
-环境：`dimcode-server` 0.1.0-alpha.11（release manifest 的 sourceCommit `35b3a06`），产品 home，
+环境：`lacus-server` 0.1.0-alpha.11（release manifest 的 sourceCommit `35b3a06`），产品 home，
 Linux x86_64，glibc 2.39，运行约 1.5 小时。只读观察，未改产品数据。
 
 | 指标 | 值 |
@@ -75,17 +75,17 @@ HistoryRenderer::read_context（折叠 Timeline::query 的页）
 
 | 位置 | 行为 |
 | --- | --- |
-| [history.rs](../../crates/dim-agent-capabilities/src/history.rs) `HistoryRenderer::read_context` | 从祖先链起点（或检查点的 `resume`）的整段历史装进 `ContextHistory.events` 和 `positions` |
-| [history.rs:10](../../crates/dim-agent-capabilities/src/history.rs#L10) `HistoryEntry` | `message: Message`，文本由事件复制而来 |
-| [history.rs:555](../../crates/dim-agent-capabilities/src/history.rs#L555) `context_messages` | 对每条消息 `entry.message.clone()`；有压缩时还克隆 `replacement` 和 `context_baseline[].message`（两者仍是 `Message`） |
-| [context_preparation.rs:542](../../crates/dim-agent-capabilities/src/context_preparation.rs#L542) | 为校验前缀整份克隆 |
-| [context_policy.rs:271](../../crates/dim-agent-capabilities/src/context_policy.rs#L271) | `context_messages(...).len()`，只为取长度整份克隆 |
-| [agent_loop.rs:671](../../crates/dim-agent-capabilities/src/agent_loop.rs#L671) | prepare 路径组请求时的第三次整份克隆 |
-| [host.rs:99](../../crates/dim-agent-capabilities/src/host.rs#L99) `ModelSettings::request` | `messages.into_iter().map(Arc::new)`，每条消息一次分配 |
+| [history.rs](../../crates/lacus-agent-capabilities/src/history.rs) `HistoryRenderer::read_context` | 从祖先链起点（或检查点的 `resume`）的整段历史装进 `ContextHistory.events` 和 `positions` |
+| [history.rs:10](../../crates/lacus-agent-capabilities/src/history.rs#L10) `HistoryEntry` | `message: Message`，文本由事件复制而来 |
+| [history.rs:555](../../crates/lacus-agent-capabilities/src/history.rs#L555) `context_messages` | 对每条消息 `entry.message.clone()`；有压缩时还克隆 `replacement` 和 `context_baseline[].message`（两者仍是 `Message`） |
+| [context_preparation.rs:542](../../crates/lacus-agent-capabilities/src/context_preparation.rs#L542) | 为校验前缀整份克隆 |
+| [context_policy.rs:271](../../crates/lacus-agent-capabilities/src/context_policy.rs#L271) | `context_messages(...).len()`，只为取长度整份克隆 |
+| [agent_loop.rs:671](../../crates/lacus-agent-capabilities/src/agent_loop.rs#L671) | prepare 路径组请求时的第三次整份克隆 |
+| [host.rs:99](../../crates/lacus-agent-capabilities/src/host.rs#L99) `ModelSettings::request` | `messages.into_iter().map(Arc::new)`，每条消息一次分配 |
 
-`configured_request`（[context_policy.rs:221](../../crates/dim-agent-capabilities/src/context_policy.rs#L221)）也调用 `context_messages`，
-但它出现在 usage（[context_preparation.rs:481](../../crates/dim-agent-capabilities/src/context_preparation.rs#L481)）和
-compaction（[agent_loop.rs:359](../../crates/dim-agent-capabilities/src/agent_loop.rs#L359)）路径，不在一次 prepare 的三次克隆里。
+`configured_request`（[context_policy.rs:221](../../crates/lacus-agent-capabilities/src/context_policy.rs#L221)）也调用 `context_messages`，
+但它出现在 usage（[context_preparation.rs:481](../../crates/lacus-agent-capabilities/src/context_preparation.rs#L481)）和
+compaction（[agent_loop.rs:359](../../crates/lacus-agent-capabilities/src/agent_loop.rs#L359)）路径，不在一次 prepare 的三次克隆里。
 
 每一步的缓冲都比上一步大（历史在增长），旧洞装不下新块；事件、投影、消息又交错分配，
 释放后洞不连续。于是 `free` 了，但下一次用不上。
@@ -188,7 +188,7 @@ P3 已经覆盖冷重建：读取按批进行，不再一次物化整段历史�
 | 调用瞬间 | 会话自身 ≤10MB；provider body/response ≤25MB |
 | 进程 | 一个会话 ≤50MB RSS；两个会话 ≤80MB；空闲 ≤30MB |
 | 最终结果 | `context-replay` peak 8.35MB；真实会话 prepare peak 11.53MB；单会话 RSS 50.8MB，双会话 54.6MB，空 daemon 29.7MB |
-| 产品验证 | `dimcode app-server` 加载真实 SQLite session，mock model 跑一轮后测 RSS；allocator 只作为 backstop |
+| 产品验证 | `lacus app-server` 加载真实 SQLite session，mock model 跑一轮后测 RSS；allocator 只作为 backstop |
 | 堆高水位 | P0 验证最大会话的堆高水位是否随步数增长；不是断言，是测量 |
 | 兼容 | `cargo test --workspace --locked`；`xtask check` 不需要 `graph` 变更 |
 

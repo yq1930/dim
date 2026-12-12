@@ -70,12 +70,12 @@ fn main() {
         ])
         .on_menu_event(menu::handle)
         .setup(|app| {
-            let home = match std::env::var_os("DIM_DESKTOP_HOME") {
+            let home = match std::env::var_os("LACUS_DESKTOP_HOME") {
                 Some(home) => PathBuf::from(home),
                 None => app.path().app_data_dir()?,
             };
             if !home.is_absolute() {
-                return Err("DIM_DESKTOP_HOME must be an absolute path".into());
+                return Err("LACUS_DESKTOP_HOME must be an absolute path".into());
             }
             std::fs::create_dir_all(&home)?;
             let store = window::webview_store_id(&home).map_err(|error| error.to_string())?;
@@ -84,7 +84,7 @@ fn main() {
                 service: Arc::new(service::Service::new(
                     home,
                     app.path().resource_dir()?,
-                    std::env::var_os("DIMCODE_MODEL_CONFIG").map(PathBuf::from),
+                    std::env::var_os("LACUS_MODEL_CONFIG").map(PathBuf::from),
                 )),
                 unread: AtomicI64::new(0),
                 updating: AtomicBool::new(false),

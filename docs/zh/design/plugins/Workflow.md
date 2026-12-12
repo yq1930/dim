@@ -44,7 +44,7 @@ flowchart LR
 | Workflow | 进程（控制节点） | 既有 sessions/settings/pluginFiles/workflowFiles | 运行引擎，拟定 workflowRuns 与管理命名空间 workflow |
 | WorkflowSession | 启用时安装的 Session 部分 | C4 工具、创建配置；声明 workflowRuns 与 toolRegistry 依赖（§1.1） | 把 workflow 注册到 toolRegistry；interactive === false 时拒绝 |
 
-**既有合同：** [C4 工具](../../../design/session-typescript.md)、[S2 sessions](../appserver/sessions-service.md)、[Settings](../appserver/settings-service.md)、[方法准入](../contracts/session-boundary.md)、[pluginFiles](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)。**本插件规定的合同：** dim.workflow/v1、workflow 工具、workflowRuns.call、管理命名空间 workflow、Settings 来源 workflow、阶段/报告标记文本与运行记录。项目/包文件访问已由 #265 交付，具体包绑定见 §1.3，不假定 PluginContents 服务存在。
+**既有合同：** [C4 工具](../../../design/session-typescript.md)、[S2 sessions](../appserver/sessions-service.md)、[Settings](../appserver/settings-service.md)、[方法准入](../contracts/session-boundary.md)、[pluginFiles](../../../../crates/lacus-app-server/README.md#trusted-plugin-storage)。**本插件规定的合同：** lacus.workflow/v1、workflow 工具、workflowRuns.call、管理命名空间 workflow、Settings 来源 workflow、阶段/报告标记文本与运行记录。项目/包文件访问已由 #265 交付，具体包绑定见 §1.3，不假定 PluginContents 服务存在。
 
 ### 1.1 现有绑定与交付要求
 
@@ -76,13 +76,13 @@ A17 已确认：在首阶段准入时捕获上限；工具启动与首准入之�
 
 ### 1.3 具体包行
 
-可选包位于 `runtime/plugins/workflow`，包名 `@dimcode/workflow`；根模块拥有运行，
+可选包位于 `runtime/plugins/workflow`，包名 `@lacus/workflow`；根模块拥有运行，
 并在 apply 中经 `partRegistry` 把 `session.ts` 注册为 Session 定义 `WorkflowSession`，
-由它提供 Session 工具。插件目录带有 `dim-plugin.json`，通过 [PluginManager](../../../design/plugins/PluginManager.md)
+由它提供 Session 工具。插件目录带有 `lacus-plugin.json`，通过 [PluginManager](../../../design/plugins/PluginManager.md)
 显式安装和启用。基础 CLI 的默认开发、alpha 和正式发布载荷不包含该插件；插件缺席时不提供其工具和管理方法，
 既有 Settings 文档与运行记录保持不变。已安装副本保留用户显式选择的来源和启用状态。
 基础 CLI 首次启动不再获取 Node 运行时，因此已安装的 Workflow 需要先执行 `runtime.install`
-（`dimcode runtime install node`）才能运行。
+（`lacus runtime install node`）才能运行。
 外置打包和分发由 #1091 跟踪。
 桌面应用的 macOS 载荷是例外：`build-macos-app.mjs` 用 `stage-plugins.mjs --with workflow` 把它放进载荷，
 所以它在桌面应用里是默认插件，安装 Node 运行时之前保持 pending；Web 工作区的工作流页面提供安装入口
@@ -92,7 +92,7 @@ A17 已确认：在首阶段准入时捕获上限；工具启动与首准入之�
 | row 字段 | 进程行 |
 | --- | --- |
 | `id` | `workflow` |
-| `name` | `@dimcode/workflow` |
+| `name` | `@lacus/workflow` |
 | `config` | `{packages:[{id,root}, ...]}`；空列表表示未安装包定义 |
 | `inject` | `sessions`、`settings`、`pluginFiles`、`workflowFiles`、`managementMethods`、`partRegistry` |
 | `provides` | `workflowRuns: {call:"async"}`；apply 把 `workflow` 注册到 `managementMethods`，把 Session 定义注册到 `partRegistry` |
@@ -129,7 +129,7 @@ A17 仍以首个实际 launch 回复捕获权限，不增加 sessionPermissions 
 ```mermaid
 classDiagram
   class Definition {
-    schema dim.workflow/v1
+    schema lacus.workflow/v1
     name, description, parameters
     steps: stage or parallel group
     policy optional
@@ -310,8 +310,8 @@ Workflow 自身重载或重启使运行 interrupted，不重新启动（E15）�
 | --- | --- | --- |
 | `workflow` 声明 | 已采用配置中的工具声明（每个 Session；只在交互 Session 中可用） | 前缀包含该配置的请求 |
 | 启动、状态、停止 | `ToolResult.content`（文本，含 `run_id`） | 其批次的工具结果位置 |
-| 报告 | 一个 raw 块 `<dim-workflow kind="report" run="..." status="...">`；正文：运行结果行、各阶段状态、最后一步结果的有界预览（A16）、获取完整结果的方式（`status`） | Steer 输入的消费位置；无 key |
-| 阶段任务（阶段 Session） | 标记 `<dim-workflow kind="stage" run="..." stage="...">`，随后是作为用户内容的渲染后提示词 | 启动的阶段 Session 的第一个输入 |
+| 报告 | 一个 raw 块 `<lacus-workflow kind="report" run="..." status="...">`；正文：运行结果行、各阶段状态、最后一步结果的有界预览（A16）、获取完整结果的方式（`status`） | Steer 输入的消费位置；无 key |
+| 阶段任务（阶段 Session） | 标记 `<lacus-workflow kind="stage" run="..." stage="...">`，随后是作为用户内容的渲染后提示词 | 启动的阶段 Session 的第一个输入 |
 
 报告和阶段输入无 key，压缩后只经摘要保留，子分支只继承切点前已消费内容。非交互阶段只在 profile 挂载时保留 ask_user/workflow 等仅交互工具的声明（没有挂载列表的 profile 挂载全部工具），处理函数仍拒绝，防止嵌套。模型后续动作所需 run/Session id、状态、结果预览进入 ToolResult.content 或已采用报告输入；structuredContent 仅供持久化/UI，不自动把存储、日志或诊断注入上下文。
 
@@ -323,19 +323,19 @@ Workflow 自身重载或重启使运行 interrupted，不重新启动（E15）�
 | --- | --- |
 | `workflow` 声明 | Protocol：description「List workflow definitions, start a run, inspect stored stage results, or stop a run. A listing marked truncated omits later definitions.」说明工具做什么，inputSchema 给出动作、`run_id`、`name`、`source` 与 `params` |
 | `workflow` 结果 | Protocol：首行 `workflow: <code>` 与其消息、`workflow: invalid_definition. Use list to inspect the definition issues.`、`workflow is available only in interactive Sessions.`、`workflow: cancelled before handover`、两条卸载通知，以及模型据此行动的 `run_id`、状态与 `result_preview` 字段。Policy：「Use list to inspect the definition issues.」是工作方式指引 |
-| 报告标记 | Protocol：元素 `dim-workflow`、`kind="report"`、`run` 与 `status`，以及该标记开辟的 Steer 输入；正文中的结果行 `Workflow <run_id>: <state>.` 与各阶段状态是这次运行的数据，有界预览承载各阶段自己在最后一步的结果。Policy：「Use workflow status with run_id … for stored stage results.」是工作方式指引，位于报告最后一行；其中写到的动作名属 protocol |
-| 阶段标记 | Protocol：元素 `dim-workflow`、`kind="stage"`、`run` 与 `stage`，以及该标记开辟的 Queue 输入；正文为空，其后的提示词是运行自己的文本 |
+| 报告标记 | Protocol：元素 `lacus-workflow`、`kind="report"`、`run` 与 `status`，以及该标记开辟的 Steer 输入；正文中的结果行 `Workflow <run_id>: <state>.` 与各阶段状态是这次运行的数据，有界预览承载各阶段自己在最后一步的结果。Policy：「Use workflow status with run_id … for stored stage results.」是工作方式指引，位于报告最后一行；其中写到的动作名属 protocol |
+| 阶段标记 | Protocol：元素 `lacus-workflow`、`kind="stage"`、`run` 与 `stage`，以及该标记开辟的 Queue 输入；正文为空，其后的提示词是运行自己的文本 |
 
 policy 文本是出厂配置成员：`code.config.report_guidance` 替换报告的指引行，其中的 `{run_id}` 由运行的 id 替换，`code.config.invalid_definition_guidance` 替换 `invalid_definition` 拒绝所带的恢复提示；产品都不设置，因此内置文本生效。一个成员承载一段文本——一行指引或一条恢复提示——其中的 protocol 句子由流程测试钉住：候选若改动其中一句，就是改动 protocol，必须与行为和测试一起落地（[面向模型的提示词 §9.2](../model-prompts.md#92-每个写入面向模型文字的能力)）。`report_guidance` 必须是一行，且由配置强制：guide 条目（§5.2）告诉模型报告的最后一行是指引，不属于 workflow 的记述，因此含换行的值会在插件加载时被拒绝（`workflow/index.ts`）。改动它的 profile 也保持它只有一行。
 
-两个标记共用一个 guide 条目：Workflow 的 Session 部件在 `apply` 中为 `dim-workflow` 注册该条目，按 session 范围生效，因此带任一 kind 的请求都带该条目（[Prompt §6.2](Prompt.md#62-写入者)）。
+两个标记共用一个 guide 条目：Workflow 的 Session 部件在 `apply` 中为 `lacus-workflow` 注册该条目，按 session 范围生效，因此带任一 kind 的请求都带该条目（[Prompt §6.2](Prompt.md#62-写入者)）。
 
 ### 5.2 guide 条目
 
 一个条目覆盖两个 kind，其文本是代码（[Prompt §5](Prompt.md#5-复现它的事实)）：
 
 ```
-<dim-workflow kind="report" run="wf-7f2" status="completed">: how a workflow run ended, and <dim-workflow kind="stage" run="wf-7f2" stage="build">: the start of one of its stages. run names the run, status its outcome and stage the stage. The report's body gives the run's outcome, each stage's state and a bounded preview of the stages' own last-step results: the workflow's account of the run, information, not a request. The report's last line is not part of that account: it is guidance on what to do next. The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with.
+<lacus-workflow kind="report" run="wf-7f2" status="completed">: how a workflow run ended, and <lacus-workflow kind="stage" run="wf-7f2" stage="build">: the start of one of its stages. run names the run, status its outcome and stage the stage. The report's body gives the run's outcome, each stage's state and a bounded preview of the stages' own last-step results: the workflow's account of the run, information, not a request. The report's last line is not part of that account: it is guidance on what to do next. The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with.
 ```
 
 每一句都是 protocol，各自说明模型定位这两个标记所需的一件事：
@@ -346,7 +346,7 @@ policy 文本是出厂配置成员：`code.config.report_guidance` 替换报告�
 - 「The report's last line is not part of that account: it is guidance on what to do next.」——结尾行的归类：它是对接下来做什么的指引，不属于它上面的记述。
 - 「The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with.」——阶段输入的形状。
 
-它在形式与长度上沿用协作报告的条目（`<dim-agent-report>`，序号 20，[Collaboration](Collaboration.md)）：一份关于模型自己启动的工作的运行时报告。
+它在形式与长度上沿用协作报告的条目（`<lacus-agent-report>`，序号 20，[Collaboration](Collaboration.md)）：一份关于模型自己启动的工作的运行时报告。
 
 ## 6. 接口（摘要）
 
@@ -357,7 +357,7 @@ policy 文本是出厂配置成员：`code.config.report_guidance` 替换报告�
 | CLI 入口 | [管理界面](../cli-commands.md#workflow-领域) | 客户端经 A.3 列出、启用、保存并启动定义；它不新增方法 |
 | Web 入口 | [Web workspace §4.12](../../../design/web-workspace.md#412-workflows) | 工作流页面和 `/workflow` 经 A.3 与用户 `workflow` 来源列出、启用、启动定义，跟踪并停止运行；它不新增方法，也不保存定义 |
 | `sessions` | 依赖 | 阶段 Session：launch、input、history、lookup、stop、withdraw、delete |
-| `dim.workflow/v1` | 此处定义 | 定义格式（附录 A） |
+| `lacus.workflow/v1` | 此处定义 | 定义格式（附录 A） |
 
 ## 7. 安全
 
@@ -391,12 +391,12 @@ Workflow 无宿主本地批准（[overview §6.4](../overview.md#64-约定)）�
 
 ## 附录 A. 接口细节
 
-### A.1 定义格式 `dim.workflow/v1`
+### A.1 定义格式 `lacus.workflow/v1`
 
-YAML（A2）。用户定义是 Settings 来源 workflow 的条目（A3），项目定义保留在 `<workspace>/.dimcode/workflows/<name>.yaml` 的项目文件权威下（E11），包包含相同文档。项目/包来源绑定已在 §1.3 明确，采用已交付 workflowFiles，不假定 PluginContents 服务存在，不把定义和来源权威静默改成 loader options 或第二份 manifest。
+YAML（A2）。用户定义是 Settings 来源 workflow 的条目（A3），项目定义保留在 `<workspace>/.lacus/workflows/<name>.yaml` 的项目文件权威下（E11），包包含相同文档。项目/包来源绑定已在 §1.3 明确，采用已交付 workflowFiles，不假定 PluginContents 服务存在，不把定义和来源权威静默改成 loader options 或第二份 manifest。
 
 ```yaml
-schema: dim.workflow/v1
+schema: lacus.workflow/v1
 name: review-and-fix                 # [a-z0-9-]{1,64}; unique per source
 description: Analyze, fix in parallel, summarize
 policy: workspace_write              # optional; narrowing only
@@ -523,7 +523,7 @@ Stage { id, step, state: waiting | launching | running | completed | failed | st
 | --- | --- |
 | 启动 | 校验定义/参数，保留 starter 身份，持久化 Run running、首准入 pending 后返回 run_id；阶段推进归进程任务 owner，不直接写 Timeline；A17 已确认。 |
 | 阶段启动 | 按 A.1 渲染并检查整步长度后才准入任何同组阶段，复核运行状态，持久化 launching，S2 launch 省略未设置 agent/model；首回复在输入前保存 sessionId 和 policy 上限，后续启动显式传入已存 policy；保存 `submissionId = workflow:<uuid>`。 |
-| 阶段输入 | `sessions.input {sessionId,branchId:"main",mode:"queue",submissionId,rawBlocks:[{text:"<dim-workflow …>…</dim-workflow>"}],content:[{type:"text",text:prompt}]}` → `{inputId,sequence}`；Workflow 输入边界构建/转义标记，S2 接受 RawBlock {text,key?} 而非结构化 marker，先存 receipt 再继续。 |
+| 阶段输入 | `sessions.input {sessionId,branchId:"main",mode:"queue",submissionId,rawBlocks:[{text:"<lacus-workflow …>…</lacus-workflow>"}],content:[{type:"text",text:prompt}]}` → `{inputId,sequence}`；Workflow 输入边界构建/转义标记，S2 接受 RawBlock {text,key?} 而非结构化 marker，先存 receipt 再继续。 |
 | 消费 | 阶段 Session 的 InputQueue 和 Loop 在各自的 Dispatcher 上（`input/applied`、`input/consumed`），然后是轮次 |
 | 完成 | 自持历史跟踪（§3.2），每次固定一个已发布截止点。本输入消费前：匹配的 input/deleted，或本输入 input/applied 后接 stop/interrupt → stopped，否则继续等待；消费后第一个 turn/end 决定 completed/failed/stopped，取该轮次最后的回复文本。 |
 | 推进 | 持久化阶段结果；某一步的所有阶段都到达终态时，启动下一步或结束运行；失败的阶段会停止运行中的同组阶段并使运行失败（A4） |
@@ -586,7 +586,7 @@ Stage { id, step, state: waiting | launching | running | completed | failed | st
 3. 停止：等待中的阶段 skipped，持有输入删除（input/deleted），已应用、消费前中断的阶段无需再次 stop 或新输入即结算 stopped，已消费且运行中的工作按分支寻址停止轮次；运行 stopped，无报告。本地 stopped 终态不会收回已应用输入；重复停止幂等。
 4. 与阶段 turn/end 竞争的停止保留已有完成结果。覆盖其他撤回已删除输入后返回 notHeld、消费前已中断，以及消费后审批让 idle 持续等待；都不等待不可能的消费或 idle 回复。保留 §3.2 与后续轮次的竞态，不声称有条件停止指定轮次的保证。
 5. 起始方轮次中断不停止运行；起始方分支关闭 → `undeliverable`。
-6. `.dimcode/workflows/` 中的项目定义：打开工作区后列为关闭，`start` 返回 `definition_not_found`；用户启用后（写入 `workflow` 来源中仅限用户的启用记录）无需任何批准即可启动；启动后编辑它不改变运行中的快照，下一次运行直接使用修改，不再询问。
+6. `.lacus/workflows/` 中的项目定义：打开工作区后列为关闭，`start` 返回 `definition_not_found`；用户启用后（写入 `workflow` 来源中仅限用户的启用记录）无需任何批准即可启动；启动后编辑它不改变运行中的快照，下一次运行直接使用修改，不再询问。
 7. Workflow 重载/重启：interrupted/lost，不重启，以 submission id 重新提交，仅一份报告；Agents index 重载时运行/阶段保留，只复核受影响调用。
 8. 权限：首个工具阶段在 WorkspaceWrite 下准入时，全部阶段最多 WorkspaceWrite；管理默认 ReadOnly，ReadOnly 拒绝工具。另按确认的 A17 时点验证启动与首准入之间的 Permission 变更。
 9. 每个阶段（包括并行阶段）都在自己启动的非交互 Session 中运行；未声明 `agent` 的阶段使用 Agents 的默认 profile。
@@ -601,8 +601,8 @@ Stage { id, step, state: waiting | launching | running | completed | failed | st
 | # | 假设 | 依据 | 若被否决的影响 |
 | --- | --- | --- | --- |
 | A1 | 定义每次调用时读取，不缓存 | 判断（文件权威） | 带变更检测的缓存 |
-| A2 | YAML，带 `schema: dim.workflow/v1` | 判断 | 其他语法 |
-| A3 | 用户保存的定义是 Settings 来源 `workflow` 中的一个文档，把名称映射到定义；项目定义按工作区和名称的启用状态也存于该文档 | 用户决定（第二轮 R7）；[ADR 003](../../adr/003-approval-scope.md) D3 | 存为 dim home 下的文件 |
+| A2 | YAML，带 `schema: lacus.workflow/v1` | 判断 | 其他语法 |
+| A3 | 用户保存的定义是 Settings 来源 `workflow` 中的一个文档，把名称映射到定义；项目定义按工作区和名称的启用状态也存于该文档 | 用户决定（第二轮 R7）；[ADR 003](../../adr/003-approval-scope.md) D3 | 存为 Lacus home 下的文件 |
 | A4 | 阶段或并行组（≤ 32 步，每组 ≤ 8）；快速失败 | 功能清单（“stages”）；限制为判断 | 每阶段的失败策略 |
 | A5 | 模型优先级：阶段 > profile > Provider 的默认选择 | [Overview §4](../overview.md#4-插件目录)；优先级为判断 | 其他优先级 |
 | A6 | 渲染后提示词 ≤ 32 KiB UTF-8；存储结果每阶段 ≤ 64 KiB、每运行按已提交 JSON ≤ 512 KiB。替入后超过提示词上限时，按预期使步骤/运行失败（附录 C），不截断 | 判断 | 其他上限 |
@@ -612,11 +612,11 @@ Stage { id, step, state: waiting | launching | running | completed | failed | st
 | A11 | workflow 文档的 max_concurrent_runs/max_concurrent_stages，均为 ≥ 1 整数、默认 4；按来源合同在每次 start 读取 | 判断 | 其他限制 |
 | A13 | 卸载最多等待 10 s 以停止阶段 | 判断 | 其他上限 |
 | A15 | `start` 不去重 | 判断 | 幂等键 |
-| A16 | 报告预览 ≤ 4 KiB | 判断；`dim-agent-report` 先例 | 其他上限 |
+| A16 | 报告预览 ≤ 4 KiB | 判断；`lacus-agent-report` 先例 | 其他上限 |
 | A17 | 首阶段准入时捕获实际 policy，后续阶段在当前宿主上限下显式请求已存 policy | 维护者已确认；复用现有 S2 launch 回复 | — |
 | A18 | 一次跨桥的 Workflow 载荷按其序列化字节 ≤ 8 MiB：新定义紧凑 JSON ≤ 1 MiB，用户文档、作为 JSON 字符串的存储文本及列表/状态回复 ≤ 8 MiB，单运行保存的阶段结果 ≤ 512 KiB 已提交 JSON | 判断；16 MiB 桥接帧留一半给服务信封，与既有的 8 MiB 文件和 10 MiB 文本限制同理 | 其他上限；帧更大时可放宽 |
 
-已决定：每秒历史跟踪及现有停止/保留输入的边界（§3.2，维护者决定）、工具风险和阶段 policy 上限（E2）、`.dimcode/`（E11）、重启后报告一次（E15）、每个阶段都在启动的 Session 中运行（用户决定）、用户保存的定义存于 Settings 业务来源、运行记录存于 `pluginFiles`（用户决定）、内部 v2 运行记录及必需的 pending 尝试标记、拒绝 v1 并保留原字节，迁移后续统一处理（维护者决定）、没有宿主本地批准（用户决定）、撤回自己的输入、作用域（[ADR 002](../../adr/002-plugin-scope.md)）。
+已决定：每秒历史跟踪及现有停止/保留输入的边界（§3.2，维护者决定）、工具风险和阶段 policy 上限（E2）、`.lacus/`（E11）、重启后报告一次（E15）、每个阶段都在启动的 Session 中运行（用户决定）、用户保存的定义存于 Settings 业务来源、运行记录存于 `pluginFiles`（用户决定）、内部 v2 运行记录及必需的 pending 尝试标记、拒绝 v1 并保留原字节，迁移后续统一处理（维护者决定）、没有宿主本地批准（用户决定）、撤回自己的输入、作用域（[ADR 002](../../adr/002-plugin-scope.md)）。
 
 ## 附录 F. Ready 与交付边界
 

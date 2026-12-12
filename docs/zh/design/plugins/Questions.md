@@ -56,11 +56,11 @@ flowchart LR
 | 合同 | 所有者 | 状态 |
 | --- | --- | --- |
 | 向 `toolRegistry` 注册工具，注册部件装载期间提供（[session-boundary A.5](../contracts/session-boundary.md#a5-工具贡献)） | ToolRegistry | 已实现（#241、#382） |
-| 工具调用执行：调用的 `ToolExecutionContext.branchId` 与 `requestId`（其 `step/tool-call` 的 `request_id`）；每个批次一个取消令牌，由 `stop/interrupt` 和 ToolExecutor 卸载触发；取消晚于返回时保留已返回的结果；`HostError::Cancelled(reason)` 写成以 `reason` 为文本的错误结果；重载结算的结果使 turn 失败（[tool_executor.rs](../../../../crates/dim-agent-capabilities/src/tool_executor.rs)） | ToolExecutor | 已实现 |
+| 工具调用执行：调用的 `ToolExecutionContext.branchId` 与 `requestId`（其 `step/tool-call` 的 `request_id`）；每个批次一个取消令牌，由 `stop/interrupt` 和 ToolExecutor 卸载触发；取消晚于返回时保留已返回的结果；`HostError::Cancelled(reason)` 写成以 `reason` 为文本的错误结果；重载结算的结果使 turn 失败（[tool_executor.rs](../../../../crates/lacus-agent-capabilities/src/tool_executor.rs)） | ToolExecutor | 已实现 |
 | `sessionMethods` 与 `MethodDecl {name, mutating, interruption, progress}`（[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)） | Rpc、运行时 | 已实现（C1） |
 | `SessionConfig.interactive`，缺省为 `true`（[session access A.3](../contracts/session-access.md#a3-sessionconfig-字段)） | Agents | 已实现（C2） |
-| `step/tool-call`、`step/tool-result` 数据合同（两者都带 `request_id`）及其 `session.event` 转发（所有分支，v2 和 v3，[tree_protocol.rs](../../../../crates/dim-app-server/src/tree_protocol.rs)）；按分支的 `session.history`；`session.stop {sessionId, branchId}` | Timeline、Rpc | 已实现 |
-| Permission 风险类别 `session`（[permission.rs](../../../../crates/dim-agent-capabilities/src/permission.rs)） | Permission | 已实现 |
+| `step/tool-call`、`step/tool-result` 数据合同（两者都带 `request_id`）及其 `session.event` 转发（所有分支，v2 和 v3，[tree_protocol.rs](../../../../crates/lacus-app-server/src/tree_protocol.rs)）；按分支的 `session.history`；`session.stop {sessionId, branchId}` | Timeline、Rpc | 已实现 |
+| Permission 风险类别 `session`（[permission.rs](../../../../crates/lacus-agent-capabilities/src/permission.rs)） | Permission | 已实现 |
 
 本文定义的合同：`ask_user` 工具（声明、输入 schema、结果文本）、`session.question.respond` 及其错误，以及客户端从历史推导待答问题的规则。
 
@@ -132,7 +132,7 @@ sequenceDiagram
 
 `ask_user` 与任何 Session 一样被声明。处理函数每次调用读取 `SessionConfig.interactive`；为 `false` 时（由 `session.create {interactive: false}` 或 `sessions.launch` 创建的 Session，Scheduler 和 Workflow 的运行使用后者），调用立即返回错误结果，说明没有人能回答、模型应在不提问的情况下继续（A.1）。不登记条目，所以 `respond` 找不到任何东西。
 
-`dimcode exec` 创建并挂接一个**交互** Session；它是该 Session 的交互客户端，不修改 `interactive`（[CLI 命令](../../../design/cli-commands.md#execution-and-jsonl-output)）。没有终端输入时，它像处理审批一样处理问题：停止 turn，以退出码 3 退出（A.5、A8）。非交互 Session 中的审批保持 Approval 现有的所有者侧策略（[sessions-service D10](../appserver/sessions-service.md)）；Questions 不决定它。
+`lacus exec` 创建并挂接一个**交互** Session；它是该 Session 的交互客户端，不修改 `interactive`（[CLI 命令](../../../design/cli-commands.md#execution-and-jsonl-output)）。没有终端输入时，它像处理审批一样处理问题：停止 turn，以退出码 3 退出（A.5、A8）。非交互 Session 中的审批保持 Approval 现有的所有者侧策略（[sessions-service D10](../appserver/sessions-service.md)）；Questions 不决定它。
 
 ### 3.4 客户端协议
 
@@ -286,7 +286,7 @@ Session fork 只在没有缺少结果的工具提议的静止点切 `main`（[se
 | --- | --- | --- |
 | Timeline、Dispatcher、ToolExecutor、Rpc | 无 | 工具调用生命周期已经承载问题和回答 |
 | 新增的公开内容 | `ask_user` 工具、`session.question.respond`、待答问题客户端规则 | 功能自身的入口 |
-| `dimcode` CLI | 从 `session.event` 渲染所有分支的问题（目前只显示 `main` 的事件）并回答，把退出码 3 扩展为“需要交互审批或回答”（A.5） | 功能的客户端部分 |
+| `lacus` CLI | 从 `session.event` 渲染所有分支的问题（目前只显示 `main` 的事件）并回答，把退出码 3 扩展为“需要交互审批或回答”（A.5） | 功能的客户端部分 |
 | [Overview](../overview.md)、[插件索引](README.md) | Questions 只有 Session 部分 | §1 |
 | [Hooks](Hooks.md) | 不再提到 `question/asked`；待答问题的通知会观察 `ask_user` 调用，在那里是待对齐问题（Hooks 附录 F） | Hooks 设计（#143） |
 | [Notifications](Notifications.md) | “等待回答”通知从 `ask_user` 的 `step/tool-call` 开始，到它的结果结束 | 已更新 |

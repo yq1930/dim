@@ -1,6 +1,6 @@
 # Web workspace frontend
 
-The browser frontend that `dimcode web` opens: a Vue 3 + Vite app that speaks App Server protocol v3 (JSON-RPC over the web entry's `/ws`). The design is [docs/design/web-workspace.md](../docs/design/web-workspace.md) §4.
+The browser frontend that `lacus web` opens: a Vue 3 + Vite app that speaks App Server protocol v3 (JSON-RPC over the web entry's `/ws`). The design is [docs/design/web-workspace.md](../docs/design/web-workspace.md) §4.
 
 Use the Node version in [`.node-version`](../.node-version) and npm.
 
@@ -13,21 +13,21 @@ node scripts/web-preview.mjs              # opens the preview in the default bro
 node scripts/web-preview.mjs --no-open    # prints the link only
 ```
 
-The script builds `target/release/dimcode` (about a second when the Rust code is unchanged; `--backend PATH` uses another binary), installs the frontend dependencies when `node_modules` is missing, opens a `dimcode web` entry on an isolated home (`~/.dimcode-preview`, or `--home DIR`; keep the path short for the daemon's Unix socket) and starts the dev server described below in front of it, on port 5173 or another free one (`--port N` prefers N). It prints `http://localhost:<port>/#bootstrap=<token>`; saving a frontend file updates the open page. Ctrl+C stops the dev server and the entry, then the home's daemon. A second preview of the same home is refused while one runs.
+The script builds `target/release/lacus` (about a second when the Rust code is unchanged; `--backend PATH` uses another binary), installs the frontend dependencies when `node_modules` is missing, opens a `lacus web` entry on an isolated home (`~/.lacus-preview`, or `--home DIR`; keep the path short for the daemon's Unix socket) and starts the dev server described below in front of it, on port 5173 or another free one (`--port N` prefers N). It prints `http://localhost:<port>/#bootstrap=<token>`; saving a frontend file updates the open page. Ctrl+C stops the dev server and the entry, then the home's daemon. A second preview of the same home is refused while one runs.
 
 ## Develop against a running entry
 
-1. Open the web entry from the CLI: `dimcode web --no-open`. It prints the address (default `http://127.0.0.1:43201/`); the link it would open carries `#bootstrap=<token>`.
+1. Open the web entry from the CLI: `lacus web --no-open`. It prints the address (default `http://127.0.0.1:43201/`); the link it would open carries `#bootstrap=<token>`.
 2. Start the dev server, which forwards `/api` and `/ws` to the entry:
 
    ```sh
    cd web
    npm ci
    npm run dev                                   # entry on 127.0.0.1:43201
-   DIM_WEB_TARGET=http://127.0.0.1:43202 npm run dev   # another port
+   LACUS_WEB_TARGET=http://127.0.0.1:43202 npm run dev   # another port
    ```
 
-3. Open `http://localhost:5173/#bootstrap=<token>` with the token from the CLI's link. The page exchanges it for the access cookie and drops it from the address bar. A page that says the link expired needs a new token (run `dimcode web` again).
+3. Open `http://localhost:5173/#bootstrap=<token>` with the token from the CLI's link. The page exchanges it for the access cookie and drops it from the address bar. A page that says the link expired needs a new token (run `lacus web` again).
 
 The proxy rewrites `Origin` to the entry's own address, because the entry accepts only same-origin requests.
 
@@ -62,7 +62,7 @@ shown explicitly, and output is rendered as text.
 | --- | --- |
 | `src/rpc/client.ts` | WebSocket JSON-RPC client: `hello` v3, timeouts, `daemon.ping` heartbeat, reconnect with backoff, bootstrap exchange |
 | `src/rpc/protocol.ts`, `src/rpc/read.ts` | Protocol types and the strict readers that decode every reply and notification |
-| `src/projection.ts` | Folds history pages, `session.event` and `session.model.progress` into timeline rows (as `crates/dim-cli/src/projection.rs`) |
+| `src/projection.ts` | Folds history pages, `session.event` and `session.model.progress` into timeline rows (as `crates/lacus-cli/src/projection.rs`) |
 | `src/lines.ts` | Folds branch facts into the Session's line tree, line states and cut message counts |
 | `src/stores/` | Connection, session directory, attached sessions and their per-line streams, models, layout, each Session's panes and browser preferences |
 | `src/app/` | The shell, the keyboard shortcut table and its dialog, keeping the computer awake and auto-archive |

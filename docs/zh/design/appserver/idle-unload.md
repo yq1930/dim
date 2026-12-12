@@ -51,8 +51,8 @@ mock 模型，Apple M4）：约 300 KB Rust 分配、43 个 Tokio 任务，并�
 
 | 部件 | 状态 |
 | --- | --- |
-| `Session::unload_if_idle()`（[agent.rs](../../../../crates/dim-agent-runtime/src/agent.rs)） | 按分支 id 顺序取得各分支的提交锁，检查 Loop 空闲、没有未发布的事件、分发已到尾部，然后把每个分支冻结在该尾部，并以关闭的写入窗口释放实例。生产代码中没有调用方；内存存储、故障或正在关闭的 Session 一律拒绝 |
-| 恢复（[agents.rs](../../../../crates/dim-app-server/src/agents.rs) `acquire`） | 在该 Session 的准入闸门下：授权项目，从原生存储恢复 Session，发出 `SessionRestored` |
+| `Session::unload_if_idle()`（[agent.rs](../../../../crates/lacus-agent-runtime/src/agent.rs)） | 按分支 id 顺序取得各分支的提交锁，检查 Loop 空闲、没有未发布的事件、分发已到尾部，然后把每个分支冻结在该尾部，并以关闭的写入窗口释放实例。生产代码中没有调用方；内存存储、故障或正在关闭的 Session 一律拒绝 |
+| 恢复（[agents.rs](../../../../crates/lacus-app-server/src/agents.rs) `acquire`） | 在该 Session 的准入闸门下：授权项目，从原生存储恢复 Session，发出 `SessionRestored` |
 | 租约 | `SessionUse` 按 Session 计数（`SessionSlot.uses`）；计数一直维护，但从未被读取 |
 | 卸载时的脱离工作 | 运行时不检查（BackgroundExec 测试中的“首版限制”）。BackgroundExec 写入 `exec/ended {cancelled}`，它永远不会唤醒；ShellInput 终止运行且什么都不写；Collaboration 把未结束的请求结算为 `failed` 并中断成员 |
 
@@ -83,7 +83,7 @@ Session，卸载并恢复七次；创建在同一存储上测量以便对比；�
 | D1 | 只有租约持有 Session；Agents 只读自己的租约计数、运行时的 `unload_if_idle()`，以及（R1 之后）它检查的持有 | Agents 检查每个持有者自己的状态（订阅、关系、运行） | 每个持有者已经在用同一个机制（§4）。由 Agents 读插件状态，就是在核心部件里为插件写特殊处理（原则 §4 第 4、7 条，ADR 002 D3） |
 | D2 | 单有 Collaboration 关系不持有成员；未结束的请求持有（它已经持有成员的租约） | 关系钉住成员 | 长期存在的 Team 的成员会一直装载到 leader 关闭：正是本设计要消除的泄漏。关系是进程内存，卸载后仍在，下一次请求会恢复成员 |
 | D3 | 已接纳的脱离工作阻止自动卸载 | 照样卸载，即今天 `unload_if_idle()` 的行为、ShellInput §4 接受的结果 | 断开的用户会丢掉 `!` 运行或后台命令，BackgroundExec 的结束会被写成 `cancelled`、永远不唤醒模型，Collaboration 请求会失败、成员被中断。断开客户端不是关闭 Session（AGENTS.md 第 8 条），卸载也不能表现得像关闭 |
-| D4 | 由工作所有者取得运行时活动持有来识别脱离工作；只要有持有，`unload_if_idle()` 就拒绝，并且与它的分支检查在同一步完成（R1） | (a) Agents 读所有者的事实，例如没有 `exec/ended` 的 `exec/started`；(b) S3 原先的句柄，由 Agents 提供；(c) 所有者持有 `SessionUse`；(d) 所有者让 Loop 保持忙碌 | (a) ShellInput 的运行不写任何事实，宿主还得解读插件事件。(b)、(c) dim-agent-capabilities 不能依赖 App Server 的类型，其他调用 `unload_if_idle()` 的宿主得不到保护，检查也落在运行时的提交锁步骤之外。(d) 会改变 `idle`，而按合同 `idle` 不包含脱离工作（S2 D10） |
+| D4 | 由工作所有者取得运行时活动持有来识别脱离工作；只要有持有，`unload_if_idle()` 就拒绝，并且与它的分支检查在同一步完成（R1） | (a) Agents 读所有者的事实，例如没有 `exec/ended` 的 `exec/started`；(b) S3 原先的句柄，由 Agents 提供；(c) 所有者持有 `SessionUse`；(d) 所有者让 Loop 保持忙碌 | (a) ShellInput 的运行不写任何事实，宿主还得解读插件事件。(b)、(c) lacus-agent-capabilities 不能依赖 App Server 的类型，其他调用 `unload_if_idle()` 的宿主得不到保护，检查也落在运行时的提交锁步骤之外。(d) 会改变 `idle`，而按合同 `idle` 不包含脱离工作（S2 D10） |
 | D5 | 每隔 `G` 一轮、按状态触发的检查来决定；卸载自上一轮以来没有租约、且 `unload_if_idle()` 成功的 Session | (a) 按边沿触发：最后一个租约释放时启动计时器，加上运行时的“已静止”通知；(b) 最后一个租约释放时立即卸载 | (a) 需要新的门面通知，每个没有租约的 Session 一个观察任务，漏掉一次边沿就让 Session 永远装载；仍然需要宽限计时器。(b) 漏掉最后一个租约释放之后才变空闲的 Session（提交后离开、只调 `sessions.input` 不调 `idle`），并且在连续调用之间来回装卸。[Orleans 的 activation collection](https://learn.microsoft.com/en-us/dotnet/orleans/host/configuration-guide/activation-collection) 也是这样：空闲时长由周期扫描检查，调用算作活动，`DelayDeactivation` 相当于持有 |
 | D6 | 宽限期 `G` = 60 s，`ServerConfig.idle_unload_after` | 没有宽限期；按数量约束（保留最近 N 个没有租约的 Session）；用户设置 | 没有宽限期时，一次 S2 运行几乎每次调用都要恢复它的 Session（§6.2）。按数量约束会让 N 个 Session 永远装载，而 N 和时间一样是随意选的。没有已知的用户需求（ADR 002 D4）；测试需要短的取值，所以作为宿主配置放在 `startup_timeout` 旁边 |
 | D7 | 卸载在该 Session 的准入闸门下进行；检查从不等待闸门 | 单独的卸载锁，或 `acquire` 检查的“正在卸载”标志 | 闸门已经为 `acquire` 的恢复、预备创建和删除排序（S5c §7）。第二把锁容易与它们产生锁顺序问题，标志又需要自己的等待 |
@@ -115,7 +115,7 @@ Session，卸载并恢复七次；创建在同一存储上测量以便对比；�
 | Collaboration 的 `agent` 对端历史读取 | 取得对端 Session 的租约 | 是，读取期间持有；对端未装载时先恢复 |
 | Scheduler 和 Workflow 的运行记录 | 各自的记录；每次调用一个租约 | 否：S2 D12，并且它们不得自己加卸载循环 |
 | SessionTitle 的生成、S5b 的 `setTitle` | Session 部件的任务；SessionStore 的操作 | 否（D10） |
-| `!cmd &` 留在后台的进程 | 运行结束后不归 ShellInput 管（[ShellInput A.2](../plugins/ShellInput.md#a2-执行)） | 否：Dim 中没有任何东西跟踪它们，卸载也触及不到 |
+| `!cmd &` 留在后台的进程 | 运行结束后不归 ShellInput 管（[ShellInput A.2](../plugins/ShellInput.md#a2-执行)） | 否：Lacus 中没有任何东西跟踪它们，卸载也触及不到 |
 
 S2 §8.6 把“Collaboration 成员关系”列为持有者。D2 把它收窄为未结束的请求，而请求本来就持有。
 
@@ -328,7 +328,7 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 
 | 部件 | 文件 | 改动 |
 | --- | --- | --- |
-| `SessionSlot` | [agents.rs](../../../../crates/dim-app-server/src/agents.rs) | 在 `uses` 旁增加 acquire 计数器，每次 `acquire` 加一。自 #345 起增加已删除标志，槽不再被需要时移除（§6.4） |
+| `SessionSlot` | [agents.rs](../../../../crates/lacus-app-server/src/agents.rs) | 在 `uses` 旁增加 acquire 计数器，每次 `acquire` 加一。自 #345 起增加已删除标志，槽不再被需要时移除（§6.4） |
 | 卸载检查 | agents.rs | 有原生存储时由 `AgentsPlugin` 为本代索引启动；本代的清理停止它并等待其完成。其标记持有各自的槽，每一轮结束时移除可以移除的槽（§6.1、§6.4） |
 | 读取关闭标志 | agents.rs `session_catalog`、`session_available` | 查找槽而不是创建槽（§6.4） |
 | 不取租约的读取 | agents.rs `session_catalog`、`session_summary` | 已装载的 Session 在读取过程中被释放时，改读存储（D8） |
@@ -365,14 +365,14 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 
 ### 11.1 R1：运行时，Session 活动持有
 
-状态：已实现。`SessionLifecycle::take_hold()` 与 `SessionHold` 在 [config.rs](../../../../crates/dim-agent-runtime/src/config.rs)，
+状态：已实现。`SessionLifecycle::take_hold()` 与 `SessionHold` 在 [config.rs](../../../../crates/lacus-agent-runtime/src/config.rs)，
 `Session::unload_if_idle()` 按 §6.1 所示的顺序检查持有，验证在
 [session_lifecycle.rs](../../../../tests/integration/tests/session_lifecycle.rs)。R2 到 R4 之前没有所有者取得持有。
 
 | 项目 | 内容 |
 | --- | --- |
 | 被什么挡住 | [生命周期 §5](../../../architecture/rust-agent/lifecycle.md#5-stop-与-close) 把在途脱离工作是否阻止空闲释放、以及如何识别它留待后续设计；`unload_if_idle()` 不检查它，所有者在卸载时取消工作（§2）。[事件驱动流程 §3](../../../architecture/rust-agent/event-driven-flows.md#3-后台任务停止与自动唤醒) 把在途工作识别留到出现需要时再设计；自动空闲卸载就是这个需要。D3 要求空闲释放永不取消已接纳的工作 |
-| 考虑过的现有机制 | `Session::idle` 与 Loop 空闲：按合同不包含脱离工作（S2 D10）。所有者的公开事实：ShellInput 不写，宿主读它们就是解读插件事件（第 4 条）。Agents 的租约：App Server 的类型，dim-agent-capabilities 够不到，且检查在提交锁步骤之外。`SessionLifecycle::closing()`：告诉所有者何时停止，而不是告诉运行时何时不释放 |
+| 考虑过的现有机制 | `Session::idle` 与 Loop 空闲：按合同不包含脱离工作（S2 D10）。所有者的公开事实：ShellInput 不写，宿主读它们就是解读插件事件（第 4 条）。Agents 的租约：App Server 的类型，lacus-agent-capabilities 够不到，且检查在提交锁步骤之外。`SessionLifecycle::closing()`：告诉所有者何时停止，而不是告诉运行时何时不释放 |
 | 需要的通用能力 | `SessionLifecycle::take_hold() -> Option<SessionHold>`，Session 部件和分支部件经 `Keyed<SessionLifecycle>` 取得。Session 正在关闭或正在释放时为 `None`。释放持有即丢弃它。它不带身份，也不带业务含义。只要有任何持有，`Session::unload_if_idle()` 返回 `false`；持有检查与释放决定在同一步完成（决定之前取得的持有让释放被拒绝，之后请求的得到 `None`）。因持有而拒绝时不取提交锁。`close()`、`idle()` 和门面的其他调用不变。生命周期 §4 的“没有共享的在途计数”对执行仍然成立：持有不报告任何东西，也不取消任何东西，只否决空闲释放 |
 | 对序号、批次、中断、重载的影响 | 序号与批次：无，没有事件。中断：不变；分支关闭取消该分支的脱离工作，所有者在工作结束时释放持有。重载：重载中的所有者照旧结束工作，持有随之释放。关闭：从不被持有推迟或拒绝 |
 | 验证 | 用一个测试能力做运行时测试：持有期间 `unload_if_idle()` 为 `false`，释放后为 `true`；释放开始后请求的持有为 `None`；持有期间 `close()` 成功。生命周期 §4/§5 与事件驱动流程 §3 随之更新；BackgroundExec 页面随 R2 更新（§14） |
@@ -384,27 +384,27 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 
 | # | 所有者 | 改动 | 测试与文档 |
 | --- | --- | --- | --- |
-| R2 | BackgroundExec（[background.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs)） | 依赖中加入 `Keyed<SessionLifecycle>`。每个任务一个持有，在 `start` 中、`exec/started` 之前取得，在监管任务提交 `exec/ended` 或启动被拒绝后释放；取不到持有（`None`）时像分支正在关闭一样拒绝启动 | `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`：任务运行期间卸载被拒绝，任务结束且被唤醒的 turn 结束后卸载成功；恢复的一半不变。BackgroundExec 页面关于卸载的那句随之只涵盖重载和关闭。`xtask graph` 与 `check` |
-| R3 | ShellInput（[shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs)） | 每次运行一个持有，在第二次准入时与 spawn 和登记一起取得，运行任务结束时释放；`None` 时以 `session_closed` 拒绝运行 | 流程测试：客户端断开后 `!` 运行继续，宿主的卸载被拒绝，运行结果被记录。ShellInput §3.2、§4.1、附录 B 和 A.5 去掉“宿主的空闲卸载”这一结束运行的途径 |
-| R4 | Collaboration（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)） | leader 的 `CollaborationSession` 注入 `Keyed<SessionLifecycle>`；每个 `Request` 在持有成员租约的同时持有 leader 的一个持有，请求结算并移除时释放。只有 leader 正在关闭时才会得到 `None`，Collaboration 已经会结算这种情况 | 流程测试：有未结束请求、没有客户端的 leader 一直装载到成员给出结果，然后两者在 `G` 之后卸载 |
+| R2 | BackgroundExec（[background.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs)） | 依赖中加入 `Keyed<SessionLifecycle>`。每个任务一个持有，在 `start` 中、`exec/started` 之前取得，在监管任务提交 `exec/ended` 或启动被拒绝后释放；取不到持有（`None`）时像分支正在关闭一样拒绝启动 | `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`：任务运行期间卸载被拒绝，任务结束且被唤醒的 turn 结束后卸载成功；恢复的一半不变。BackgroundExec 页面关于卸载的那句随之只涵盖重载和关闭。`xtask graph` 与 `check` |
+| R3 | ShellInput（[shell_input.rs](../../../../crates/lacus-agent-capabilities/src/shell_input.rs)） | 每次运行一个持有，在第二次准入时与 spawn 和登记一起取得，运行任务结束时释放；`None` 时以 `session_closed` 拒绝运行 | 流程测试：客户端断开后 `!` 运行继续，宿主的卸载被拒绝，运行结果被记录。ShellInput §3.2、§4.1、附录 B 和 A.5 去掉“宿主的空闲卸载”这一结束运行的途径 |
+| R4 | Collaboration（[collaboration.rs](../../../../crates/lacus-app-server/src/collaboration.rs)） | leader 的 `CollaborationSession` 注入 `Keyed<SessionLifecycle>`；每个 `Request` 在持有成员租约的同时持有 leader 的一个持有，请求结算并移除时释放。只有 leader 正在关闭时才会得到 `None`，Collaboration 已经会结算这种情况 | 流程测试：有未结束请求、没有客户端的 leader 一直装载到成员给出结果，然后两者在 `G` 之后卸载 |
 
 R2 已实现（#201）。
-[background.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) 在 `start` 中、
+[background.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs) 在 `start` 中、
 `exec/started` 之前取得持有，由任务的监管任务保存，在 `exec/ended` 追加之后释放，启动被拒绝时随之释放；验证在
 [local_execution.rs](../../../../tests/integration/tests/local_execution.rs)
 （`idle_unload_waits_for_tasks_and_a_restart_wakes_for_every_unreported_end`，原名
 `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`）。
 
 R3 已实现（#200）。
-[shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs) 在第二次准入时取得持有，
+[shell_input.rs](../../../../crates/lacus-agent-capabilities/src/shell_input.rs) 在第二次准入时取得持有，
 保存在运行的登记项中，运行任务在运行的最后一个事实之后清除该登记项；验证在
-[transport_flow/shell_input.rs](../../../../crates/dim-app-server/tests/transport_flow/shell_input.rs)
+[transport_flow/shell_input.rs](../../../../crates/lacus-app-server/tests/transport_flow/shell_input.rs)
 （`a_run_outlives_its_caller_and_holds_the_session_until_recorded`）。
 
 R4 已实现（#202）。
-[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 在每个 `Request` 持有成员租约的同时取得 leader
+[collaboration.rs](../../../../crates/lacus-app-server/src/collaboration.rs) 在每个 `Request` 持有成员租约的同时取得 leader
 的持有，在 `collaboration/result` 追加之后、`Request` 移除时释放；正在关闭的 leader 给不出持有，请求在成员收到之前以 `closed`
-拒绝。验证在 [transport_flow/collaboration.rs](../../../../crates/dim-app-server/tests/transport_flow/collaboration.rs)，用显式的
+拒绝。验证在 [transport_flow/collaboration.rs](../../../../crates/lacus-app-server/tests/transport_flow/collaboration.rs)，用显式的
 `unload_if_idle()` 调用（`open_requests_hold_their_leader_until_the_last_result`、
 `every_settlement_of_a_request_releases_its_leader`、`a_closing_leader_gives_no_hold_and_refuses_the_request`）；测试一栏中
 `G` 之后的卸载属于卸载检查的验收（§13 第 6 项）。
@@ -447,7 +447,7 @@ C4、SessionTitle、Scheduler 和 Workflow 不需要改动。不向 rutis 提需
 12. **准入槽（#345）。** 经 Rpc 创建、列出、卸载、关闭和删除 Session。每一步之后，Agents 只保留已装载
     Session 的槽、行仍保留的已关闭 Session 的槽，以及调用方持有的槽；列出不创建槽。已关闭的 Session 经过多轮检查仍保持关闭；删除时仍持有的租约让槽一直
     保留到租约结束后的第一轮。两种竞争：在检查轮次之外被释放的 Session，其标记保留它的槽，因此宽限期内的恢复不会被卸载；恢复进行时运行的检查保留恢复所持
-    有的槽，恢复结束时的租约随后持有该 Session。客户端看不到槽，所以这些测试（[slots.rs](../../../../crates/dim-app-server/src/agents/tests/slots.rs)）
+    有的槽，恢复结束时的租约随后持有该 Session。客户端看不到槽，所以这些测试（[slots.rs](../../../../crates/lacus-app-server/src/agents/tests/slots.rs)）
     在 crate 内统计映射，并自行运行每一轮检查。
 
 R1 到 R4 各自带有测试（§11）。

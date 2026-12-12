@@ -27,8 +27,8 @@ implementation (#470–#474) followed it: the editable layer was the install rec
 content (skills, MCP configuration, hooks) became loader "content rows". The maintainer rejected that
 model and the six PRs were closed. Two problems:
 
-- Dim product state stored as rows of an infrastructure library: what is installed and from where is
-  Dim's own data, and the editable layer is rutis' place for a host's configuration of rows.
+- Lacus product state stored as rows of an infrastructure library: what is installed and from where is
+  Lacus's own data, and the editable layer is rutis' place for a host's configuration of rows.
 - Content that is not code was made into rows only so that the loader could hold it, coupling skills,
   MCP configuration and hooks to the rutis lifecycle.
 
@@ -36,7 +36,7 @@ model and the six PRs were closed. Two problems:
 
 ### D1. PluginManager keeps plugin configuration, in its own record
 
-PluginManager keeps the plugin configuration of a host in its own file, in Dim's own format: which
+PluginManager keeps the plugin configuration of a host in its own file, in Lacus's own format: which
 plugins are installed, where they came from, which plugin each name uses, and which names are turned
 off. It keeps configuration only, never runtime state. The record covers every plugin: built-in rutis
 plugins (only the user's decisions about them), default plugins listed in the default configuration
@@ -78,7 +78,7 @@ PluginManager declares them. ADR 002 D4's business configuration stays with its 
 
 ## Alternatives considered
 
-- **The loader's editable layer as the record (issue #3, #466).** Rejected: it stores Dim product
+- **The loader's editable layer as the record (issue #3, #466).** Rejected: it stores Lacus product
   state in rutis and makes content into rows.
 - **PluginManager keeping runtime state as well**, such as a full table of what should be loaded.
   Rejected: rutis and the owners already hold that state; a second copy can disagree with it.

@@ -495,7 +495,7 @@ export interface WorkflowFiles {
    */
   replace(request: WorkflowReplaceRequest): Promise<void>
   /**
-   * Ensures only the project's .dimcode and .dimcode/workflows directories.
+   * Ensures only the project's .lacus and .lacus/workflows directories.
    * @throws {WorkflowFilesErrorThrown}
    */
   createDirectory(request: WorkflowDirectoryRequest): Promise<void>

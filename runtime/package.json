@@ -1,5 +1,5 @@
 {
-  "name": "dimcode-plugin-runtime",
+  "name": "lacus-plugin-runtime",
   "private": true,
   "version": "0.1.0-alpha.18",
   "type": "module",

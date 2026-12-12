@@ -36,7 +36,7 @@ const packages = ref<PluginEntry[]>([])
 const installations = ref<SkillInstallation[]>([])
 const installationsError = ref("")
 const installDialog = ref<HTMLDialogElement>()
-/** `pick` previews a source without a manifest and installs the chosen skills; `package` installs a Dim skill package as a plugin. */
+/** `pick` previews a source without a manifest and installs the chosen skills; `package` installs a Lacus skill package as a plugin. */
 const mode = ref<"pick" | "package">("pick")
 const source = installSource()
 const preview = ref<SkillPreview>()
@@ -312,7 +312,7 @@ onMounted(() => load())
         </footer>
       </form>
       <form v-else class="settings-form" @submit.prevent="installPackage">
-        <p class="ui-dialog-description">{{ s('A Lacus skill package declares its skills folder in dim-plugin.json and may carry plugin code. Turn it on under Skill packages after installing.', 'Lacus 技能包在 dim-plugin.json 里声明技能目录，也可能带有插件代码。安装后在「技能包」里启用。') }}</p>
+        <p class="ui-dialog-description">{{ s('A Lacus skill package declares its skills folder in lacus-plugin.json and may carry plugin code. Turn it on under Skill packages after installing.', 'Lacus 技能包在 lacus-plugin.json 里声明技能目录，也可能带有插件代码。安装后在「技能包」里启用。') }}</p>
         <fieldset class="settings-fieldset" :disabled="busy">
           <InstallSourceFields :source="packageSource" path-placeholder="/path/to/skill-package" git-placeholder="https://github.com/owner/skills.git" />
         </fieldset>

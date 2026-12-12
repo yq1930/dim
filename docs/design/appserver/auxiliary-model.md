@@ -16,7 +16,7 @@ The rule that decides who provides it: the owner of model selection provides the
 operation. In the product profile that is Provider, with its catalog and credentials. In
 the model-config profile it is ConfiguredModels (the `--model-config` file), with the
 configured catalog and the connection its `apiKeyEnv` names. The binding and the run are
-shared capability code (`dim_agent_capabilities::auxiliary_model`), so both owners use one
+shared capability code (`lacus_agent_capabilities::auxiliary_model`), so both owners use one
 implementation. The mock profile selects no model, so it does not provide the operation.
 
 The caller decides which model to use and keeps that choice in its own business
@@ -39,7 +39,7 @@ more than the need:
   Each consumer keeps its own choice; the CLI settings page shows them together by reading
   each owner. Nothing requires Provider to hold them.
 - Compaction already has its own port, `ResolveContextModel` → `ContextModel`
-  (`dim-agent-capabilities/src/host.rs`): context window, output budget, token counting and
+  (`lacus-agent-capabilities/src/host.rs`): context window, output budget, token counting and
   `compact`. A text-only `complete` would lose that information. The production compaction
   host (F1) implements that port; it does not use `auxiliaryModel`.
 
@@ -61,7 +61,7 @@ more than the need:
 ```
 
 Dependencies point to the core: both owners gain a hard dependency on Aimux's `ModelHost`
-and use the shared run in `dim-agent-capabilities`; neither names a consumer.
+and use the shared run in `lacus-agent-capabilities`; neither names a consumer.
 
 ## 3. Data and state
 
@@ -82,7 +82,7 @@ profile).
 
 - `model` is required. The caller resolves it from its own configuration; Provider does not
   fall back to another model.
-- `messages` use the existing serializable `Message` type (dim-agent-types), for example
+- `messages` use the existing serializable `Message` type (lacus-agent-types), for example
   `[{role: "user", content: "…"}]`. No tools are offered; thinking output is dropped; only
   text blocks form `text`.
 - `stopReason` has three values. The Rust `ModelStopReason` also has `ToolUse`; since no tool
@@ -104,7 +104,7 @@ profile).
 
 ### 4.2 Rust binding
 
-In `dim-agent-capabilities::host`, next to `ModelSelectionHost`:
+In `lacus-agent-capabilities::host`, next to `ModelSelectionHost`:
 
 ```rust
 pub struct AuxiliaryRequest { pub system: Option<String>, pub messages: Vec<Message>,
@@ -171,7 +171,7 @@ Provider resolves the model through `ProviderService` and the connection through
 environment variable its provider names.
 
 Failures go through the same policy as Session requests, in one shared function
-(`dim-agent-capabilities::model_provider::invoke_with_recovery`, also used by
+(`lacus-agent-capabilities::model_provider::invoke_with_recovery`, also used by
 ModelProvider), so the policy has one implementation:
 
 - **Credentials:** a credential that is rejected is recovered once. If the recovered
@@ -212,7 +212,7 @@ written anywhere.
 | Part | Relationship |
 | --- | --- |
 | Default selection (`provider.select`) | Unchanged. `complete` does not consult it |
-| SessionTitle (P4) | The Rust part (`dim-session-title`) requires `AuxiliaryModelHost` and calls `complete`; `model` is the optional `model` of its Settings source `session-title`, else the user's auxiliary model (§8.1), else the model of the latest `context/configured` in the prefix. Without an owner that provides the operation, its required dependency keeps the part Pending; native Sessions do not depend on that row. The named `auxiliaryModel` HostDispatch binding stays for TypeScript Session parts. SessionTitle's own Ready decisions and implementation remain separate |
+| SessionTitle (P4) | The Rust part (`lacus-session-title`) requires `AuxiliaryModelHost` and calls `complete`; `model` is the optional `model` of its Settings source `session-title`, else the user's auxiliary model (§8.1), else the model of the latest `context/configured` in the prefix. Without an owner that provides the operation, its required dependency keeps the part Pending; native Sessions do not depend on that row. The named `auxiliaryModel` HostDispatch binding stays for TypeScript Session parts. SessionTitle's own Ready decisions and implementation remain separate |
 | Compaction host (F1) | Does not use this service. Implements `ResolveContextModel`; how it picks the model and reads the context window is F1's design |
 | Collaboration | No change from S4. A member's model is its profile's model, else the default selection; a separate member default, if ever wanted, is Collaboration's own setting |
 | Modality | Keeps its default model per category in its own `modality` Settings source and passes the model explicitly. Non-conversational connection resolution is a separate Provider supplement, not S4 |

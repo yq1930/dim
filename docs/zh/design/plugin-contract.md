@@ -6,16 +6,16 @@
 它所依据的理论，即[时间总线](../../architecture/rust-agent/time-bus.md)与[设计规则](../../architecture/rust-agent/principles.md)，
 不变，现在即适用。
 
-本文是 Dim 的架构落到插件上的部分，不论用哪种语言编写：实例树的含义、部件放在哪里、Dim 定义的服务与
+本文是 Lacus 的架构落到插件上的部分，不论用哪种语言编写：实例树的含义、部件放在哪里、Lacus 定义的服务与
 总线事件、Timeline 事实及其消费、总线事件如何消费、Capability，以及发布与关闭。部件如何装载、如何命名服务、如何
-跨语言、如何使用 rutis 的生命周期和总线，见 [Dim 如何使用 rutis](rutis-usage.md)，它的附录是 Rust 与
+跨语言、如何使用 rutis 的生命周期和总线，见 [Lacus 如何使用 rutis](rutis-usage.md)，它的附录是 Rust 与
 TypeScript 的绑定。绑定不增加语义。若某个绑定看似需要一条两份文档都没有写明的规则，先修改文档。
 
 ## 阅读路径
 
 | 你在做 | 阅读 |
 | --- | --- |
-| 编写或评审任何插件 | [时间总线](../../architecture/rust-agent/time-bus.md)，然后本文 §1–§8，然后 [Dim 如何使用 rutis](rutis-usage.md) 及你所用语言的附录 |
+| 编写或评审任何插件 | [时间总线](../../architecture/rust-agent/time-bus.md)，然后本文 §1–§8，然后 [Lacus 如何使用 rutis](rutis-usage.md) 及你所用语言的附录 |
 | 设计插件 | 另读 [ADR 002](../adr/002-plugin-scope.md)（位置、配置）和 §6（哪些规则通常适用） |
 | 修改机制（Timeline、Dispatcher、装配、服务目录） | 另读[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)和 §9 |
 | 改动现有部件 | 它在 [`plugins/`](../../architecture/rust-agent/plugins/README.md) 或 [`design/plugins/`](plugins/README.md) 下的页面 |
@@ -32,14 +32,14 @@ TypeScript 的绑定。绑定不增加语义。若某个绑定看似需要一条
 | 部件 | 插件在一个作用域里运行的东西：在进程里就是插件本身；在每个 Session 或分支里，是该实例按插件的登记挂上的部件 |
 | 作用域 | 部件所在的位置：进程、某个 Session 或某条分支（§2、§3）。rutis 把每个 Session 和分支实现为一个实例化 loader 组的实例，由它挂载为自己的作用域登记的部件（[rutis 使用 §2](rutis-usage.md#2-插件是一行实例挂载它的部件)） |
 | 服务 | 一个部件向其他部件提供的命名对象；它的标识是一个名称和一个作用域（[rutis 使用 §3](rutis-usage.md#3-按名字的服务)） |
-| 服务目录 | Dim 定义的名称（§4） |
+| 服务目录 | Lacus 定义的名称（§4） |
 | Timeline | 一条分支有序、持久的事实日志 |
 | 事实 | 已提交的 Timeline 事件：`AgentEvent` 信封（`id`、`sequence`、创建时间、可选的 `tags`，以及 `type`、`name`、`data`） |
 | 领域 | 事件的 `type`。核心保留自己的领域；扩展只写自己的领域（§5.1） |
 | 指令 | 要求某个状态的所有者修改该状态的事实或输入。所有者决定并写下结果 |
 | Dispatcher | 分支的机制，按序号顺序把已提交的事实投递给在它上面注册的部件 |
 | `before` | 在提交锁内对草稿事实的同步变换。仅限 Rust、仅限进程内（§5.1） |
-| 总线事件 | 根的平总线上的 rutis 事件（[rutis 使用 §5](rutis-usage.md#5-事件总线)）；Dim 的部件如何消费总线事件见 §5.3。不要与 Session 通知（Session 广播上的一种载荷）混淆 |
+| 总线事件 | 根的平总线上的 rutis 事件（[rutis 使用 §5](rutis-usage.md#5-事件总线)）；Lacus 的部件如何消费总线事件见 §5.3。不要与 Session 通知（Session 广播上的一种载荷）混淆 |
 | 代次 | 部件的一次装载，从 `apply` 到卸载（[rutis 使用 §4](rutis-usage.md#4-rutis-提供的生命周期)）。重载开始新的代次 |
 | Capability | 分支 Timeline 上的状态机部件（§6） |
 | 所有者 | 写某块状态或某个领域的部件。每个状态恰好有一个所有者 |
@@ -75,7 +75,7 @@ process (root)                 process parts: storage, catalogs, connections, Ag
 
 ## 3. 位置
 
-部件的位置就是它的作用域：插件本身在进程里，登记的部件在挂载它的 Session 或分支里（[rutis 使用 §2](rutis-usage.md#2-插件是一行实例挂载它的部件)）。放在哪个作用域，由 Dim 决定：
+部件的位置就是它的作用域：插件本身在进程里，登记的部件在挂载它的 Session 或分支里（[rutis 使用 §2](rutis-usage.md#2-插件是一行实例挂载它的部件)）。放在哪个作用域，由 Lacus 决定：
 
 1. **按状态的所有者放置**（[ADR 002 D1](../adr/002-plugin-scope.md#d1-作用域跟随状态及其生命周期的所有者)）。
    跨 Session 共享或比 Session 存活更久的状态放在进程。Session 各分支共享的状态放在 Session。
@@ -86,11 +86,11 @@ process (root)                 process parts: storage, catalogs, connections, Ag
 3. **结构性配置与业务配置分开**（[ADR 002 D4](../adr/002-plugin-scope.md#d4-结构性配置与业务配置分离)）。
    业务设置存在所有者的来源中，使用时经 `settings` 读取。修改它们不重载任何东西。
 
-## 4. Dim 的服务
+## 4. Lacus 的服务
 
-下表是 Dim 定义的名称，每个都遵循 [rutis 使用 §3](rutis-usage.md#3-按名字的服务) 的标识与形状规则。
+下表是 Lacus 定义的名称，每个都遵循 [rutis 使用 §3](rutis-usage.md#3-按名字的服务) 的标识与形状规则。
 权威的表是[生成的服务目录](../../architecture/rust-agent/generated/catalog.md)：`xtask graph` 从真实装配
-写出每个名称的组、提供者、方法以及是否跨语言（rutis 使用 R4）。这张表说明 Dim 定义的每个名称的用途。
+写出每个名称的组、提供者、方法以及是否跨语言（rutis 使用 R4）。这张表说明 Lacus 定义的每个名称的用途。
 
 | 名称 | 作用域 | 提供者 | 今天是否跨语言 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Rust 宿主端口和注册表（ToolRegistry、PromptRegistry、ToolHost、Model
 ### 5.1 Timeline 事实
 
 部件经所在分支的 `timeline` 服务写事实。Timeline 只检查信封，并拒绝在核心领域中的不透明追加
-（`dim-agent-types` 中的 `RESERVED_DOMAINS`：`input`、`stop`、`approval`、`permission`、`exec`、`turn`、
+（`lacus-agent-types` 中的 `RESERVED_DOMAINS`：`input`、`stop`、`approval`、`permission`、`exec`、`turn`、
 `prompt`、`context`、`model`、`step`、`branch`、`collaboration`、`session`）。扩展写自己的领域，例如它的
 插件 id；`type` 和 `name` 非空，且不含 `/` 或 `*`（[ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)）。
 
@@ -246,7 +246,7 @@ Capability 是按序号从分支的事实折叠状态，或写自己领域的事
 ### 7.1 阶段
 
 构建、`apply` 和卸载是 rutis 的（[rutis 使用 §4](rutis-usage.md#4-rutis-提供的生命周期)）。
-Dim 在它们之间为 Session 部件和分支部件增加两个阶段：
+Lacus 在它们之间为 Session 部件和分支部件增加两个阶段：
 
 | 阶段 | 部件可以 | 机制做什么 |
 | --- | --- | --- |
@@ -275,13 +275,13 @@ Dispatcher 处理函数可能在发布（`activated`）之前收到开启阶段�
 ## 9. 向机制所有者提出的需求
 
 每项需求来自机制自身的职责，并在机制内闭环（[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)）。
-本设计合并后再开 issue。R4–R7 关于 Dim 如何使用 rutis，见
+本设计合并后再开 issue。R4–R7 关于 Lacus 如何使用 rutis，见
 [rutis 使用 §6](rutis-usage.md#6-向机制所有者提出的需求)。
 
 ### R1. 有序消费与重建合为一次 Dispatcher 注册
 
 - **受阻：**[能力重载协议](../../architecture/rust-agent/single-tree.md#能力重载协议)中订阅与重建的步骤。每个 Capability 都自己陈述这些步骤。例子有
-  `crates/dim-agent-capabilities/src/wait.rs:395-413` 和 `crates/dim-goal/src/branch.rs:167-182`。
+  `crates/lacus-agent-capabilities/src/wait.rs:395-413` 和 `crates/lacus-goal/src/branch.rs:167-182`。
   一个错误（在订阅之前读取截点、读整条链而不是本分支）会无声地丢失或重复计算事件。
 - **考虑过的现有机制：**`subscribe`/`listen` 加 `committed` 与一次查询是正确的，但把协议留给每个作者。
   每种语言各自写一个 SDK 辅助函数会复制这个协议（ADR 006 D1）；一次注册、把重建与处理函数作为函数传入则不复制，
@@ -291,7 +291,7 @@ Dispatcher 处理函数可能在发布（`activated`）之前收到开启阶段�
   实时事实等重建返回后才投递，所以重建写出的失败终态排在它们之前。它不带业务含义。处理函数与重建在 Rust
   绑定里是闭包，在其他绑定里是函数；这是绑定的差别，不是两套接口。
 - **对序号、批次、中断、重载的影响：**对 Timeline 没有影响。投递顺序与手写协议的相同。重载行为即 §7.2 所述。
-- **所有者：**Dim 运行时（Dispatcher）。已在阶段 5 交付
+- **所有者：**Lacus 运行时（Dispatcher）。已在阶段 5 交付
   （#380）：每种语言都是 `consume`；重建是部件自己的一次调用，
   不是每个事件一次。
 
@@ -307,14 +307,14 @@ Dispatcher 处理函数可能在发布（`activated`）之前收到开启阶段�
   句柄是一个 hold id，由 `release(id)` 结束，hold 本身是调用方的行的一项清理。`sessionConfig` 暴露 C4 的 setup 携带的创建时配置，
   因此 setup 随之去掉。进程作用域没有：进程部件经 rutis 生命周期跟随宿主的启动与关闭。
 - **影响：**对 Timeline 没有影响。它暴露现有的阶段。
-- **所有者：**Dim 运行时（SessionScope）和 App Server（服务目录）。已在阶段 4 交付
+- **所有者：**Lacus 运行时（SessionScope）和 App Server（服务目录）。已在阶段 4 交付
   （#376）。
 
 ### R3. Rpc 把贡献方法的服务错误映射为 wire 错误
 
 - **受阻：**ADR 002 D5（错误即数据）。Goal 的 TypeScript Session 部件自己把原生错误变体（`InvalidInput`、`UnknownBranch`、
   `Closed`、`Reloading`）映射为 JSON-RPC `appError` 码；原生部件改为经 `RpcError::from` 转发
-  （`crates/dim-goal/src/session.rs:164`）。每个转发原生错误的方法提供者否则都得重复这个映射，
+  （`crates/lacus-goal/src/session.rs:164`）。每个转发原生错误的方法提供者否则都得重复这个映射，
   而新增一个原生错误码需要修改每个插件。
 - **考虑过的现有机制：**`MethodReply` 的错误形式 `{code, appError, message}` 把 wire 错误码放进了插件契约。
 - **所需机制：**贡献的方法返回 `{code, message}` 数据，或重新抛出它收到的服务错误。Rpc 把原生的和
@@ -326,16 +326,16 @@ Dispatcher 处理函数可能在发布（`activated`）之前收到开启阶段�
 
 ## 10. 迁移
 
-每个阶段都是一次完整、可评审的改动，带有它的测试和文档。Dim 尚未发布，所以任何阶段都不保留兼容路径：
+每个阶段都是一次完整、可评审的改动，带有它的测试和文档。Lacus 尚未发布，所以任何阶段都不保留兼容路径：
 不为仓库外的任何人留别名、垫片或过渡形态。某个阶段需要时，就同时修改 SDK、仓库内的插件和文档。
 本设计不改变任何持久化格式或 wire 格式。R1–R3 在 §9，R4–R7 在 [rutis 使用 §6](rutis-usage.md#6-向机制所有者提出的需求)。
 
 | 阶段 | 工作 | 验收 |
 | --- | --- | --- |
 | P1 | [rutis 0.16 升级](rutis-0.16-upgrade.md) | 该设计的流程检查和完整的 CI 序列 |
-| P2 | 服务目录与 Rust 绑定：注册 Dim 的名称和组；Rust 部件按名称声明依赖，并在同样的 key 上提供，每个 key 按名字和副本的实例链从目录取得（[rutis 使用 §3.5](rutis-usage.md#35-各运行时如何解析名字)、[附录 A](rutis-usage.md#附录-a-rust-绑定)）；旧类型只保留到 P3 迁完所有部件为止 | 不导入任何层类型的 Rust 部件可以在进程、`session` 和 `branch` 中挂载，按名称注入和提供；放错位置的行在组合时失败，并给出它需要的组 |
+| P2 | 服务目录与 Rust 绑定：注册 Lacus 的名称和组；Rust 部件按名称声明依赖，并在同样的 key 上提供，每个 key 按名字和副本的实例链从目录取得（[rutis 使用 §3.5](rutis-usage.md#35-各运行时如何解析名字)、[附录 A](rutis-usage.md#附录-a-rust-绑定)）；旧类型只保留到 P3 迁完所有部件为止 | 不导入任何层类型的 Rust 部件可以在进程、`session` 和 `branch` 中挂载，按名称注入和提供；放错位置的行在组合时失败，并给出它需要的组 |
 | P3 | 把每个部件迁到名称依赖，分批进行：进程与简单部件；核心 Session 部件与分支部件；其余部件。然后是部件登记处与实例的挂载（[ADR 006 D3](../adr/006-plugin-contract.md#d3-插件是一行每个实例挂载为它登记的部件)、[rutis 使用 §2](rutis-usage.md#2-插件是一行实例挂载它的部件)）：每个插件（包括 App Server 的宿主插件）都变成进程里的一行，并登记自己的 Session 部件和分支部件；库宿主和测试把插件加到 Agent builder 上，登记处属于一次放置（#402）。R6：贡献向所有者登记，每种语言都一样，登记随调用方结束（#382）。检查每个插件位于同一作用域的部件：只有一个所有者、又没有分开的理由（例如重载隔离）的就合并；合并单独提交，和迁移分开。删除 `Capability` trait、作用域类型、`In*`/`*Gate` 包装、`*Service` 标记、`session_plugin`/`timeline_plugin`、`session_part`/`branch_part`、Session 行和分支行以及名称预先注册。重新生成插件页面，按插件归组 | `xtask check` 通过；代码和文档中不再有层类型；配置里没有 Session 行或分支行；Session 打开期间加载的插件，它的部件挂进每个 Session，卸载时从中撤掉；每次合并都单独提交；现有的多 Session 与多分支流程测试、顺序、取消和门面限制不变 |
-| P4 | 跨语言对等：R2、R3 和 R5。它们的最初形式已在 #376 交付；R5 的第二种形式，即外来插件是一行，在代码里以 rutis 插件定义登记自己的部件，TypeScript 与 Python 均已交付（#403）；用 `#[rutis::service]` 导出 Dim 的跨语言服务；作者指南写明行在实例内要登记或隔离哪些名字（[rutis 使用 §3.5](rutis-usage.md#35-各运行时如何解析名字)）；外来运行时的输出进入进程日志，而不是被丢弃（[ADR 005](../../adr/005-observability.md)）；SDK 与作者指南随之修改；私有的 managed-provider 插件随后跟进 | TypeScript 插件和 Python 插件各自只占一行，登记一个 Session 部件和一个分支部件，无需宿主推断即可挂载、消费事实、提交输入并提供一个工具；登记为分支部件的未经修改的 Cordis 4 插件拿到自己分支的服务。基于 Node 的流程测试通过 |
+| P4 | 跨语言对等：R2、R3 和 R5。它们的最初形式已在 #376 交付；R5 的第二种形式，即外来插件是一行，在代码里以 rutis 插件定义登记自己的部件，TypeScript 与 Python 均已交付（#403）；用 `#[rutis::service]` 导出 Lacus 的跨语言服务；作者指南写明行在实例内要登记或隔离哪些名字（[rutis 使用 §3.5](rutis-usage.md#35-各运行时如何解析名字)）；外来运行时的输出进入进程日志，而不是被丢弃（[ADR 005](../../adr/005-observability.md)）；SDK 与作者指南随之修改；私有的 managed-provider 插件随后跟进 | TypeScript 插件和 Python 插件各自只占一行，登记一个 Session 部件和一个分支部件，无需宿主推断即可挂载、消费事实、提交输入并提供一个工具；登记为分支部件的未经修改的 Cordis 4 插件拿到自己分支的服务。基于 Node 的流程测试通过 |
 | P5 | R1 | 每个 Capability 重建测试以一次注册的形式通过；手写形式仍然通过 |
 | P6 | 指导与生成文档定稿：插件页面、作者指南、single-tree 和 lifecycle 描述已实现的契约 | `xtask check`；没有文档要求不存在的 API |
 

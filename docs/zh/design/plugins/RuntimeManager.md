@@ -12,10 +12,10 @@ Lacus.app 随附可执行文件、默认配置文件和默认插件。语言运�
 | Python：下载固定版本、按官方校验文件校验、按固定 hash 安装 `rutis` 包、启动（§3） | 是 | |
 | 两个运行时都支持 `source: system`（§2.2） | 是 | |
 | 下载源列表：官方源在前，镜像在后（§2.1） | 是 | |
-| `runtime.list`、`runtime.install`、`runtime.configure`、`/runtime` 面板与 `dimcode runtime` 各形态（§5） | 是 | 状态变化通知客户端 |
+| `runtime.list`、`runtime.install`、`runtime.configure`、`/runtime` 面板与 `lacus runtime` 各形态（§5） | 是 | 状态变化通知客户端 |
 | 发布包带默认插件和默认配置文件（§6） | 是 | |
 | Python 通过 PluginManager 的链接目录导入插件（§4） | 运行时一侧在这里；链接由 PluginManager 建（#3） | |
-| 删除本版 Dim 不再使用的运行时目录 | | 是 |
+| 删除本版 Lacus 不再使用的运行时目录 | | 是 |
 
 ## 1. 结构
 
@@ -43,7 +43,7 @@ session-node / py：启动进程、握手、挂载会话、维护 RuntimeStatus
 
 ## 2. 数据
 
-### 2.1 版本和下载源：`runtime/runtimes.json`，编译进 Dim
+### 2.1 版本和下载源：`runtime/runtimes.json`，编译进 Lacus
 
 ```json
 {
@@ -65,13 +65,13 @@ session-node / py：启动进程、握手、挂载会话、维护 RuntimeStatus
 }
 ```
 
-- Dim 固定版本号和每个平台的压缩包文件名（`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64`、`windows-x64`、`windows-arm64`）。压缩包的 SHA-256 在获取时从 `checksums` 读取，即发布方自己的校验文件（nodejs.org 的 `SHASUMS256.txt`，python-build-standalone Release 的 `SHA256SUMS`），通过 HTTPS 从这个固定地址取。Dim 信任官方发布方；环境变量和镜像都不能替换这个地址。拦截这个地址的网络是用户自己的网络。
-- 运行时的包沿用已有的固定位置：`runtime/package.json` 和 `runtime/package-lock.json`（`@arcships/rutis-runtime`，与宿主的 rutis 版本一致，每个包都有 npm `integrity`），以及 `runtime/python-requirements.txt`（`rutis`，带 `--hash`）。它们都编译进 Dim；升级宿主的 rutis 版本时在同一个提交里一起改。
-- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。某个源 20 秒内下不到 2 MiB（约 100 KiB/s）就让给下一个源；最后一个源再慢也下完，后面的源都失败时回到第一个慢源下完。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`DIMCODE_NODE_MIRROR` 和 `DIMCODE_PYTHON_MIRROR`（基础 URL，后面接文件名），`DIMCODE_NPM_REGISTRY`和 `DIMCODE_PYTHON_INDEX`。
+- Lacus 固定版本号和每个平台的压缩包文件名（`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64`、`windows-x64`、`windows-arm64`）。压缩包的 SHA-256 在获取时从 `checksums` 读取，即发布方自己的校验文件（nodejs.org 的 `SHASUMS256.txt`，python-build-standalone Release 的 `SHA256SUMS`），通过 HTTPS 从这个固定地址取。Lacus 信任官方发布方；环境变量和镜像都不能替换这个地址。拦截这个地址的网络是用户自己的网络。
+- 运行时的包沿用已有的固定位置：`runtime/package.json` 和 `runtime/package-lock.json`（`@arcships/rutis-runtime`，与宿主的 rutis 版本一致，每个包都有 npm `integrity`），以及 `runtime/python-requirements.txt`（`rutis`，带 `--hash`）。它们都编译进 Lacus；升级宿主的 rutis 版本时在同一个提交里一起改。
+- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。某个源 20 秒内下不到 2 MiB（约 100 KiB/s）就让给下一个源；最后一个源再慢也下完，后面的源都失败时回到第一个慢源下完。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`LACUS_NODE_MIRROR` 和 `LACUS_PYTHON_MIRROR`（基础 URL，后面接文件名），`LACUS_NPM_REGISTRY`和 `LACUS_PYTHON_INDEX`。
 
 ### 2.2 配置：默认配置文件的 `runtimes` 一节
 
-默认配置文件（[PluginManager §2.3](PluginManager.md#23-默认配置文件)）随 Dim 发布，增加：
+默认配置文件（[PluginManager §2.3](PluginManager.md#23-默认配置文件)）随 Lacus 发布，增加：
 
 ```json
 "runtimes": {
@@ -82,7 +82,7 @@ session-node / py：启动进程、握手、挂载会话、维护 RuntimeStatus
 
 - `source`：`download` 用上面的压缩包；`system` 用 `PATH` 上的解释器（`node`；`python3`，Windows 上是 `python`），获取时检查：Node 22.19 或更高（`@arcships/rutis-runtime` 的 `engines`）且带自己的 npm（`npm-cli.js` 在官方压缩包和安装程序放的位置；没有它的 Node 会失败，原因里写出这个路径），Python 3.12 或更高且有 pip。检查不通过就是这个运行时的失败（§3.3）。
 - `auto`：`true` 每次启动都获取。`false` 在 `runtime.install`（§5）之前不动；装好后会被记录（§2.4），之后每次启动都像 `auto` 一样获取。
-- 发布文件把两个运行时都设为 `auto: false`，因此首次启动不下载任何东西。Node 插件（例如 Workflow）需要先执行 `runtime.install`（`/runtime` 面板，或 `dimcode runtime install node`）才能运行。
+- 发布文件把两个运行时都设为 `auto: false`，因此首次启动不下载任何东西。Node 插件（例如 Workflow）需要先执行 `runtime.install`（`/runtime` 面板，或 `lacus runtime install node`）才能运行。
 - 用户在 `<home>/runtimes/config.json` 里覆盖预置，形状相同，按运行时、按字段覆盖；客户端通过 `runtime.configure`（§5）写它，保持这个合并。它在 home 里，所以只有用户本地配置能改，项目配置不能。
 - 配置在动作应用它的那一刻读取，而不是启动时读一次：`runtime.install` 当时重新读文件和环境（§3.3），所以 `source` 或 `auto` 的改动不必重启进程即可生效。`runtime.list` 报告的是正在生效的运行时，不是文件——改了的文件要等某个动作应用它才出现。
 
@@ -145,7 +145,7 @@ Python 运行时的 project 目录是 `<home>/plugins/.python/`，归 PluginMana
 
 ### 3.4 升级与回退
 
-固定了新版本的 Dim 获取到新目录（目录名带版本和摘要），新版本装好后才改写 `runtimes.json`。在此之前、以及失败时，之前的目录不动；在同一个 home 上启动旧版 Dim 会找到它自己的目录并使用。M1 不删除本版 Dim 不再使用的目录。
+固定了新版本的 Lacus 获取到新目录（目录名带版本和摘要），新版本装好后才改写 `runtimes.json`。在此之前、以及失败时，之前的目录不动；在同一个 home 上启动旧版 Lacus 会找到它自己的目录并使用。M1 不删除本版 Lacus 不再使用的目录。
 
 ## 4. 从目录安装的 Python 插件如何导入
 
@@ -166,20 +166,20 @@ rutis 的 Python 运行时是一个进程；行 `py:<模块>` 用 `importlib.imp
 | `runtime.list`（管理方法） | `[{name, source, auto, version, status, reason?, progress?}]`；`auto` 是正在生效的配置，客户端因此不必自己存一份；`status` 是 `off`、`acquiring`、`failed`，或提供启动命令后连接的 `RuntimeStatus`：`starting`（连接行还没启动时也是）、`ready`，或带原因的 `down`。`acquiring` 期间 `progress` 是 `{step, received?, total?}`：`step` 是 `checksum`、`download`、`unpack` 或 `packages`，下载归档时 `received` 是已收到的字节数，`total` 是来源声明的大小。没有变化通知，要显示进度的客户端轮询。 |
 | `runtime.install {name}`（管理方法，有修改） | `RuntimeService::install`：重读配置，`source` 变化时通过重启连接行应用（§3.3），并立即回复当前状态；配置无法读取时该调用以 `runtime_configuration` 错误返回。 |
 | `runtime.configure {name, source?, auto?}`（管理方法，有修改） | 原子地写 `<home>/runtimes/config.json`，按运行时、按字段覆盖预置（§2.2），随后按 `runtime.install` 的方式应用；写不出或读不出时该调用以 `runtime_configuration` 错误返回。该运行时正在获取时拒绝，因为获取过程中它的 plan 不能变（§3.1）。 |
-| 客户端 | 两种终端模式下的 `/runtime`（面板，以及打字的 `/runtime install|source|auto`），以及 `dimcode runtime list`、`install <node|python>` 和 `config NAME [--source …] [--auto …]`（[CLI 命令](../../../zh/design/cli-commands.md#插件运行时)）；Web 工作区的工作流页面安装 Workflow 需要的 Node 运行时并显示其 `progress`（[Web workspace](../../../design/web-workspace.md#412-workflows)）。 |
+| 客户端 | 两种终端模式下的 `/runtime`（面板，以及打字的 `/runtime install|source|auto`），以及 `lacus runtime list`、`install <node|python>` 和 `config NAME [--source …] [--auto …]`（[CLI 命令](../../../zh/design/cli-commands.md#插件运行时)）；Web 工作区的工作流页面安装 Workflow 需要的 Node 运行时并显示其 `progress`（[Web workspace](../../../design/web-workspace.md#412-workflows)）。 |
 
 ## 6. 发布
 
 发布的原生压缩包和每个 npm 平台包，在 `bin/` 旁边带：
 
 ```text
-bin/dimcode[.exe]
+bin/lacus[.exe]
 default-plugins.json        # PluginManager §2.3，含 `runtimes`（§2.2）
 plugins/<name>/             # plugin-authoring，没有生产依赖的 node_modules
 LICENSE  NOTICE  release-manifest.json
 ```
 
-`scripts/stage-plugins.mjs` 复制 `runtime/default-plugins.json` 和每个默认插件的目录（不含测试、`tsconfig.json`、`node_modules`），在每个有 `package.json` 的目录里按它固定的 lock 执行 `npm ci --omit=dev --ignore-scripts --no-bin-links`；`scripts/build-macos-app.mjs` 把结果放在 `Contents/Resources/plugins-payload`。默认插件从自己的 `node_modules` 解析 `@arcships/rutis`；它不能解析出自己的一份 Cordis，因为 rutis-runtime 拒绝 Cordis 与运行时不同的插件。插件入口是 TypeScript，放在 npm 包的 `node_modules` 下也可以：Node 运行时通过 tsx 加载它们，不用 Node 自带的去类型。查找这个文件（`<prefix>/default-plugins.json`，即 `bin/` 的上一级，或 `DIMCODE_DEFAULT_PLUGINS`）和 App Server 的 `--defaults` 参数归 PluginManager（#485）；RuntimeManager 读这个文件的 `runtimes` 一节。有 `--defaults` 且没有 `--node` 时，App Server 在运行时的 `auto` 开启或它已被记录为安装过时，用 RuntimeManager 获取它；否则行为与现在相同（显式的 `--node`、`--js-runtime`、`--python` 继续用于开发和测试）。
+`scripts/stage-plugins.mjs` 复制 `runtime/default-plugins.json` 和每个默认插件的目录（不含测试、`tsconfig.json`、`node_modules`），在每个有 `package.json` 的目录里按它固定的 lock 执行 `npm ci --omit=dev --ignore-scripts --no-bin-links`；`scripts/build-macos-app.mjs` 把结果放在 `Contents/Resources/plugins-payload`。默认插件从自己的 `node_modules` 解析 `@arcships/rutis`；它不能解析出自己的一份 Cordis，因为 rutis-runtime 拒绝 Cordis 与运行时不同的插件。插件入口是 TypeScript，放在 npm 包的 `node_modules` 下也可以：Node 运行时通过 tsx 加载它们，不用 Node 自带的去类型。查找这个文件（`<prefix>/default-plugins.json`，即 `bin/` 的上一级，或 `LACUS_DEFAULT_PLUGINS`）和 App Server 的 `--defaults` 参数归 PluginManager（#485）；RuntimeManager 读这个文件的 `runtimes` 一节。有 `--defaults` 且没有 `--node` 时，App Server 在运行时的 `auto` 开启或它已被记录为安装过时，用 RuntimeManager 获取它；否则行为与现在相同（显式的 `--node`、`--js-runtime`、`--python` 继续用于开发和测试）。
 
 ## 7. 安全
 
@@ -198,7 +198,7 @@ RuntimeManager 不是 Capability：它没有 Timeline 状态，不写 Timeline �
 | 原则 §4 第 1 条（别人的状态用命令） | RuntimeManager 拥有自己的记录和目录。PluginManager 用 `install` 请求；插件行的状态是 rutis 的，运行时的 `RuntimeStatus` 是它的连接行的，RuntimeManager 只读取。 |
 | 原则 §4 第 2 条（移交） | 不适用。 |
 | 原则 §4 第 3 条（只有 before 回调） | 写入前没有干预。 |
-| 原则 §4 第 4 条（核心不带业务含义） | 连接行是 rutis 给宿主自己的连接用的形式；rutis 的依赖等待不带 Dim 的含义。 |
+| 原则 §4 第 4 条（核心不带业务含义） | 连接行是 rutis 给宿主自己的连接用的形式；rutis 的依赖等待不带 Lacus 的含义。 |
 | 原则 §4 第 5、6 条 | 不适用：没有 Timeline 批次，也没有内容进入模型上下文。 |
 | 原则 §4 第 7 条（只用公开事件和服务） | rutis-bridge 的 `Launcher`、`pipe::greeted`、`pipe::Processes` 和 `Session`，rutis-loader 的依赖等待和 `SessionResolver`，不改也不包装。 |
 | 原则 §4 第 8 条（向机制所有者提需求） | §9：对 rutis 没有；对 PluginManager 一条。 |

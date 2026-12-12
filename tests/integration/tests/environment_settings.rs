@@ -1,10 +1,10 @@
 mod local_support;
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     execution_settings::{ExecutionSettings, ExecutionSettingsError, ExecutionSettingsSource},
     settings::{SettingsChanged, SettingsScope, settings_changes},
 };
-use dim_agent_runtime::Session;
+use lacus_agent_runtime::Session;
 use local_support::*;
 use rutis::host::BoxFuture;
 use std::sync::{Arc, Mutex};
@@ -47,7 +47,7 @@ async fn until_block(session: &Session, needle: &str) {
                 .iter()
                 .flat_map(|input| &input.blocks)
                 .any(|block| {
-                    let dim_agent_types::InputBlock::Raw { text, .. } = block;
+                    let lacus_agent_types::InputBlock::Raw { text, .. } = block;
                     text.contains(needle)
                 });
             if found {
@@ -79,7 +79,7 @@ async fn execution_state_is_adopted_and_unchanged_values_do_not_duplicate() {
     let text = request_text(requests(&session).await.last().unwrap());
     assert!(
         text.contains(
-            "<dim-state source=\"dim/settings/execution\">Execution sandbox: off. New processes run with the host's normal access.</dim-state>"
+            "<lacus-state source=\"lacus/settings/execution\">Execution sandbox: off. New processes run with the host's normal access.</lacus-state>"
         ),
         "{text}"
     );
@@ -95,7 +95,7 @@ async fn execution_state_is_adopted_and_unchanged_values_do_not_duplicate() {
     let text = request_text(requests(&session).await.last().unwrap());
     assert!(
         text.contains(
-            "<dim-state source=\"dim/settings/execution\">Execution sandbox: on; network: off. New processes only; a running shell keeps its original boundary.</dim-state>"
+            "<lacus-state source=\"lacus/settings/execution\">Execution sandbox: on; network: off. New processes only; a running shell keeps its original boundary.</lacus-state>"
         ),
         "{text}"
     );
@@ -127,7 +127,7 @@ async fn execution_state_is_adopted_and_unchanged_values_do_not_duplicate() {
     let text = request_text(requests(&session).await.last().unwrap());
     assert!(
         text.contains(
-            "<dim-state source=\"dim/settings/execution\">Execution sandbox: off. New processes run with the host's normal access.</dim-state>"
+            "<lacus-state source=\"lacus/settings/execution\">Execution sandbox: off. New processes run with the host's normal access.</lacus-state>"
         ),
         "{text}"
     );

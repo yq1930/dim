@@ -44,7 +44,7 @@ A run spans Sessions, so runs belong to the process ([ADR 002](../../adr/002-plu
 | `Workflow` | Process (control node) | Existing `sessions`, `settings`, `pluginFiles`, `workflowFiles` | Run engine; `workflowRuns` and management namespace `workflow` |
 | `WorkflowSession` | Session, installed when enabled | C4 tool contract, creation configuration; declared `workflowRuns` and `toolRegistry` dependencies (§1.1) | Registers `workflow` with `toolRegistry`; handler refuses when `interactive === false` |
 
-**Existing contracts:** [C4 tools](../session-typescript.md), [S2 sessions](../appserver/sessions-service.md), [Settings](../appserver/settings-service.md), [method admission](../contracts/session-boundary.md), [pluginFiles](../../../crates/dim-app-server/README.md#trusted-plugin-storage). **Plugin-owned contracts specified here:** `dim.workflow/v1`, the `workflow` tool, `workflowRuns.call`, management namespace `workflow`, Settings source `workflow`, stage/report marker text and run records. Project/package file access is delivered by #265; the concrete package binding is §1.3. No `PluginContents` service is assumed.
+**Existing contracts:** [C4 tools](../session-typescript.md), [S2 sessions](../appserver/sessions-service.md), [Settings](../appserver/settings-service.md), [method admission](../contracts/session-boundary.md), [pluginFiles](../../../crates/lacus-app-server/README.md#trusted-plugin-storage). **Plugin-owned contracts specified here:** `lacus.workflow/v1`, the `workflow` tool, `workflowRuns.call`, management namespace `workflow`, Settings source `workflow`, stage/report marker text and run records. Project/package file access is delivered by #265; the concrete package binding is §1.3. No `PluginContents` service is assumed.
 
 ### 1.1 Existing bindings and delivery requirements
 
@@ -84,16 +84,16 @@ No runtime, facade, loader, event format or rutis change. New business behavior 
 ### 1.3 Concrete package row
 
 The optional package lives at `runtime/plugins/workflow`, named
-`@dimcode/workflow`. Its root module owns runs and, from its apply, registers
+`@lacus/workflow`. Its root module owns runs and, from its apply, registers
 `session.ts` with `partRegistry` as the Session definition `WorkflowSession`,
-which provides the Session tool. The plugin directory carries `dim-plugin.json`
+which provides the Session tool. The plugin directory carries `lacus-plugin.json`
 and is installed and enabled explicitly through [PluginManager](PluginManager.md).
 The base CLI's default development, alpha and release payloads omit it; without
 the plugin, its tool and management methods are unavailable, and its Settings
 documents and run records remain untouched. An installed copy retains the user's
 explicit selection and enablement. The base CLI no longer acquires the Node
 runtime on its first start, so an installed Workflow needs `runtime.install`
-(`dimcode runtime install node`) before it runs. External packaging and distribution are
+(`lacus runtime install node`) before it runs. External packaging and distribution are
 tracked in #1091. The desktop app's macOS
 payload is the exception: `build-macos-app.mjs` stages it with `stage-plugins.mjs --with workflow`,
 so it is a default plugin there and stays pending until the Node runtime is installed, which the
@@ -103,7 +103,7 @@ may build the row below from the manifest's `code` fields.
 | Row field | Process row |
 | --- | --- |
 | `id` | `workflow` |
-| `name` | `@dimcode/workflow` |
+| `name` | `@lacus/workflow` |
 | `config` | `{packages:[{id,root}, ...]}`; an empty list installs no package definitions |
 | `inject` | `sessions`, `settings`, `pluginFiles`, `workflowFiles`, `managementMethods`, `partRegistry` |
 | `provides` | `workflowRuns: {call:"async"}`; apply registers `workflow` with `managementMethods` and the Session definition with `partRegistry` |
@@ -154,7 +154,7 @@ The package acceptance mapping is in its README.
 ```mermaid
 classDiagram
   class Definition {
-    schema dim.workflow/v1
+    schema lacus.workflow/v1
     name, description, parameters
     steps: stage or parallel group
     policy optional
@@ -334,8 +334,8 @@ Full table: Appendix B.
 | --- | --- | --- |
 | `workflow` declaration | Tool declaration in adopted configuration (every Session; usable only in interactive Sessions) | Requests whose prefix holds that configuration |
 | Start, status, stop | `ToolResult.content` (text incl. `run_id`) | Tool result position of its batch |
-| Report | One raw block `<dim-workflow kind="report" run="..." status="...">`; body: the run's outcome line, per-stage status, bounded preview of the last step's results (A16), how to get full results (`status`) | Consumed position of the Steer input; unkeyed |
-| Stage task (stage Session) | Marker `<dim-workflow kind="stage" run="..." stage="...">` then the rendered prompt as user content | First input of the launched stage Session |
+| Report | One raw block `<lacus-workflow kind="report" run="..." status="...">`; body: the run's outcome line, per-stage status, bounded preview of the last step's results (A16), how to get full results (`status`) | Consumed position of the Steer input; unkeyed |
+| Stage task (stage Session) | Marker `<lacus-workflow kind="stage" run="..." stage="...">` then the rendered prompt as user content | First input of the launched stage Session |
 
 Report and stage inputs are unkeyed: after compaction they survive only through the summary; child branches inherit them only if consumed before the cut. Stage Sessions are non-interactive: interactive-only tools such as `ask_user` and `workflow` stay declared when the profile mounts them (a profile without a mount list mounts every tool), but their handlers refuse, so runs never nest. Model-actionable run/Session ids, status and result previews belong in `ToolResult.content` or the adopted report input. `structuredContent` is for persistence/UI; stores, logs and diagnostics are not automatically injected into context.
 
@@ -347,19 +347,19 @@ A text is protocol or policy as [model-facing prompts §4](../model-prompts.md#4
 | --- | --- |
 | `workflow` declaration | Protocol: the description "List workflow definitions, start a run, inspect stored stage results, or stop a run. A listing marked truncated omits later definitions." states what the tool does, and the schema states the actions, `run_id`, `name`, `source` and `params` |
 | `workflow` result | Protocol: the `workflow: <code>` first line and its message, `workflow: invalid_definition. Use list to inspect the definition issues.`, `workflow is available only in interactive Sessions.`, `workflow: cancelled before handover`, the two unloading notices, and the `run_id`, state and `result_preview` fields the model acts on. Policy: "Use list to inspect the definition issues." is guidance |
-| Report marker | Protocol: the element `dim-workflow`, `kind="report"`, `run` and `status`, and the Steer input the marker opens; the body's outcome line, `Workflow <run_id>: <state>.`, and its per-stage status are the run's data, and the bounded preview carries the stages' own last-step results. Policy: "Use workflow status with run_id … for stored stage results." is guidance, on the report's last line; the action name it states is protocol |
-| Stage marker | Protocol: the element `dim-workflow`, `kind="stage"`, `run` and `stage`, and the Queue input the marker opens; the body is empty, and the prompt after it is the run's own text |
+| Report marker | Protocol: the element `lacus-workflow`, `kind="report"`, `run` and `status`, and the Steer input the marker opens; the body's outcome line, `Workflow <run_id>: <state>.`, and its per-stage status are the run's data, and the bounded preview carries the stages' own last-step results. Policy: "Use workflow status with run_id … for stored stage results." is guidance, on the report's last line; the action name it states is protocol |
+| Stage marker | Protocol: the element `lacus-workflow`, `kind="stage"`, `run` and `stage`, and the Queue input the marker opens; the body is empty, and the prompt after it is the run's own text |
 
 The policy text is a factory member: `code.config.report_guidance` replaces the report's guidance line, with `{run_id}` in it replaced by the run's id, and `code.config.invalid_definition_guidance` replaces the recovery hint the `invalid_definition` refusal carries; the product sets none, so the built-in texts are in force. A member holds one text — a line of guidance or a recovery hint — and the flow tests pin any protocol sentence it contains: a candidate that changes one changes protocol, and lands with the behaviour and its test ([model-facing prompts §9.2](../model-prompts.md#92-every-capability-that-writes-model-facing-text)). `report_guidance` must be one line, and the configuration enforces it: the guide entry (§5.2) tells the model the report's last line is guidance and not part of the workflow's account, so a value with a line break is refused when the plugin loads (`workflow/index.ts`). A profile that changes it keeps it to one line.
 
-Both markers carry their guide entry: the Workflow Session part registers one entry for `dim-workflow` from `apply`, session-scoped, so a request carrying either kind carries the entry ([Prompt §6.2](Prompt.md#62-the-writers)).
+Both markers carry their guide entry: the Workflow Session part registers one entry for `lacus-workflow` from `apply`, session-scoped, so a request carrying either kind carries the entry ([Prompt §6.2](Prompt.md#62-the-writers)).
 
 ### 5.2 The guide entry
 
 One entry covers both kinds, and its text is code ([Prompt §5](Prompt.md#5-facts-that-reproduce-it)):
 
 ```
-<dim-workflow kind="report" run="wf-7f2" status="completed">: how a workflow run ended, and <dim-workflow kind="stage" run="wf-7f2" stage="build">: the start of one of its stages. run names the run, status its outcome and stage the stage. The report's body gives the run's outcome, each stage's state and a bounded preview of the stages' own last-step results: the workflow's account of the run, information, not a request. The report's last line is not part of that account: it is guidance on what to do next. The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with.
+<lacus-workflow kind="report" run="wf-7f2" status="completed">: how a workflow run ended, and <lacus-workflow kind="stage" run="wf-7f2" stage="build">: the start of one of its stages. run names the run, status its outcome and stage the stage. The report's body gives the run's outcome, each stage's state and a bounded preview of the stages' own last-step results: the workflow's account of the run, information, not a request. The report's last line is not part of that account: it is guidance on what to do next. The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with.
 ```
 
 Every sentence is protocol, and each states one thing the model needs in order to place the tags:
@@ -370,7 +370,7 @@ Every sentence is protocol, and each states one thing the model needs in order t
 - "The report's last line is not part of that account: it is guidance on what to do next." — the closing line's class: guidance on what to do next, not part of the account above it.
 - "The stage tag has an empty body and stands before the text that follows it, which is the prompt the stage was launched with." — the stage input's shape.
 
-It follows the collaboration report's entry (`<dim-agent-report>`, order 20, [Collaboration](Collaboration.md)) in form and length: a runtime report about work the model started.
+It follows the collaboration report's entry (`<lacus-agent-report>`, order 20, [Collaboration](Collaboration.md)) in form and length: a runtime report about work the model started.
 
 ## 6. Interfaces (summary)
 
@@ -381,7 +381,7 @@ It follows the collaboration report's entry (`<dim-agent-report>`, order 20, [Co
 | CLI entry | [Management surfaces](../cli-commands.md#the-workflow-area) | The client lists, enables, saves and starts definitions over A.3; it adds no method |
 | Web entry | [Web workspace §4.12](../web-workspace.md#412-workflows) | The Workflows page and `/workflow` list, enable and start definitions and follow and stop runs over A.3 and the user `workflow` source; it adds no method and saves no definition |
 | `sessions` | Depended on | Stage Sessions: launch, input, history, lookup, stop, withdraw, delete |
-| `dim.workflow/v1` | Defined here | Definition format (Appendix A) |
+| `lacus.workflow/v1` | Defined here | Definition format (Appendix A) |
 
 ## 7. Security
 
@@ -415,12 +415,12 @@ None. Use the delivered C3/C4, S2, Settings and pluginFiles contracts. Appendix 
 
 ## Appendix A. Interface details
 
-### A.1 Definition format `dim.workflow/v1`
+### A.1 Definition format `lacus.workflow/v1`
 
-YAML (A2). User definitions are entries in the Settings source `workflow` (A3); project definitions remain `<workspace>/.dimcode/workflows/<name>.yaml` under project-file authority (E11); packages contain the same documents. Project/package source bindings are specified in §1.3 and use delivered workflowFiles; no PluginContents service is assumed. Keep the definition format and source authority; do not silently replace them with loader options or a second manifest.
+YAML (A2). User definitions are entries in the Settings source `workflow` (A3); project definitions remain `<workspace>/.lacus/workflows/<name>.yaml` under project-file authority (E11); packages contain the same documents. Project/package source bindings are specified in §1.3 and use delivered workflowFiles; no PluginContents service is assumed. Keep the definition format and source authority; do not silently replace them with loader options or a second manifest.
 
 ```yaml
-schema: dim.workflow/v1
+schema: lacus.workflow/v1
 name: review-and-fix                 # [a-z0-9-]{1,64}; unique per source
 description: Analyze, fix in parallel, summarize
 policy: workspace_write              # optional; narrowing only
@@ -548,7 +548,7 @@ Run a retention pass after startup recovery, each terminal transition and each r
 | --- | --- |
 | Start | Validate definition/params, retain starter identity, persist Run running with first admission pending, then return run_id; advancement belongs to the process task owner. No direct Timeline write. A17 is confirmed. |
 | Stage launch | Render and size-check the whole step under A.1 before any sibling admission, recheck run state, persist launching, use S2 launch (omit agent/model when absent). First reply persists sessionId and policy cap before input; remaining launches use the explicit stored policy. Persist `submissionId = workflow:<uuid>`. |
-| Stage input | `sessions.input {sessionId,branchId:"main",mode:"queue",submissionId,rawBlocks:[{text:"<dim-workflow …>…</dim-workflow>"}],content:[{type:"text",text:prompt}]}` → `{inputId,sequence}`. Construct/escape marker text at Workflow's input boundary; S2 takes `RawBlock {text,key?}`, not a structured marker object. Persist the receipt before proceeding. |
+| Stage input | `sessions.input {sessionId,branchId:"main",mode:"queue",submissionId,rawBlocks:[{text:"<lacus-workflow …>…</lacus-workflow>"}],content:[{type:"text",text:prompt}]}` → `{inputId,sequence}`. Construct/escape marker text at Workflow's input boundary; S2 takes `RawBlock {text,key?}`, not a structured marker object. Persist the receipt before proceeding. |
 | Consumption | Stage Session's InputQueue and Loop on their Dispatchers (`input/applied`, `input/consumed`), then turns |
 | Completion | Owned history tracker (§3.2), with one fixed published cutoff per read. Before own `input/consumed`: matching `input/deleted`, or own `input/applied` followed by `stop/interrupt` → `stopped`, else wait again. After consumption: the first following `turn/end` decides `completed`/`failed`/`stopped`; that turn's last response text is the result. |
 | Advance | Persist the stage result; when all stages of a step are terminal, start the next step or end the run; a failed stage stops running siblings and fails the run (A4) |
@@ -611,7 +611,7 @@ Verify through actual tool/management bridge flows and Session history reads:
 3. Stop: waiting stages `skipped`, held input deleted (`input/deleted`), applied then interrupted before consumption settles `stopped` without another stop or new input, and consumed running work receives a turn-scoped stop addressed by branch; run `stopped`, no report. A local stopped outcome does not retract an applied input; repeated stop is idempotent.
 4. Stop racing a stage `turn/end` keeps the completed result. Include `notHeld` after another withdrawal deleted the input, the interrupted-before-consumption case and an approval keeping `idle` pending after consumption. None waits for an impossible consumption or an idle reply. Keep §3.2's race with a later turn explicit rather than claiming turn-conditional interruption.
 5. Starter turn interrupt does not stop the run; starter branch closed → `undeliverable`.
-6. Project definition in `.dimcode/workflows/`: after opening the workspace it is listed disabled and `start` returns `definition_not_found`; after the user enables it (a write of the user-only enable record in the `workflow` source) it starts without any approval step; editing it after start leaves the running run's snapshot unchanged, and the next run uses the edit without asking.
+6. Project definition in `.lacus/workflows/`: after opening the workspace it is listed disabled and `start` returns `definition_not_found`; after the user enables it (a write of the user-only enable record in the `workflow` source) it starts without any approval step; editing it after start leaves the running run's snapshot unchanged, and the next run uses the edit without asking.
 7. Workflow reload/restart: interrupted/lost, no relaunch, exactly one report, resubmitted with its submission id. Agents index reload: run/stage instances remain; reconcile only affected calls.
 8. Policy: a first tool-stage admission under WorkspaceWrite bounds all stages to at most WorkspaceWrite; management defaults to ReadOnly; the tool is denied under ReadOnly. Verify Permission changes between start and first admission against the confirmed A17 timing.
 9. Every stage, parallel ones included, runs in its own launched non-interactive Session; a stage without `agent` runs with Agents' default profile.
@@ -626,8 +626,8 @@ Verify through actual tool/management bridge flows and Session history reads:
 | # | Assumption | Basis | Effect if rejected |
 | --- | --- | --- | --- |
 | A1 | Definitions read per call, not cached | Judgment (file authority) | Cache with change detection |
-| A2 | YAML with `schema: dim.workflow/v1` | Judgment | Other syntax |
-| A3 | User-saved definitions are one document in the Settings source `workflow` mapping name to definition; the same document holds the enabled state of project definitions per workspace and name | User decision (round 2 R7); [ADR 003](../../adr/003-approval-scope.md) D3 | Files under the dim home |
+| A2 | YAML with `schema: lacus.workflow/v1` | Judgment | Other syntax |
+| A3 | User-saved definitions are one document in the Settings source `workflow` mapping name to definition; the same document holds the enabled state of project definitions per workspace and name | User decision (round 2 R7); [ADR 003](../../adr/003-approval-scope.md) D3 | Files under the Lacus home |
 | A4 | Stages or parallel groups (≤ 32 steps, ≤ 8 per group); fail-fast | Feature list ("stages"); limits judgment | Per-stage failure policies |
 | A5 | Model precedence: stage > profile > Provider's default selection | [Overview §4](../overview.md#4-plugin-catalog); precedence judgment | Other precedence |
 | A6 | Rendered prompt ≤ 32 KiB UTF-8; stored result ≤ 64 KiB per stage and ≤ 512 KiB of committed JSON per run. Substitution that exceeds the prompt bound intentionally fails the step/run (Appendix C), without truncation | Judgment | Other bounds |
@@ -637,11 +637,11 @@ Verify through actual tool/management bridge flows and Session history reads:
 | A11 | `max_concurrent_runs` and `max_concurrent_stages` in the `workflow` document, both integer ≥ 1 with default 4; read at each start under the source contract | Judgment | Other limits |
 | A13 | Unload waits up to 10 s for stage stops | Judgment | Other bound |
 | A15 | `start` does not deduplicate | Judgment | Idempotency keys |
-| A16 | Report preview ≤ 4 KiB | Judgment; `dim-agent-report` precedent | Other bound |
+| A16 | Report preview ≤ 4 KiB | Judgment; `lacus-agent-report` precedent | Other bound |
 | A17 | Capture actual policy at first stage admission; later stages request that explicit policy under the current host bound | Maintainer confirmed; uses existing S2 launch reply | — |
 | A18 | One Workflow payload crossing the bridge is ≤ 8 MiB of its serialized bytes: one new definition ≤ 1 MiB compact JSON, the user document, the store text as a JSON string and a list/status reply ≤ 8 MiB, and one run's stored stage results ≤ 512 KiB of committed JSON | Judgment; the 16 MiB bridge frame leaves half for the service envelope, as the 8 MiB file and 10 MiB text bounds do elsewhere | Other bounds; a larger frame would allow larger payloads |
 
-Decided: one-second history tracking and the existing stop/retained-input limits (§3.2, maintainer decision), tool risk and stage policy cap (E2), `.dimcode/` (E11), report once after restart (E15), every stage in a launched Session (user decision), user-saved definitions in a Settings business source and run records in `pluginFiles` (user decision), inner v2 run records with the required pending-attempt marker and unchanged-byte rejection of v1, with migration deferred (maintainer decision), no host-local approval (user decision), withdrawal of own inputs, scope ([ADR 002](../../adr/002-plugin-scope.md)).
+Decided: one-second history tracking and the existing stop/retained-input limits (§3.2, maintainer decision), tool risk and stage policy cap (E2), `.lacus/` (E11), report once after restart (E15), every stage in a launched Session (user decision), user-saved definitions in a Settings business source and run records in `pluginFiles` (user decision), inner v2 run records with the required pending-attempt marker and unchanged-byte rejection of v1, with migration deferred (maintainer decision), no host-local approval (user decision), withdrawal of own inputs, scope ([ADR 002](../../adr/002-plugin-scope.md)).
 
 ## Appendix F. Readiness and delivery boundaries
 

@@ -1,9 +1,9 @@
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::{
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::{
     AgentBuilder, AgentConfig, BRANCH_GROUP, Dispatcher, Feature, Names, SessionConfig, Timeline,
     names, testing::MinimalHost,
 };
-use dim_agent_types::{ContentBlock, EventKind, InputMode};
+use lacus_agent_types::{ContentBlock, EventKind, InputMode};
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::sync::{
@@ -17,8 +17,8 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 #[tokio::test]
 async fn interrupt_commits_before_later_input_without_waiting_for_dispatch() {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     let agent = MinimalHost::start(&builder).await.unwrap();
     let session = agent
         .create_session(SessionConfig::default())
@@ -37,7 +37,7 @@ async fn interrupt_commits_before_later_input_without_waiting_for_dispatch() {
     assert!(events.iter().any(|event| matches!(&event.kind,
         EventKind::InputConsumed(data) if data.input_id == input.id)));
     assert!(events.iter().any(|event| matches!(&event.kind,
-        EventKind::TurnEnd(data) if matches!(data.outcome, dim_agent_types::TurnOutcome::Completed { .. }))));
+        EventKind::TurnEnd(data) if matches!(data.outcome, lacus_agent_types::TurnOutcome::Completed { .. }))));
     agent.close().await.unwrap();
     assert!(session.interrupt("main", "too late".into()).is_err());
 }
@@ -159,8 +159,8 @@ async fn external_capability_receives_interrupt_and_owns_cleanup_outside_the_sto
     };
     let (send, mut observed) = watch::channel(None);
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     names::register::<Registered>(builder.catalog_mut(), Some(BRANCH_GROUP));
     let factory = probe.clone();
     builder
@@ -273,8 +273,8 @@ impl DynPlugin for OversizedInterrupt {
 async fn a_large_interrupt_and_later_input_need_no_byte_budget() {
     let cleaned = Arc::new(AtomicBool::new(false));
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     let disposed = cleaned.clone();
     builder.require_feature(
         Feature::new("OversizedInterrupt").branch("OversizedInterrupt", move |names| {

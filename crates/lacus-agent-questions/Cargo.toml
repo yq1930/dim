@@ -1,0 +1,19 @@
+[package]
+name = "lacus-agent-questions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lacus-agent-capabilities.workspace = true
+lacus-agent-runtime.workspace = true
+lacus-agent-types.workspace = true
+rutis.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+lacus-agent-runtime = { workspace = true, features = ["testing"] }
+futures-util.workspace = true

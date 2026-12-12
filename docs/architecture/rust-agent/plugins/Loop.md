@@ -1,6 +1,6 @@
 # Loop
 
-Owner: [agent_loop.rs](../../../../crates/dim-agent-capabilities/src/agent_loop.rs).
+Owner: [agent_loop.rs](../../../../crates/lacus-agent-capabilities/src/agent_loop.rs).
 Coordinates turns, request preparation and model/tool steps from adopted inputs;
 exposes loop state without itself executing model or tool effects.
 
@@ -37,9 +37,9 @@ not become a second input-adoption path.
 
 ## Tests
 
-[flows.rs](../../../../crates/dim-agent-capabilities/tests/flows.rs),
-[interrupt_flow.rs](../../../../crates/dim-agent-capabilities/tests/interrupt_flow.rs),
-[context_flow.rs](../../../../crates/dim-agent-capabilities/tests/context_flow.rs)
+[flows.rs](../../../../crates/lacus-agent-capabilities/tests/flows.rs),
+[interrupt_flow.rs](../../../../crates/lacus-agent-capabilities/tests/interrupt_flow.rs),
+[context_flow.rs](../../../../crates/lacus-agent-capabilities/tests/context_flow.rs)
 cover turn progression, interruption, pending-input restore and the manual
 compaction step.
 

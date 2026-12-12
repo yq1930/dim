@@ -44,7 +44,7 @@
 
 ### 2.3 OpenAI Responses 类未能运行
 
-[代码] 请求构造要求原生的推理续接数据（`include: ["reasoning.encrypted_content"]`，`crates/dim-agent-aimux/src/request/native.rs:233-234`），强度不为 `none` 时还要求推理摘要。[实测] 20 条已记录回复中 19 条带推理摘要，0 条带加密内容。[代码] 回复读取器让任何思考部分缺少该续接数据的已结束回复失败（`crates/dim-agent-aimux/src/stream.rs:261-273`），所以 `inherit` 分组的 19 条已记录运行中 18 条以 “Model thinking is missing native continuation metadata” 失败；唯一完成的那次是回复里没有推理的那次。因此这一类度量的是端点与驱动的组合，而不是摘要质量，它的任何分组都不进入决定。等它能运行时，规则在该类上重跑。
+[代码] 请求构造要求原生的推理续接数据（`include: ["reasoning.encrypted_content"]`，`crates/lacus-agent-aimux/src/request/native.rs:233-234`），强度不为 `none` 时还要求推理摘要。[实测] 20 条已记录回复中 19 条带推理摘要，0 条带加密内容。[代码] 回复读取器让任何思考部分缺少该续接数据的已结束回复失败（`crates/lacus-agent-aimux/src/stream.rs:261-273`），所以 `inherit` 分组的 19 条已记录运行中 18 条以 “Model thinking is missing native continuation metadata” 失败；唯一完成的那次是回复里没有推理的那次。因此这一类度量的是端点与驱动的组合，而不是摘要质量，它的任何分组都不进入决定。等它能运行时，规则在该类上重跑。
 
 ### 2.4 记录与运行器缺陷
 
@@ -157,7 +157,7 @@
 
 [实测] 从 2026-10-28 16:04:06 UTC 起，端点无视 `thinking: {"type": "disabled"}`，返回不带签名的思考。该阶段的 178 条摘要请求中有 74 条以 “Model thinking is missing native continuation metadata” 失败：带思考的回复与失败的运行一一对应，且每个失败的运行只发出一条请求——读取器的错误不带失败事实，共享失败策略因此直接停止，不会重试。其余 104 条请求没有返回思考，正常完成。
 
-[实测] 运行之后的一次探测（2026-10-29）向该端点发出两条一句话请求，一条声明关闭思考，一条以 1,024 token 的预算开启思考：两条回复都带思考、都不带签名。在那个状态下，发往该端点的每个请求都会在回复读取器里失败（`crates/dim-agent-aimux/src/stream.rs:261-273`），无论它请求什么推理取值。
+[实测] 运行之后的一次探测（2026-10-29）向该端点发出两条一句话请求，一条声明关闭思考，一条以 1,024 token 的预算开启思考：两条回复都带思考、都不带签名。在那个状态下，发往该端点的每个请求都会在回复读取器里失败（`crates/lacus-agent-aimux/src/stream.rs:261-273`），无论它请求什么推理取值。
 
 [代码] 运行器调用的是产品策略，所以在那个状态下该端点上的压缩就是这样一个请求，会失败，结果记为 failed；读取器是所有请求共用的那一个，所以对话自己的回复也会以同样方式失败。用户看到的是 [ContextCompaction](../plugins/ContextCompaction.md) §5.8 的行为：自动压缩失败，请求在不压缩的情况下继续；恢复压缩失败则请求失败；手动压缩返回 `compaction_failed`。因此对照取自第 1 阶段，它在变化之前运行：161 条回复，没有一条带思考。
 

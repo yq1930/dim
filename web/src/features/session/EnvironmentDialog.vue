@@ -105,7 +105,7 @@ function parseVariables(text: string): { env: Record<string, string>; problem?: 
     const key = at < 0 ? "" : body.slice(0, at).trim()
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return { env, problem: t("environment.variableInvalid", { line: index + 1 }) }
     const upper = key.toUpperCase()
-    if (RESERVED.has(upper) || upper.startsWith("DIM_") || upper.startsWith("DIMCODE_")) return { env, problem: t("environment.variableReserved", { name: key }) }
+    if (RESERVED.has(upper) || upper.startsWith("LACUS_")) return { env, problem: t("environment.variableReserved", { name: key }) }
     let value = body.slice(at + 1).trim()
     if (value.length >= 2 && (value[0] === "\"" || value[0] === "'") && value.at(-1) === value[0]) value = value.slice(1, -1)
     env[key] = value

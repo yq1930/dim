@@ -39,9 +39,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | `AttachmentsPlugin` | Session | `S:SessionIdentity`；`P:sessionFiles`（SessionStore）；`S:sessionMethods` | 把 `attachment`（`attachment.put`）注册到 `sessionMethods` |
 
-Attachments 从不写 Timeline，从不看到图片，也不拥有任何数据。它唯一的进程级依赖 SessionStore 是 Agents 已经依赖的核心部件（[agents.rs](../../../../crates/dim-app-server/src/agents.rs) 中的 `When<(SessionStore, SqliteStorage)>`），因此它不增加重载边（ADR 002 D3）。
+Attachments 从不写 Timeline，从不看到图片，也不拥有任何数据。它唯一的进程级依赖 SessionStore 是 Agents 已经依赖的核心部件（[agents.rs](../../../../crates/lacus-app-server/src/agents.rs) 中的 `When<(SessionStore, SqliteStorage)>`），因此它不增加重载边（ADR 002 D3）。
 
-**安装。** App Server 的 `serve`（[lib.rs](../../../../crates/dim-app-server/src/lib.rs)）在主机有原生存储和本地执行（`native_home`）时，在 Mcp 的 Session 部分旁边安装 Attachments：只有原生存储才有 SessionStore，只有本地执行才给模型提供 `read`。该部分在 apply 时把 `attachment` 注册到本 Session 的 `sessionMethods`，因此该主机的每个 Session 都有 `attachment`；没有 Attachments 的主机对 `attachment.put` 回复 `unknown_method`，因为该 Session 没有任何命名空间拥有这个名称（[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。
+**安装。** App Server 的 `serve`（[lib.rs](../../../../crates/lacus-app-server/src/lib.rs)）在主机有原生存储和本地执行（`native_home`）时，在 Mcp 的 Session 部分旁边安装 Attachments：只有原生存储才有 SessionStore，只有本地执行才给模型提供 `read`。该部分在 apply 时把 `attachment` 注册到本 Session 的 `sessionMethods`，因此该主机的每个 Session 都有 `attachment`；没有 Attachments 的主机对 `attachment.put` 回复 `unknown_method`，因为该 Session 没有任何命名空间拥有这个名称（[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。
 
 依赖的契约：
 
@@ -50,7 +50,7 @@ Attachments 从不写 Timeline，从不看到图片，也不拥有任何数据�
 - FileStorage（S6，#87）：只经 SessionStore 访问，SessionStore 每次调用时按 Session 的节点查找它（#38）。Attachments 不引用任何 FileStorage 操作。
 - `read`（WorkspaceTools）：读取绝对路径；`put` 返回的文件是 Session 自有文件，无需授权即可满足文件范围，工具准入仍遵循预设和工具列表（[Permission 合同](../../../architecture/rust-agent/plugins/Permission.md#policy-contract)）。
 - ModelProvider 构建请求时对图片的处理（S11；需求见 [A.4](#a4-对其他所有者的需求)）。
-- 传输帧限制，每个请求 16 MiB（`MAX_FRAME_BYTES`，[outbound.rs](../../../../crates/dim-app-server/src/outbound.rs)）。
+- 传输帧限制，每个请求 16 MiB（`MAX_FRAME_BYTES`，[outbound.rs](../../../../crates/lacus-app-server/src/outbound.rs)）。
 
 本文定义的契约：`attachment.put`、其错误码与限制、CLI 的图片检查与粘贴引用格式。Attachments 不引用任何其他插件的内部类型。
 
@@ -136,7 +136,7 @@ token fires during a put
 
 ```text
 Client      Rpc        Branch Timeline                      Model           WorkspaceTools
-  |-- session.submit "... [Pasted text: /db-dir/dimcode.sqlite.session-files/<id>/paste.txt (120 lines)]"
+  |-- session.submit "... [Pasted text: /db-dir/lacus.sqlite.session-files/<id>/paste.txt (120 lines)]"
   |          |-- input/message ->|
   |          |                   | input/applied, then consumed with a model request
   |          |                   |-- user text with the path ------>|
@@ -306,7 +306,7 @@ CLI 读取图片（剪贴板、`@`、粘贴的路径），检查后（A.1）在 
 
 工具结果中的图片不在这项需求内。S11 如何读取能力、在 ModelProvider 的哪里转换，属于 S11 的设计。
 
-**SessionStore：`sessionFiles`（S5a，#59，已在 #95 合入）。** 不超出 S5a 的设计：带上述错误码的 `put`、名称规则和 16 MiB 上限、在 txn 2 之前检查令牌，以及 dim-agent-capabilities `host` 中的 `SessionFilesHost`（Session 文件附录 A）。本次复核让 Session 文件 §9.2 与 A.2 一致：回复中没有 `lines`，`cancelled` 映射为 `service_reloading`，`storage` 映射为 `storage_failed`。
+**SessionStore：`sessionFiles`（S5a，#59，已在 #95 合入）。** 不超出 S5a 的设计：带上述错误码的 `put`、名称规则和 16 MiB 上限、在 txn 2 之前检查令牌，以及 lacus-agent-capabilities `host` 中的 `SessionFilesHost`（Session 文件附录 A）。本次复核让 Session 文件 §9.2 与 A.2 一致：回复中没有 `lines`，`cancelled` 映射为 `service_reloading`，`storage` 映射为 `storage_failed`。
 
 **FileStorage（S6，#51）。** 无：Attachments 只经 SessionStore 访问文件。
 
@@ -364,7 +364,7 @@ P2 的流程测试，通过公开 RPC，在有原生存储和本地执行的 App
 2. 给定的 `name` 被保留。空的 `text`、`../x`、`.hidden` 或 `AUTH.JSON` 这样的 `name`，以及 10 MiB 加一个字节的 `text`，以 `attachment_invalid` 或 `attachment_too_large` 被拒绝，Session 文件目录中不出现任何文件。
 3. 没有原生存储的主机对 `attachment.put` 回复 `unknown_method`。
 
-A.2 映射的其余部分也有测试（Q11）。通过 RPC：存储失败（`<db>.session-files` 处已有一个条目）回复 `storage_failed`，不拥有任何文件，重试会存下文件；已关闭的 Session 回复 `session_closed`。卸载、Session 记录在提交前已不存在、节点不活跃，这三种情况无法通过 RPC 可靠触发，因此在 Rpc 分发所用的 `sessionMethods` 契约上、基于真实的 SessionStore 测试：分别回复 `service_reloading`、`session_closed` 和 `node_unavailable`，都不存储任何内容。SessionStore 自己的 `too_large` 不会出现在 10 MiB 检查之后，没有测试。分叉共享和删除由 S5a 在 SessionStore 的 Rust API 上覆盖，由 S5c 通过 RPC 覆盖（`session.fork` 和 `session.delete` 尚不存在）。测试：[attachments_flow.rs](../../../../crates/dim-app-server/tests/attachments_flow.rs)。
+A.2 映射的其余部分也有测试（Q11）。通过 RPC：存储失败（`<db>.session-files` 处已有一个条目）回复 `storage_failed`，不拥有任何文件，重试会存下文件；已关闭的 Session 回复 `session_closed`。卸载、Session 记录在提交前已不存在、节点不活跃，这三种情况无法通过 RPC 可靠触发，因此在 Rpc 分发所用的 `sessionMethods` 契约上、基于真实的 SessionStore 测试：分别回复 `service_reloading`、`session_closed` 和 `node_unavailable`，都不存储任何内容。SessionStore 自己的 `too_large` 不会出现在 10 MiB 检查之后，没有测试。分叉共享和删除由 S5a 在 SessionStore 的 Rust API 上覆盖，由 S5c 通过 RPC 覆盖（`session.fork` 和 `session.delete` 尚不存在）。测试：[attachments_flow.rs](../../../../crates/lacus-app-server/tests/attachments_flow.rs)。
 
 图片部分，归 S11 和 CLI：
 
@@ -406,14 +406,14 @@ A.2 映射的其余部分也有测试（Q11）。通过 RPC：存储失败（`<d
 
 ## 附录 G. Rust 绑定
 
-Attachments 用 Rust 实现，放在自己的 crate `dim-agent-attachments` 中（[lib.rs](../../../../crates/dim-agent-attachments/src/lib.rs)），依赖 dim-agent-runtime 和 dim-agent-capabilities，不依赖 dim-app-server；`xtask check` 保证它位于 App Server 组合层之下。下面 C1 的名称来自已合入的 #83。
+Attachments 用 Rust 实现，放在自己的 crate `lacus-agent-attachments` 中（[lib.rs](../../../../crates/lacus-agent-attachments/src/lib.rs)），依赖 lacus-agent-runtime 和 lacus-agent-capabilities，不依赖 lacus-app-server；`xtask check` 保证它位于 App Server 组合层之下。下面 C1 的名称来自已合入的 #83。
 
 | 中立契约 | Rust 绑定 |
 | --- | --- |
 | 插件 | `TypedPlugin`；`Deps = (Keyed<SessionIdentity>, Keyed<SessionFilesHost>, Keyed<SessionMethods>)` |
-| 安装 | `dim_agent_attachments::install(builder)`：`builder.require_feature(Feature::new("Attachments").session("Attachments", |names| names.part(AttachmentsPlugin)))`，一个登记自己 Session 部件的插件，由装配配置要求。`serve` 在设置了 `native_home` 时调用它；xtask 生成本地执行图时也调用它 |
-| 命名空间 `attachment` | 在 `Keyed<SessionMethods>` 依赖上调用 `methods.register(ctx, "attachment", vec![MethodDecl::new("attachment.put", true, Interruption::Drain)], handler)`（`dim_agent_capabilities::methods`），在 `apply` 中、插件自己的 effect 之后调用。`Handler` 接受 `(method, params, CancellationToken, Progress)`；不使用 `Progress`（`progress: false`） |
+| 安装 | `lacus_agent_attachments::install(builder)`：`builder.require_feature(Feature::new("Attachments").session("Attachments", |names| names.part(AttachmentsPlugin)))`，一个登记自己 Session 部件的插件，由装配配置要求。`serve` 在设置了 `native_home` 时调用它；xtask 生成本地执行图时也调用它 |
+| 命名空间 `attachment` | 在 `Keyed<SessionMethods>` 依赖上调用 `methods.register(ctx, "attachment", vec![MethodDecl::new("attachment.put", true, Interruption::Drain)], handler)`（`lacus_agent_capabilities::methods`），在 `apply` 中、插件自己的 effect 之后调用。`Handler` 接受 `(method, params, CancellationToken, Progress)`；不使用 `Progress`（`progress: false`） |
 | 参数与回复 | `methods::params::<T>(params)`（形状错误时为 `invalid_params`，包括未知字段）和 `methods::reply(value)` |
 | `sessionFiles.put` | `SessionFilesHost(Arc<dyn SessionFilesService>)`：`put(session_id, name, content: Vec<u8>, cancel)` 返回 `StoredSessionFile {file_id, path, bytes}` 或 `SessionFileError {code: SessionFileErrorCode, message}`（[Session 文件附录 A](../appserver/session-files.md#附录-a-rust-绑定)）；`session_id` 来自 `SessionIdentity`，`cancel` 是处理函数的令牌 |
 | 错误 | `NotFound` → `RpcError::closed()`；`Cancelled` → `RpcError::reloading()`；`Invalid`、`TooLarge`、`NodeUnavailable`、`Storage` 以及 Attachments 自己的检查 → `RpcError::app(-32000, code, message)`，码见 A.2 |
-| 图片内容块 | `ContentBlock::Image { source: ImageSource { source_type: Base64 \| Url, media_type, data, url } }`（[content.rs](../../../../crates/dim-agent-types/src/content.rs)） |
+| 图片内容块 | `ContentBlock::Image { source: ImageSource { source_type: Base64 \| Url, media_type, data, url } }`（[content.rs](../../../../crates/lacus-agent-types/src/content.rs)） |

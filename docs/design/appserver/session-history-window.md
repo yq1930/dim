@@ -11,15 +11,15 @@ and [sessions service §6.7](sessions-service.md#67-history).
 ### 1.1 The read
 
 `session.history {sessionId, branchId?, after, limit, through?}` decodes into
-`protocol::History` ([protocol.rs:504](../../../crates/dim-app-server/src/protocol.rs#L504))
+`protocol::History` ([protocol.rs:504](../../../crates/lacus-app-server/src/protocol.rs#L504))
 and is served by `Connection::history`
-([connection/tree.rs:75](../../../crates/dim-app-server/src/connection/tree.rs#L75)):
+([connection/tree.rs:75](../../../crates/lacus-app-server/src/connection/tree.rs#L75)):
 
 1. It pins `through`: the request's value, or the branch's published head. A
    value beyond the branch's dispatched position fails `invalid`; the call then
    waits until the branch dispatches up to `through`.
 2. It reads the page through `AgentIndex::history_page`
-   ([agents.rs](../../../crates/dim-app-server/src/agents.rs)): the call acquires
+   ([agents.rs](../../../crates/lacus-app-server/src/agents.rs)): the call acquires
    the Session first, so a Session that unloaded is loaded again before the
    read; a live line pages through the branch's query and the store's
    `batch_end`, and a line that has ended goes through `TreeCommands.page` at
@@ -30,22 +30,22 @@ and is served by `Connection::history`
    `limit` events and then runs to the end of that batch, so it can exceed
    `limit`; it never passes `through`.
 3. It replies `{events, through, nextAfter, done}`
-   ([tree_protocol.rs:142](../../../crates/dim-app-server/src/tree_protocol.rs#L142)).
+   ([tree_protocol.rs:142](../../../crates/lacus-app-server/src/tree_protocol.rs#L142)).
    `events` are the branch's own events, ascending by sequence, filtered to the
    kinds `ProductEvent` shows for the connection's protocol version
-   ([tree_protocol.rs:32](../../../crates/dim-app-server/src/tree_protocol.rs#L32));
+   ([tree_protocol.rs:32](../../../crates/lacus-app-server/src/tree_protocol.rs#L32));
    the cursors use the raw sequences, so a page can be sparse and still be
    complete.
 
 The method is protocol v3 only
-([connection.rs:408](../../../crates/dim-app-server/src/connection.rs#L408)).
+([connection.rs:408](../../../crates/lacus-app-server/src/connection.rs#L408)).
 Only the `sessions` service caps its own pages at 256 for the bridge
 ([sessions service D11](sessions-service.md#3-decisions)).
 
 Older events are reached only by a forward page with `after` set to a batch
 boundary. The CLI and the web client read a branch from its start to its head,
 `ceil(head / limit)` calls, when they open it
-([CLI session.rs:442](../../../crates/dim-cli/src/session.rs#L442),
+([CLI session.rs:442](../../../crates/lacus-cli/src/session.rs#L442),
 [web chat.ts:290](../../../web/src/stores/chat.ts#L290)); a client that wants the
 newest content has to find a batch boundary near the head and walk back from
 there, which is what the Desktop reader does (§1.3).
@@ -53,24 +53,24 @@ there, which is what the Desktop reader does (§1.3).
 ### 1.2 The turn boundary and its input
 
 Every turn begins with one `turn/start` that Loop appends on its own
-([agent_loop.rs:181](../../../crates/dim-agent-capabilities/src/agent_loop.rs#L181),
+([agent_loop.rs:181](../../../crates/lacus-agent-capabilities/src/agent_loop.rs#L181),
 `append` is a one-event batch). So a turn start is a batch start, and the
 sequence before it ends the previous batch. A running turn has no `turn/end`;
 its start is still the newest `turn/start` of the branch.
 
 The input that drives the turn is written before it: `input/message` carries the
 user's content and is appended when the client submits
-([tree.rs:19](../../../crates/dim-app-server/src/connection/tree.rs#L19)); Loop
+([tree.rs:19](../../../crates/lacus-app-server/src/connection/tree.rs#L19)); Loop
 then writes `input/consumed` for each input its first request takes
-([agent_loop.rs:415](../../../crates/dim-agent-capabilities/src/agent_loop.rs#L415)),
+([agent_loop.rs:415](../../../crates/lacus-agent-capabilities/src/agent_loop.rs#L415)),
 before that request's `step/model-start`. A client renders the user row at the
-`input/message` event ([CLI projection.rs:110](../../../crates/dim-cli/src/projection.rs#L110),
+`input/message` event ([CLI projection.rs:110](../../../crates/lacus-cli/src/projection.rs#L110),
 [web projection.ts:60](../../../web/src/projection.ts#L60)), so a window that
 starts at `turn/start` alone would show a turn without its prompt.
 
 Nothing indexes the kind. The store can page by sequence and by event id, and it
 has a partial index for `step/tool-use-start`
-([sqlite.rs:90](../../../crates/dim-app-server/src/storage/sqlite.rs#L90)), but a
+([sqlite.rs:90](../../../crates/lacus-app-server/src/storage/sqlite.rs#L90)), but a
 reader that wants the newest `turn/start` can only read events until it meets
 one.
 
@@ -108,7 +108,7 @@ turn consumed.
 | D1 | Extend `session.history` with two optional request fields (`latestTurn`, `before`) and two optional reply fields (`turnStart`, `nextBefore`) | A new method, `session.history.latest` | The watermark, the batch rules, the v3 event filter and the error set are the same read. A second method would duplicate them, need its own feature entry and split clients between two paging loops. Older clients ignore the new reply fields, and a request without the new fields is today's read (D9) |
 | D2 | Window boundaries are sequence bounds, not opaque cursors | An opaque cursor or turn id | Clients already hold sequences, pin a watermark and key events by sequence. A turn id would need a second lookup and would not fix the paging; a sequence is the same currency as `after`, `through` and `nextAfter` |
 | D3 | The window is `(windowStart - 1, through]`: the newest turn at or below `through` together with the `input/message` events that turn consumed (§4.2); with no `turn/start` the window starts at the branch start | Start at `turn/start` only | The prompting input precedes the turn start, and clients render it as their user row (§1.2). A window from `turn/start` gives a turn without its prompt. A fixed number of events before the turn start is arbitrary: a queued input can be much older |
-| D4 | A `latestTurn` page is the newest part of the window, bounded by `HISTORY_TURN_LIMIT` (4,096 raw events) and aims for `HISTORY_TURN_BYTES` (4 MiB of encoded visible events); when the window is larger the reply is its newest part and `nextBefore` names the cursor for the rest. Trimming happens on batch boundaries and never splits a batch, so one batch above 4 MiB is returned whole. A batch above the transport frame (`MAX_FRAME_BYTES` minus headroom, [outbound.rs:6](../../../crates/dim-app-server/src/outbound.rs#L6)) cannot be sent and the call fails `history_too_large` | An event-count bound alone, no bound, or splitting a batch | Events have no size bound: 4,096 events of large tool results can exceed the 16 MiB frame and kill the connection. 4 MiB is a target that bounds ordinary replies, and 4,096 events makes the measured 1,956- and 3,122-event turns one reply and the 6,862-event turn two. A batch is the Timeline's atomic unit, so trimming inside one would break the fold; the only hard error is a batch the transport cannot frame |
+| D4 | A `latestTurn` page is the newest part of the window, bounded by `HISTORY_TURN_LIMIT` (4,096 raw events) and aims for `HISTORY_TURN_BYTES` (4 MiB of encoded visible events); when the window is larger the reply is its newest part and `nextBefore` names the cursor for the rest. Trimming happens on batch boundaries and never splits a batch, so one batch above 4 MiB is returned whole. A batch above the transport frame (`MAX_FRAME_BYTES` minus headroom, [outbound.rs:6](../../../crates/lacus-app-server/src/outbound.rs#L6)) cannot be sent and the call fails `history_too_large` | An event-count bound alone, no bound, or splitting a batch | Events have no size bound: 4,096 events of large tool results can exceed the 16 MiB frame and kill the connection. 4 MiB is a target that bounds ordinary replies, and 4,096 events makes the measured 1,956- and 3,122-event turns one reply and the 6,862-event turn two. A batch is the Timeline's atomic unit, so trimming inside one would break the fold; the only hard error is a batch the transport cannot frame |
 | D5 | `before` adds backward paging: the page ends at the last batch end at or below `before - 1`, and starts at a batch start, so `after = from - 1` reads the same page forward | Read the newest page as `after = head - N`, as #276 suggested | `after` must end a batch; `head - N` need not, and when it does not the read fails with "cursor is inside an atomic batch", so the client has to search for a boundary. A backward page has to walk batches from their ends |
 | D6 | The turn start and the prompting input are selected reads through one derived partial index, not a scan and not state rebuilt during restore | Fold the newest turn start and the consumed inputs during restore validation; keep them in process memory; or take a native format version | #601 makes a re-acquired Session skip validation, so a value rebuilt there would be missing exactly when the read is cheap. Process memory would be dropped on unload. Each read is a selection by kind from the pinned watermark down, independent of the turn's size ([ADR 020](../../adr/020-timeline-read-convergence.md) D6). The index changes no row and no decode, so it is created at open rather than as a format step (§5.1) |
 | D7 | A whole-history read keeps using forward paging; the window is opt-in | Replace `after`-paging with backward paging | Clients that show scrollback (CLI, web, export) read from the start and need no window; replacing the direction would change every one of them and the export's fixed-prefix rule |
@@ -296,7 +296,7 @@ CREATE INDEX IF NOT EXISTS timeline_history_anchors
 It is not a format step because it carries no data and no decode rule. Every
 supported format's rows produce the same index, it is fully derivable from
 `timeline_events`, and a store with or without it decodes to the same events.
-The gate in `SqliteStorage::open` ([sqlite.rs:244](../../../crates/dim-app-server/src/storage/sqlite.rs#L244))
+The gate in `SqliteStorage::open` ([sqlite.rs:244](../../../crates/lacus-app-server/src/storage/sqlite.rs#L244))
 still compares the exact schema, except for the derived names: `schema()` omits
 them, so a store of the current format without an index is recognised, upgraded if
 needed, and gets the index in the same transaction; a store with the index is
@@ -315,7 +315,7 @@ Consequences:
 - The index holds one row per turn and one per user input, unlike the per-event
   indexes that dominate write amplification (#588);
   it is a partial index on `kind`, like `timeline_tool_use_starts`
-  ([sqlite.rs:90](../../../crates/dim-app-server/src/storage/sqlite.rs#L90)).
+  ([sqlite.rs:90](../../../crates/lacus-app-server/src/storage/sqlite.rs#L90)).
 
 ### 5.2 Queries
 
@@ -387,7 +387,7 @@ Desktop, opening main (H = the sequence from session.attach)
 ```
 
 The attach reply carries the pinned `through` for `main`
-(`SessionInfo.sequence`, [protocol.rs:913](../../../crates/dim-app-server/src/protocol.rs#L913)).
+(`SessionInfo.sequence`, [protocol.rs:913](../../../crates/lacus-app-server/src/protocol.rs#L913)).
 Events after the pin arrive as `session.event`; the client applies them after the
 window pages, as it already does after forward pages.
 
@@ -397,13 +397,13 @@ window pages, as it already does after forward pages.
   the `after` semantics and the unlimited `limit` (an absent `limit` now takes
   256 instead of failing; no client relies on that error).
 - New reply fields are additive. The Rust client's `History` type does not deny
-  unknown fields ([wire.rs:216](../../../crates/dim-client/src/wire.rs#L216));
+  unknown fields ([wire.rs:216](../../../crates/lacus-client/src/wire.rs#L216));
   the web reader takes named fields
   ([read.ts:131](../../../web/src/rpc/read.ts#L131)). Neither needs a change to
   keep working.
 - Protocol v1 and v2 never reach the method.
 - `hello.features` gains `session.history.latestTurn` next to `session.history`
-  ([transport.rs:706](../../../crates/dim-app-server/src/transport.rs#L706)).
+  ([transport.rs:706](../../../crates/lacus-app-server/src/transport.rs#L706)).
   A client that sees it sends the new fields; one that does not keeps the
   forward read. This is the only way to be safe against an older daemon, whose
   strict request decoding rejects unknown fields.

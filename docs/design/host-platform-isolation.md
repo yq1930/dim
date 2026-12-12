@@ -97,7 +97,7 @@ the command's environment sets it, otherwise what `/var/select/developer_dir` se
 follows `xcode-select` rather than a fixed install location. An Xcode.app selection is not part of
 the supported baseline: the shims load frameworks from the bundle outside `Contents/Developer`.
 Such a host selects the Command Line Tools with `xcode-select -s /Library/Developer/CommandLineTools`,
-starts dimcode with `DEVELOPER_DIR` naming them, or leaves the sandbox off. `HostPlatform` never
+starts lacus with `DEVELOPER_DIR` naming them, or leaves the sandbox off. `HostPlatform` never
 substitutes the Command Line Tools for the user's selection.
 
 Git exits when its global configuration exists but cannot be read, and even `git --version` reads
@@ -210,14 +210,14 @@ existing result content; structured content, codes, Timeline facts and approval 
 unchanged, and it offers no approval or rule. Successful commands, other failures and commands run
 with the sandbox off get no note.
 
-**User documentation.** The [CLI guide](../../crates/dim-cli/README.md#execution-boundary) carries
+**User documentation.** The [CLI guide](../../crates/lacus-cli/README.md#execution-boundary) carries
 the user page: the switch locations, what each grants per platform, and what the sandbox does not
 cover.
 
 ## Persistent shell output
 
 ShellSession adds its host-owned current branch output directory,
-`ShellSessionConfig.output_dir` (normally `HostPlatform.home/.dim/exec/<session>/<branch>`), to the
+`ShellSessionConfig.output_dir` (normally `HostPlatform.home/.lacus/exec/<session>/<branch>`), to the
 writable roots alongside the Session workspace. The shell owner creates this directory before
 preparation; the model's cwd and command cannot select or expand the grant. A sibling branch's
 output directory and the rest of the home receive no implicit access, apart from git's
@@ -247,7 +247,7 @@ get the same variables.
 
 On macOS, when the sandbox is on, preparation creates one empty directory for the process tree,
 adds it to the writable roots and sets `TMPDIR` to it. It is created with mode 0700 and a fresh
-`dim-isolated-<uuid>` name under the App Server's system temporary directory (normally the per-user
+`lacus-isolated-<uuid>` name under the App Server's system temporary directory (normally the per-user
 `/var/folders/…/T`). The parent directory, its other entries and `/tmp` stay ungranted. Each
 WorkspaceTools exec process receives its own directory; a persistent shell receives one for its
 lifetime.

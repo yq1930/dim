@@ -88,7 +88,7 @@ export default definePlugin({
             })
             await pause('opened')
             progress({ phase: 'input' })
-            const text = `<dim-workflow kind="report" run_id="${run.run_id}">completed</dim-workflow>`
+            const text = `<lacus-workflow kind="report" run_id="${run.run_id}">completed</lacus-workflow>`
             const reply = await sessions.input({ ...target, submissionId, mode: 'steer',
               rawBlocks: [{ text }], content: [{ type: 'text', text }] })
             if (!reply.ok && reply.error.code === 'ambiguous') {

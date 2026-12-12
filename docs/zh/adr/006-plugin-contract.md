@@ -15,10 +15,10 @@ D4 把移除写成已完成；按层 API 与 `sessionLifecycle` 的两处说明�
 
 - D3 第一点由 [ADR 007](007-plugin-configuration.md) 纠正：插件配置归 PluginManager，插件带的内容不是行。
 - 扩展 [ADR 002](002-plugin-scope.md)。其 D1–D4 不变（D4 中结构性配置的存放位置后来由 ADR 007 纠正）。本 ADR 补全 D5：
-  Dim 自己的运行时服务成为契约中的命名条目，Rust 成为契约的一种绑定，而不是契约的定义。
+  Lacus 自己的运行时服务成为契约中的命名条目，Rust 成为契约的一种绑定，而不是契约的定义。
 - 保留 [ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)（信封、保留
   领域、描述性的事件声明）和 [ADR 003](003-approval-scope.md)（受信任的进程内插件不靠声明隔离）。
-- 写在两份分开的设计里：[Dim 如何使用 rutis](../design/rutis-usage.md)（D2–D4）与[插件契约](../design/plugin-contract.md)（D5–D8）。
+- 写在两份分开的设计里：[Lacus 如何使用 rutis](../design/rutis-usage.md)（D2–D4）与[插件契约](../design/plugin-contract.md)（D5–D8）。
 - 取代 [rutis 0.15 升级设计](../design/rutis-0.15-upgrade.md)的事件作用域模型
   （§4、D2–D4）。由 [rutis 0.16 升级设计](../design/rutis-0.16-upgrade.md)取而代之。
 - 取代按层划分类型的编写 API 作为目标：`Capability` trait 及其 `keys`、
@@ -30,9 +30,9 @@ D4 把移除写成已完成；按层 API 与 `sessionLifecycle` 的两处说明�
 ## 背景
 
 本节记录作出决策的理由，因此它描述迁移之前的 `main`（dd87f6af）。此后实现了什么见开头的决策状态；
-今天成立的内容见 [Dim 如何使用 rutis](../design/rutis-usage.md)。
+今天成立的内容见 [Lacus 如何使用 rutis](../design/rutis-usage.md)。
 
-Dim 的架构建立在一套小理论之上。[时间总线](../../architecture/rust-agent/time-bus.md)
+Lacus 的架构建立在一套小理论之上。[时间总线](../../architecture/rust-agent/time-bus.md)
 按序号确定顺序，让每份状态只有一个所有者，把变更作为指令交给所有者，让交接显式化，把 `before`
 限定为变换草稿，从历史重建状态，且从不重放副作用。ADR 002 D1 加了一条位置规则：部件放在其状态
 所有者所在的位置。这些都不依赖某种编程语言。
@@ -50,7 +50,7 @@ Dim 的架构建立在一套小理论之上。[时间总线](../../architecture/
 
 1. **非 Rust 部件需要按层的绑定，重新推导 Rust 类型已编码的内容。**
    - App Server 根据 TypeScript 行的 `inject` 是否点名了分支服务来推断该行的组
-     （`crates/dim-app-server/src/session_typescript.rs:373`），并硬编码每个组可以提供哪些前缀的服务
+     （`crates/lacus-app-server/src/session_typescript.rs:373`），并硬编码每个组可以提供哪些前缀的服务
      （`:400`、`:457-492`）。
    - 一个服务的组被声明了三次，彼此没有交叉校验：`SessionService`/`BranchService`
      标记、`build.rs` 中的 `service_in(.., "branch")`，以及 `BRANCH_SERVICES`。
@@ -65,7 +65,7 @@ Dim 的架构建立在一套小理论之上。[时间总线](../../architecture/
    - TypeScript Session 行没有发布（`activated`）服务，而 Rust Session 部件有
      （[作者指南](../../typescript-plugin-authoring.md#plugin-shape-and-lifetime)）。
 2. **每个消费方都在每种语言中重新实现同样的基础设施协议。** 每个有序消费方都要订阅、固定已提交的
-   截点、折叠本地历史并跳过已覆盖的事件：`crates/dim-agent-capabilities/src/wait.rs:361-380`、
+   截点、折叠本地历史并跳过已覆盖的事件：`crates/lacus-agent-capabilities/src/wait.rs:361-380`、
    `runtime/plugins/goal/branch.ts:120-128` 和作者指南的示例都这样做。一个 TypeScript 部件
    自己把原生错误变体翻译成 JSON-RPC `appError` 错误码（`runtime/plugins/goal/session.ts:15`），
    这是在插件内部做的边界转换。
@@ -88,7 +88,7 @@ rutis 模型靠拢，但保留了本 ADR 拒绝的两样东西。它在名字之
 指出受信任的进程内插件没有这种检查。
 
 第 1 个后果列出的机制此后都已被移除：行自行声明所属组，App Server 不再推断；每个名字及其组只声明
-一次（[Dim 如何使用 rutis §3.4](../design/rutis-usage.md#34-服务目录)）；工具贡献只有一个标识，
+一次（[Lacus 如何使用 rutis §3.4](../design/rutis-usage.md#34-服务目录)）；工具贡献只有一个标识，
 向所有者登记；贡献由提供它的部件登记，因此宿主不预注册任何贡献，也不翻译 `provides`；其他语言的行
 通过 `sessionLifecycle` 等命名服务取得发布与关闭，并直接监听总线，而不是经过中继。仍保留的是 R5 的
 第二种形式：外来功能仍是一个部件一行、各自声明所属组，直到 #403 将其移除。
@@ -99,21 +99,21 @@ rutis 模型靠拢，但保留了本 ADR 拒绝的两样东西。它在名字之
 
 | 层 | 内容 | 权威来源 | 变更途径 |
 | --- | --- | --- | --- |
-| Dim 架构：理论 | 序号、所有权、指令、交接、`before`、重建、副作用、按所有者放置 | [时间总线](../../architecture/rust-agent/time-bus.md)、[原则](../../architecture/rust-agent/principles.md)、[ADR 002](002-plugin-scope.md) | 决策记录 |
-| Dim 架构：插件契约 | 实例树的含义、位置、Dim 的服务与公开总线事件、Timeline 事实及其消费、总线事件如何消费、Capability、发布与关闭 | [插件契约](../design/plugin-contract.md) | 本 ADR 之下的设计变更 |
-| 使用 rutis | 部件即 loader 行、按名字与组的服务、服务目录机制、跨语言、rutis 生命周期与事件总线 | [Dim 如何使用 rutis](../design/rutis-usage.md) | 本 ADR 之下的设计变更 |
-| 绑定 | 一种语言如何写出两者：Rust trait 与宏、TypeScript/Python `definePlugin`、生成的声明 | 《Dim 如何使用 rutis》的附录、SDK 源码、生成的文件 | 实现变更 |
+| Lacus 架构：理论 | 序号、所有权、指令、交接、`before`、重建、副作用、按所有者放置 | [时间总线](../../architecture/rust-agent/time-bus.md)、[原则](../../architecture/rust-agent/principles.md)、[ADR 002](002-plugin-scope.md) | 决策记录 |
+| Lacus 架构：插件契约 | 实例树的含义、位置、Lacus 的服务与公开总线事件、Timeline 事实及其消费、总线事件如何消费、Capability、发布与关闭 | [插件契约](../design/plugin-contract.md) | 本 ADR 之下的设计变更 |
+| 使用 rutis | 部件即 loader 行、按名字与组的服务、服务目录机制、跨语言、rutis 生命周期与事件总线 | [Lacus 如何使用 rutis](../design/rutis-usage.md) | 本 ADR 之下的设计变更 |
+| 绑定 | 一种语言如何写出两者：Rust trait 与宏、TypeScript/Python `definePlugin`、生成的声明 | 《Lacus 如何使用 rutis》的附录、SDK 源码、生成的文件 | 实现变更 |
 
-中间两层分开写。D2–D4 决定 Dim 如何使用 rutis；D5–D8 决定建立在其上的 Dim 架构。Dim 的规则只依据
+中间两层分开写。D2–D4 决定 Lacus 如何使用 rutis；D5–D8 决定建立在其上的 Lacus 架构。Lacus 的规则只依据
 rutis 保证的东西来写，从不依据 rutis 的 API；关于使用 rutis 的规则也不决定任何业务问题。
 
 绑定不增加语义。当某个绑定需要一条任何一层都没有写明的规则时，先改那一层。Rust 是一种绑定：它是
 最完整的一种，而不是定义。面向贡献者的规则（AGENTS.md、原则、模板）写在各自的层，具体写法链接到
 某个绑定。
 
-### D2. rutis 拥有插件机制；Dim 在其上定义自己的领域
+### D2. rutis 拥有插件机制；Lacus 在其上定义自己的领域
 
-rutis 提供以下内容，Dim 直接使用：
+rutis 提供以下内容，Lacus 直接使用：
 
 - 插件生命周期（apply、effects、unload、取消、截止时间）；
 - 依赖门控、Pending 与重载传播；
@@ -121,7 +121,7 @@ rutis 提供以下内容，Dim 直接使用：
 - loader 行与配置；
 - 语言运行时、跨语言调用、事件总线与诊断。
 
-Dim 定义：
+Lacus 定义：
 
 - 实例树、其中的实例何时打开和关闭（`agent`、`session` 和 `branch` 组），以及每个实例借以挂载插件为它登记的部件的部件登记处（D3）；
 - Timeline 机制（追加、序号、批次、发布、`before`、Dispatcher）；
@@ -129,16 +129,16 @@ Dim 定义：
 - 事件契约与保留领域；
 - 部件约定（D6）、装配 profile 与审计（D9）。
 
-Dim 不增加以下任何一项：插件 trait、面向作者的作用域类型、解析器、清单（manifest）、角色字段、
+Lacus 不增加以下任何一项：插件 trait、面向作者的作用域类型、解析器、清单（manifest）、角色字段、
 第二个服务目录、第二条总线，或按语言划分的中继与适配器。如果某个需求看起来需要其中之一，先查
-rutis。真正的缺口在 Dim 自己的机制内解决，遵循[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)；
+rutis。真正的缺口在 Lacus 自己的机制内解决，遵循[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)；
 rutis 仍是外部依赖。
 
 ### D3. 插件是一行；每个实例挂载为它登记的部件
 
 - **插件是进程里的一行。** 每个插件都是一个 rutis 插件，在进程里挂载为一行 loader 行，无论原生还是外来，
   内置还是可选。它的配置、启用和重载都是这一行的。插件为进程持有的东西，由它自己持有。
-- **部件是登记的，不是配置的。** 对 `session` 和 `branch` 作用域，插件在运行时向 Dim 的部件登记处登记部件
+- **部件是登记的，不是配置的。** 对 `session` 和 `branch` 作用域，插件在运行时向 Lacus 的部件登记处登记部件
   生成器。登记属于插件的这一代：插件卸载时撤销，下一代重新登记。
 - **由实例挂载。** Session 或分支打开时，调用为它的作用域登记的所有生成器，把每个结果挂成自己的子节点。挂上的
   部件就在这个实例里：它的名字在这里解析（D4），并随实例关闭。插件从不伸进实例，实例也只往自己里面挂部件。
@@ -161,14 +161,14 @@ rutis 仍是外部依赖。
 
 位置照旧遵循 ADR 002 D1：插件为它持有状态的每个作用域登记一个部件。位置不由任何其他东西编码：没有插件 trait，
 没有工厂签名，不从注入的名字推断，配置里也没有 Session 行或分支行。`agent` 组承载宿主的门面，而不是功能部件。
-细节见 [Dim 如何使用 rutis §2](../design/rutis-usage.md#2-插件是一行实例挂载它的部件)。
+细节见 [Lacus 如何使用 rutis §2](../design/rutis-usage.md#2-插件是一行实例挂载它的部件)。
 
 ### D4. 服务是某个组中的一个名字，目录就是契约
 
 - **标识。** 一个部件提供给另一个部件的每个服务都有一个 camelCase 名字，且恰好属于一个组：
   进程、`session` 或 `branch`。名字从不回退到另一个组（rutis 规则）。交给同一个所有者的一组贡献（如一个
   Session 的工具）不是一组名字：每个贡献向所有者登记（见下文）。
-- **一个目录。** 每个 Dim 名字只声明一次。跨语言的服务在其 Rust 类型上用 `#[rutis::service]`
+- **一个目录。** 每个 Lacus 名字只声明一次。跨语言的服务在其 Rust 类型上用 `#[rutis::service]`
   声明名字；仅限 Rust 的服务，或由外来部件提供的名字，在宿主的 loader 目录中注册。目录只共享
   已注册且已标记的名字（`share_registered_only`），因此跨语言的恰好就是这份目录。`xtask`
   从真实装配把它输出为一张生成的表：名字、组、提供者、方法（同步或异步，serde 请求与回复形状）、
@@ -188,7 +188,7 @@ rutis 仍是外部依赖。
 - **只属于一个实例的名字要登记。** 行没有声明、在运行时才宣告的服务（Cordis 插件就是这样），rutis 以其普通名字
   在整个进程内发布。在 Session 或分支内，这就成了一个进程级的服务：其他实例也能看到它，第二个提供它的副本
   会因 rutis 的重复提供者错误而失败。因此部件为自己实例提供的名字要以其组登记在目录中，部件私有的名字由它的行
-  隔离。Dim 不另加检查。
+  隔离。Lacus 不另加检查。
 - **仅限 Rust 的服务仍在目录中。** 方法无法跨语言的服务（在提交锁内执行的回调、句柄、通道）
   仍然有名字和组，目录将其标记为仅限 Rust。要让它跨语言，就给它 serde 形状的方法；不存在手写的
   适配层。
@@ -211,8 +211,8 @@ rutis 仍是外部依赖。
 以及目录中的组已经表达的按前缀位置检查。
 `PublicService` 保留。它限制 Session 与分支门面向普通调用方暴露哪些分支服务，这是门面规则，不是插件规则。
 
-细节见 [Dim 如何使用 rutis §3](../design/rutis-usage.md#3-按名字的服务)；Dim 定义的名称列在
-[插件契约 §4](../design/plugin-contract.md#4-dim-的服务)。
+细节见 [Lacus 如何使用 rutis §3](../design/rutis-usage.md#3-按名字的服务)；Lacus 定义的名称列在
+[插件契约 §4](../design/plugin-contract.md#4-lacus-的服务)。
 
 ### D5. Timeline 事实与总线事件是两回事
 
@@ -251,7 +251,7 @@ Capability。能力重载协议（[single-tree](../../architecture/rust-agent/si
 | 方面 | 保证 | 所有者 |
 | --- | --- | --- |
 | 可见性 | 一个组的名字只在该组的实例内解析；位置错误的行在组合时失败 | rutis |
-| 暴露 | 只有目录中的名字跨语言 | rutis 目录、Dim 注册 |
+| 暴露 | 只有目录中的名字跨语言 | rutis 目录、Lacus 注册 |
 | Timeline 完整性 | 信封检查，保留的核心领域按其类型化契约解码，原子批次，序号，提交后发布，关闭后拒绝 | Timeline（ADR 001） |
 | 顺序 | 按分支、按序号顺序投递；重建截点的语义 | Dispatcher |
 | 生命周期 | apply、effects、unload、取消与截止时间；只有在 profile 要求的部件都 Active 之后才发布 | rutis，Session 与分支装配 |
@@ -270,7 +270,7 @@ Capability。能力重载协议（[single-tree](../../architecture/rust-agent/si
 - **Rpc 把错误映射到 wire。** 贡献的方法的错误在 Rpc 处映射。部件重新抛出它收到的原生错误数据。
 
 这些以需求 R1–R3 的形式写在契约的[需求一节](../design/plugin-contract.md#9-向机制所有者提出的需求)，
-采用原则 §4 第 8 条的格式；由 Dim 运行时与 App Server 负责。SDK 可以在契约之上加语法糖，但不能
+采用原则 §4 第 8 条的格式；由 Lacus 运行时与 App Server 负责。SDK 可以在契约之上加语法糖，但不能
 加语义（D1）。
 
 ### D9. 指引分层，审计自动生成
@@ -294,14 +294,14 @@ Capability。能力重载协议（[single-tree](../../architecture/rust-agent/si
 5. D8 中的机制需求（R2 和 R3 已在 #376 完成，R1 在 #380）。
 6. 指引与生成的文档随每一步更新。
 
-Dim 尚未发布，所以任何一步都不保留兼容路径：不为仓库外的任何人留别名、垫片或过渡形态。TypeScript SDK、
+Lacus 尚未发布，所以任何一步都不保留兼容路径：不为仓库外的任何人留别名、垫片或过渡形态。TypeScript SDK、
 仓库内的插件、私有的托管 provider 插件和文档，随需要它的那一步一起修改。本设计不改变任何持久化格式或 wire 格式。
 
 ## 后果
 
 - 一个服务在各语言之间只有一个标识，因此同一实例中的 Rust 与 TypeScript 部件按名称使用彼此的
   服务。
-- Dim 特有的类型更少。插件页面与设计文档不再复述 Rust 写法。
+- Lacus 特有的类型更少。插件页面与设计文档不再复述 Rust 写法。
 - Capability 一词的含义收窄。把它用于每个 Session 部件的文档在下次改动时修订；原则 §1 现在修订。
 - 是否为 Capability 不强制，因此有缺陷的受信任部件仍可能写入另一个所有者的领域，或在任何地方监听。和现在一样，
   由评审、审计与流程测试防范这一点。

@@ -1,451 +1,387 @@
 [
   {
-    "from": "dim-agent-runtime",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-runtime",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-runtime",
+    "from": "lacus-agent-runtime",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-runtime",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-runtime",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-capabilities",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-capabilities",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-capabilities",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-capabilities",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-capabilities",
+    "from": "lacus-agent-capabilities",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-capabilities",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-capabilities",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-capabilities",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-capabilities",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-aimux",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-aimux",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-aimux",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-aimux",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-aimux",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-aimux",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-aimux",
+    "from": "lacus-agent-aimux",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-aimux",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-aimux",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-attachments",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-attachments",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-attachments",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-attachments",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-attachments",
+    "from": "lacus-agent-attachments",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-questions",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-questions",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-questions",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-questions",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-questions",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-questions",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-questions",
+    "from": "lacus-agent-questions",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-questions",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-questions",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-scheduler",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-scheduler",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-scheduler",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-scheduler",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-scheduler",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-scheduler",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-scheduler",
-    "to": "dim-app-server"
+    "from": "lacus-agent-scheduler",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dim-agent-scheduler",
+    "from": "lacus-agent-scheduler",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-scheduler",
-    "to": "dim-client"
+    "from": "lacus-agent-scheduler",
+    "to": "lacus-client"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-aimux"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-aimux"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-attachments"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-attachments"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-questions"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-questions"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-runtime"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-types"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-app-server",
+    "from": "lacus-app-server",
     "to": "rutis"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-agent-runtime"
+    "from": "lacus-app-server",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-app-server",
-    "to": "dim-app-server"
+    "from": "lacus-app-server",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dim-client",
-    "to": "dim-agent-types"
+    "from": "lacus-client",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-acp",
-    "to": "dim-agent-types"
+    "from": "lacus-acp",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-acp",
-    "to": "dim-client"
+    "from": "lacus-acp",
+    "to": "lacus-client"
   },
   {
-    "from": "dim-acp",
+    "from": "lacus-acp",
     "to": "rutis"
   },
   {
-    "from": "dim-cli",
-    "to": "dim-acp"
+    "from": "lacus-cli",
+    "to": "lacus-acp"
   },
   {
-    "from": "dim-cli",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-cli",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-cli",
-    "to": "dim-agent-types"
+    "from": "lacus-cli",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-cli",
-    "to": "dim-client"
+    "from": "lacus-cli",
+    "to": "lacus-client"
   },
   {
-    "from": "dim-cli",
-    "to": "dim-migration"
-  },
-  {
-    "from": "dim-cli",
+    "from": "lacus-cli",
     "to": "rutis"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-agent-capabilities"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-agent-runtime"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-agent-types"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-app-server"
-  },
-  {
-    "from": "dim-migration",
-    "to": "rutis"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-agent-runtime"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-agent-scheduler"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-app-server"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-client"
-  },
-  {
-    "from": "dim-migration",
-    "to": "dim-oauth"
-  },
-  {
-    "from": "dim-oauth",
-    "to": "dim-agent-capabilities"
-  },
-  {
-    "from": "dim-oauth",
-    "to": "dim-agent-runtime"
-  },
-  {
-    "from": "dim-oauth",
-    "to": "dim-app-server"
-  },
-  {
-    "from": "dim-oauth",
-    "to": "dim-session-title"
-  },
-  {
-    "from": "dim-oauth",
-    "to": "rutis"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-capabilities"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-runtime"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-types"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-app-server"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "rutis"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-aimux"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-runtime"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-agent-scheduler"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-app-server"
-  },
-  {
-    "from": "dim-session-title",
-    "to": "dim-client"
   },
   {
     "from": "lacus-account",
-    "to": "dim-agent-capabilities"
+    "to": "lacus-agent-capabilities"
   },
   {
     "from": "lacus-account",
-    "to": "dim-agent-runtime"
+    "to": "lacus-agent-runtime"
   },
   {
     "from": "lacus-account",
-    "to": "dim-agent-types"
+    "to": "lacus-agent-types"
   },
   {
     "from": "lacus-account",
-    "to": "dim-app-server"
+    "to": "lacus-app-server"
   },
   {
     "from": "lacus-account",
     "to": "rutis"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-agent-runtime"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-agent-types"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-app-server"
+    "from": "lacus-session-title",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dim-goal",
+    "from": "lacus-session-title",
     "to": "rutis"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-agent-aimux"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-aimux"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-agent-runtime"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-app-server"
+    "from": "lacus-session-title",
+    "to": "lacus-agent-scheduler"
   },
   {
-    "from": "dim-goal",
-    "to": "dim-client"
+    "from": "lacus-session-title",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dim-auto-review",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-session-title",
+    "to": "lacus-client"
   },
   {
-    "from": "dim-auto-review",
-    "to": "dim-agent-runtime"
+    "from": "lacus-goal",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-auto-review",
-    "to": "dim-agent-types"
+    "from": "lacus-goal",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-auto-review",
-    "to": "dim-app-server"
+    "from": "lacus-goal",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-auto-review",
+    "from": "lacus-goal",
+    "to": "lacus-app-server"
+  },
+  {
+    "from": "lacus-goal",
     "to": "rutis"
   },
   {
-    "from": "dimcode",
-    "to": "dim-agent-runtime"
+    "from": "lacus-goal",
+    "to": "lacus-agent-aimux"
   },
   {
-    "from": "dimcode",
-    "to": "dim-agent-scheduler"
+    "from": "lacus-goal",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dimcode",
-    "to": "dim-app-server"
+    "from": "lacus-goal",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dimcode",
-    "to": "dim-auto-review"
+    "from": "lacus-goal",
+    "to": "lacus-client"
   },
   {
-    "from": "dimcode",
-    "to": "dim-cli"
+    "from": "lacus-auto-review",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dimcode",
-    "to": "dim-goal"
+    "from": "lacus-auto-review",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dimcode",
-    "to": "dim-oauth"
+    "from": "lacus-auto-review",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dimcode",
-    "to": "dim-session-title"
+    "from": "lacus-auto-review",
+    "to": "lacus-app-server"
   },
   {
-    "from": "dimcode",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-auto-review",
+    "to": "rutis"
   },
   {
-    "from": "dimcode",
-    "to": "dim-agent-types"
+    "from": "lacus",
+    "to": "lacus-account"
   },
   {
-    "from": "dimcode",
+    "from": "lacus",
+    "to": "lacus-agent-runtime"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-agent-scheduler"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-app-server"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-auto-review"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-cli"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-goal"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-session-title"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-agent-capabilities"
+  },
+  {
+    "from": "lacus",
+    "to": "lacus-agent-types"
+  },
+  {
+    "from": "lacus",
     "to": "rutis"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-aimux"
+    "to": "lacus-agent-aimux"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-attachments"
+    "to": "lacus-agent-attachments"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-capabilities"
+    "to": "lacus-agent-capabilities"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-questions"
+    "to": "lacus-agent-questions"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-runtime"
+    "to": "lacus-agent-runtime"
   },
   {
     "from": "xtask",
-    "to": "dim-agent-types"
+    "to": "lacus-agent-types"
   },
   {
     "from": "xtask",
-    "to": "dim-app-server"
+    "to": "lacus-app-server"
   },
   {
     "from": "xtask",
-    "to": "dim-client"
+    "to": "lacus-client"
   },
   {
     "from": "xtask",
-    "to": "dim-goal"
+    "to": "lacus-goal"
   },
   {
     "from": "xtask",
-    "to": "dim-session-title"
+    "to": "lacus-session-title"
   },
   {
     "from": "xtask",
@@ -453,7 +389,7 @@
   },
   {
     "from": "test-extension-a",
-    "to": "dim-agent-runtime"
+    "to": "lacus-agent-runtime"
   },
   {
     "from": "test-extension-a",
@@ -461,26 +397,26 @@
   },
   {
     "from": "test-extension-b",
-    "to": "dim-agent-runtime"
+    "to": "lacus-agent-runtime"
   },
   {
     "from": "test-extension-b",
     "to": "rutis"
   },
   {
-    "from": "dim-agent-integration-tests",
-    "to": "dim-agent-capabilities"
+    "from": "lacus-agent-integration-tests",
+    "to": "lacus-agent-capabilities"
   },
   {
-    "from": "dim-agent-integration-tests",
-    "to": "dim-agent-runtime"
+    "from": "lacus-agent-integration-tests",
+    "to": "lacus-agent-runtime"
   },
   {
-    "from": "dim-agent-integration-tests",
-    "to": "dim-agent-types"
+    "from": "lacus-agent-integration-tests",
+    "to": "lacus-agent-types"
   },
   {
-    "from": "dim-agent-integration-tests",
+    "from": "lacus-agent-integration-tests",
     "to": "rutis"
   }
 ]

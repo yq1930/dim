@@ -1,15 +1,15 @@
 # Tui
 
-Status: Implemented. Overall design: [overview §4 Plugin catalog](../overview.md#4-plugin-catalog); scope: [ADR 002](../../adr/002-plugin-scope.md) (CLI process, like [AcpGateway](AcpGateway.md)). Phase: P1. Language: Rust (the existing `dim-cli` code).
+Status: Implemented. Overall design: [overview §4 Plugin catalog](../overview.md#4-plugin-catalog); scope: [ADR 002](../../adr/002-plugin-scope.md) (CLI process, like [AcpGateway](AcpGateway.md)). Phase: P1. Language: Rust (the existing `lacus-cli` code).
 
-The terminal interface, the foreground `dimcode web` holder and the daemon connection they share become rutis plugins in a **client tree**: a rutis root that the `dimcode` client process owns, separate from the daemon's tree. The daemon (App Server), its loader rows and its managed plugins are untouched; the client tree depends on the daemon only through the local RPC protocol v3, exactly as the CLI does today. The plugin boundary buys two things: the client-start/daemon-start order becomes a declared dependency instead of code order, and terminal restoration and session shutdown become `Effect`s that rutis runs exactly once in reverse order on every exit path. `/web` no longer unloads the TUI: it toggles the daemon-owned web switch. Everything the user sees (`ui/`, `model/`, `projection`, `wire`) is unchanged.
+The terminal interface, the foreground `lacus web` holder and the daemon connection they share become rutis plugins in a **client tree**: a rutis root that the `lacus` client process owns, separate from the daemon's tree. The daemon (App Server), its loader rows and its managed plugins are untouched; the client tree depends on the daemon only through the local RPC protocol v3, exactly as the CLI does today. The plugin boundary buys two things: the client-start/daemon-start order becomes a declared dependency instead of code order, and terminal restoration and session shutdown become `Effect`s that rutis runs exactly once in reverse order on every exit path. `/web` no longer unloads the TUI: it toggles the daemon-owned web switch. Everything the user sees (`ui/`, `model/`, `projection`, `wire`) is unchanged.
 
 This document gives the process model (§1), the startup sequences of every entry point (§3), the timing decisions (§4) and the distribution (§7). It does not move the TUI into the daemon: the daemon is a headless process shared by all clients and has no terminal, and [ADR 001](../../adr/001-harness-foundation.md) keeps the library usable without a TUI.
 
 ## 1. Structure
 
 ```text
-dimcode (one executable, two roles)
+lacus (one executable, two roles)
 
   client process (per invocation)                 daemon process (one per product home)
   ┌─────────────────────────────────────────┐     ┌──────────────────────────────────────┐
@@ -31,7 +31,7 @@ dimcode (one executable, two roles)
 | --- | --- | --- | --- |
 | `DaemonLink` | client process | none (gated only by configuration: product home, `--server`, `--model-config`) | `Connection`: the slot holding the open protocol v3 `Client` after `hello` (§6); the daemon's feature list and profile travel with it |
 | `Tui` | client process | `Connection` | nothing to other plugins; its result (`Leave::Exit(code)` or `Leave::Restart`) goes to the composition root |
-| `WebHold` | client process | `Connection` | nothing; holds the local web entry open while `dimcode web` is loaded |
+| `WebHold` | client process | `Connection` | nothing; holds the local web entry open while `lacus web` is loaded |
 | Composition root (`run_cli`) | client process | — | parses arguments, builds the tree, loads the plugins an action needs, disposes the tree, returns the exit code |
 
 One-shot actions (`exec`, `export`, `login`, `models`, `mcp …`, `daemon stop`) are RPC calls through `Client`; they are plain functions, not plugins, because they own no resource that outlives the call ([ADR 002 D2](../../adr/002-plugin-scope.md#d2-no-wiring-modules): no wiring modules). `help`, `version` and `--fullscreen default` build no tree.
@@ -42,7 +42,7 @@ Not part of this design: a loader in the client (no rows, no editable layer, no 
 
 | State | Owner | Durable |
 | --- | --- | --- |
-| Socket path `<home>/rust/daemon.sock` (Unix) or the pipe name derived from the native home (Windows), server link `<home>/rust/dimcode-server` | `DaemonLink` (computed from configuration each start) | No; the socket file is the daemon's |
+| Socket path `<home>/rust/daemon.sock` (Unix) or the pipe name derived from the native home (Windows), server link `<home>/rust/lacus-server` | `DaemonLink` (computed from configuration each start) | No; the socket file is the daemon's |
 | Open connection, `hello` reply (instance id, protocol version, features, daemon profile) | `DaemonLink` | No |
 | Session id, projection, view snapshots, input history | `Tui` (its session thread), as `SessionHost` holds them today | Input history and terminal mode are the client's own files under the product home, unchanged |
 | Web entry token, address and on/off switch | daemon `WebEntry`; `WebHold` only holds the entry and prints them; TUI `/web` toggles the switch | No |
@@ -52,7 +52,7 @@ Nothing in the client tree is Timeline state. The daemon owns every Session fact
 
 ## 3. Flows
 
-### 3.1 `dimcode` (interactive): client start, daemon start, TUI
+### 3.1 `lacus` (interactive): client start, daemon start, TUI
 
 ```text
 client process                                      daemon process
@@ -66,7 +66,7 @@ root.plugin(DaemonLink{options})
       ├─ ok ──────────────────────────────────────► hello {profile}
       │                                            ◄ Hello {features, daemonProfile}
       └─ missing / refused:
-           spawn `<home>/rust/dimcode-server app-server
+           spawn `<home>/rust/lacus-server app-server
                   --unix <sock> --no-ws --home <native home>
                   --product-home <home>`
            (setsid; stdin/stdout null; stderr → daemon.log)
@@ -92,7 +92,7 @@ root.plugin(DaemonLink{options})
     ─────────────────────────────────────────────────► UiHost: one UiLeaf
                                                         dial address ──────────► accept (once)
                                                         handshake ◄────────────► handshake
-                                                        (far id ui-<id>)         (far id dim-daemon)
+                                                        (far id ui-<id>)         (far id lacus-daemon)
                                                         session mounted          session mounted
     ◄ {uiId, generation, token}
   Tui (this process's own): raw mode,
@@ -104,7 +104,7 @@ user quits (/exit, Ctrl+D) in the TUI
   exit with the TUI's code; daemon keeps serving        later clients; stops on `daemon stop`
 ```
 
-The normal `dimcode` process is itself the UI leaf: a rutis kernel in
+The normal `lacus` process is itself the UI leaf: a rutis kernel in
 session with the daemon, which runs the ordinary `Tui` plugin (§3.6). It
 keeps the terminal it was started on, stays in the shell's foreground job,
 and returns the TUI's exit code. `ui.open` is an internal daemon RPC used by
@@ -125,17 +125,17 @@ Update::Web {enabled, open, url}
 ```
 
 The TUI does not exit and does not become a holder. While the switch or a
-foreground `dimcode web` holder keeps the entry open, the TUI reports the
+foreground `lacus web` holder keeps the entry open, the TUI reports the
 URL; turning the switch off leaves it open if a holder remains. A foreground
-`dimcode web` still calls `web.open` and holds the entry until it exits, and
-`dimcode web --off` clears the switch without disconnecting that holder.
+`lacus web` still calls `web.open` and holds the entry until it exits, and
+`lacus web --off` clears the switch without disconnecting that holder.
 `/web` in a daemon-owned leaf therefore has the same meaning and never
 requires a terminal hand-off.
 
 ### 3.3 One-shot actions and `daemon stop`
 
 ```text
-dimcode exec / export / login / models / mcp …        dimcode daemon stop
+lacus exec / export / login / models / mcp …        lacus daemon stop
 ──────────────────────────────────────────────        ───────────────────
 root.plugin(DaemonLink)  → Connection                  DaemonLink{start: false}:
 take the Client, call the action's RPCs on it                         no socket → "Daemon is not running." exit 0
@@ -174,7 +174,7 @@ daemon path or falls back to a tool call.
 
 +-- cargo build ------------------------------------------------+
 | Tail preview - last 2,000 lines / 50 KiB                        |
-| Compiling dim-app-server                                      |
+| Compiling lacus-app-server                                      |
 | ...                                                           |
 | x stop command   Esc back                                     |
 +---------------------------------------------------------------+
@@ -212,7 +212,7 @@ or plugin.
 
 The daemon is the authority over which interfaces are alive, and can close
 or replace them. A terminal interface is a **UI leaf**: the interactive
-`dimcode` process is a rutis kernel in a rutis session with the daemon
+`lacus` process is a rutis kernel in a rutis session with the daemon
 ([rutis 0.19 upgrade M8](../rutis-0.19-upgrade.md#m8-the-ui-leaf-is-a-plugin-whose-life-is-a-session)),
 and runs its own ordinary `Tui` plugin. The daemon's `UiLeaf` is a plugin
 whose life is that session. Lifecycle and liveness are rutis facts (the
@@ -223,11 +223,11 @@ every interface, terminal or browser, submits input and observes events;
 none executes. `UiHost` writes no Timeline fact.
 
 ```text
-daemon root (LocalId dim-daemon)                 dimcode leaf root
+daemon root (LocalId lacus-daemon)                 lacus leaf root
   UiHostPlugin (process Capability)                LeafNode
     ├─ registry: uiId -> {sessionId, kind,           ├─ LocalId ui-<id>
     │    generation, connection, state}              ├─ accept once, pipe::framed
-    └─ UiLeaf (ctx.plugin, one per ui.open)          │   handshake: far id must be dim-daemon
+    └─ UiLeaf (ctx.plugin, one per ui.open)          │   handshake: far id must be lacus-daemon
          ├─ ctx isolated for catalog_key()           └─ session ── its end disposes the client tree
          ├─ dial address ──── one channel ─────────►
          ├─ handshake: far id must be ui-<id>
@@ -254,7 +254,7 @@ makes the daemon mount a `UiLeaf`, which dials only that address, greets
 from a context where the daemon's session catalog (`catalog_key()`) is
 isolated, so the leaf can run nothing on the daemon, and drops a far end
 whose id is not `peer`. The leaf drops a far end whose id is not
-`dim-daemon`. Ids in the handshake are self-declared: access to the address
+`lacus-daemon`. Ids in the handshake are self-declared: access to the address
 is the authorization, as for `daemon.sock` (the directory and socket are
 private to the user, and on loopback TCP the token authenticates the leaf),
 and `ui.*` is local-only. Both sides then mount the session; nothing is
@@ -389,13 +389,13 @@ listener of their names. The contract reserved here is unchanged:
 
 A failed Session worker retains the transcript, current detail and draft, but accepts no more
 keyboard submissions or Session controls. Escape closes an open detail; the draft remains editable. The interface stops its running indicator, reports a disconnected
-state and prints `dimcode --resume <session-id>` (or `dimcode` before a Session exists).
+state and prints `lacus --resume <session-id>` (or `lacus` before a Session exists).
 Ctrl+C, Ctrl+D or `/exit` leaves. Remote work is not reported completed or cancelled;
 a shell command's outcome remains unknown. There is no automatic reconnect.
 
 ```text
 +-- Disconnected · draft kept ---------------------------------+
-| Exit and run: dimcode --resume <session-id>                  |
+| Exit and run: lacus --resume <session-id>                  |
 | > retained draft                                             |
 +--------------------------------------------------------------+
 ```
@@ -415,7 +415,7 @@ None. No client plugin writes to any Timeline or produces model context; user in
 
 | Interface | Form |
 | --- | --- |
-| `Connection` service (client tree) | Rust: `Arc<Connection>` keyed by `TypeKey::of`, provided by `DaemonLink`: a take-once slot holding the protocol v3 `Client` (`rpc`, `typed`, notifications) after `hello`. `Client` is driven through `&mut self` by one owner, so the service hands it over (`take`) rather than sharing it: the session thread of `Tui`, the holding task of `WebHold`, or the one-shot action. `take` yields `None` once taken, or when `start: false` found no daemon (`daemon stop`). The language-neutral contract is the wire protocol itself ([protocol.rs](../../../crates/dim-app-server/src/protocol.rs)); no other language runs in the client tree, so no named binding is defined ([D5](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral) as in AcpGateway). |
+| `Connection` service (client tree) | Rust: `Arc<Connection>` keyed by `TypeKey::of`, provided by `DaemonLink`: a take-once slot holding the protocol v3 `Client` (`rpc`, `typed`, notifications) after `hello`. `Client` is driven through `&mut self` by one owner, so the service hands it over (`take`) rather than sharing it: the session thread of `Tui`, the holding task of `WebHold`, or the one-shot action. `take` yields `None` once taken, or when `start: false` found no daemon (`daemon stop`). The language-neutral contract is the wire protocol itself ([protocol.rs](../../../crates/lacus-app-server/src/protocol.rs)); no other language runs in the client tree, so no named binding is defined ([D5](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral) as in AcpGateway). |
 | `Tui` result | `Leave::Exit(i32)` or `Leave::Restart` delivered to the composition root through a one-shot channel the plugin is constructed with. |
 | `WebHold` input | `port: Option<u16>`, `open_browser: bool`; its result (`Ok(0)` on a signal, the error on the daemon's end) goes to the composition root through a one-shot channel, like `Tui`'s. It holds the entry open; `/web` never loads it. |
 | Daemon RPC used | Existing `hello`, `session.create/attach/submit/history`, `session.branch_end`, `approval.respond`, `web.open`/`web.toggle`/`web.disable`/`web.status`, `daemon.shutdown` and the existing command/member stop paths; optional `session.exec.output` reads the command's bounded capture; `ui.open`/`ui.close`/`ui.status`/`ui.replace` for management, `ui.attach` after each `session.attach` when offered, and the `ui.shutdown` notification (§3.6). |
@@ -431,13 +431,13 @@ The client plugins are compiled into the CLI. The same executable runs the App S
 | Account build | With `LACUS_ACCOUNT_URL` set at build time, `cli::run_with` installs the Rust `lacus-account` plugin |
 | Development | `./dev` builds the executable, stages default plugins and starts the daemon through the CLI |
 
-No loader row is added, so there is nothing to enable, disable or persist ([D4](../../adr/002-plugin-scope.md#d4-structural-configuration-and-business-configuration-are-separate)). Normal `dimcode` startup uses the daemon's internal `ui.open` management RPC; there is no `dimcode ui open` command. Whether the TUI or ACP front end runs is decided by the subcommand, as today. A client loader with `Builtins` rows (so that front ends could be toggled by configuration) is possible later without changing this document's plugins; it is out of scope.
+No loader row is added, so there is nothing to enable, disable or persist ([D4](../../adr/002-plugin-scope.md#d4-structural-configuration-and-business-configuration-are-separate)). Normal `lacus` startup uses the daemon's internal `ui.open` management RPC; there is no `lacus ui open` command. Whether the TUI or ACP front end runs is decided by the subcommand, as today. A client loader with `Builtins` rows (so that front ends could be toggled by configuration) is possible later without changing this document's plugins; it is out of scope.
 
 ## 8. Security
 
 The client tree runs trusted in-process code only; a plugin boundary is not a sandbox. `DaemonLink` keeps every existing check: private native home (0700, owner), private log file, `O_NOFOLLOW`, socket permission race, server link identity. A leaf's address is private to the user: a socket in the native home (0700, owned by the user, as for `daemon.sock`), accepted once and removed (on Windows a loopback address that requires a one-time token first). The daemon dials only addresses a local `ui.open` caller names; each side drops a far end whose handshake id is not the one it expects, and on loopback TCP the one-time token, sent before the handshake, is what authenticates the leaf. The daemon greets from a context where its session catalog is isolated, so the leaf can run no daemon plugin, and the leaf offers no catalog. The attach token for `ui.attach` travels only in `ui.open`'s reply, on the local connection; the daemon stores its SHA-256 digest, and nothing UI-specific is in any environment. Tokens are never logged or written to the Timeline.
 
-**What the leaf's session carries.** A rutis session exports every process-group name that crosses languages to its far end, and announces listener names in both directions ([rutis 0.19 upgrade M8](../rutis-0.19-upgrade.md#m8-the-ui-leaf-is-a-plugin-whose-life-is-a-session)). The [generated catalog](../../architecture/rust-agent/generated/catalog.md) lists those names, and the installed foreign process rows add the names they provide. Today they are `auxiliaryModel`, `managementMethods`, `partRegistry`, `pluginFiles`, `sessionMetadata`, `sessionPermissions`, `settings` and `workflowFiles`; `sessions`, whose methods `launch`, `input`, `lookup`, `history`, `withdraw`, `stop`, `idle` and `delete` act on Sessions; and the enabled native Scheduler's `scheduleJobs` and, when Workflow is installed and enabled, its `workflowRuns`. Code in the leaf could therefore act on any Session, register management methods, and register Session parts whose copies run in the leaf; it could emit any event name a daemon listener has, and that listener would receive it. The leaf's code does none of this: its `Tui` uses protocol v3 only and emits no event. This is accepted because the leaf is reached only through a private address that a local `ui.open` caller names, and that caller already holds a local protocol v3 connection on `daemon.sock` reaching the same Sessions and management methods; the trust boundary stays the local user ([ADR 003](../../adr/003-approval-scope.md)). These services are not isolated from the leaf: they are Dim's shared cross-language services, which the repository's own TypeScript plugins inject, and a session exports to every far end alike, the Node runtime's included.
+**What the leaf's session carries.** A rutis session exports every process-group name that crosses languages to its far end, and announces listener names in both directions ([rutis 0.19 upgrade M8](../rutis-0.19-upgrade.md#m8-the-ui-leaf-is-a-plugin-whose-life-is-a-session)). The [generated catalog](../../architecture/rust-agent/generated/catalog.md) lists those names, and the installed foreign process rows add the names they provide. Today they are `auxiliaryModel`, `managementMethods`, `partRegistry`, `pluginFiles`, `sessionMetadata`, `sessionPermissions`, `settings` and `workflowFiles`; `sessions`, whose methods `launch`, `input`, `lookup`, `history`, `withdraw`, `stop`, `idle` and `delete` act on Sessions; and the enabled native Scheduler's `scheduleJobs` and, when Workflow is installed and enabled, its `workflowRuns`. Code in the leaf could therefore act on any Session, register management methods, and register Session parts whose copies run in the leaf; it could emit any event name a daemon listener has, and that listener would receive it. The leaf's code does none of this: its `Tui` uses protocol v3 only and emits no event. This is accepted because the leaf is reached only through a private address that a local `ui.open` caller names, and that caller already holds a local protocol v3 connection on `daemon.sock` reaching the same Sessions and management methods; the trust boundary stays the local user ([ADR 003](../../adr/003-approval-scope.md)). These services are not isolated from the leaf: they are Lacus's shared cross-language services, which the repository's own TypeScript plugins inject, and a session exports to every far end alike, the Node runtime's included.
 
 Business traffic stays on protocol v3; the leaf's session is not the business channel. The sign-in link printed by `WebHold` or reported by the TUI is shown only when no browser took it, as today. Nothing here changes approval, permission or the product-home boundary.
 
@@ -449,8 +449,8 @@ Business traffic stays on protocol v3; the leaf's session is not the business ch
 | §4 rule 2 (critical effects through the Timeline) | Not applicable: no client plugin produces or consumes Timeline events; input goes through `session.submit`. Future `ui/*` events enter a Session only as adopted inputs (§3.6). |
 | §4 rule 3 (handlers register tasks and return) | `Tui::apply` starts its threads and returns. `LeafNode` accepts in a task of its own, so it is mounted and accepting before `ui.open`. No handler waits on the business connection. |
 | §4 rule 4 (state ownership, Timeline writes) | The registry is `UiHost`'s; a leaf's state is derived from its session and its attachment, not reported. Client state is view state owned by the TUI. |
-| §4 rule 5 (crate restrictions, `xtask check`) | `dim-cli` adds `rutis-bridge` for the leaf node; run `cargo run -p xtask -- check` and `graph`. The App Server graph records `UiHost`. |
-| §4 rule 6 (tests follow requirements) | The fake-daemon CLI flow tests keep the direct-TUI fallback for older daemons; `ui_leaf.rs` covers normal `dimcode` startup as a leaf, `/new` keeping one registration, `/web` without leaving, exit code, replacement generations, a killed leaf leaving the registry, `ui.close` and daemon shutdown restoring the terminal and ending the process. |
+| §4 rule 5 (crate restrictions, `xtask check`) | `lacus-cli` adds `rutis-bridge` for the leaf node; run `cargo run -p xtask -- check` and `graph`. The App Server graph records `UiHost`. |
+| §4 rule 6 (tests follow requirements) | The fake-daemon CLI flow tests keep the direct-TUI fallback for older daemons; `ui_leaf.rs` covers normal `lacus` startup as a leaf, `/new` keeping one registration, `/web` without leaving, exit code, replacement generations, a killed leaf leaving the registry, `ui.close` and daemon shutdown restoring the terminal and ending the process. |
 | §4 rule 7 (reuse mechanisms) | A rutis session (`Session::handshake`, the mounted `Greeted`, its fiber's end) instead of a UI control protocol; `Tui`, `DaemonLink`, `SessionHost` unchanged in substance. |
 | §4 rule 8 (settle before removing services) | The leaf disposes its `Tui` (terminal restored) before its session closes; the daemon closing a leaf closes the session, whose end disposes the leaf's tree in the same order. |
 | §4 rule 9 (publish after commit) | Not applicable: no Timeline writes. |
@@ -465,14 +465,14 @@ Business traffic stays on protocol v3; the leaf's session is not the business ch
 
 None. One rutis limit is accepted rather than raised: the session catalog's
 key (`catalog_key()`) is `#[doc(hidden)]`. rutis-bridge's catalog module
-documents it as where a host provides its catalog, and Dim uses that
+documents it as where a host provides its catalog, and Lacus uses that
 documented place only to isolate the daemon's catalog from the leaf.
 
 ## Appendix A. Implementation notes
 
-- `run_cli` keeps the `tokio` runtime it builds; the rutis root lives on it. The TUI's blocking loop moves from the main thread to the `dim-tui` thread spawned in `Tui::apply` (as `rutis-agent`'s `TuiPlugin` does); the main thread blocks on the root until `Leave` resolves.
+- `run_cli` keeps the `tokio` runtime it builds; the rutis root lives on it. The TUI's blocking loop moves from the main thread to the `lacus-tui` thread spawned in `Tui::apply` (as `rutis-agent`'s `TuiPlugin` does); the main thread blocks on the root until `Leave` resolves.
 - `SessionHost` becomes the session thread inside `Tui`; `SessionPort` stays the interface between `ui` and the session thread, unchanged.
 - `DaemonLink` takes `Options` by value and a `start: bool` (false only for `daemon stop`).
 - Terminal restoration is registered as the first effect, before entering raw mode, so a failed load still restores the terminal.
-- The new module sits at the top of `dim-cli`, beside `lib.rs`: it uses `client`, `session_host` and `ui::tui`, which the `xtask` layer rules allow (`session_host` must not use `ui`, and `ui` must not use the line client; neither is touched).
-- Actual change: one module `crates/dim-cli/src/plugins.rs` (`Connection`, `DaemonLink`, `Tui`, and the `WebHold` used by `dimcode web`), `run_cli` rewritten to build and dispose the root, `SessionHost::start` taking the connection instead of connecting, and `dim-cli/Cargo.toml` gaining `rutis.workspace = true`. `/web` is a `web.toggle` call in `SessionHost` and no longer unloads `Tui`. Under `ui/` only the restore surface and the Web report are touched; no loader row or daemon plugin is added.
+- The new module sits at the top of `lacus-cli`, beside `lib.rs`: it uses `client`, `session_host` and `ui::tui`, which the `xtask` layer rules allow (`session_host` must not use `ui`, and `ui` must not use the line client; neither is touched).
+- Actual change: one module `crates/lacus-cli/src/plugins.rs` (`Connection`, `DaemonLink`, `Tui`, and the `WebHold` used by `lacus web`), `run_cli` rewritten to build and dispose the root, `SessionHost::start` taking the connection instead of connecting, and `lacus-cli/Cargo.toml` gaining `rutis.workspace = true`. `/web` is a `web.toggle` call in `SessionHost` and no longer unloads `Tui`. Under `ui/` only the restore surface and the Web report are touched; no loader row or daemon plugin is added.

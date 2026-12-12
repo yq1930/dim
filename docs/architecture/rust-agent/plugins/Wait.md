@@ -4,7 +4,7 @@ The Wait plugin registers Wait in every Session and WaitBranch in every branch.
 
 ## Wait
 
-Owner: [wait.rs](../../../../crates/dim-agent-capabilities/src/wait.rs).
+Owner: [wait.rs](../../../../crates/lacus-agent-capabilities/src/wait.rs).
 Registers the Session wait tool, resolving the caller's branch-local Wait
 service to await a matching task notice, a steer from the user or a line, a
 timeout or an interruption.
@@ -63,7 +63,7 @@ input it refused and how the input is wrong.
 
 ## WaitBranch
 
-Owner: [wait.rs](../../../../crates/dim-agent-capabilities/src/wait.rs).
+Owner: [wait.rs](../../../../crates/lacus-agent-capabilities/src/wait.rs).
 Provides branch-local wait state recording eligible arrivals during an open turn.
 
 ### Dependencies

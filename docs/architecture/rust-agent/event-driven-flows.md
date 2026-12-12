@@ -91,7 +91,7 @@ sequenceDiagram
     Note over D,C: handler 返回，不等待构建
     T->>B: 按固定前缀构建并等待就绪
     T->>B: branch/start，等它分发完（Prompt 写入常驻内容）
-    T->>B: 首条 input/message（Queue）：第一个块是 dim-branch-line 身份块；工具创建的目的与协议在该块内，宿主创建时创建者的原文作为 user 紧随其后
+    T->>B: 首条 input/message（Queue）：第一个块是 lacus-branch-line 身份块；工具创建的目的与协议在该块内，宿主创建时创建者的原文作为 user 紧随其后
     T-->>E: 返回就绪句柄或构建错误
 ```
 
@@ -99,7 +99,7 @@ sequenceDiagram
 | --- | --- |
 | TreeTimeline | 新增独立 Timeline 级 rutis 插件，订阅本分支 `branch/create`；依赖 Dispatcher、TimelineTree/TreeCommands |
 | TimelineTree | 拥有所有分支实例、分支身份预留、构建任务、就绪结果和关闭；不限制分支数量 |
-| 首条输入 | 两种来源的子分支，首条输入都是一条 Queue 输入，第一个块是 raw 块 `<dim-branch-line branch="C" parent="P" source="tool">`（宿主来源时为 `source="host"`），写明它是同一 Session 的一条线、由哪条线在其历史的何处开启。工具创建的块内还写目的和该线对父线的协议，没有操作者原文；宿主（RPC `session.branch_create`）创建的块只写身份，创建者的 prompt 作为同一输入的 `user` 原文紧随其后。两者都经输入注入，不另设注入通道 |
+| 首条输入 | 两种来源的子分支，首条输入都是一条 Queue 输入，第一个块是 raw 块 `<lacus-branch-line branch="C" parent="P" source="tool">`（宿主来源时为 `source="host"`），写明它是同一 Session 的一条线、由哪条线在其历史的何处开启。工具创建的块内还写目的和该线对父线的协议，没有操作者原文；宿主（RPC `session.branch_create`）创建的块只写身份，创建者的 prompt 作为同一输入的 `user` 原文紧随其后。两者都经输入注入，不另设注入通道 |
 | 创建准入 | 模型的 `branch` 工具与其他工具一样由 ToolExecutor 经 [Approval](plugins/Permission.md#approval) 准入（risk `session`）；宿主 RPC `session.branch_create` 属于外部控制，不经准入，但要求 Session 挂载 `branch`（没有挂载列表即挂载全部工具），否则返回 `Branch tool is not enabled` |
 | 提交 | before 不持树锁；按最终事件登记继承位置和分支身份，检查关闭状态与身份占用，原子提交事件并预留该分支身份；失败不留创建锚点，不要求最终身份等于原草稿 |
 | 构建 | 只采用最终事件的分支 id、prompt、at 和关联信息；从事件位置取得固定前缀；登记后转入树拥有的异步任务 |
@@ -135,9 +135,9 @@ sequenceDiagram
 
 | 对象 | 约定 |
 | --- | --- |
-| SessionBroadcast | `dim-agent-capabilities` 的 Timeline 级 rutis 插件，每分支一个；以 `Dispatcher::subscribe_all` 订阅本分支全部事件，不过滤；调用 `emit(ctx, &session_channel(session_id), Arc::new(event))`，核对接纳结果后返回 |
+| SessionBroadcast | `lacus-agent-capabilities` 的 Timeline 级 rutis 插件，每分支一个；以 `Dispatcher::subscribe_all` 订阅本分支全部事件，不过滤；调用 `emit(ctx, &session_channel(session_id), Arc::new(event))`，核对接纳结果后返回 |
 | SessionBroadcastEnd | 同模块的 Session 级插件；卸载时在通道上发出 `SessionBroadcastEvent::Closed`。Session 能力在全部分支关闭后才卸载，因此结束后没有 `Event` 记录；宿主观察屏障和与关闭竞争的通知可晚于结束记录 |
-| 广播事件 | `SessionBroadcastEvent::Event { branch_id, event: Arc<AgentEvent> }`、通知 `Notice(Arc<SessionNotice>)`、结束记录 `Closed`、宿主观察记录 `Fence { recipient, token }`，与 SessionBroadcast 同在 `dim-agent-capabilities`，实现 rutis `Event`；不复制事件或通知正文。Fence 不进入 Timeline，不携带 RPC 对象或执行语义 |
+| 广播事件 | `SessionBroadcastEvent::Event { branch_id, event: Arc<AgentEvent> }`、通知 `Notice(Arc<SessionNotice>)`、结束记录 `Closed`、宿主观察记录 `Fence { recipient, token }`，与 SessionBroadcast 同在 `lacus-agent-capabilities`，实现 rutis `Event`；不复制事件或通知正文。Fence 不进入 Timeline，不携带 RPC 对象或执行语义 |
 | 通知 | `SessionNotice { source, kind, data }`：进程级状态的所有者在变更提交后调用同模块的 `notify(ctx, session_id, notice)` 发出，不经 SessionBroadcast 插件，不需要依赖；字段含义归所有者，广播不解释。没有序号，不排队，不重放：发出时没有监听方（Session 未加载或无人观察）即丢弃。合同与 Rpc 转发见 [Session 广播通知](../../design/appserver/session-notices.md) |
 | 通道 | rutis 命名通道，名字为 `session/{sessionId}`，由 SessionBroadcast 所在模块导出的 `session_channel(session_id)` 生成，发送方与监听方共用；每个 Session 一条通道 |
 | 顺序 | 同一 Session 的广播在其通道上按发出顺序派发，同一分支与 Dispatcher 分发顺序一致；跨分支按发出先后；不同 Session 互不影响 |
@@ -158,7 +158,7 @@ sequenceDiagram
 | 序号与时间 | 所有内部事件占用真实 sequence；v1 不重编号，沿用实际截止游标；`create_at` 仍为 Unix 毫秒 |
 | RPC 和通知 | 不增加方法或协议版本；审批请求、取消与应答通知由广播的 `approval/request`、`approval/cancelled`、`approval/respond` 在出站编码时生成（应答通知 `approval.resolved` 仅 v3，v1、v2 通知集合已冻结，#278），这些控制事件不进入 `session.event`，其余控制事件不发送到客户端 |
 | 模型历史 | 新增控制事件不渲染成消息；自动唤醒仍通过已有 input 进入上下文；压缩结果仍由既有历史规则采用 |
-| 包边界 | 事件类型由 `dim-agent-types` 定义；审批插件留在 `dim-app-server`，树插件留在 `dim-agent-capabilities`，脱离工作留在各所有者的包内；runtime 不反向依赖它们 |
+| 包边界 | 事件类型由 `lacus-agent-types` 定义；审批插件留在 `lacus-app-server`，树插件留在 `lacus-agent-capabilities`，脱离工作留在各所有者的包内；runtime 不反向依赖它们 |
 | 就绪与图 | 两个新增 Timeline 插件按现有工厂注册，订阅就绪后才启动 Dispatcher；实现时更新 Rust 装配图并运行边界检查 |
 
 v1 出站转换只在实时通知一处执行。内部 Timeline 仍只有一份事件事实，不建立另一份 v1 历史。

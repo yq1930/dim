@@ -22,8 +22,8 @@ export function readQueueEditResult(value: unknown): QueueEditResult {
   fail(`${at}.status`, "edited or notHeld")
 }
 
-const QUEUE_POSITION_TAG = "dim:queue-position="
-const SKILL_BLOCK = '<dim-skill name="'
+const QUEUE_POSITION_TAG = "lacus:queue-position="
+const SKILL_BLOCK = '<lacus-skill name="'
 
 /** A loaded Skill's block names it after the marker (Skills §9). */
 function loadedSkill(text: string): string | undefined {
@@ -83,9 +83,9 @@ function toolResult(value: unknown, at: string): ToolResult {
     const selected = Array.isArray(answer.selected) ? answer.selected.filter((label): label is string => typeof label === "string") : []
     return { selected, ...(typeof answer.custom === "string" ? { custom: answer.custom } : {}) }
   })
-  const deliveredFiles = structured?.dimDeliveredFiles === undefined ? undefined
-    : arr(structured.dimDeliveredFiles, `${at}.structuredContent.dimDeliveredFiles`).map((item, index) => {
-      const where = `${at}.structuredContent.dimDeliveredFiles[${index}]`
+  const deliveredFiles = structured?.lacusDeliveredFiles === undefined ? undefined
+    : arr(structured.lacusDeliveredFiles, `${at}.structuredContent.lacusDeliveredFiles`).map((item, index) => {
+      const where = `${at}.structuredContent.lacusDeliveredFiles[${index}]`
       const file = obj(item, where)
       const description = optStr(file, "description", where)
       return { path: str(file, "path", where), ...(description === undefined ? {} : { description }) }
@@ -157,7 +157,7 @@ function content(type: string, name: string, data: Json, at: string): EventConte
       if (data.user === undefined || data.user === null) {
         if (blocks.length === 0) return { kind: "input", blocks }
         const mode = optStr(data, "mode", at)
-        const text = blocks.map((block) => block.text).find((value) => value.startsWith("<dim-branch-")) ?? blocks[0]!.text
+        const text = blocks.map((block) => block.text).find((value) => value.startsWith("<lacus-branch-")) ?? blocks[0]!.text
         return { kind: "source-input", text, blocks, ...(mode === undefined ? {} : { mode }) }
       }
       const user = obj(data.user, `${at}.user`)

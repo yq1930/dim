@@ -56,18 +56,18 @@ use crate::scenario_eval::{
     retry_declines, selection,
 };
 use crate::summary_eval::complete_detailed;
-use dim_agent_capabilities::history::fold_output_parts;
-use dim_agent_capabilities::host::{ModelHost, ProviderConnectionResolver};
-use dim_agent_capabilities::prompt_suggestion::{
+use lacus_agent_capabilities::history::fold_output_parts;
+use lacus_agent_capabilities::host::{ModelHost, ProviderConnectionResolver};
+use lacus_agent_capabilities::prompt_suggestion::{
     PromptSuggestionSettings, compaction_due, instruction, last_user_text, part_text, refusal_rule,
     suggestion_request, validate_reply,
 };
-use dim_agent_types::{
+use lacus_agent_types::{
     AgentEvent, EventKind, Message, MessageContent, MessagePart, ModelId, ModelRequest,
     ModelSelection, Role, SystemPrompt, TurnOutcome, Usage,
 };
-use dim_app_server::RunningServer;
-use dim_client::{Client, ConnectionConfig, Message as WireMessage, Server as WireServer};
+use lacus_app_server::RunningServer;
+use lacus_client::{Client, ConnectionConfig, Message as WireMessage, Server as WireServer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 #[cfg(test)]
@@ -378,7 +378,7 @@ async fn live(options: &Options, scenarios: &[&Scenario]) -> Result<()> {
             continue;
         }
         let mut export = Vec::new();
-        dim_app_server::storage::export_timeline(
+        lacus_app_server::storage::export_timeline(
             settings.database(&home),
             &driven.session,
             &mut export,

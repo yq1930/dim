@@ -33,7 +33,7 @@ export class PlanningFold {
 
   /** Whether plan mode is on for this branch. */
   get planning(): boolean {
-    return this.planBlock?.startsWith("<dim-plan status=\"active\"") === true
+    return this.planBlock?.startsWith("<lacus-plan status=\"active\"") === true
   }
 
   /** The branch's task list, in order. */

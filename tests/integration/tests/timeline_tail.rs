@@ -4,9 +4,9 @@
 //! every fact is folded exactly once both when the tail is empty and when a
 //! fact is written but not yet published.
 
-use dim_agent_runtime::testing::{MinimalHost, timeline_events};
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::{MinimalHost, timeline_events};
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::{
@@ -275,8 +275,8 @@ async fn handover(tail: bool) -> (u64, u64) {
     let (done_tx, mut done_rx) = unbounded_channel();
     let read_now = Arc::new(Mutex::new(Some(now_rx)));
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     let part = shared.clone();
     builder.timeline_store(store.clone()).require_feature(
         Feature::new("test.tail-handover").branch("test.tail-handover", move |names| {

@@ -6,7 +6,7 @@
   "messages": [
     {
       "role": "user",
-      "content": "Move the compaction counters in crates/dim-agent-capabilities/src/summary_strategy.rs into a Stats struct and keep the diagnostics(&Stats) builder. Do not touch chunking."
+      "content": "Move the compaction counters in crates/lacus-agent-capabilities/src/summary_strategy.rs into a Stats struct and keep the diagnostics(&Stats) builder. Do not touch chunking."
     },
     {
       "role": "assistant",
@@ -16,7 +16,7 @@
           "id": "call-1",
           "name": "read",
           "input": {
-            "command": "read crates/dim-agent-capabilities/src/summary_strategy.rs"
+            "command": "read crates/lacus-agent-capabilities/src/summary_strategy.rs"
           }
         }
       ]
@@ -48,7 +48,7 @@
           "id": "call-2",
           "name": "write",
           "input": {
-            "command": "write crates/dim-agent-capabilities/src/summary_strategy.rs"
+            "command": "write crates/lacus-agent-capabilities/src/summary_strategy.rs"
           }
         }
       ]
@@ -59,7 +59,7 @@
         {
           "type": "tool_result",
           "tool_use_id": "call-2",
-          "content": "Wrote 402 lines to /work/dim/crates/dim-agent-capabilities/src/summary_strategy.rs"
+          "content": "Wrote 402 lines to /work/lacus/crates/lacus-agent-capabilities/src/summary_strategy.rs"
         }
       ]
     },
@@ -86,7 +86,7 @@
         {
           "type": "tool_result",
           "tool_use_id": "call-3",
-          "content": "Edited /work/dim/crates/dim-agent-capabilities/src/summary_strategy.rs"
+          "content": "Edited /work/lacus/crates/lacus-agent-capabilities/src/summary_strategy.rs"
         }
       ]
     },
@@ -105,7 +105,7 @@
     {
       "id": "path",
       "kind": "exact",
-      "text": "crates/dim-agent-capabilities/src/summary_strategy.rs"
+      "text": "crates/lacus-agent-capabilities/src/summary_strategy.rs"
     },
     {
       "id": "builder",

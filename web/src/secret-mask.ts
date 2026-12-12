@@ -5,7 +5,7 @@ const SHOWN = 8
 
 type Rule = { pattern: RegExp; group: number; assignment?: true }
 
-/** The App Server masks by the same rules (`crates/dim-app-server/src/secret_mask.rs`). */
+/** The App Server masks by the same rules (`crates/lacus-app-server/src/secret_mask.rs`). */
 const RULES: readonly Rule[] = [
   { pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----([\s\S]*?)(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/dg, group: 1 },
   { pattern: /\bsk-[A-Za-z0-9_-]{16,}/dg, group: 0 },

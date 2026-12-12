@@ -140,7 +140,7 @@ state whose owners already provide queries, and no TypeScript Session part consu
 | §4 rule 7 (public events and services) | Owners use the public channel key through `notify`; Rpc and clients see only the record. |
 | §4 rule 8 (infrastructure unchanged) | Answers SessionTitle §9 R1 inside the broadcast: one record and one emission function, verified by broadcast-to-client flow tests. Timeline, Dispatcher, facades and assembly do not change. |
 | §4 rule 9 (only decision facts in the Timeline) | Notices exist so that process-level state stays out of the Timeline. |
-| §1 (Capability and App Server boundary) | The record and `notify` live with the broadcast in `dim-agent-capabilities`; the wire projection lives in Rpc. |
+| §1 (Capability and App Server boundary) | The record and `notify` live with the broadcast in `lacus-agent-capabilities`; the wire projection lives in Rpc. |
 | [ADR 002](../../adr/002-plugin-scope.md) D1 (scope follows state) | A notice concerns one Session and travels on its channel; emitters keep their own scope. |
 | ADR 002 D2 (no wiring modules) | No wiring module or registry. |
 | ADR 002 D3 (dependencies follow scope) | `notify` needs no dependency; Rpc depends on no owner. |
@@ -151,7 +151,7 @@ Requirements raised to mechanism owners: none.
 
 ## 9. Acceptance
 
-Flow tests in [notices.rs](../../../crates/dim-app-server/tests/transport_flow/notices.rs) run over IPC and
+Flow tests in [notices.rs](../../../crates/lacus-app-server/tests/transport_flow/notices.rs) run over IPC and
 WebSocket:
 
 1. A Session-scoped test owner observes `input/applied` through the broadcast and calls `notify`. Each of two

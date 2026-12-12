@@ -7,7 +7,7 @@ import { useConnectionStore } from "../../stores/connection"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
 import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./context"
 
-const ACCOUNT = "dim-oauth"
+const ACCOUNT = "account"
 const services = [
   { kind: "deepseek", label: "DeepSeek", endpoint: "https://api.deepseek.com/v1/tools/search" },
   { kind: "tavily", label: "Tavily", endpoint: "https://api.tavily.com/search" },

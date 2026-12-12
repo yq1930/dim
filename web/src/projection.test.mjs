@@ -60,7 +60,7 @@ test("branch messages, ends and the last turn end become rows", () => {
   const projection = new Projection()
   projection.apply(event(1, {
     kind: "source-input",
-    text: "<dim-branch-message from=\"b-7c\" to=\"main\">\nStop &amp;&amp; look at parser.rs.\n</dim-branch-message>",
+    text: "<lacus-branch-message from=\"b-7c\" to=\"main\">\nStop &amp;&amp; look at parser.rs.\n</lacus-branch-message>",
     blocks: [],
     mode: "steer",
   }))

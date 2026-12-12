@@ -17,7 +17,7 @@ The feature is one plugin with two parts, split by the owner of their state:
 
 The process part declares the source where every other business source of this daemon lives, next to `ExecutionSettings` and `ModelLog`; the source is process state shared by Sessions, so it is not a Session part ([ADR 002 D1](../../adr/002-plugin-scope.md)). The source itself is read by the Session part through the host port at each decision ([ADR 002 D4](../../adr/002-plugin-scope.md)): changing `enabled` or `maxChars` never reloads a part.
 
-The part is installed where the connection mode is known, never inferred. `prompt_suggestion::install` requires the process `ProviderConnectionResolver`; the product root calls it beside `install_compaction` ([`crates/dim-app-server/src/cli.rs`](../../../crates/dim-app-server/src/cli.rs)), and so does every other assembly whose model is the process one. An assembly whose model is local calls `prompt_suggestion::install_local` instead, which sends `ModelConnection::Local` as `ModelProviderPlugin::new` does; the in-process transport fixtures and the architecture graph are that kind of assembly. `defaults::install_local_execution` installs no part, so a root that forgets the call has no suggestion rather than one sent over a connection that was never resolved. It stays idle while the setting is off: no request is started and no model call is made.
+The part is installed where the connection mode is known, never inferred. `prompt_suggestion::install` requires the process `ProviderConnectionResolver`; the product root calls it beside `install_compaction` ([`crates/lacus-app-server/src/cli.rs`](../../../crates/lacus-app-server/src/cli.rs)), and so does every other assembly whose model is the process one. An assembly whose model is local calls `prompt_suggestion::install_local` instead, which sends `ModelConnection::Local` as `ModelProviderPlugin::new` does; the in-process transport fixtures and the architecture graph are that kind of assembly. `defaults::install_local_execution` installs no part, so a root that forgets the call has no suggestion rather than one sent over a connection that was never resolved. It stays idle while the setting is off: no request is started and no model call is made.
 
 An assembly that binds no `PromptSuggestionSettingsHost` (an evaluation, the architecture graph) has the feature off.
 
@@ -145,7 +145,7 @@ The reply is validated in this order; any failure clears with `invalid`, and the
 | 3 | No leading `/`, `@` or `!`, which a client's composer would interpret |
 | 4 | Not `<none>` and not refusal or sentinel text (`none`, `null`, `undefined`, `no suggestion`, `nothing to suggest`, and the common Chinese equivalents) |
 | 5 | Not an assistant-style opening (`I'll`, `i will`, `let me`, `here's`, `you should`, and the common Chinese equivalents) |
-| 6 | Not a repeat of the last user message, excluding runtime state snapshots (`dim-state`), compared after trimming, ASCII lowercasing and whitespace collapsing |
+| 6 | Not a repeat of the last user message, excluding runtime state snapshots (`lacus-state`), compared after trimming, ASCII lowercasing and whitespace collapsing |
 
 The reply is offered only when its trimmed text is a single line of at most `maxChars` characters: the reader stops at the first non-whitespace character after a line break, or when the trimmed text exceeds `maxChars`, and a trailing line break alone is trimmed away. The validator is deliberately conservative: a missing suggestion is better than a wrong one, and the evaluation measures precision.
 
@@ -358,7 +358,7 @@ metadata: turnId and extensions.requestId gain "/suggestion"
 
 ## Appendix B. Acceptance
 
-Transport flows (`crates/dim-app-server/tests/transport_flow/prompt_suggestion.rs`):
+Transport flows (`crates/lacus-app-server/tests/transport_flow/prompt_suggestion.rs`):
 
 1. For each of `anthropic`, `openai-compatible` and `openai-responses`, a turn and a suggestion against a recording endpoint: the suggestion body's `system`, `tools` and every earlier message's text equal the turn's last request's, exactly the assistant message and the instruction follow, and `max_tokens`, reasoning, tool choice and service tier are equal. On `anthropic` the comparison ignores the automatic `cache_control` marker, which the converter places on the last user message and so moves to the instruction.
 2. The branch's events are the same before and after a suggestion, and the next real request is identical with and without one.
@@ -369,7 +369,7 @@ Transport flows (`crates/dim-app-server/tests/transport_flow/prompt_suggestion.r
 7. The context gate: a model whose usage puts `main`'s head over its threshold makes `request` answer `compaction_due` and start no model request.
 8. Settings: the default is on, `maxChars` is range-checked, project scope is refused, and a change applies without a reload; a `maxChars` rewrite keeps a shown offer, and turning the switch off clears it with `disabled`.
 
-CLI flows (`crates/dimcode/tests/cli_flow/prompt_suggestion.rs`) over a scripted daemon: the request is sent only after a completed turn with an empty composer; the offer is drawn in both layouts and truncated on a narrow terminal; `Right` inserts without sending; `Tab` accepts in scrollback and focuses a card in fullscreen; `Enter` on an empty composer does not send; `Esc` and an edit dismiss and send `respond dismiss`; `/settings` toggles the switch; a `throttled` refusal is announced once per Session.
+CLI flows (`crates/lacus/tests/cli_flow/prompt_suggestion.rs`) over a scripted daemon: the request is sent only after a completed turn with an empty composer; the offer is drawn in both layouts and truncated on a narrow terminal; `Right` inserts without sending; `Tab` accepts in scrollback and focuses a card in fullscreen; `Enter` on an empty composer does not send; `Esc` and an edit dismiss and send `respond dismiss`; `/settings` toggles the switch; a `throttled` refusal is announced once per Session.
 
 ## Appendix C. Evaluation
 

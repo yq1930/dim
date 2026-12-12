@@ -1,0 +1,307 @@
+//! The auxiliary-model operation: one binding and one run, shared by every
+//! owner of model selection.
+//!
+//! The owner resolves the model, the configuration it would send for a
+//! Session request and its declared output limit, then calls [`complete`].
+//! Whoever owns model selection exports the operation with [`provide`], so a
+//! profile that serves a model offers the same `auxiliaryModel` name to
+//! Session parts ([AuxiliaryModel §4.3](../../../docs/design/appserver/auxiliary-model.md#43-named-binding)).
+use crate::host::{
+    AuxiliaryError, AuxiliaryErrorCode, AuxiliaryModelHost, AuxiliaryReply, AuxiliaryRequest,
+    CompleteAuxiliary, HostError, ModelChunk, ModelConnection, ModelHost, ModelStopReason,
+    ModelStream, ResolveModelConnection, reasoning_config,
+};
+use crate::model_provider::{invoke_with_recovery, session_request};
+use futures_util::StreamExt;
+use lacus_agent_types::{
+    ModelCapabilitySnapshot, ModelConfig, ModelId, ModelRequest, SystemPrompt,
+};
+use rutis::Ctx;
+use rutis::host::CtxHost;
+use rutis_bridge::session::{Error, HostDispatch, Reply, Value};
+use serde::Deserialize;
+use serde_json::json;
+use std::sync::Arc;
+use std::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+/// The efforts an auxiliary call asks for, in order: the first the model
+/// declares for its protocol applies, by the mapping compaction uses
+/// (ContextCompaction §13.2). A brief reasoning comes first, since a review's
+/// verdict is a judgment; turning reasoning off is the fallback. A model that
+/// declares neither keeps the reasoning it is configured with.
+const QUIET_EFFORTS: [&str; 2] = ["low", "none"];
+/// The output a reply may use when the caller names no limit and the model
+/// does not reason: a title or a verdict is a few dozen tokens.
+const SHORT_OUTPUT_TOKENS: u64 = 2048;
+/// The same with a low effort, which still reasons briefly before answering.
+const LOW_EFFORT_OUTPUT_TOKENS: u64 = 8192;
+/// The same for a model that keeps the reasoning it is configured with: room
+/// for that reasoning, so it is not cut off before the answer.
+const REASONING_OUTPUT_TOKENS: u64 = 32768;
+
+/// What the model's owner resolves before the shared run.
+pub struct AuxiliaryTarget {
+    /// The model the caller named; the owner never substitutes another.
+    pub model: ModelId,
+    /// The configuration the owner would send for a Session request.
+    pub config: ModelConfig,
+    pub capability_snapshot: Option<ModelCapabilitySnapshot>,
+    /// The model's declared output limit.
+    pub max_output_tokens: u64,
+}
+
+/// Checks the caller's request before an owner admits it. Each owner calls
+/// this first, so an invalid request is neither admitted nor logged;
+/// [`complete`] does not repeat the check.
+pub fn check(request: &AuxiliaryRequest) -> Result<(), AuxiliaryError> {
+    if request.messages.is_empty() {
+        return Err(invalid("messages must not be empty"));
+    }
+    if request.max_output_tokens == Some(0) {
+        return Err(invalid("maxOutputTokens must be positive"));
+    }
+    Ok(())
+}
+
+/// Runs one auxiliary call: one non-streaming request with no tools and no
+/// Timeline, under the shared retry and credential-recovery policy. The
+/// connection comes from the owner's resolver; credentials never leave it.
+/// The owner checked the request with [`check`] before this run.
+///
+/// A short answer is all an auxiliary call wants, so it asks for a low
+/// effort, or no reasoning where the model offers no low effort, and, unless
+/// the caller names a limit, for a short output ([`quiet`]). A call for a
+/// Session carries its id.
+pub async fn complete(
+    host: &ModelHost,
+    connection: &dyn ResolveModelConnection,
+    target: AuxiliaryTarget,
+    request: AuxiliaryRequest,
+    cancel: &CancellationToken,
+) -> Result<AuxiliaryReply, AuxiliaryError> {
+    let limit = target.max_output_tokens;
+    let mut model_request = ModelRequest::new(
+        target.model.provider_id,
+        target.model.model_id,
+        request.messages,
+    );
+    model_request.system = request
+        .system
+        .map(|text| Arc::new(SystemPrompt::Text(text)));
+    model_request.capability_snapshot = target.capability_snapshot;
+    model_request.config = Some(target.config);
+    let model_request = Arc::new(model_request);
+    let model_request = match &request.session_id {
+        Some(session_id) => session_request(&model_request, session_id),
+        None => model_request,
+    };
+    let resolved = connection
+        .resolve(model_request.clone(), cancel.clone())
+        .await?;
+    let model_request = quiet(
+        &model_request,
+        &resolved.connection,
+        request.max_output_tokens,
+        limit,
+    );
+    invoke_with_recovery(
+        host,
+        &model_request,
+        resolved,
+        cancel,
+        &mut (),
+        |stream, _, _, _| Box::pin(collect(stream)),
+    )
+    .await
+    .map_err(AuxiliaryError::from)
+}
+
+/// The request with its reasoning turned down to the first of
+/// [`QUIET_EFFORTS`] the model declares, and its output bounded: the
+/// caller's limit, else one that fits how much the model still reasons. A
+/// model that reasons and declares neither effort keeps its configuration.
+/// No limit exceeds the model's own.
+fn quiet(
+    request: &Arc<ModelRequest>,
+    connection: &ModelConnection,
+    asked: Option<u32>,
+    limit: u64,
+) -> Arc<ModelRequest> {
+    let base = request.config.clone().unwrap_or_default();
+    let snapshot = request.capability_snapshot.as_ref();
+    let lowered = match (connection, snapshot) {
+        (ModelConnection::Http(http), Some(snapshot)) if snapshot.capabilities.reasoning => {
+            QUIET_EFFORTS.iter().find_map(|effort| {
+                reasoning_config(&base, snapshot, http.protocol, effort)
+                    .ok()
+                    .map(|config| (*effort, config))
+            })
+        }
+        _ => None,
+    };
+    let reasons = snapshot.is_none_or(|snapshot| snapshot.capabilities.reasoning);
+    let (mut config, output) = match lowered {
+        Some(("none", config)) => (config, SHORT_OUTPUT_TOKENS),
+        Some((_, config)) => (config, LOW_EFFORT_OUTPUT_TOKENS),
+        None if !reasons => (base, SHORT_OUTPUT_TOKENS),
+        None => (base, REASONING_OUTPUT_TOKENS),
+    };
+    config.max_tokens = Some(asked.map_or(output, u64::from).min(limit) as f64);
+    let mut quiet = (**request).clone();
+    quiet.config = Some(config);
+    Arc::new(quiet)
+}
+
+/// Records one finished call under `auxiliary.complete`: provider, model,
+/// outcome, duration and token usage, never request or reply content.
+pub fn record(model: &ModelId, started: Instant, result: Result<&AuxiliaryReply, &AuxiliaryError>) {
+    let outcome = match result {
+        Ok(_) => "completed",
+        Err(error) => match error.code {
+            AuxiliaryErrorCode::ModelUnavailable => "model_unavailable",
+            AuxiliaryErrorCode::Cancelled => "cancelled",
+            AuxiliaryErrorCode::InvalidRequest | AuxiliaryErrorCode::Failed => "failed",
+        },
+    };
+    let usage = result.ok().and_then(|reply| reply.usage.as_ref());
+    tracing::info!(
+        target: "auxiliary.complete",
+        provider_id = %model.provider_id,
+        model_id = %model.model_id,
+        outcome,
+        duration_ms = started.elapsed().as_millis() as u64,
+        prompt_tokens = usage.map(|usage| usage.prompt_tokens),
+        completion_tokens = usage.map(|usage| usage.completion_tokens),
+    );
+}
+
+/// Provides one owner's operation as the Rust port and under the shared
+/// `auxiliaryModel` name Session parts inject.
+pub fn provide(ctx: &Ctx, operation: Arc<dyn CompleteAuxiliary>) -> rutis::Result<()> {
+    ctx.provide(AuxiliaryModelHost(operation.clone()))?;
+    ctx.provide_at(
+        rutis_bridge::session::host_key("auxiliaryModel"),
+        Arc::new(Binding(operation)) as Arc<dyn HostDispatch>,
+    )?;
+    Ok(())
+}
+
+/// The language-neutral form of one owner's operation: the call shape, its
+/// optional cancellation function, and the error `{code, message}`.
+struct Binding(Arc<dyn CompleteAuxiliary>);
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompleteRequest {
+    model: ModelInput,
+    request: AuxiliaryRequest,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ModelInput {
+    provider_id: String,
+    model_id: String,
+}
+
+impl HostDispatch for Binding {
+    fn methods(&self) -> Option<serde_json::Value> {
+        Some(json!({"complete": "async"}))
+    }
+
+    fn invoke(&self, method: &str, args: Value) -> Reply {
+        if method != "complete" {
+            return Err(Error::Value(format!(
+                "unknown auxiliaryModel method {method}"
+            )));
+        }
+        let mut args = args
+            .list()
+            .map_err(|_| failure(invalid("Invalid auxiliaryModel arguments")))?
+            .into_iter();
+        let request = args
+            .next()
+            .ok_or_else(|| failure(invalid("Missing auxiliaryModel request")))?;
+        let CompleteRequest { model, request } = request
+            .json()
+            .ok()
+            .and_then(|request| serde_json::from_value(request).ok())
+            .ok_or_else(|| failure(invalid("Invalid auxiliaryModel request")))?;
+        let model = ModelId {
+            provider_id: model.provider_id,
+            model_id: model.model_id,
+        };
+        let cancelled = match args.next() {
+            None | Some(Value::Undefined) => None,
+            Some(Value::Reference(reference)) if reference.is_function() => Some(reference),
+            Some(_) => return Err(failure(invalid("Invalid auxiliaryModel cancellation"))),
+        };
+        if args.next().is_some() {
+            return Err(failure(invalid("Too many auxiliaryModel arguments")));
+        }
+        let operation = self.0.clone();
+        Ok(Value::future(async move {
+            let cancel = CancellationToken::new();
+            let call = operation.complete(model, request, cancel.clone());
+            tokio::pin!(call);
+            let reply = if let Some(cancelled) = cancelled {
+                tokio::select! {
+                    result = &mut call => result,
+                    _ = async {
+                        let returned = cancelled.call_async(Value::List(vec![])).await?;
+                        rutis_bridge::session::settle(returned).await
+                    } => {
+                        cancel.cancel();
+                        call.await
+                    }
+                }
+            } else {
+                call.await
+            }
+            .map_err(failure)?;
+            rutis_bridge::session::arg(&reply)
+        }))
+    }
+}
+
+fn failure(error: AuxiliaryError) -> Error {
+    let code = match error.code {
+        AuxiliaryErrorCode::InvalidRequest => "invalid_request",
+        AuxiliaryErrorCode::ModelUnavailable => "model_unavailable",
+        AuxiliaryErrorCode::Failed => "failed",
+        AuxiliaryErrorCode::Cancelled => "cancelled",
+    };
+    rutis_bridge::exports::failure("AuxiliaryError", code, error.message, None)
+}
+
+fn invalid(message: &str) -> AuxiliaryError {
+    AuxiliaryError {
+        code: AuxiliaryErrorCode::InvalidRequest,
+        message: message.into(),
+    }
+}
+
+async fn collect(mut stream: ModelStream) -> Result<AuxiliaryReply, HostError> {
+    let (mut text, mut usage, mut stop_reason) = (String::new(), None, None);
+    while let Some(chunk) = stream.next().await {
+        match chunk? {
+            ModelChunk::Text(delta) => text.push_str(&delta),
+            ModelChunk::Usage(value) => usage = Some(value),
+            ModelChunk::MessageStop { reason, .. } => stop_reason = Some(reason),
+            _ => {}
+        }
+    }
+    let stop_reason =
+        stop_reason.ok_or_else(|| HostError::failed("Model stream ended without a stop"))?;
+    if stop_reason == ModelStopReason::ToolUse {
+        return Err(HostError::failed(
+            "Model stopped for a tool it was not offered",
+        ));
+    }
+    Ok(AuxiliaryReply {
+        text,
+        stop_reason,
+        usage,
+    })
+}

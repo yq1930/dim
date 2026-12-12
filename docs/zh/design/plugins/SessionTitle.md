@@ -6,8 +6,8 @@ SessionTitle 是一个 Session 插件，为交互式 leader Session 提供经 Se
 
 ## 0. 实施边界
 
-基础 CLI 从独立的 `dim-session-title` Rust crate 安装 `session-title`。
-`dimcode` 产品 profile 经 AgentBuilder 安装插件；App Server 仅提供通用 CLI profile 回调和既有所有者服务。
+基础 CLI 从独立的 `lacus-session-title` Rust crate 安装 `session-title`。
+`lacus` 产品 profile 经 AgentBuilder 安装插件；App Server 仅提供通用 CLI profile 回调和既有所有者服务。
 生成契约由独立插件 crate 公开。进程行通过既有部件注册表注册 Settings 来源和
 Session 部分，每个 Session 挂载一份副本。其可用性不依赖 `--defaults`、打包的 TypeScript 包、
 Node/Python 安装或语言运行时获取。辅助调用和标题元数据仍分别归该配置的模型选择所有者与存储所有者管理。
@@ -16,12 +16,12 @@ Node/Python 安装或语言运行时获取。辅助调用和标题元数据仍�
 负责原默认包向内置实现的过渡，保留显式禁用和已安装替代实现的选择。
 只有选中的实现可以注册 Settings 来源与 `session.rename`。
 
-公开行为测试归插件 crate，通过 `dim-client` 和 App Server 的公开 API 驱动，测试显式安装插件。
+公开行为测试归插件 crate，通过 `lacus-client` 和 App Server 的公开 API 驱动，测试显式安装插件。
 App Server 测试不依赖 SessionTitle，仅覆盖通用宿主行为。验证使用无需语言运行时的原生
-[native_flow.rs](../../../../crates/dim-session-title/tests/native_flow.rs) 流程，
+[native_flow.rs](../../../../crates/lacus-session-title/tests/native_flow.rs) 流程，
 覆盖固定前缀历史、Settings 校验、RPC、HTTP 辅助调用、Unicode 上限、并发采纳、标题通知、
 手工与自动标题冲突、恢复、fork 和关闭结算。依赖 Node 的
-[scheduler_flow.rs](../../../../crates/dim-session-title/tests/scheduler_flow.rs)
+[scheduler_flow.rs](../../../../crates/lacus-session-title/tests/scheduler_flow.rs)
 覆盖调度报告的输入来源，确保报告不会提供标题文本。诊断仅记录结果与时长。
 
 | 边界 | 当前合同与 Ready 决策 |
@@ -272,7 +272,7 @@ SessionTitle 使用这些已交付合同。
 
 | 项目 | 内容 |
 | --- | --- |
-| 被哪条规则挡住 | 原则 §4 第 9 条和第 4 条：SessionStore 标题这样的进程级状态不能进 Timeline，但客户端需要实时看到标题变更；已交付的 C6 `Notice` 记录承载这些提交后的变更（[session_broadcast.rs](../../../../crates/dim-agent-capabilities/src/session_broadcast.rs)）。 |
+| 被哪条规则挡住 | 原则 §4 第 9 条和第 4 条：SessionStore 标题这样的进程级状态不能进 Timeline，但客户端需要实时看到标题变更；已交付的 C6 `Notice` 记录承载这些提交后的变更（[session_broadcast.rs](../../../../crates/lacus-agent-capabilities/src/session_broadcast.rs)）。 |
 | 考虑过的现有机制 | `session/titled` Timeline 事件（把进程状态放进 Timeline；总体设计 §7 已否决）；客户端轮询 `session.summaries`（不能实时更新）；标题专用频道（业务专用端口，违反第 8 条）。 |
 | 需要的通用能力 | Session 广播频道上的通知记录 `{source, kind, data}`，由该 Session 进程级状态的所有者在变更提交后发出；不带业务含义。标题通知就是这条记录，`source: "SessionStore"`、`kind: "title"`、`data: {title, titleSource, titleRevision}`（[S5b §7](../appserver/session-title-metadata.md#7-标题通知)）。Rpc 把这条记录原样转发为 `session.notice`，并加上频道的 `sessionId`（[C6 D4](../appserver/session-notices.md#10-决定)），所以 `data` 不重复它。 |
 | 对序号、批次、中断、重载的影响 | 没有序号，不属于批次；不重放：重新订阅的客户端通过所有者的查询（`session.summaries`）读取当前状态；不受中断影响；发出方重载只会让通知停止。 |

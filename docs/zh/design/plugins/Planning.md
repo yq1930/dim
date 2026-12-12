@@ -2,7 +2,7 @@
 
 状态：Ready。交付状态在 issue 中跟踪，不写在这里。
 
-作用域：Session。App Server 产品装配中的内置部件（[planning.rs](../../../../crates/dim-app-server/src/planning.rs)）。
+作用域：Session。App Server 产品装配中的内置部件（[planning.rs](../../../../crates/lacus-app-server/src/planning.rs)）。
 规则：[设计规则](../../../architecture/rust-agent/principles.md)、[ADR 002](../../../adr/002-plugin-scope.md)。
 
 Planning 为 agent 提供两种用户可以跟进的工作组织方式：模型用 `todo_write` 持续更新的任务清单；以及计划模式，在该模式下 agent 只做调查，直到用户批准它用 `exit_plan_mode` 提交的计划。两者取代 Todo 状态与 `plan` Skill 原先的“不做”条目（[总体设计 §1](../overview.md#1-范围与前提)）。任务清单参照 DeepSeek Harness 整体替换的 `todo_write`；计划模式参照其经用户评审的 `exit_plan_mode` 与 ZCode 的只读规划。
@@ -30,13 +30,13 @@ Planning 拥有两个工具、Session 方法 `session.plan.set` 与 `session.pla
 
 ## 3. 事件与状态
 
-Planning 不写自有事件类型。每次状态变化是分支上一条 `append` 模式的 `input/message`，由一个带 key 的原始块组成（[InputBlock](../../../../crates/dim-agent-types/src/events.rs)）：
+Planning 不写自有事件类型。每次状态变化是分支上一条 `append` 模式的 `input/message`，由一个带 key 的原始块组成（[InputBlock](../../../../crates/lacus-agent-types/src/events.rs)）：
 
 | Key | 块 | 是否 retire |
 | --- | --- | --- |
-| `todo:list` | `<dim-todo completed="2" total="5">`，之后每项一行：`[x]` 已完成，`[>]` 进行中，`[ ]` 待办 | 清单被清空时 |
-| `plan:mode` | `<dim-plan status="active" restore="<preset>">` 加计划模式说明 | 否 |
-| `plan:mode` | `<dim-plan status="off">` 说明可以再次修改 | 是 |
+| `todo:list` | `<lacus-todo completed="2" total="5">`，之后每项一行：`[x]` 已完成，`[>]` 进行中，`[ ]` 待办 | 清单被清空时 |
+| `plan:mode` | `<lacus-plan status="active" restore="<preset>">` 加计划模式说明 | 否 |
+| `plan:mode` | `<lacus-plan status="off">` 说明可以再次修改 | 是 |
 
 key 使最新的块留在上下文中，压缩会重放它，因此长任务保留清单，计划模式在压缩后依然有效。retire 的关闭块只投递一次，不再重放。状态可从 Timeline 重建：Planning 每次决策时从分支自己的 `input/message` 事实中读取最新的 `plan:mode` 块，客户端则从已收到的事件中折叠这两个 key。唯一的内存状态是等待中的 `exit_plan_mode` 调用表，与 Questions 一样是活动的 I/O 等待。
 

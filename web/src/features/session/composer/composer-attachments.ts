@@ -7,7 +7,7 @@ import { fitImage } from "./image-fit"
 /** The files the attachment button offers. */
 export const FILE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf,text/*,application/json,application/javascript,application/xml,.ts,.tsx,.jsx,.vue,.rs,.go,.py,.php,.sql,.md,.yaml,.yml,.toml,.ini,.sh,.css,.scss,.jsonc,.log,.diff,.patch,.svg"
 
-/** The limits of `crates/dim-cli/src/attachments.rs`: a paste longer than this is stored as a Session attachment. */
+/** The limits of `crates/lacus-cli/src/attachments.rs`: a paste longer than this is stored as a Session attachment. */
 const INLINE_PASTE = 16 * 1024
 const MAX_PASTE = 10 * 1024 * 1024
 const MAX_ATTACHMENTS = 20

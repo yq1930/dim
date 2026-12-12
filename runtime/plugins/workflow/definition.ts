@@ -32,7 +32,7 @@ export const stageSchema = z.strictObject({
   model: z.strictObject({ providerId: z.string().min(1), modelId: z.string().min(1) }).optional(),
 })
 export const definitionSchema = z.strictObject({
-  schema: z.literal('dim.workflow/v1'),
+  schema: z.literal('lacus.workflow/v1'),
   name: z.string().regex(/^[a-z0-9-]{1,64}$/),
   description: z.string(),
   policy: z.enum(['read_only', 'workspace_write', 'full_access']).optional(),

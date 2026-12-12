@@ -12,10 +12,10 @@ Lacus.app ships the executable, the default configuration file and the default p
 | Python: download of the fixed version, verification against the official checksum, the `rutis` package from pinned hashes, start (§3) | yes | |
 | `source: system` for both runtimes (§2.2) | yes | |
 | Source lists with official sources first and mirrors after (§2.1) | yes | |
-| `runtime.list`, `runtime.install`, `runtime.configure`, the `/runtime` panel and the `dimcode runtime` forms (§5) | yes | client notifications of changes |
+| `runtime.list`, `runtime.install`, `runtime.configure`, the `/runtime` panel and the `lacus runtime` forms (§5) | yes | client notifications of changes |
 | Default plugins and the default configuration file in the release (§6) | yes | |
 | Python import through PluginManager's link directory (§4) | the runtime side here; links are PluginManager's (#3) | |
-| Removing runtime versions this Dim no longer uses | | yes |
+| Removing runtime versions this Lacus no longer uses | | yes |
 
 ## 1. Structure
 
@@ -43,7 +43,7 @@ plugin rows session-node:… / py:…: Pending → Active
 
 ## 2. Data
 
-### 2.1 Versions and sources: `runtime/runtimes.json`, compiled into Dim
+### 2.1 Versions and sources: `runtime/runtimes.json`, compiled into Lacus
 
 ```json
 {
@@ -65,13 +65,13 @@ plugin rows session-node:… / py:…: Pending → Active
 }
 ```
 
-- Dim fixes the version and one archive per platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64`). The archive's SHA-256 is read at acquisition from `checksums`, the publisher's own checksum file (nodejs.org's `SHASUMS256.txt`, the python-build-standalone release's `SHA256SUMS`), fetched over HTTPS from that fixed address. Dim trusts the official publisher; no environment variable or mirror replaces that address. A network that intercepts it is the user's network.
-- The runtime packages are pinned where they already are: `runtime/package.json` and `runtime/package-lock.json` (`@arcships/rutis-runtime`, matching the host's rutis, with npm `integrity` for every package), and `runtime/python-requirements.txt` (`rutis`, with `--hash`). Both are compiled into Dim; changing the host's rutis version changes them in the same commit.
-- Sources are tried in order; the first whose file matches the official SHA-256 is used. A source that delivers under 2 MiB in 20 seconds (about 100 KiB/s) gives way to the next one; the last source is kept however slow it is, and when every later source fails the first slow one is fetched again to the end. A mirror only serves bytes, so it adds no trust. The environment puts the user's own source first: `DIMCODE_NODE_MIRROR` and `DIMCODE_PYTHON_MIRROR` (a base URL the file name is appended to), `DIMCODE_NPM_REGISTRY` and `DIMCODE_PYTHON_INDEX`.
+- Lacus fixes the version and one archive per platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64`). The archive's SHA-256 is read at acquisition from `checksums`, the publisher's own checksum file (nodejs.org's `SHASUMS256.txt`, the python-build-standalone release's `SHA256SUMS`), fetched over HTTPS from that fixed address. Lacus trusts the official publisher; no environment variable or mirror replaces that address. A network that intercepts it is the user's network.
+- The runtime packages are pinned where they already are: `runtime/package.json` and `runtime/package-lock.json` (`@arcships/rutis-runtime`, matching the host's rutis, with npm `integrity` for every package), and `runtime/python-requirements.txt` (`rutis`, with `--hash`). Both are compiled into Lacus; changing the host's rutis version changes them in the same commit.
+- Sources are tried in order; the first whose file matches the official SHA-256 is used. A source that delivers under 2 MiB in 20 seconds (about 100 KiB/s) gives way to the next one; the last source is kept however slow it is, and when every later source fails the first slow one is fetched again to the end. A mirror only serves bytes, so it adds no trust. The environment puts the user's own source first: `LACUS_NODE_MIRROR` and `LACUS_PYTHON_MIRROR` (a base URL the file name is appended to), `LACUS_NPM_REGISTRY` and `LACUS_PYTHON_INDEX`.
 
 ### 2.2 Configuration: the `runtimes` section of the default configuration file
 
-The default configuration file ([PluginManager §2.3](PluginManager.md#23-the-default-configuration-file)) ships with Dim and gains:
+The default configuration file ([PluginManager §2.3](PluginManager.md#23-the-default-configuration-file)) ships with Lacus and gains:
 
 ```json
 "runtimes": {
@@ -82,7 +82,7 @@ The default configuration file ([PluginManager §2.3](PluginManager.md#23-the-de
 
 - `source`: `download` uses the archive above; `system` uses the interpreter on `PATH` (`node`; `python3`, or `python` on Windows), checked when it is acquired: Node 22.19 or later (the `engines` of `@arcships/rutis-runtime`) with its bundled npm (`npm-cli.js` where the official archives and installers put it; a Node without it fails with a reason naming that path), Python 3.12 or later with pip. A check that fails is that runtime's failure (§3.3).
 - `auto`: `true` acquires the runtime at every start. `false` leaves it off until `runtime.install` (§5); once installed, it is recorded (§2.4) and acquired at every start like an `auto` one.
-- The shipped file sets both runtimes to `auto: false`, so a first start downloads nothing. A Node plugin such as Workflow needs `runtime.install` (the `/runtime` panel, or `dimcode runtime install node`) before it can run.
+- The shipped file sets both runtimes to `auto: false`, so a first start downloads nothing. A Node plugin such as Workflow needs `runtime.install` (the `/runtime` panel, or `lacus runtime install node`) before it can run.
 - The user overrides the preset in `<home>/runtimes/config.json`, the same shape, merged per runtime and field over the preset; a client writes it through `runtime.configure` (§5), which keeps that merge. It is in the home, so only the user's local configuration changes it; no project source does.
 - The configuration is read when an action applies it, not once at startup: `runtime.install` reads the file and the environment at that moment (§3.3), so a changed `source` or `auto` applies without restarting the process. `runtime.list` reports the runtime in effect, not the file — a changed file shows up when an action applies it.
 
@@ -139,13 +139,13 @@ Nothing unverified is executed: the interpreter that runs npm or pip is the veri
 
 A runtime whose acquisition fails is `failed` with its reason, which lists each source and its error, in `runtime.list`. Nothing was replaced: a partial directory is removed on the next attempt and the previous installed version, if any, stays. Plugin rows needing it stay Pending, waiting for its connection row's session. The next attempt is the next start or `runtime.install` (§5); there is no automatic retry.
 
-A configuration changed while Dim runs applies on `runtime.install`: the call reads `<home>/runtimes/config.json` and the environment again, and when the `source` it gives differs from the one in effect it withdraws that runtime's launch command, disposes the running connection and acquires under the new source, so the connection row starts again with the new interpreter. Nothing else restarts. A configuration that does not read fails the call with its error and leaves the runtime as it was. There is no file watcher: a file no action applies changes nothing.
+A configuration changed while Lacus runs applies on `runtime.install`: the call reads `<home>/runtimes/config.json` and the environment again, and when the `source` it gives differs from the one in effect it withdraws that runtime's launch command, disposes the running connection and acquires under the new source, so the connection row starts again with the new interpreter. Nothing else restarts. A configuration that does not read fails the call with its error and leaves the runtime as it was. There is no file watcher: a file no action applies changes nothing.
 
 When the runtime process ends on its own, its session ends and the rows on it go back to Pending. The connection row stays Active and its `RuntimeStatus` is `down` with how the process ended (for example `exited with exit status: 1`); a launch or a greeting that fails is `down` with its error. `runtime.list` shows that status and reason. `runtime.install` of a runtime that is `down` withdraws its launch command and provides it again, so rutis starts the connection row again with a new process.
 
 ### 3.4 Upgrade and rollback
 
-A Dim version with new fixed versions acquires into new directories (their names carry the version and digests) and rewrites `runtimes.json` only when the new version is installed. Until then, and if it fails, the previous directories are untouched; an older Dim started on the same home finds its own directories and uses them. Versions this Dim no longer uses are not removed in M1.
+A Lacus version with new fixed versions acquires into new directories (their names carry the version and digests) and rewrites `runtimes.json` only when the new version is installed. Until then, and if it fails, the previous directories are untouched; an older Lacus started on the same home finds its own directories and uses them. Versions this Lacus no longer uses are not removed in M1.
 
 ## 4. Python import of a plugin installed from a directory
 
@@ -166,20 +166,20 @@ The rutis Python runtime is one process; a row `py:<module>` is imported with `i
 | `runtime.list` (management method) | `[{name, source, auto, version, status, reason?, progress?}]`; `auto` is the configuration in effect, so a client can change it without holding a second copy; `status` is `off`, `acquiring`, `failed`, or, once the launch command is provided, the connection's `RuntimeStatus`: `starting` (also while the connection row has not started), `ready`, or `down` with its reason. While `acquiring`, `progress` is `{step, received?, total?}`: `step` is `checksum`, `download`, `unpack` or `packages`, and while the archive downloads `received` counts its bytes against the `total` its source announced. Nothing announces a change, so a client that shows it polls. |
 | `runtime.install {name}` (management method, mutating) | `RuntimeService::install`: reads the configuration, applies a changed `source` by restarting the connection row (§3.3), and replies at once with the status; an unreadable configuration is the call's `runtime_configuration` error. |
 | `runtime.configure {name, source?, auto?}` (management method, mutating) | Writes `<home>/runtimes/config.json` atomically, merged per runtime and field over the preset (§2.2), then applies as `runtime.install` does; a file it cannot write or read is the call's `runtime_configuration` error. It refuses while that runtime is being acquired, because a plan cannot change under an acquisition (§3.1). |
-| Client | `/runtime` in both terminal modes (the panel, and the typed `/runtime install|source|auto`), plus `dimcode runtime list`, `install <node|python>` and `config NAME [--source …] [--auto …]` ([CLI commands](../../design/cli-commands.md#plugin-runtimes)); the web workspace's Workflows page installs the Node runtime Workflow needs and shows its `progress` ([Web workspace](../web-workspace.md#412-workflows)). |
+| Client | `/runtime` in both terminal modes (the panel, and the typed `/runtime install|source|auto`), plus `lacus runtime list`, `install <node|python>` and `config NAME [--source …] [--auto …]` ([CLI commands](../../design/cli-commands.md#plugin-runtimes)); the web workspace's Workflows page installs the Node runtime Workflow needs and shows its `progress` ([Web workspace](../web-workspace.md#412-workflows)). |
 
 ## 6. Release
 
 The release archive and each npm platform package carry, beside `bin/`:
 
 ```text
-bin/dimcode[.exe]
+bin/lacus[.exe]
 default-plugins.json        # PluginManager §2.3, with `runtimes` (§2.2)
 plugins/<name>/             # plugin-authoring; no production node_modules
 LICENSE  NOTICE  release-manifest.json
 ```
 
-`scripts/stage-plugins.mjs` copies `runtime/default-plugins.json` and each default plugin's directory (without tests, `tsconfig.json` or `node_modules`) and runs `npm ci --omit=dev --ignore-scripts --no-bin-links`, from its pinned lock, in each one with a `package.json`; `scripts/build-macos-app.mjs` places the result in `Contents/Resources/plugins-payload`. A default plugin resolves `@arcships/rutis` from its own `node_modules`; it must not resolve a Cordis of its own, since rutis-runtime refuses a plugin whose Cordis differs from the runtime's. The plugin entries are TypeScript, also under an npm package's `node_modules`: the Node runtime loads them through tsx, not Node's own type stripping. Finding the file (`<prefix>/default-plugins.json`, the parent of `bin/`, or `DIMCODE_DEFAULT_PLUGINS`) and the App Server's `--defaults` flag are PluginManager's (#485); RuntimeManager reads the `runtimes` section of that file. With `--defaults` and without `--node`, the App Server acquires a runtime with RuntimeManager when its `auto` is on or it is recorded as installed; otherwise it behaves as today (explicit `--node`, `--js-runtime` and `--python` remain for development and tests).
+`scripts/stage-plugins.mjs` copies `runtime/default-plugins.json` and each default plugin's directory (without tests, `tsconfig.json` or `node_modules`) and runs `npm ci --omit=dev --ignore-scripts --no-bin-links`, from its pinned lock, in each one with a `package.json`; `scripts/build-macos-app.mjs` places the result in `Contents/Resources/plugins-payload`. A default plugin resolves `@arcships/rutis` from its own `node_modules`; it must not resolve a Cordis of its own, since rutis-runtime refuses a plugin whose Cordis differs from the runtime's. The plugin entries are TypeScript, also under an npm package's `node_modules`: the Node runtime loads them through tsx, not Node's own type stripping. Finding the file (`<prefix>/default-plugins.json`, the parent of `bin/`, or `LACUS_DEFAULT_PLUGINS`) and the App Server's `--defaults` flag are PluginManager's (#485); RuntimeManager reads the `runtimes` section of that file. With `--defaults` and without `--node`, the App Server acquires a runtime with RuntimeManager when its `auto` is on or it is recorded as installed; otherwise it behaves as today (explicit `--node`, `--js-runtime` and `--python` remain for development and tests).
 
 ## 7. Security
 
@@ -198,7 +198,7 @@ RuntimeManager is not a Capability: it has no Timeline state, writes no Timeline
 | Principles §4 rule 1 (commands for others' state) | RuntimeManager owns its record and directories. PluginManager asks with `install`; plugin rows' state is rutis', and a runtime's `RuntimeStatus` is its connection row's, which RuntimeManager only reads. |
 | Principles §4 rule 2 (handover) | Not applicable. |
 | Principles §4 rule 3 (before callbacks only) | No intervention before a write. |
-| Principles §4 rule 4 (no business meaning in core) | The connection rows are rutis' form for a host's own connection; rutis gating carries no Dim meaning. |
+| Principles §4 rule 4 (no business meaning in core) | The connection rows are rutis' form for a host's own connection; rutis gating carries no Lacus meaning. |
 | Principles §4 rules 5, 6 | Not applicable: no Timeline batch and nothing enters model context. |
 | Principles §4 rule 7 (public events and services only) | rutis-bridge's `Launcher`, `pipe::greeted`, `pipe::Processes` and `Session`, and rutis-loader's gating and `SessionResolver`, unchanged and unwrapped. |
 | Principles §4 rule 8 (requirements to mechanism owners) | §9: none to rutis; one to PluginManager. |

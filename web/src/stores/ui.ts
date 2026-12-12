@@ -50,7 +50,7 @@ export type EndLineRequest = {
   purpose: string
 }
 
-const STORAGE_KEY = "dim-web.ui.v1"
+const STORAGE_KEY = "lacus-web.ui.v1"
 const DETAIL_MIN = 320
 const DETAIL_MAX = 720
 /** Split view needs room for two transcripts beside the sidebar. */

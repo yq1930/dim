@@ -36,7 +36,7 @@ The route is a contract in the form [ADR 002 D5](../../adr/002-plugin-scope.md#d
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `scope` | `"session"` or `{ "branch": <branch id> }` | Where the entry applies |
-| `entry.markers` | list of strings, at least one | The marker element names this entry explains, e.g. `["dim-branch-line", "dim-branch-lines"]` |
+| `entry.markers` | list of strings, at least one | The marker element names this entry explains, e.g. `["lacus-branch-line", "lacus-branch-lines"]` |
 | `entry.order` | integer | The entry's position among the entries ([§3.2](#32-the-order)) |
 | `entry.text` | string | The entry, verbatim, as the model reads it |
 
@@ -107,23 +107,23 @@ Each built-in entry moves verbatim to the capability that writes its markers, an
 
 | Order | Markers | Registrar | Scope | Entry |
 | --- | --- | --- | --- | --- |
-| 10 | `dim-notification` | BackgroundExec | branch | The exec notification |
-| 20 | `dim-agent-report` | Collaboration's Session part | session | The report of delegated work |
-| 30 | `dim-agent-message` | Collaboration's Session part | session | A message from another agent |
-| 40 | `dim-branch-line` | TimelineTree | session | Which line of the Session this is |
-| 40 | `dim-branch-lines` | BranchLine | branch | The roster on `main`; the tie on `order` leaves the identity's entry first |
-| 50 | `dim-branch-message`, `dim-branch-idle`, `dim-branch-ended` | BranchLine | branch | A message from another line, and the runtime's reports about a line |
-| 60 | `dim-state` | PromptGuide | session | What a state block is |
-| 70 | `dim-rule` | PromptGuide | session | What a rule block is, and how it ends |
-| 80 | `dim-summary` | ContextCompaction's summary strategy part | session | What a summary is |
-| 90 | `dim-digest` | ContextCompaction's context-preparation part | branch | What a digest is |
-| 100 | `dim-shell-input` | ShellInput | session | The operator's own shell command and its output |
-| 110 | `dim-scheduler` | Scheduler's Session part | session | The scheduled-run prompt and the run outcome report |
-| 120 | `dim-workflow` | Workflow's Session part | session | The run's report and its stage markers |
+| 10 | `lacus-notification` | BackgroundExec | branch | The exec notification |
+| 20 | `lacus-agent-report` | Collaboration's Session part | session | The report of delegated work |
+| 30 | `lacus-agent-message` | Collaboration's Session part | session | A message from another agent |
+| 40 | `lacus-branch-line` | TimelineTree | session | Which line of the Session this is |
+| 40 | `lacus-branch-lines` | BranchLine | branch | The roster on `main`; the tie on `order` leaves the identity's entry first |
+| 50 | `lacus-branch-message`, `lacus-branch-idle`, `lacus-branch-ended` | BranchLine | branch | A message from another line, and the runtime's reports about a line |
+| 60 | `lacus-state` | PromptGuide | session | What a state block is |
+| 70 | `lacus-rule` | PromptGuide | session | What a rule block is, and how it ends |
+| 80 | `lacus-summary` | ContextCompaction's summary strategy part | session | What a summary is |
+| 90 | `lacus-digest` | ContextCompaction's context-preparation part | branch | What a digest is |
+| 100 | `lacus-shell-input` | ShellInput | session | The operator's own shell command and its output |
+| 110 | `lacus-scheduler` | Scheduler's Session part | session | The scheduled-run prompt and the run outcome report |
+| 120 | `lacus-workflow` | Workflow's Session part | session | The run's report and its stage markers |
 
-The registrar is the part that writes the marker, not the part that authors the source's words. Prompt turns any `Context` or `State` source into a `<dim-rule>` or `<dim-state>` input, so those two markers are Prompt's even when the source's words are PromptSources'. A profile that installs Prompt without PromptSources can still be handed a context source, and the markers it writes need their entries.
+The registrar is the part that writes the marker, not the part that authors the source's words. Prompt turns any `Context` or `State` source into a `<lacus-rule>` or `<lacus-state>` input, so those two markers are Prompt's even when the source's words are PromptSources'. A profile that installs Prompt without PromptSources can still be handed a context source, and the markers it writes need their entries.
 
-A compaction's replacement belongs to the policy every strategy is called through, not to a strategy: the policy composes the digest after any strategy returns ([ContextCompaction §5.10](ContextCompaction.md#510-class-3a-the-digest)). The entry therefore registers with the part that binds the policy, and only while a strategy is bound — a Session with no strategy compacts nothing and writes no digest. A Session with a strategy other than the product one still sends `<dim-digest>`, and its guide explains it.
+A compaction's replacement belongs to the policy every strategy is called through, not to a strategy: the policy composes the digest after any strategy returns ([ContextCompaction §5.10](ContextCompaction.md#510-class-3a-the-digest)). The entry therefore registers with the part that binds the policy, and only while a strategy is bound — a Session with no strategy compacts nothing and writes no digest. A Session with a strategy other than the product one still sends `<lacus-digest>`, and its guide explains it.
 
 A capability that writes a marker and registers no entry is a capability the guide does not explain; a capability that registers an entry for a marker nothing writes leaves a promise the runtime does not keep. Both are the writer's to fix, and [#551](../model-prompts.md#92-every-capability-that-writes-model-facing-text) makes each writer assert the pair in its own flow.
 
@@ -197,7 +197,7 @@ Rust is one binding of §2 and §3. Names and semantics are above; this section 
 ```rust
 /// One entry of the input guide: the markers it explains and its text.
 pub struct GuideEntry {
-    /// The marker element names this entry explains, e.g. `dim-branch-line`.
+    /// The marker element names this entry explains, e.g. `lacus-branch-line`.
     pub markers: Vec<String>,
     /// Position among the entries; ties break by the first marker's name.
     pub order: i32,

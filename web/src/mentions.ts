@@ -1,8 +1,8 @@
 /**
  * `@` file mentions in the composer: the trigger before the caret, and how a
  * chosen file reads when the message is sent. A port of the TUI's trigger
- * (`crates/dim-cli/src/ui/composer/mentions.rs`) and file link
- * (`crates/dim-cli/src/attachments.rs`, `file_link`).
+ * (`crates/lacus-cli/src/ui/composer/mentions.rs`) and file link
+ * (`crates/lacus-cli/src/attachments.rs`, `file_link`).
  */
 
 export type MentionTrigger = { start: number; query: string }

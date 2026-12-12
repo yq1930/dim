@@ -206,9 +206,9 @@ impl Service {
             .map_err(startup)?
             .envs(environment)
             .env("NO_COLOR", "1")
-            .env("DIMCODE_WEB_ASSETS", self.resources.join("web"))
+            .env("LACUS_WEB_ASSETS", self.resources.join("web"))
             .env(
-                "DIMCODE_DEFAULT_PLUGINS",
+                "LACUS_DEFAULT_PLUGINS",
                 self.resources.join("plugins-payload/default-plugins.json"),
             )
             .args(["web", "--no-open"])

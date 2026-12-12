@@ -1,4 +1,4 @@
-use dim_agent_runtime::{Dispatcher, Names, StateCell};
+use lacus_agent_runtime::{Dispatcher, Names, StateCell};
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::sync::Arc;

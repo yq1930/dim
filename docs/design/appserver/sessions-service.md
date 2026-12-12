@@ -65,7 +65,7 @@ The throwaway tests and measurements were deleted; nothing from them is committe
 | 2 | Can two policies be capped? | `PermissionPreset` has no order and nothing intersects two policies. Throwaway exhaustive check of the rule in §6.1 against Permission's own `decide`: 3 × 3 presets, 16 list memberships, 2 tool names and 7 risks, 2016 cases in all | The capped policy is never more permissive than either input. It equals the pointwise minimum in 2006 cases. In the other 10, a tool appears in `allowedTools` only on the side with the lower preset, and the cap denies it where the minimum would ask or allow | The cap rule in §6.1. It is conservative on purpose |
 | 3 | Can `idle` return before a just-written input runs? | Code: `TimelineContext::idle` waits for Loop `Idle`, no pending publication and dispatch at the tail. InputQueue applies an input, and Loop starts a turn, while the preceding event is being dispatched. Test, 40 runs: three Queue inputs, then `idle` | No. Every input is consumed and followed by `turn/end` at or before the cutoff. `idle` on an idle branch returns the same cutoff at once. An Append input is applied but not consumed at the cutoff | `idle` is the facade call, raced only against close and reload (§6.4) |
 | 4 | What does a pending approval do to `idle`? | Test: a non-interactive workspace-write Session whose model calls `exec` | `approval/request` is written and `idle` has not returned after 500 ms. `stop` ends the turn and `idle` returns; `exec` never ran. Nothing reads `interactive` for approvals | Approvals keep `idle` open; callers bound a run with `stop` (§6.4) |
-| 5 | How does a TypeScript consumer reach a Rust service? | The `pluginFiles` precedent and the rutis 0.10 sources | A `dyn HostDispatch` at `host_key(name)` plus `ServiceCatalog::register_shared(name)` is visible to JavaScript rows. `HostDispatch::invoke(method, args)` carries no caller identity. The JavaScript plugin API has only `inject`, a hard dependency with no per-use lookup. rutis 0.10 does not carry a JavaScript `AbortSignal` into a Rust call ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)) | `sessions` comes from the directory part (§5). "Source fixed by Agents" leaves A.1. Cancellation from JavaScript is raised to C4 (§14) |
+| 5 | How does a TypeScript consumer reach a Rust service? | The `pluginFiles` precedent and the rutis 0.10 sources | A `dyn HostDispatch` at `host_key(name)` plus `ServiceCatalog::register_shared(name)` is visible to JavaScript rows. `HostDispatch::invoke(method, args)` carries no caller identity. The JavaScript plugin API has only `inject`, a hard dependency with no per-use lookup. rutis 0.10 does not carry a JavaScript `AbortSignal` into a Rust call ([App Server README](../../../crates/lacus-app-server/README.md#trusted-plugin-storage)) | `sessions` comes from the directory part (§5). "Source fixed by Agents" leaves A.1. Cancellation from JavaScript is raised to C4 (§14) |
 | 6 | What does a loaded Session cost? | `xtask measure`, release build, mock model, Apple M4 | About 300 KB of Rust allocations and 43 Tokio tasks per loaded idle Session. Mean creation time is 1.5 ms with 10 Sessions loaded, 4.0 ms with 100 and 57 ms with 1000. The App Server never unloads idle Sessions (#57) | Launched Sessions accumulate until restart; idle unload is raised as a follow-up (§8.6) |
 | 7 | When can readers see an input? | Code: `Session::input` returns at commit, before publication; protocol v3 `session.submit` waits for publication | A caller that reads right after `Session::input` can miss its own input | `input` replies after publication, and `lookup` waits for pending publication first (§6.2, §6.3) |
 | 8 | Where does lookup by `submissionId` live? | Code | Only in Rpc: `session.input_lookup` scans the published pages, O(n) | Agents owns one lookup and Rpc calls it (§6.3) |
@@ -120,10 +120,10 @@ The call path from a consumer to a Session (a call path, not an assembly graph):
 
 | Part | Scope | Change |
 | --- | --- | --- |
-| `AgentDirectoryPlugin` ([agents.rs](../../../crates/dim-app-server/src/agents.rs)) | Process; no dependencies, never reloads | Provides `sessions` |
-| `AgentIndex` ([agents/sessions.rs](../../../crates/dim-app-server/src/agents/sessions.rs)) | Process; reloads with SessionStore, Settings and storage | Implements the methods (Appendix A), `delete` being S5c's `AgentIndex::delete`, and the input lookup Rpc shares |
-| Service catalog (App Server [lib.rs](../../../crates/dim-app-server/src/lib.rs)) | Process | `register_shared("sessions")` beside `pluginFiles`; one line in the assembly lane |
-| Rpc ([connection.rs](../../../crates/dim-app-server/src/connection.rs), [connection/tree.rs](../../../crates/dim-app-server/src/connection/tree.rs)) | Process | `session.create` shares the cwd rule with `launch`; `session.input_lookup` calls the Agents lookup |
+| `AgentDirectoryPlugin` ([agents.rs](../../../crates/lacus-app-server/src/agents.rs)) | Process; no dependencies, never reloads | Provides `sessions` |
+| `AgentIndex` ([agents/sessions.rs](../../../crates/lacus-app-server/src/agents/sessions.rs)) | Process; reloads with SessionStore, Settings and storage | Implements the methods (Appendix A), `delete` being S5c's `AgentIndex::delete`, and the input lookup Rpc shares |
+| Service catalog (App Server [lib.rs](../../../crates/lacus-app-server/src/lib.rs)) | Process | `register_shared("sessions")` beside `pluginFiles`; one line in the assembly lane |
+| Rpc ([connection.rs](../../../crates/lacus-app-server/src/connection.rs), [connection/tree.rs](../../../crates/lacus-app-server/src/connection/tree.rs)) | Process | `session.create` shares the cwd rule with `launch`; `session.input_lookup` calls the Agents lookup |
 | Session facade, Permission, Loop | Session, branch | Unchanged; read through public calls |
 | InputQueue withdrawal service | Branch | Added by S1 |
 
@@ -188,7 +188,7 @@ removed override keys are ignored when the policy object is read.
 ```
 
 The host bound today: workspace-write in the product and API-key profiles; read-only with `echo` and `wait`
-allowed on the development host ([main.rs](../../../crates/dim-app-server/src/main.rs)). The cap is never wider
+allowed on the development host ([main.rs](../../../crates/lacus-app-server/src/main.rs)). The cap is never wider
 than either side (finding 2). A tool listed in `allowedTools` on only one side is decided by the lower preset. When
 the listing side has the lower preset, that is stricter than the pointwise minimum, which would follow the other
 side's preset.
@@ -293,13 +293,13 @@ recovery from it:
 
 | Owner | Writes | Decides from it |
 | --- | --- | --- |
-| Rpc `session.submit`, protocol v3 ([connection/tree.rs](../../../crates/dim-app-server/src/connection/tree.rs)) | An optional UUID | — |
+| Rpc `session.submit`, protocol v3 ([connection/tree.rs](../../../crates/lacus-app-server/src/connection/tree.rs)) | An optional UUID | — |
 | Agents `sessions.input` (§6.2) | A required, non-empty id, `<source>:<uuid>` by convention | — |
-| The branch Timeline ([core/timeline.rs](../../../crates/dim-agent-runtime/src/core/timeline.rs)), through `Session::input` and `Session::lookup` (`sessions.input`, `sessions.lookup`, Rpc's `session.submit` and `session.input_lookup`) | — | Accepts each id once per branch; `accepted`, `unknown` or `ambiguous` for lookup |
-| Goal parts ([crates/dim-goal](../../../crates/dim-goal)) | `goal:<uuid>`, through `TreeCommands::input` | Nothing |
+| The branch Timeline ([core/timeline.rs](../../../crates/lacus-agent-runtime/src/core/timeline.rs)), through `Session::input` and `Session::lookup` (`sessions.input`, `sessions.lookup`, Rpc's `session.submit` and `session.input_lookup`) | — | Accepts each id once per branch; `accepted`, `unknown` or `ambiguous` for lookup |
+| Goal parts ([crates/lacus-goal](../../../crates/lacus-goal)) | `goal:<uuid>`, through `TreeCommands::input` | Nothing |
 | Workflow ([engine.ts](../../../runtime/plugins/workflow/engine.ts)) | `workflow:<uuid>` for each stage input and report, stored in its run file before the write | A retry, by the same or a replacement generation, resubmits the same id and settles from the reply |
 | Scheduler ([A.5](../plugins/Scheduler.md#a5-timeline-and-capability-mechanics); runtime in draft #317) | `scheduler:<run_id>` and `scheduler-report:<run_id>` | `submitted` or `lost`, never a second write; a report is never written twice |
-| `dimcode` and the Rust TUI (#312) | A new UUID for each submit | Nothing yet: an uncertain submit is reported to the user, not looked up |
+| `lacus` and the Rust TUI (#312) | A new UUID for each submit | Nothing yet: an uncertain submit is reported to the user, not looked up |
 | S5c fork ([§6.6](session-deletion-and-fork.md#66-identity-provenance-and-paths)) | Copies it with the event | — (lookup on the fork finds copied inputs) |
 | InputQueue, Loop, the history projection, Goal's fold, the model | — | Never read it |
 
@@ -379,8 +379,8 @@ What a caller can rely on at the cutoff `C`:
    `turn/end` releases the next one; an interrupted turn still ends with `turn/end`. One narrow exception: if Loop
    reloads between an input's `input/applied` and a later `stop/interrupt`, its rebuild folds the interrupt and does
    not start that input's turn, so no `turn/end` releases the Queue inputs behind it until a later turn ends
-   ([input_queue.rs](../../../crates/dim-agent-capabilities/src/input_queue.rs) `starting`,
-   [agent_loop.rs](../../../crates/dim-agent-capabilities/src/agent_loop.rs)). A caller that finds its input with
+   ([input_queue.rs](../../../crates/lacus-agent-capabilities/src/input_queue.rs) `starting`,
+   [agent_loop.rs](../../../crates/lacus-agent-capabilities/src/agent_loop.rs)). A caller that finds its input with
    neither `input/applied` nor `input/deleted` at `C` withdraws it or writes again; calling `idle` again returns at
    once.
 3. Some inputs can be applied but still pending at `C`. An Append input never starts a turn; an input applied before a
@@ -769,7 +769,7 @@ was stubbed (roadmap §3.6).
    and has its row in A.1 (§6.8).
 
 The flow tests are in
-[transport_flow/sessions.rs](../../../crates/dim-app-server/tests/transport_flow/sessions.rs). `serve` takes no extra
+[transport_flow/sessions.rs](../../../crates/lacus-app-server/tests/transport_flow/sessions.rs). `serve` takes no extra
 process rows, so a test Session part injects `sessions` by name (`Keyed<dyn HostDispatch>`, as `plugin_files_flow`
 does) and the test calls it, exercising the neutral path. The plan's cases map to them as follows:
 
@@ -830,7 +830,7 @@ Each change stays within S2 (roadmap §5.3); the contract's `sessions` part is u
 | 4 | `history` rejects `atLeast` together with `through`, and returns every event unfiltered | The two set `through` in conflicting ways. A filtered page could end inside a batch, and the next `after` would be rejected |
 | 5 | A failed `stop` or `idle` wait that is not a closed Session, a missing branch or a reload replies `failed` | Those failures are the branch's dispatch failures. Mapping a handler's `InvalidInput` to `rejected` would blame the caller |
 | 6 | `launch` creates and registers the Session in one task that outlives the call, and once that task starts, the reply waits for it rather than the index reload | A dropped call must not leave a loaded Session that clients cannot see, and a `reloading` reply must not invite a duplicate launch |
-| 7 | The code is the submodule [agents/sessions.rs](../../../crates/dim-app-server/src/agents/sessions.rs) | `agents.rs` keeps the directory and the index |
+| 7 | The code is the submodule [agents/sessions.rs](../../../crates/lacus-app-server/src/agents/sessions.rs) | `agents.rs` keeps the directory and the index |
 | 8 | The flow tests reach `sessions` from a Session part | `serve` takes no extra process rows; the part injects the service by name, as a process plugin does |
 | 9 | `history` rejects a `limit` above 256, its default | Review of #98: D11 pages to bound a reply across the bridge, and an unbounded `limit` returned the whole branch in one page. Collaboration's `agent` read also rejects a `limit` above its default |
 
@@ -875,7 +875,7 @@ owner records remain errors.
 An index reload retains the Agents and Sessions in `AgentDirectory`.
 
 During `serve` and `RunningServer::restart`, process assembly follows the scoped
-inactivity policy in [How Dim uses rutis](../rutis-usage.md#appendix-a-rust-binding).
+inactivity policy in [How Lacus uses rutis](../rutis-usage.md#appendix-a-rust-binding).
 Continuous row activation can keep initialization alive beyond one interval.
 A stalled process opening fails and cleans up; no partially initialized index
 is published. An individual stored Agent retains its existing creation timeout:
@@ -898,7 +898,7 @@ changes are included; Scheduler and Workflow keep the existing S2 interface.
 
 ## Appendix A. Rust binding
 
-The types live next to `AgentIndex` in [agents/sessions.rs](../../../crates/dim-app-server/src/agents/sessions.rs). A Rust
+The types live next to `AgentIndex` in [agents/sessions.rs](../../../crates/lacus-app-server/src/agents/sessions.rs). A Rust
 plugin in another crate uses the named service.
 
 ```rust
@@ -943,7 +943,7 @@ impl AgentIndex {
     pub async fn stop(&self, request: StopRequest) -> Result<u64, SessionsError>;
     pub async fn idle(&self, at: SessionRef) -> Result<u64, SessionsError>;
     /// S5c's delete, served as `sessions.delete {sessionId}` (§6.8).
-    pub(crate) async fn delete(&self, id: &str) -> dim_agent_runtime::Result<()>;
+    pub(crate) async fn delete(&self, id: &str) -> lacus_agent_runtime::Result<()>;
 }
 ```
 

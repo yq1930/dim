@@ -8,10 +8,10 @@ publish = false
 description = "The Lacus account provider (lacus-account): sign-in by emailed code through the Lacus account service"
 
 [dependencies]
-dim-app-server.workspace = true
-dim-agent-capabilities.workspace = true
-dim-agent-runtime.workspace = true
-dim-agent-types.workspace = true
+lacus-app-server.workspace = true
+lacus-agent-capabilities.workspace = true
+lacus-agent-runtime.workspace = true
+lacus-agent-types.workspace = true
 rutis.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

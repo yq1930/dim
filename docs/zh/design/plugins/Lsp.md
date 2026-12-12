@@ -1,6 +1,6 @@
 # Lsp
 
-状态：已实现为 `dim-app-server` 内置 Rust 插件。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。参考：deepseek-harness 的 LSP seam（`docs/subsystems/lsp.md`、`packages/lsp/{lsp,lsp-stdio,tool-lsp}`）。
+状态：已实现为 `lacus-app-server` 内置 Rust 插件。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。参考：deepseek-harness 的 LSP seam（`docs/subsystems/lsp.md`、`packages/lsp/{lsp,lsp-stdio,tool-lsp}`）。
 
 Lsp 是一个 Session 插件，向模型提供一个只读工具 `lsp`，含四种语义查询：`goToDefinition`、`findReferences`、`goToImplementation` 与 `hover`。工具由它注册到本 Session 的 `toolRegistry`（[工具贡献](../../../architecture/rust-agent/tool-contributions.md)；[session-boundary A.5](../contracts/session-boundary.md#a5-工具贡献)）。每次调用由一个语言服务器作答：Lsp 在第一次需要它的调用时为本 Session 的工作区启动服务器，在部件装载期间保留，部件卸载时（Session 关闭或空闲卸载时）停止。服务器来自用户的 Settings 来源 `lsp`，以及在 `PATH` 上查找的四个内置命令。Lsp 不写任何 Timeline 事件，因为每次调用与结果本身已是工具调用事实；它在使用时读取配置，因此编辑配置不会重载任何东西（[ADR 002 D4](../../adr/002-plugin-scope.md)）。
 

@@ -90,13 +90,13 @@ test("branch facts are decoded with their line and cut", () => {
 
 test("raw branch messages and input deletions are decoded", () => {
   const message = page(event("input", "message", {
-    blocks: [{ type: "raw", text: "<dim-branch-message from=\"main\">\nhello\n</dim-branch-message>" }],
+    blocks: [{ type: "raw", text: "<lacus-branch-message from=\"main\">\nhello\n</lacus-branch-message>" }],
     mode: "steer",
   }))
   assert.deepEqual(message.events[0].content, {
     kind: "source-input",
-    text: "<dim-branch-message from=\"main\">\nhello\n</dim-branch-message>",
-    blocks: [{ text: "<dim-branch-message from=\"main\">\nhello\n</dim-branch-message>", retire: false }],
+    text: "<lacus-branch-message from=\"main\">\nhello\n</lacus-branch-message>",
+    blocks: [{ text: "<lacus-branch-message from=\"main\">\nhello\n</lacus-branch-message>", retire: false }],
     mode: "steer",
   })
 
@@ -140,7 +140,7 @@ test("member approvals preserve the original action and retire by branch and rou
 })
 
 test("a loaded Skill block is read as a note, not as the operator's message", () => {
-  const block = '<dim-skill name="checkin">\nSkill: checkin\nDescription: D\nFile: /x/SKILL.md\n\nInstructions:\nBODY\n</dim-skill>'
+  const block = '<lacus-skill name="checkin">\nSkill: checkin\nDescription: D\nFile: /x/SKILL.md\n\nInstructions:\nBODY\n</lacus-skill>'
   const loaded = page(event("input", "message", {
     user: { content: [
       { type: "text", text: "check the build" },
@@ -153,9 +153,9 @@ test("a loaded Skill block is read as a note, not as the operator's message", ()
   assert.equal(loaded.events[0].content.user.content.length, 2, "the raw content is kept")
 
   const typed = page(event("input", "message", {
-    user: { content: [{ type: "text", text: '<dim-skill name="mine">as typed' }] },
+    user: { content: [{ type: "text", text: '<lacus-skill name="mine">as typed' }] },
     mode: "queue",
   }, 2))
-  assert.equal(typed.events[0].content.text, '<dim-skill name="mine">as typed')
+  assert.equal(typed.events[0].content.text, '<lacus-skill name="mine">as typed')
   assert.equal(typed.events[0].content.skills, undefined)
 })

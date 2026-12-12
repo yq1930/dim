@@ -3,7 +3,7 @@
 决策状态：Proposed。适用于 `docs/design/` 中的插件设计及未来的插件。
 
 由 [ADR 006](006-plugin-contract.md) 扩展：D1–D4 不变。D5 由[插件契约](../design/plugin-contract.md)补全：
-Dim 的运行时服务进入命名目录，部件的位置就是它所在 loader 行的组，Rust 是契约的一种绑定。
+Lacus 的运行时服务进入命名目录，部件的位置就是它所在 loader 行的组，Rust 是契约的一种绑定。
 2026-10-26 修订 D2 与 D5，按实现后的机制描述工具：部件向 Session 的 `toolRegistry` 注册工具
 （ADR 006 D4）；`toolContribution`、`SessionToolSource` 与 `Contributions<T>` 已移除。
 
@@ -11,7 +11,7 @@ D4 中结构性配置的存放位置由 [ADR 007](007-plugin-configuration.md) �
 
 ## 背景
 
-Dim 在三个作用域装配插件：进程、Session 和分支
+Lacus 在三个作用域装配插件：进程、Session 和分支
 （[single-tree](../../architecture/rust-agent/single-tree.md)）。插件的作用域决定它能依赖哪些服务、
 能观察哪些事件、能写哪些事实，以及生命周期多长。
 

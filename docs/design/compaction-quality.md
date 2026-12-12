@@ -54,7 +54,7 @@ A compaction keeps four classes of content and drops the rest.
 All of the following is required, and all of it is the client's part.
 
 - **A compaction row in the TUI.** Running, then its outcome — completed, skipped, failed or cancelled — and the insufficient-space mark of a completed compaction that could not reach the §5 bound.
-- **The expanded compaction row shows only the summary body.** Hide the `<dim-summary>` … `</dim-summary>` markers and the runtime's fixed opening background notice and closing sentence when they wrap a summary. Keep unwrapped summary text and any such wording quoted within the summary unchanged. Do not display the digest or pinned inputs in this row. This presentation rule does not change the stored compaction record or the replacement sent to the model.
+- **The expanded compaction row shows only the summary body.** Hide the `<lacus-summary>` … `</lacus-summary>` markers and the runtime's fixed opening background notice and closing sentence when they wrap a summary. Keep unwrapped summary text and any such wording quoted within the summary unchanged. Do not display the digest or pinned inputs in this row. This presentation rule does not change the stored compaction record or the replacement sent to the model.
 - **A `/compact` command**, wired to `session.context.compact`.
 - **A standing context usage gauge.**
 - **A warning as usage nears the automatic threshold.**
@@ -98,19 +98,19 @@ Each subsection names one owner and what this document requires of it. The owner
 - **Linear rolling.** Read the previous summary and the newly cut entries, and nothing earlier.
 - **The cost diagnostics** of §5.
 - **The substantive-summary check.** Non-empty, with its required parts present.
-- **The stale §1 sentence.** [ContextCompaction §1](plugins/ContextCompaction.md#1-summary) says automatic compaction "never runs in production" and cites `main.rs`. It runs there: the product and `--models` profiles install compaction through `defaults::install_compaction` ([cli.rs:308](../../crates/dim-app-server/src/cli.rs)), and only the mock profile binds `ContextModelHost(None)`. The owner corrects its own text.
+- **The stale §1 sentence.** [ContextCompaction §1](plugins/ContextCompaction.md#1-summary) says automatic compaction "never runs in production" and cites `main.rs`. It runs there: the product and `--models` profiles install compaction through `defaults::install_compaction` ([cli.rs:308](../../crates/lacus-app-server/src/cli.rs)), and only the mock profile binds `ContextModelHost(None)`. The owner corrects its own text.
 
 ### 7.2 Recall
 
 **Owner:** Recall; implemented under #529.
 
-The tool description says that Recall reads history from before a compaction, and that the handles carried in pinned inputs are its ids. Today the description says it recalls what happened earlier in the conversation, without saying that a compaction is not its boundary ([recall.rs](../../crates/dim-agent-capabilities/src/recall.rs)); the behaviour is already stated in [Recall §1](plugins/Recall.md#1-problem-and-scope).
+The tool description says that Recall reads history from before a compaction, and that the handles carried in pinned inputs are its ids. Today the description says it recalls what happened earlier in the conversation, without saying that a compaction is not its boundary ([recall.rs](../../crates/lacus-agent-capabilities/src/recall.rs)); the behaviour is already stated in [Recall §1](plugins/Recall.md#1-problem-and-scope).
 
 ### 7.3 WorkspaceTools (FileReads)
 
 **Owner:** WorkspaceTools (FileReads); implemented under #524.
 
-A `write` that replaces an existing file needs a read that is still in the context. After a completed compaction cuts out the operation that bound the file, `write` refuses until any read of the file, a part included. `edit` keeps its binding, because its exact `oldText` match checks the content itself. A read in the kept tail still counts. A binding is what the model has seen of a file on this branch, and the bindings live in branch memory, which compaction never touches ([file_reads.rs](../../crates/dim-agent-capabilities/src/workspace_tools/file_reads.rs)). The owner designs how, from the branch's own facts.
+A `write` that replaces an existing file needs a read that is still in the context. After a completed compaction cuts out the operation that bound the file, `write` refuses until any read of the file, a part included. `edit` keeps its binding, because its exact `oldText` match checks the content itself. A read in the kept tail still counts. A binding is what the model has seen of a file on this branch, and the bindings live in branch memory, which compaction never touches ([file_reads.rs](../../crates/lacus-agent-capabilities/src/workspace_tools/file_reads.rs)). The owner designs how, from the branch's own facts.
 
 ### 7.4 ToolRegistry (the tool contract)
 
@@ -122,7 +122,7 @@ A tool that wants its effects in the digest declares them through a generic mean
 
 **Owner:** CLI and TUI; implemented under #530.
 
-The list in §4, and nothing else. The gap #530 closed: the projection dropped both compaction events, so the row, its running state, its outcome and the summary never reached the user ([projection.rs](../../crates/dim-cli/src/projection.rs)); the command list had no `/compact` ([commands.rs](../../crates/dim-cli/src/ui/commands.rs)), and no client called the `session.context.compact` method that already existed ([context_methods.rs](../../crates/dim-agent-capabilities/src/context_methods.rs)); nothing warned as usage neared the threshold, which only `/usage` showed; the recorded summary was reachable only through an export, which wrote the raw `context/compaction` event and its `replacement` ([export.rs](../../crates/dim-cli/src/export.rs), [storage/export.rs](../../crates/dim-app-server/src/storage/export.rs)); and a compaction that completed outside a run refreshed nothing, so the reading stayed stale until the next refresh. The §4 gauge is the `input / window` reading shown with the composer ([tui.rs:4491-4500](../../crates/dim-cli/src/ui/tui.rs)); `poll_context` ([session_host.rs:1641-1651](../../crates/dim-cli/src/session_host.rs)) spends one `session.context.usage` read on the first poll after the reading is marked stale: entering a session ([session_host.rs:795](../../crates/dim-cli/src/session_host.rs)), a model switch ([session_host.rs:2833](../../crates/dim-cli/src/session_host.rs)), each finished model request on `main` ([session_host.rs:1761](../../crates/dim-cli/src/session_host.rs)), a run on `main` ending ([session_host.rs:1795](../../crates/dim-cli/src/session_host.rs)) and a compaction result on `main` ([session_host.rs:3391-3393](../../crates/dim-cli/src/session_host.rs)).
+The list in §4, and nothing else. The gap #530 closed: the projection dropped both compaction events, so the row, its running state, its outcome and the summary never reached the user ([projection.rs](../../crates/lacus-cli/src/projection.rs)); the command list had no `/compact` ([commands.rs](../../crates/lacus-cli/src/ui/commands.rs)), and no client called the `session.context.compact` method that already existed ([context_methods.rs](../../crates/lacus-agent-capabilities/src/context_methods.rs)); nothing warned as usage neared the threshold, which only `/usage` showed; the recorded summary was reachable only through an export, which wrote the raw `context/compaction` event and its `replacement` ([export.rs](../../crates/lacus-cli/src/export.rs), [storage/export.rs](../../crates/lacus-app-server/src/storage/export.rs)); and a compaction that completed outside a run refreshed nothing, so the reading stayed stale until the next refresh. The §4 gauge is the `input / window` reading shown with the composer ([tui.rs:4491-4500](../../crates/lacus-cli/src/ui/tui.rs)); `poll_context` ([session_host.rs:1641-1651](../../crates/lacus-cli/src/session_host.rs)) spends one `session.context.usage` read on the first poll after the reading is marked stale: entering a session ([session_host.rs:795](../../crates/lacus-cli/src/session_host.rs)), a model switch ([session_host.rs:2833](../../crates/lacus-cli/src/session_host.rs)), each finished model request on `main` ([session_host.rs:1761](../../crates/lacus-cli/src/session_host.rs)), a run on `main` ending ([session_host.rs:1795](../../crates/lacus-cli/src/session_host.rs)) and a compaction result on `main` ([session_host.rs:3391-3393](../../crates/lacus-cli/src/session_host.rs)).
 
 ### 7.6 Summary evaluation (#170)
 
@@ -138,7 +138,7 @@ The list in §4, and nothing else. The gap #530 closed: the projection dropped b
 
 **Owner:** Model-facing prompts; implemented under #429.
 
-The summary prompt's wording is product policy. A change to it goes through the relative evaluation of §6. The prompt is the fixed one at [summary_strategy.rs:19](../../crates/dim-agent-capabilities/src/summary_strategy.rs).
+The summary prompt's wording is product policy. A change to it goes through the relative evaluation of §6. The prompt is the fixed one at [summary_strategy.rs:19](../../crates/lacus-agent-capabilities/src/summary_strategy.rs).
 
 The requirements for this text, and for the rest of the prompt layer, are in [Model-facing prompts](model-prompts.md).
 

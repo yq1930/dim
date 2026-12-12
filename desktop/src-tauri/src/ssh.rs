@@ -728,7 +728,7 @@ fn install(host: &Host, payload: &Payload, probe: &Probe) -> Result<(), Failure>
 /// sessions run find what that shell's profile puts on `PATH`.
 fn hold(host: &Host, build: &str, port: u16) -> Result<Child, Failure> {
     let inner = format!(
-        "{}; if test -d \"$d/web\"; then export DIMCODE_WEB_ASSETS=\"$d/web\"; fi; if test -f \"$d/plugins-payload/default-plugins.json\"; then export DIMCODE_DEFAULT_PLUGINS=\"$d/plugins-payload/default-plugins.json\"; fi; export NO_COLOR=1; cd \"$HOME\" && exec \"$d/lacus-cli\" --home \"$h\" web --no-open --port {port}",
+        "{}; if test -d \"$d/web\"; then export LACUS_WEB_ASSETS=\"$d/web\"; fi; if test -f \"$d/plugins-payload/default-plugins.json\"; then export LACUS_DEFAULT_PLUGINS=\"$d/plugins-payload/default-plugins.json\"; fi; export NO_COLOR=1; cd \"$HOME\" && exec \"$d/lacus-cli\" --home \"$h\" web --no-open --port {port}",
         remote_paths(build)
     );
     let outer = "case \"${SHELL##*/}\" in bash|zsh|ksh|dash|sh) s=\"$SHELL\";; *) s=/bin/sh;; esac; exec \"$s\" -l -c \"$0\"";

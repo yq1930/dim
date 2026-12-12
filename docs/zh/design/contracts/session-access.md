@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- | --- |
 | `sessions`（Agents） | 进程 | 补充；映射到现有的 `acquire` 与门面，外加 `launch` |
 | `SessionConfig` 字段 `interactive` | Session 记录 | 补充 |
-| Session 门面（[agent.rs](../../../../crates/dim-agent-runtime/src/agent.rs)、[branch.rs](../../../../crates/dim-agent-runtime/src/branch.rs)） | Session、分支 | 已存在 |
+| Session 门面（[agent.rs](../../../../crates/lacus-agent-runtime/src/agent.rs)、[branch.rs](../../../../crates/lacus-agent-runtime/src/branch.rs)） | Session、分支 | 已存在 |
 | InputQueue | 分支 | 变更：消费 `input/withdraw`，写入 `input/deleted`；撤回服务 |
 
 本文定义的合同：`sessions` 服务及 `LaunchRequest`、`InputWrite`、`RawBlock`、`HistoryRequest`、`HistoryPage`、`LookupReply`、`WithdrawRequest`、`WithdrawReply` 与 `SessionsError`；`SessionConfig` 字段 `interactive` 与 `session.create` 的 `interactive` 参数；来源标记、key 与 `submissionId` 约定；以及撤回合同。使用的合同：运行时门面、Agents 装载、`input/message` 数据与消费合同、现有的上下文块元素格式、以及 Session 输入路径。
@@ -63,7 +63,7 @@ flowchart LR
 | 含 `interactive` 的 `SessionConfig` | Agents、Session 记录 | 恢复时从记录重建 |
 | 输入及其 applied、consumed 与 deleted 事实；InputQueue 的持有集合 | InputQueue、Loop | 重载时从本地历史重建：某输入既无 `input/applied` 也无 `input/deleted` 时即被持有 |
 | `sessions` 调用期间持有的租约 | Agents | 仅运行时 |
-| 带 key 块的效果 | 历史投影（[history.rs](../../../../crates/dim-agent-capabilities/src/history.rs)） | 从固定前缀与压缩事实重建 |
+| 带 key 块的效果 | 历史投影（[history.rs](../../../../crates/lacus-agent-capabilities/src/history.rs)） | 从固定前缀与压缩事实重建 |
 | 调用方进度（运行、待定的 `submissionId`） | 调用方的进程存储 | 调用方的文档 |
 
 输入从其 `input/message` 起处于待处理状态，直到引用其事件 id 的 `input/applied` 及随后的 `input/consumed`，或 `input/deleted` 出现为止。单独的 `input/withdraw` 从不改变输入是否待处理；只有 InputQueue 的结果事实会改变。每个“待处理输入”推导（Goal、AcpGateway、Scheduler、Workflow）都严格使用这条规则。
@@ -82,7 +82,7 @@ sequenceDiagram
   C->>AI: launch {policy, starter}
   AI->>AI: 以启动方当前策略为上限限制策略
   AI-->>C: {sessionId, policy}
-  C->>AI: input {sessionId, main, queue, marker dim-scheduler, submissionId}
+  C->>AI: input {sessionId, main, queue, marker lacus-scheduler, submissionId}
   AI->>S: input
   S->>TL: input/message
   TL-->>L: input/applied, turn/start, input/consumed
@@ -134,7 +134,7 @@ sequenceDiagram
 
 | 输入形式 | 模型看到的内容 | 位置 |
 | --- | --- | --- |
-| 标记块 | 一条 user 角色消息，原样包含 `<dim-<source> kind="...">` 元素 | 最先，位于该输入的消费位置 |
+| 标记块 | 一条 user 角色消息，原样包含 `<lacus-<source> kind="...">` 元素 | 最先，位于该输入的消费位置 |
 | 其他 raw 块 | 每块一条 user 角色消息，原样、按序 | 在标记之后 |
 | 用户内容（文本、图像） | 一条用户消息 | 在同一输入的所有块之后 |
 | 带 key 的块（`Live`） | 作为 raw 块；每个 key 的最新块保持生效 | 消费位置 |
@@ -280,7 +280,7 @@ Queue 输入在 Loop 启动它所驱动的 turn 时被消费。Steer 输入在�
 
 | 项目 | 规则 |
 | --- | --- |
-| 标记 | 第一个 raw 块是现有上下文块格式中的元素 `<dim-<source> kind="..." ...>body</dim-<source>>`。它是生产方插件写给模型看的文本；共享组件从不解析它，只有生产方插件可以解释自己写的内容（例如 Goal 折叠自己的块） |
+| 标记 | 第一个 raw 块是现有上下文块格式中的元素 `<lacus-<source> kind="..." ...>body</lacus-<source>>`。它是生产方插件写给模型看的文本；共享组件从不解析它，只有生产方插件可以解释自己写的内容（例如 Goal 折叠自己的块） |
 | Key | `RawBlock.key`，`use` 为 `live` 或 `retire`，按分支 Timeline 区分。完整的 key 由写入方自己起；按约定以写入方自己的前缀开头（总览约束 14），不做检查 |
 | 提交标识 | `<source>:<uuid>`，每次逻辑提交生成一个。分支对每个标识只接受一次：重复提交不写入，回复第一条输入的回执，输入被消费或撤回后也是如此。`sessions.lookup`（与 `session.input_lookup` 语义相同）查找已提交的输入（`accepted`、`unknown`），不写入。错误 `ambiguous`（来自 `input` 或 `lookup`）表示多条输入共用该标识，写于分支只接受一次之前。标识是已提交 `input/message` 的 `submission_id` 字段，随输入一起提交、分叉和删除，没有单独的记录（[sessions 服务 §6.3](../appserver/sessions-service.md#提交标识存放在哪里)，#32） |
 | 绝不可能 | 写入 `input/message`、经 `withdraw` 的 `input/withdraw` 和经 `stop` 的 `stop/interrupt` 之外的事件；写入 `input/deleted`；编辑历史 |
@@ -401,7 +401,7 @@ fork 复制源 Session 的整个 `SessionConfig`；权限预设随复制过来�
 
 | 语言中立 | Rust |
 | --- | --- |
-| `sessions` | 基于 `Session` 门面的 `AgentIndex`（Agents）类型化方法（[agent.rs](../../../../crates/dim-agent-runtime/src/agent.rs)、[branch.rs](../../../../crates/dim-agent-runtime/src/branch.rs)）；由 Agents 的目录部分按名称暴露（[sessions 服务附录 A](../appserver/sessions-service.md#附录-a-rust-绑定)） |
+| `sessions` | 基于 `Session` 门面的 `AgentIndex`（Agents）类型化方法（[agent.rs](../../../../crates/lacus-agent-runtime/src/agent.rs)、[branch.rs](../../../../crates/lacus-agent-runtime/src/branch.rs)）；由 Agents 的目录部分按名称暴露（[sessions 服务附录 A](../appserver/sessions-service.md#附录-a-rust-绑定)） |
 | `launch` | `AgentIndex::launch(LaunchRequest) -> Result<LaunchReply, SessionsError>` |
 | 逐次调用的 acquire | `AgentIndex::acquire(id)`（已有，crate 内部使用），返回 `SessionUse` 租约 |
 | `input` | `Session::input(InputMessageData, branch)`（已有；对分支已持有的标识返回已提交的输入）；key 为 `InputBlock::Raw { key: Some(name), retire }` |
@@ -432,7 +432,7 @@ pub struct SessionConfig {
     #[serde(default = "default_interactive", skip_serializing_if = "is_interactive")]
     pub interactive: bool,
 }
-pub enum Withdrawal {                     // dim_agent_capabilities::input_queue（S1）
+pub enum Withdrawal {                     // lacus_agent_capabilities::input_queue（S1）
     Deleted { sequence: u64 },            // input/deleted 的序号
     NotHeld,                              // 未知、已应用或已删除
 }

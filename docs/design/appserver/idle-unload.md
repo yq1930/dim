@@ -63,8 +63,8 @@ What exists today:
 
 | Piece | State |
 | --- | --- |
-| `Session::unload_if_idle()` ([agent.rs](../../../crates/dim-agent-runtime/src/agent.rs)) | Takes each branch's commit lock in id order, checks Loop idle, nothing unpublished and dispatch at the tail, then freezes every branch at that tail and releases the instance with the close's write window. No production caller; refuses for an in-memory store, a fault or a closing Session |
-| Restore ([agents.rs](../../../crates/dim-app-server/src/agents.rs) `acquire`) | Under the Session's admission gate: authorizes the project, restores the Session from the native store, emits `SessionRestored` |
+| `Session::unload_if_idle()` ([agent.rs](../../../crates/lacus-agent-runtime/src/agent.rs)) | Takes each branch's commit lock in id order, checks Loop idle, nothing unpublished and dispatch at the tail, then freezes every branch at that tail and releases the instance with the close's write window. No production caller; refuses for an in-memory store, a fault or a closing Session |
+| Restore ([agents.rs](../../../crates/lacus-app-server/src/agents.rs) `acquire`) | Under the Session's admission gate: authorizes the project, restores the Session from the native store, emits `SessionRestored` |
 | Leases | `SessionUse` counts uses per Session (`SessionSlot.uses`); the count is maintained but never read |
 | Detached work on unload | Not checked by the runtime ("first-release limit" in BackgroundExec's test). BackgroundExec writes `exec/ended {cancelled}`, which never wakes; ShellInput terminates the run and writes nothing; Collaboration settles an open request `failed` and interrupts the member |
 
@@ -101,7 +101,7 @@ Session load, a follow-up for the runtime outside this design.
 | D1 | Only leases hold a Session; Agents reads nothing but its own lease count, the runtime's `unload_if_idle()` and, from R1, the holds it checks | Agents checks each holder's own state (subscriptions, relations, runs) | One mechanism every holder already uses (§4). Reading plugin state from Agents is plugin-specific handling in a core part (principles §4 rules 4 and 7, ADR 002 D3) |
 | D2 | A Collaboration relation alone does not hold its member; an open request does (it already holds a lease on the member) | Relations pin members | Members of long-lived Teams would stay loaded until the leader closes: the leak this design removes. Relations are process memory, survive an unload, and the next request restores the member |
 | D3 | Accepted detached work blocks an automatic unload | Unload anyway, as `unload_if_idle()` does today and ShellInput §4 accepts | A user who disconnects would lose a `!` run or background command, a BackgroundExec end would be written `cancelled` and never wake the model, and a Collaboration request would fail with its member interrupted. Detaching a client is not closing a Session (AGENTS.md rule 8), and an unload must not behave like one |
-| D4 | Detached work is recognised by a runtime activity hold its owner takes; `unload_if_idle()` refuses while any is held, in the same step as its branch checks (R1) | (a) Agents reads owners' facts, such as `exec/started` without `exec/ended`; (b) S3's original handle, provided by Agents; (c) owners hold a `SessionUse`; (d) owners keep Loop busy | (a) ShellInput writes no fact for a run, and the host would interpret plugin events. (b), (c) dim-agent-capabilities cannot depend on App Server types, other hosts that call `unload_if_idle()` would stay unprotected, and the check would sit outside the runtime's commit-lock step. (d) changes `idle`, which excludes detached work by contract (S2 D10) |
+| D4 | Detached work is recognised by a runtime activity hold its owner takes; `unload_if_idle()` refuses while any is held, in the same step as its branch checks (R1) | (a) Agents reads owners' facts, such as `exec/started` without `exec/ended`; (b) S3's original handle, provided by Agents; (c) owners hold a `SessionUse`; (d) owners keep Loop busy | (a) ShellInput writes no fact for a run, and the host would interpret plugin events. (b), (c) lacus-agent-capabilities cannot depend on App Server types, other hosts that call `unload_if_idle()` would stay unprotected, and the check would sit outside the runtime's commit-lock step. (d) changes `idle`, which excludes detached work by contract (S2 D10) |
 | D5 | A level-triggered pass every `G` decides; it unloads a Session lease-free since the previous pass whose `unload_if_idle()` succeeds | (a) Edge-triggered: a timer on the last lease drop plus a runtime "became quiescent" watch; (b) unload at the last lease drop | (a) needs a new facade notification and one watcher task per lease-free Session, and a lost edge leaves a Session loaded forever; it still needs the grace timer. (b) misses a Session that becomes idle after its last lease dropped (submit and leave, `sessions.input` without `idle`) and thrashes on call sequences. [Orleans' activation collection](https://learn.microsoft.com/en-us/dotnet/orleans/host/configuration-guide/activation-collection) works the same way: an idle age, checked by a periodic scan, with calls as activity and `DelayDeactivation` as a hold |
 | D6 | Grace `G` = 60 s, `ServerConfig.idle_unload_after` | No grace; a count bound (keep the N most recent lease-free Sessions); a user setting | Without a grace an S2 run restores its Session for nearly every call (§6.2). A count bound keeps N Sessions loaded forever and picks N as arbitrarily as a time. No user need is known for a setting (ADR 002 D4); tests need a short value, so it is host configuration beside `startup_timeout` |
 | D7 | The unload runs under the Session's admission gate; the pass never waits for a gate | A separate unload lock, or an "unloading" flag `acquire` checks | The gate already orders `acquire`'s restore, prepared creation and delete (S5c §7). A second lock invites lock-order bugs with them, and a flag needs its own wait |
@@ -133,7 +133,7 @@ A holder takes a lease with `AgentIndex::acquire`, which restores the Session if
 | Collaboration `agent` peer history read | An acquired peer Session lease | Yes, while the read runs; acquisition restores an unloaded peer |
 | Scheduler and Workflow run records | Their own records; per-call leases | No: S2 D12, and they must not add an unload loop |
 | SessionTitle generation, S5b `setTitle` | Session part task; SessionStore operation | No (D10) |
-| Processes a `!cmd &` left in the background | Outside ShellInput after the run ends ([ShellInput A.2](../plugins/ShellInput.md#a2-execution)) | No: nothing in Dim tracks them, and no unload reaches them |
+| Processes a `!cmd &` left in the background | Outside ShellInput after the run ends ([ShellInput A.2](../plugins/ShellInput.md#a2-execution)) | No: nothing in Lacus tracks them, and no unload reaches them |
 
 S2 §8.6 listed "a Collaboration member relation" as a holder. D2 narrows it to an open request, which already holds.
 
@@ -374,7 +374,7 @@ creation drops those of Sessions no longer loaded, as before.
 
 | Part | File | Change |
 | --- | --- | --- |
-| `SessionSlot` | [agents.rs](../../../crates/dim-app-server/src/agents.rs) | An acquire counter beside `uses`, incremented by `acquire`. From #345, a deleted flag, and removal once nothing needs the slot (§6.4) |
+| `SessionSlot` | [agents.rs](../../../crates/lacus-app-server/src/agents.rs) | An acquire counter beside `uses`, incremented by `acquire`. From #345, a deleted flag, and removal once nothing needs the slot (§6.4) |
 | Unload pass | agents.rs | Started by `AgentsPlugin` for its index generation when a native store is present; stopped and drained by the generation's cleanup. Its marks hold their slots, and it ends by removing the slots that can go (§6.1, §6.4) |
 | Closed-flag reads | agents.rs `session_catalog`, `session_available` | Look the slot up instead of creating it (§6.4) |
 | Lease-free reads | agents.rs `session_catalog`, `session_summary` | Fall back to the store when the loaded Session is released under them (D8) |
@@ -414,14 +414,14 @@ measures. Nothing new reaches clients.
 ### 11.1 R1. Runtime: Session activity hold
 
 Status: implemented. `SessionLifecycle::take_hold()` and `SessionHold` are in
-[config.rs](../../../crates/dim-agent-runtime/src/config.rs), `Session::unload_if_idle()` checks them in the order §6.1
+[config.rs](../../../crates/lacus-agent-runtime/src/config.rs), `Session::unload_if_idle()` checks them in the order §6.1
 shows, and [session_lifecycle.rs](../../../tests/integration/tests/session_lifecycle.rs) carries the verification. No
 owner takes a hold until R2 to R4.
 
 | Item | Content |
 | --- | --- |
 | Blocked by | [Lifecycle §5](../../architecture/rust-agent/lifecycle.md#5-stop-与-close) defers whether in-flight detached work blocks an idle release and how it is recognised; `unload_if_idle()` does not check it, and owners cancel the work when they unload (§2). [Event-driven flows §3](../../architecture/rust-agent/event-driven-flows.md#3-后台任务停止与自动唤醒) leaves in-flight work recognition undesigned until a need arises; automatic idle unload is that need. D3 requires that an idle release never cancels accepted work |
-| Existing mechanisms considered | `Session::idle` and Loop idle: exclude detached work by contract (S2 D10). Owners' public facts: ShellInput writes none, and a host reading them would interpret plugin events (rule 4). Agents' leases: an App Server type that dim-agent-capabilities cannot reach, checked outside the commit-lock step. `SessionLifecycle::closing()`: tells owners when to stop, not the runtime when not to release |
+| Existing mechanisms considered | `Session::idle` and Loop idle: exclude detached work by contract (S2 D10). Owners' public facts: ShellInput writes none, and a host reading them would interpret plugin events (rule 4). Agents' leases: an App Server type that lacus-agent-capabilities cannot reach, checked outside the commit-lock step. `SessionLifecycle::closing()`: tells owners when to stop, not the runtime when not to release |
 | Generic capability | `SessionLifecycle::take_hold() -> Option<SessionHold>`, reachable from Session and branch parts through `Keyed<SessionLifecycle>`. `None` once the Session is closing or being released. Dropping the hold releases it. It carries no identity or business meaning. `Session::unload_if_idle()` returns `false` while any hold exists; the hold check and the release decision are one step (a hold taken before it refuses the release; one requested after it gets `None`). A refusal caused by a hold takes no commit lock. `close()`, `idle()` and the facade's other calls are unchanged. Lifecycle §4's "no shared in-flight count" stays true for execution: a hold reports nothing and cancels nothing; it only vetoes an idle release. The foreign form, `hold(ctx)`/`release(id)`, registers the hold's cleanup and inserts its record under one lock: a row unloading at that moment either sees the record and drops it or takes no hold. Narrowing that lock lets the cleanup miss the record, and no later unload removes it, so every `unload_if_idle()` of the Session refuses |
 | Effect on sequence, batch, interrupt, reload | None on sequence or batch: no event. Interrupt: unchanged; a branch close cancels the branch's detached work, and the owner drops its holds as the work ends. Reload: a reloading owner's work ends as today and its holds drop with it. Close: never delayed or refused by holds |
 | Verification | A runtime test with a test capability: `unload_if_idle()` is `false` while it holds, `true` after the drop; a hold requested after a release has started is `None`; `close()` succeeds while a hold is held. The lifecycle §4/§5 and event-driven flows §3 updates come with it; the BackgroundExec page changes with R2 (§14) |
@@ -434,28 +434,28 @@ no observable effect except that an explicit `unload_if_idle()` refuses.
 
 | # | Owner | Change | Test and documents |
 | --- | --- | --- | --- |
-| R2 | BackgroundExec ([background.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs)) | Add `Keyed<SessionLifecycle>` to its dependencies. One hold per task, taken in `start` before `exec/started` and dropped after the supervising task commits `exec/ended` or the start is refused; no hold (`None`) refuses the start as a closing branch does | `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`: the unload refuses while the task runs and succeeds after its end and woken turn; the recovery half is unchanged. The BackgroundExec page's unload sentence then covers reload and close only. `xtask graph` and `check` |
-| R3 | ShellInput ([shell_input.rs](../../../crates/dim-agent-capabilities/src/shell_input.rs)) | One hold per run, taken in the second admission with the spawn and registration and dropped when the run task ends; `None` refuses the run `session_closed` | A flow test: a `!` run continues after its client disconnects and is recorded while the host's unload is refused. ShellInput §3.2, §4.1, Appendix B and A.5 lose "a host's idle unload" as a way a run ends |
-| R4 | Collaboration ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs)) | The leader's `CollaborationSession` injects `Keyed<SessionLifecycle>`; each `Request` holds a hold on the leader beside its lease on the member, dropped when the request is settled and removed. `None` happens only while the leader is closing, which Collaboration already settles | A flow test: a leader with an open request and no client stays loaded until the member's result, then both unload after `G` |
+| R2 | BackgroundExec ([background.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs)) | Add `Keyed<SessionLifecycle>` to its dependencies. One hold per task, taken in `start` before `exec/started` and dropped after the supervising task commits `exec/ended` or the start is refused; no hold (`None`) refuses the start as a closing branch does | `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`: the unload refuses while the task runs and succeeds after its end and woken turn; the recovery half is unchanged. The BackgroundExec page's unload sentence then covers reload and close only. `xtask graph` and `check` |
+| R3 | ShellInput ([shell_input.rs](../../../crates/lacus-agent-capabilities/src/shell_input.rs)) | One hold per run, taken in the second admission with the spawn and registration and dropped when the run task ends; `None` refuses the run `session_closed` | A flow test: a `!` run continues after its client disconnects and is recorded while the host's unload is refused. ShellInput §3.2, §4.1, Appendix B and A.5 lose "a host's idle unload" as a way a run ends |
+| R4 | Collaboration ([collaboration.rs](../../../crates/lacus-app-server/src/collaboration.rs)) | The leader's `CollaborationSession` injects `Keyed<SessionLifecycle>`; each `Request` holds a hold on the leader beside its lease on the member, dropped when the request is settled and removed. `None` happens only while the leader is closing, which Collaboration already settles | A flow test: a leader with an open request and no client stays loaded until the member's result, then both unload after `G` |
 
 R2 implemented (#201).
-[background.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) takes the hold in `start`
+[background.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs) takes the hold in `start`
 before `exec/started`, keeps it in the task's supervising task and drops it once `exec/ended` is appended, or with a
 refused start; [local_execution.rs](../../../tests/integration/tests/local_execution.rs) carries the verification
 (`idle_unload_waits_for_tasks_and_a_restart_wakes_for_every_unreported_end`, renamed from
 `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`).
 
 R3 implemented (#200).
-[shell_input.rs](../../../crates/dim-agent-capabilities/src/shell_input.rs) takes the hold in the
+[shell_input.rs](../../../crates/lacus-agent-capabilities/src/shell_input.rs) takes the hold in the
 second admission and keeps it in the run's registry entry, which the run task clears after the run's last fact;
-[transport_flow/shell_input.rs](../../../crates/dim-app-server/tests/transport_flow/shell_input.rs) carries the
+[transport_flow/shell_input.rs](../../../crates/lacus-app-server/tests/transport_flow/shell_input.rs) carries the
 verification (`a_run_outlives_its_caller_and_holds_the_session_until_recorded`).
 
 R4 implemented (#202).
-[collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) takes the leader's hold with each `Request`, beside
+[collaboration.rs](../../../crates/lacus-app-server/src/collaboration.rs) takes the leader's hold with each `Request`, beside
 its lease on the member, and drops it when the `Request` is removed after its `collaboration/result` is appended; a
 closing leader gives no hold, and the request is refused `closed` before the member receives it.
-[transport_flow/collaboration.rs](../../../crates/dim-app-server/tests/transport_flow/collaboration.rs) carries the
+[transport_flow/collaboration.rs](../../../crates/lacus-app-server/tests/transport_flow/collaboration.rs) carries the
 verification with explicit `unload_if_idle()` calls (`open_requests_hold_their_leader_until_the_last_result`,
 `every_settlement_of_a_request_releases_its_leader`, `a_closing_leader_gives_no_hold_and_refuses_the_request`); the
 test row's unload after `G` belongs to the pass's acceptance (§13, item 6).
@@ -516,7 +516,7 @@ milliseconds. Each waits on an observed transition (`Session::closed()` of the r
     passes, and a lease held across a delete keeps its slot until the first pass after the lease ends. Two races:
     the mark of a Session released outside the pass keeps its slot, so a restore within the grace is not unloaded;
     and a pass during a restore keeps the slot the restore holds, whose lease then holds the Session. No client sees
-    slots, so these tests ([slots.rs](../../../crates/dim-app-server/src/agents/tests/slots.rs)) count the map inside
+    slots, so these tests ([slots.rs](../../../crates/lacus-app-server/src/agents/tests/slots.rs)) count the map inside
     the crate and run each pass themselves.
 
 R1 to R4 carry their own tests (§11).

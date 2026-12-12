@@ -24,7 +24,7 @@ flowchart LR
     HP["该节点的 HostPlatform"]
     OCR["OCR 运行时组件"]
   end
-  CLI["CLI dimcode modality、image、ocr、realtime"]
+  CLI["CLI lacus modality、image、ocr、realtime"]
   AdPlug -->|"按任务解析（#861）"| Mod
   Mod -->|"每个 OCR 任务"| HP
   HP --> OCR
@@ -43,7 +43,7 @@ flowchart LR
 | `Modality` | 进程（控制节点） | Provider 的模型选择（`ModelSelectionHost`）与非对话连接解析；`pluginFiles`（扩展：UTF-8 与二进制）；Settings 业务来源 `modality`；#40 决定、#861 跟踪的按任务适配器查找（尚未交付；落地前每次调用读取单个进程服务）；控制节点及每个已配置 OCR 节点的 HostPlatform；诊断 | `modalityTasks` 进程服务；把 `modality`（`modality.*`）注册到 `managementMethods` |
 | 适配器插件 | 进程 | 各自的提供方依赖 | `modalityAdapter` 服务，key 为适配器名，在插件的 `provides` 中声明；#861 落地后按任务解析 |
 
-**依赖的契约：**[方法](../contracts/session-boundary.md)契约（注册到 `managementMethods` 的命名空间、每次调用的进度接收器、绑定连接的通知）；按任务适配器查找（#861，§9.1）；Provider 的模型选择（`ResolveModelSelection::resolve`，拒绝不可选的显式模型；[AuxiliaryModel](../appserver/auxiliary-model.md)）、用于选项列表的可选模型读取（§9.2），以及图像生成、编辑与增强所需的非对话连接解析（[overview 附录 B.2](../overview.md#b2-app-server-进程插件)，§9.3）；`pluginFiles`（扩展），含二进制原子替换与格式版本（[App Server README](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)）；带隔离的 HostPlatform spawn（[HostPlatform](../../../architecture/rust-agent/plugins/HostPlatform.md)，隔离补充见 [overview 附录 B.1](../overview.md#b1-session-与分支-capability)）。
+**依赖的契约：**[方法](../contracts/session-boundary.md)契约（注册到 `managementMethods` 的命名空间、每次调用的进度接收器、绑定连接的通知）；按任务适配器查找（#861，§9.1）；Provider 的模型选择（`ResolveModelSelection::resolve`，拒绝不可选的显式模型；[AuxiliaryModel](../appserver/auxiliary-model.md)）、用于选项列表的可选模型读取（§9.2），以及图像生成、编辑与增强所需的非对话连接解析（[overview 附录 B.2](../overview.md#b2-app-server-进程插件)，§9.3）；`pluginFiles`（扩展），含二进制原子替换与格式版本（[App Server README](../../../../crates/lacus-app-server/README.md#trusted-plugin-storage)）；带隔离的 HostPlatform spawn（[HostPlatform](../../../architecture/rust-agent/plugins/HostPlatform.md)，隔离补充见 [overview 附录 B.1](../overview.md#b1-session-与分支-capability)）。
 **此处定义的契约：**类别与操作标识符；`modality` 设置文档中的默认值 key `modality.<category>` 与 `modality.<category>.<operation>`（Modality 自有；Provider 不持有任何 key）；`modalityAdapter` 与 `modalityTasks` 服务（[语言中立](../../adr/002-plugin-scope.md#d5-合同语言中立)，A.2 与 A.3；Rust 绑定见附录 G）；`modality` 设置文档及其 schema；任务记录与结果格式（格式版本 1）；`modality.*` 方法与 `modality.realtime.event` 通知。Provider 对模态一无所知；Modality 在适配器之外不了解任何提供方特有语义。
 
 ## 2. 数据与状态
@@ -87,7 +87,7 @@ flowchart TB
 
 ## 3. 流程
 
-### 3.1 提交、等待与取回（`dimcode image generate`）
+### 3.1 提交、等待与取回（`lacus image generate`）
 
 ```mermaid
 sequenceDiagram
@@ -158,11 +158,11 @@ sequenceDiagram
 
 ### 3.4 Capability 列表与默认模型
 
-`dimcode modality` 和 Web 设置页调用 `modality.capabilities`，返回每个类别与操作及其可用性原因、可选选项、已持久化的默认值，以及任务或使用方现在会使用的模型。不隐藏任何内容，也没有 `--all`。每个不可用的类别或操作都按维度显示原因，例如“not in this build”“OCR component not installed”“no adapter”“not configured”“no adapter for the configured model”（决策 E16）。最后一项由 Modality 已采纳的业务配置（`modality` 设置文档中的默认值或显式模型，及其 Provider 连接）对照 Modality 能解析到的适配器得出（§9.1）。
+`lacus modality` 和 Web 设置页调用 `modality.capabilities`，返回每个类别与操作及其可用性原因、可选选项、已持久化的默认值，以及任务或使用方现在会使用的模型。不隐藏任何内容，也没有 `--all`。每个不可用的类别或操作都按维度显示原因，例如“not in this build”“OCR component not installed”“no adapter”“not configured”“no adapter for the configured model”（决策 E16）。最后一项由 Modality 已采纳的业务配置（`modality` 设置文档中的默认值或显式模型，及其 Provider 连接）对照 Modality 能解析到的适配器得出（§9.1）。
 
 图像操作是第一个实现切片，该切片只带一个 fixture 适配器：`generate`、`edit` 与 `enhance` 是适配器操作，`understand` 只做选择。产品构建中没有适配器，因此 `generate`、`edit` 与 `enhance` 以 `adapter` 原因报告 `unavailable`（“no adapter in this build”），且不能设置默认值；`understand` 能解析并显示其默认值，但在 §9.4 落地前没有运行时使用方。流程测试配置 fixture 适配器服务它们所覆盖的适配器操作，因此在那里可以为这些操作设置默认值。这是既定范围，满足 issue 的 fixture 任务验收，不是缺陷。其他类别在适配器与运行时存在之前报告 `build` 原因。
 
-`dimcode modality set-default image.generate <provider>/<model>` 和 Web 页调用 `modality.configure`：它先校验该模型可经 Provider 选择，且对适配器操作有可用适配器服务它（对 `image.understand`，是可选的视觉模型），再经所有者写入（Settings CAS）把该操作 key 写入 Modality 自己的 `modality` 设置文档。`model: null` 清除该 key。回复与 `modality.capabilities` 返回的是同一个快照，含新的 `revision`，客户端无需再读一次。
+`lacus modality set-default image.generate <provider>/<model>` 和 Web 页调用 `modality.configure`：它先校验该模型可经 Provider 选择，且对适配器操作有可用适配器服务它（对 `image.understand`，是可选的视觉模型），再经所有者写入（Settings CAS）把该操作 key 写入 Modality 自己的 `modality` 设置文档。`model: null` 清除该 key。回复与 `modality.capabilities` 返回的是同一个快照，含新的 `revision`，客户端无需再读一次。
 
 任务按此顺序解析模型：请求中的显式 `model`；该操作 key 已持久化的默认值；自动解析——当 Provider 的全局默认选择可选且服务该操作时用它，否则用 Provider 可选模型读取顺序中第一个可选的、服务该操作的模型。显式模型或已持久化的默认值不再可选时任务失败（`model_unavailable` 或 `default_unavailable`）；解析出的模型没有可用适配器服务时以 `unavailable` 失败。Modality 从不替换成别的模型。只有默认值缺失时才进入自动解析，因此清除默认值即恢复自动解析。解析出的模型写入任务记录，之后默认值变化不影响它。
 
@@ -221,7 +221,7 @@ sequenceDiagram
 | `modalityTasks` | 进程服务，无 key | 与任务方法相同的操作，供其他进程插件使用 |
 | `modalityAdapter` | 进程服务，key 为适配器名；#861 落地后按任务按名解析，图像切片在此之前每次调用读取单个进程服务（§9.1） | 由提供方执行的类别 |
 | `modality` 设置文档 | 业务配置（Settings 来源，schema 由 Modality 声明，经 Settings 类型化操作写入） | 操作默认值、每节点 OCR 组件路径、上限；使用时读取 |
-| `dimcode modality`、`image`、`video`、`speech`、`music`、`audio`、`asset`、`motion`、`ocr`、`realtime` | CLI | 方法的薄客户端 |
+| `lacus modality`、`image`、`video`、`speech`、`music`、`audio`、`asset`、`motion`、`ocr`、`realtime` | CLI | 方法的薄客户端 |
 
 详见附录 A。
 
@@ -416,13 +416,13 @@ Settings 业务来源与 `pluginFiles` 补充是对其他插件的改动，列�
 
 | 命令 | 行为 |
 | --- | --- |
-| `dimcode modality` | 全部类别与操作的表格；不可用项标注其原因；默认模型 |
-| `dimcode modality set-default <category>[.<operation>] <provider>/<model>` / `--clear` | `modality.configure` |
-| `dimcode modality settings [<key> [<value>]]` | 经 Settings 对该业务来源的类型化操作读取或写入 `modality` 设置文档（每节点 OCR 组件路径、上限）（Settings 补充）；不是 `modality.*` 方法 |
-| `dimcode modality task list\|status\|wait\|cancel` | 任务方法；`wait --out <path>` 取回结果 |
-| `dimcode image generate\|edit\|enhance`、`video`、`speech synthesize\|transcribe`、`music`、`audio`、`asset`、`motion` | 提交；默认等待并将结果写到 `--out` 或当前目录；`--no-wait` 打印 id；`--json` 打印记录 |
-| `dimcode ocr <file> [--node <id>]` | 提交 `ocr.recognize`；打印文本 |
-| `dimcode realtime` | 打开连接，将 stdin 行作为文本帧转发，打印事件 |
+| `lacus modality` | 全部类别与操作的表格；不可用项标注其原因；默认模型 |
+| `lacus modality set-default <category>[.<operation>] <provider>/<model>` / `--clear` | `modality.configure` |
+| `lacus modality settings [<key> [<value>]]` | 经 Settings 对该业务来源的类型化操作读取或写入 `modality` 设置文档（每节点 OCR 组件路径、上限）（Settings 补充）；不是 `modality.*` 方法 |
+| `lacus modality task list\|status\|wait\|cancel` | 任务方法；`wait --out <path>` 取回结果 |
+| `lacus image generate\|edit\|enhance`、`video`、`speech synthesize\|transcribe`、`music`、`audio`、`asset`、`motion` | 提交；默认等待并将结果写到 `--out` 或当前目录；`--no-wait` 打印 id；`--json` 打印记录 |
+| `lacus ocr <file> [--node <id>]` | 提交 `ocr.recognize`；打印文本 |
+| `lacus realtime` | 打开连接，将 stdin 行作为文本帧转发，打印事件 |
 
 调用不可用的类别时打印与列表相同的原因。前台等待期间第一次 Ctrl+C 停止等待并打印任务 id；任务继续（A8）。
 

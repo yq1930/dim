@@ -8,7 +8,7 @@ const at = '2026-10-22T00:00:00.000Z'
 const cases = [
   { Store: WorkflowStore, name: 'workflow', version: 2, field: 'policy_cap', record: {
     run_id: 'legacy', name: 'legacy', source: 'user', params: {}, cwd: '/tmp', policy_cap: legacy,
-    definition: { schema: 'dim.workflow/v1', name: 'legacy', description: 'Stored run', steps: [{ stage: { id: 'one', prompt: 'done' } }] },
+    definition: { schema: 'lacus.workflow/v1', name: 'legacy', description: 'Stored run', steps: [{ stage: { id: 'one', prompt: 'done' } }] },
     started_by: 'management', created_at: at, ended_at: at, state: 'completed', log: [],
     stages: [{ id: 'one', step: 0, state: 'completed', result_text: 'done' }], report: { state: 'none' },
   } },

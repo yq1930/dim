@@ -1,12 +1,12 @@
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     adapters::{DefaultPrepareModelPlugin, EchoModel, MockTools},
     defaults,
     history::HistoryRenderer,
     host::*,
 };
-use dim_agent_runtime::testing::{branch_events, chain_events, timeline_events};
-use dim_agent_runtime::{TimelineQueryScope, testing::MinimalHost, *};
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::{branch_events, chain_events, timeline_events};
+use lacus_agent_runtime::{TimelineQueryScope, testing::MinimalHost, *};
+use lacus_agent_types::*;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::{
@@ -512,7 +512,7 @@ async fn configuration_publication_preserves_trusted_before_changes_atomically()
         }
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
                 .unwrap()
                 .unwrap()
                 .entries
@@ -605,7 +605,7 @@ async fn prepared_model_call_keeps_its_configuration_while_later_turn_uses_refre
         );
         if frozen {
             session
-                .service::<dim_agent_capabilities::prompt::Prompt>("main")
+                .service::<lacus_agent_capabilities::prompt::Prompt>("main")
                 .unwrap()
                 .configure_loaded(
                     Some(configuration("two")),
@@ -809,7 +809,7 @@ async fn a_line_records_the_system_it_sends_across_a_parent_block() {
         panic!("the first request carries a composed system");
     };
     assert!(
-        first_system.contains("<dim-branch-parent"),
+        first_system.contains("<lacus-branch-parent"),
         "the line composes the parent entry into its System: {first_system}"
     );
     for (sequence, call) in &calls {
@@ -840,11 +840,11 @@ async fn a_line_records_the_system_it_sends_across_a_parent_block() {
     agent.close().await.unwrap();
 }
 
-/// The `<dim-branch-parent>` block on the line: its sequence and text.
+/// The `<lacus-branch-parent>` block on the line: its sequence and text.
 fn parent_block(events: &[Arc<AgentEvent>]) -> Option<(u64, String)> {
     events.iter().find_map(|event| match &event.kind {
         EventKind::InputMessage(data) => data.blocks.iter().find_map(|block| match block {
-            InputBlock::Raw { text, .. } if text.starts_with("<dim-branch-parent") => {
+            InputBlock::Raw { text, .. } if text.starts_with("<lacus-branch-parent") => {
                 Some((event.sequence, text.clone()))
             }
             _ => None,
@@ -879,7 +879,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         )];
         let adopted = if frozen {
             session
-                .service::<dim_agent_capabilities::prompt::Prompt>("main")
+                .service::<lacus_agent_capabilities::prompt::Prompt>("main")
                 .unwrap()
                 .configure_loaded(Some(configuration("one")), frozen_sources.clone())
                 .await
@@ -902,7 +902,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         assert_eq!(adopted, ConfigureOutcome::Adopted);
         assert_eq!(
             session
-                .service::<dim_agent_capabilities::prompt::Prompt>("main")
+                .service::<lacus_agent_capabilities::prompt::Prompt>("main")
                 .unwrap()
                 .configure_loaded(Some(configuration("one")), frozen_sources)
                 .await
@@ -911,7 +911,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         );
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
                 .unwrap()
                 .unwrap()
                 .configuration
@@ -987,7 +987,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
             .unwrap();
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>(&child)
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>(&child)
                 .unwrap()
                 .unwrap()
                 .configuration
@@ -997,7 +997,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         );
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
                 .unwrap()
                 .unwrap()
                 .configuration
@@ -1025,11 +1025,11 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
             ConfigureOutcome::Adopted
         );
         let child_state = session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>(&child)
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>(&child)
             .unwrap()
             .unwrap();
         let parent_state = session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
             .unwrap()
             .unwrap();
         assert!(child_state.entries.is_empty());
@@ -1058,7 +1058,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         );
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>(&child)
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>(&child)
                 .unwrap()
                 .unwrap()
                 .system,
@@ -1066,7 +1066,7 @@ async fn configuration_is_atomic_failure_safe_and_inherited() {
         );
         assert_eq!(
             session
-                .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+                .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
                 .unwrap()
                 .unwrap()
                 .system,
@@ -1126,7 +1126,7 @@ async fn overlapping_load_is_superseded_and_close_joins_cancellation() {
             async move {
                 if frozen {
                     session
-                        .service::<dim_agent_capabilities::prompt::Prompt>("main")
+                        .service::<lacus_agent_capabilities::prompt::Prompt>("main")
                         .unwrap()
                         .configure_loaded(
                             Some(configuration("one")),
@@ -1157,7 +1157,7 @@ async fn overlapping_load_is_superseded_and_close_joins_cancellation() {
         assert_eq!(first.await.unwrap(), ConfigureOutcome::Superseded);
         assert_eq!(replacement.await.unwrap(), ConfigureOutcome::Adopted);
         let snapshot = session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
             .unwrap()
             .unwrap();
         assert!(
@@ -1248,7 +1248,7 @@ async fn initial_configuration_loads_before_start_and_failure_rolls_back() {
     assert!(matches!(events[2].kind, EventKind::ContextConfigured(_)));
     assert_eq!(
         session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
             .unwrap()
             .unwrap()
             .entries
@@ -1603,7 +1603,7 @@ async fn startup_opening_dispatch_is_free_and_close_or_deadline_joins_the_host()
                             .into(),
                         )
                         .unwrap();
-                    dim_agent_runtime::core::close_timeline(&timeline)
+                    lacus_agent_runtime::core::close_timeline(&timeline)
                         .await
                         .unwrap();
                 }
@@ -1927,7 +1927,7 @@ async fn restoring_a_session_keeps_its_adopted_system_and_model() {
             .into(),
         )
         .unwrap();
-    dim_agent_runtime::core::close_timeline(&timeline)
+    lacus_agent_runtime::core::close_timeline(&timeline)
         .await
         .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
@@ -1977,7 +1977,7 @@ async fn restoring_a_session_keeps_its_adopted_system_and_model() {
     assert_eq!(configured.len(), 2);
     assert_eq!(
         session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
             .unwrap()
             .unwrap()
             .configuration
@@ -2188,7 +2188,7 @@ async fn context_only_initial_prompt_is_inherited_and_unchanged_in_a_child() {
     );
     assert!(
         session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>(&child)
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>(&child)
             .unwrap()
             .unwrap()
             .entries
@@ -2555,7 +2555,7 @@ async fn frozen_configuration_rejects_mismatched_identity_and_nonbranch_system_e
     ] {
         assert!(matches!(
             session
-                .service::<dim_agent_capabilities::prompt::Prompt>("main")
+                .service::<lacus_agent_capabilities::prompt::Prompt>("main")
                 .unwrap()
                 .configure_loaded(Some(configuration("invalid")), vec![(target, Some(value))])
                 .await,

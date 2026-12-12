@@ -2,7 +2,7 @@
 //! execution flow test can compact a real command's history and read the
 //! digest (ContextCompaction §5.10, acceptance 18).
 #![allow(dead_code)]
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     agent_loop::AgentLoop,
     history::summary_message,
     host::{
@@ -10,9 +10,9 @@ use dim_agent_capabilities::{
         StrategyDiagnostics, StrategyOutcome,
     },
 };
-use dim_agent_runtime::testing::branch_events;
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::branch_events;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use std::{
     sync::{Arc, Mutex},
     time::Duration,

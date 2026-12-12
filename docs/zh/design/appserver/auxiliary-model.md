@@ -13,7 +13,7 @@
 谁提供它由一条规则决定：模型选择的所有者提供这个操作。产品配置里是 Provider，用它自己的目录
 和凭据；model-config 配置里是 ConfiguredModels（`--model-config` 文件），用配置的目录和其
 provider 声明的 `apiKeyEnv` 连接。绑定和运行是共享的能力代码
-（`dim_agent_capabilities::auxiliary_model`），两个所有者用同一份实现。mock 配置不选择模型，
+（`lacus_agent_capabilities::auxiliary_model`），两个所有者用同一份实现。mock 配置不选择模型，
 因此不提供这个操作。
 
 用哪个模型由调用方决定，这个选择保存在调用方自己的业务配置里。这个操作不保存任何按调用方
@@ -31,7 +31,7 @@ S4 完成标准里只有一个使用者：SessionTitle（P4），它需要在自
 - 配置辅助模型是执行该任务的使用者自己的业务设置。每个使用者保存自己的选择；CLI 设置页逐个
   读取各所有者，汇总展示。没有任何需求要求由 Provider 保存它们。
 - 压缩已经有自己的端口 `ResolveContextModel` → `ContextModel`
-  （`dim-agent-capabilities/src/host.rs`）：上下文窗口、输出预算、token 计数和 `compact`。
+  （`lacus-agent-capabilities/src/host.rs`）：上下文窗口、输出预算、token 计数和 `compact`。
   只返回文本的 `complete` 会丢掉这些信息。生产压缩宿主（F1）实现这个端口，不使用
   `auxiliaryModel`。
 
@@ -52,7 +52,7 @@ S4 完成标准里只有一个使用者：SessionTitle（P4），它需要在自
              否则为 Session 的模型
 ```
 
-依赖指向核心：两个所有者都新增对 Aimux `ModelHost` 的硬依赖，并使用 `dim-agent-capabilities`
+依赖指向核心：两个所有者都新增对 Aimux `ModelHost` 的硬依赖，并使用 `lacus-agent-capabilities`
 中共享的运行；两者都不点名任何使用者。
 
 ## 3. 数据与状态
@@ -71,7 +71,7 @@ Provider，model-config 配置为 ConfiguredModels）。
 | `complete` | async | `{model: {providerId, modelId}, request: {system?: string, messages: Message[], maxOutputTokens?: u32, sessionId?: string}}` | `{text, stopReason: "end_turn" \| "max_tokens" \| "stop_sequence", usage?: {promptTokens, completionTokens, totalTokens, cacheReadTokens?, cacheWriteTokens?, reasoningTokens?, cost?, currency?}}` |
 
 - `model` 必填。调用方从自己的配置中解析出它；Provider 不回退到其他模型。
-- `messages` 使用现有可序列化的 `Message` 类型（dim-agent-types），例如
+- `messages` 使用现有可序列化的 `Message` 类型（lacus-agent-types），例如
   `[{role: "user", content: "…"}]`。不提供工具；丢弃 thinking 输出；只有文本块组成 `text`。
 - `stopReason` 有三个取值。Rust 的 `ModelStopReason` 还有 `ToolUse`；因为不提供工具，出现工具
   停止属于提供方缺陷，调用以 `failed` 失败。
@@ -89,7 +89,7 @@ Provider，model-config 配置为 ConfiguredModels）。
 
 ### 4.2 Rust 绑定
 
-放在 `dim-agent-capabilities::host`，与 `ModelSelectionHost` 相邻：
+放在 `lacus-agent-capabilities::host`，与 `ModelSelectionHost` 相邻：
 
 ```rust
 pub struct AuxiliaryRequest { pub system: Option<String>, pub messages: Vec<Message>,
@@ -148,7 +148,7 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 则从 `--model-config` 文件及其 provider 声明的环境变量解析两者。
 
 失败处理与 Session 请求用同一套策略，放在一个共用函数里
-（`dim-agent-capabilities::model_provider::invoke_with_recovery`，ModelProvider 也用它），
+（`lacus-agent-capabilities::model_provider::invoke_with_recovery`，ModelProvider 也用它），
 所以这套策略只有一份实现：
 
 - **凭据：** 被拒的凭据恢复一次；恢复后再次被拒（`Terminal`）时，先由凭据所有者的
@@ -182,7 +182,7 @@ Provider 通过 `ProviderService` 解析模型、通过 `ProductResolver` 解析
 | 部件 | 关系 |
 | --- | --- |
 | 默认选择（`provider.select`） | 不变。`complete` 不使用它 |
-| SessionTitle（P4） | Rust 部分（`dim-session-title`）要求 `AuxiliaryModelHost` 并调用 `complete`；`model` 取其 Settings 来源 `session-title` 中可选的 `model`，否则取用户的辅助模型（§8.1），否则取前缀中最新 `context/configured` 的模型。没有提供该操作的所有者时，必需依赖让该部分保持 Pending；原生 Session 不依赖该行。具名 `auxiliaryModel` HostDispatch 绑定仍供 TypeScript Session 部分使用。SessionTitle 自身的 Ready 决策和实现仍单独处理 |
+| SessionTitle（P4） | Rust 部分（`lacus-session-title`）要求 `AuxiliaryModelHost` 并调用 `complete`；`model` 取其 Settings 来源 `session-title` 中可选的 `model`，否则取用户的辅助模型（§8.1），否则取前缀中最新 `context/configured` 的模型。没有提供该操作的所有者时，必需依赖让该部分保持 Pending；原生 Session 不依赖该行。具名 `auxiliaryModel` HostDispatch 绑定仍供 TypeScript Session 部分使用。SessionTitle 自身的 Ready 决策和实现仍单独处理 |
 | 压缩宿主（F1） | 不使用本服务。实现 `ResolveContextModel`；如何选模型、如何读上下文窗口由 F1 设计 |
 | Collaboration | S4 不带来变化。成员模型 = profile 的模型，否则为默认选择；如果以后需要单独的成员默认值，那是 Collaboration 自己的设置 |
 | Modality | 把每个类别的默认模型保存在自己的 Settings 来源 `modality` 中，并显式传入模型。非对话型连接解析是另一项 Provider 补充，不在 S4 内 |

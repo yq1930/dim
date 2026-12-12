@@ -21,7 +21,7 @@ repository, and troubleshooting a user's Session. The archive serves neither:
    trace. Timeline storage already keeps both for every branch, with requests delta-encoded since format v17. The
    Timeline owns persistent state (AGENTS.md, Agent v4 rule 4); a parallel copy in a file adds nothing to these facts.
 2. **It must be chosen when the Session is created.** A run that nobody planned to trace has no archive, and a
-   restored Session is not traced (D9). The archive is complete only after the Session closes, while `dimcode exec`
+   restored Session is not traced (D9). The archive is complete only after the Session closes, while `lacus exec`
    detaches without closing. No client in this repository sends `trace`, and the viewer that the `trace_archive`
    example points to (`tools/trace-viewer/rust.html`) is not in this repository.
 3. **It cannot stay on.** In version 2, which the App Server writes, every `model/call` line holds the full
@@ -69,7 +69,7 @@ execution time. Timing adds no Timeline fact.
        │                          │
        ▼                          ▼
  Timeline storage           tracing subscriber
- (dimcode.sqlite)                 │
+ (lacus.sqlite)                 │
        │                          ▼
        ▼                    daemon.log (RUST_LOG)
  Timeline export (D3)             │
@@ -101,14 +101,14 @@ Unchanged:
 - The `SessionExtension` mechanism, which Skills content and MCP use.
 - rutis's own diagnostics snapshot, which `xtask graph` reads.
 - Diagnostics that are Timeline facts, such as `CompactionDiagnosticsRecord` and `context/budget`.
-- `dimcode session export`, the conversation export of `main`.
+- `lacus session export`, the conversation export of `main`.
 
 ### D3. The Timeline export is the read path for complete runs
 
-dim provides an export of one Session's whole Timeline. Its design document settles the entry point and the
+Lacus provides an export of one Session's whole Timeline. Its design document settles the entry point and the
 fields; this decision fixes the contract:
 
-- It reads through the store's own Timeline reader, so it follows storage format changes. Tools outside dim never
+- It reads through the store's own Timeline reader, so it follows storage format changes. Tools outside Lacus never
   read SQLite tables.
 - It ships in the released CLI, so evaluation can use it from the published packages.
 - It reads the live home or a consistent copy of the database. The database uses WAL, so copying the files of a

@@ -76,9 +76,9 @@ Errors: a request that breaks a rule is invalid params; a failed read or write i
 workspace sends an environment's copy; any client may send its own.
 
 - Variables: at most 100. A name is a letter or `_` followed by letters, digits or `_`, at most
-  128 bytes. A name Dim sets for every process cannot be set, compared without case: `TERM`,
+  128 bytes. A name Lacus sets for every process cannot be set, compared without case: `TERM`,
   `NO_COLOR`, `FORCE_COLOR`, `PAGER`, `GIT_PAGER`, `GH_PAGER`, `TMPDIR`, and names starting
-  `DIM_` or `DIMCODE_`. A value is at most 32 KiB and holds no NUL.
+  `LACUS_`. A value is at most 32 KiB and holds no NUL.
 - Additional folders: at most 16. Each is an accessible absolute directory and is stored
   canonical. One inside `cwd` or already listed is dropped. One that is or holds a system root
   process isolation keeps read-only is refused.

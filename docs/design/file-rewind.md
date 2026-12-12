@@ -2,7 +2,7 @@
 
 Scope: Session（WorkspaceTools 的 Session 部件）。
 Rules: [设计规则](../architecture/rust-agent/principles.md)、[ADR 002](../adr/002-plugin-scope.md)、
-[插件契约](plugin-contract.md)、[Dim 如何使用 rutis](rutis-usage.md)。
+[插件契约](plugin-contract.md)、[Lacus 如何使用 rutis](rutis-usage.md)。
 Related: [CLI 功能清单](feature-list.md) 的 File rollback，
 [WorkspaceTools](../architecture/rust-agent/plugins/WorkspaceTools.md)，
 [Session files](appserver/session-files.md)，[ShellInput](plugins/ShellInput.md)（同形的“用户发起、写回分支输入”）。
@@ -32,7 +32,7 @@ Agent 用 `write` 或 `edit` 改动工作区文件时，WorkspaceTools 在发布
 | --- | --- | --- | --- |
 | 前像字节 | SessionStore | `sessionFiles.put` 写成只读的 Session 文件 | 与 Session 文件相同：fork 共享，Session 删除后由清扫移除 |
 | 一次改动的记录：哪一轮、哪个文件、前像引用、改动后的版本 | 分支 Timeline | `step/tool-result` 上 `write`/`edit` 原样记录的结果：`fileWritten` 效果声明，`structuredContent` 的 `before` 与 `revision` | 与历史相同 |
-| 一次还原的记录 | 分支 Timeline | 还原写入的 Append 输入（`dim-file-rewind` 标记，§5.4） | 与历史相同 |
+| 一次还原的记录 | 分支 Timeline | 还原写入的 Append 输入（`lacus-file-rewind` 标记，§5.4） | 与历史相同 |
 | 文件当前内容 | 工作区（外部状态） | 磁盘 | 每次列出、还原时现读 |
 | 路径锁 | WorkspaceTools 插件已有的写入协调器 | 内存 | 进程内，跨 Session 与各代共享 |
 
@@ -185,10 +185,10 @@ write/edit            WorkspaceTools                       SessionStore        �
 （[InputQueue](../architecture/rust-agent/plugins/InputQueue.md)）。
 
 ```
-<dim-file-rewind>
+<lacus-file-rewind>
 restored /work/src/lib.rs
 removed /work/src/new.rs
-</dim-file-rewind>
+</lacus-file-rewind>
 ```
 
 每行一个文件，`restored` 表示恢复为这一轮之前的内容，`removed` 表示删除了这一轮新建的文件；路径按
@@ -222,7 +222,7 @@ removed /work/src/new.rs
 | --- | --- |
 | `S:TreeCommands`（已有） | 按 `branchId` 取得分支门面：读取这一轮的事实，写还原记录 |
 | `P:SessionFilesHost`（已有，进程内读取，不注入） | 保存前像；宿主没有时不保存 |
-| `S:GuideEntries`（新增） | 注册 `dim-file-rewind` 的指南条目；同一插件的 BackgroundExec 已依赖它，装配 WorkspaceTools 的宿主都具备 |
+| `S:GuideEntries`（新增） | 注册 `lacus-file-rewind` 的指南条目；同一插件的 BackgroundExec 已依赖它，装配 WorkspaceTools 的宿主都具备 |
 
 ## 8. 影响面与 Requirements raised to mechanism owners
 
@@ -230,7 +230,7 @@ removed /work/src/new.rs
 | --- | --- | --- |
 | `write`/`edit` 结果的 `before`，失败代码 `checkpoint_failed` | WorkspaceTools | 私有内容；代码随 `structuredContent` 到达客户端，句子是协议文本 |
 | `session.files.changes`、`session.files.rewind` | WorkspaceTools | 公开方法：Web 工作台消费；没有现有方法能列出或还原一轮的改动 |
-| `dim-file-rewind` 标记与指南条目 | WorkspaceTools | 公开的模型文本：还原改变了模型读过的文件，只有输入能把这一点带进上下文 |
+| `lacus-file-rewind` 标记与指南条目 | WorkspaceTools | 公开的模型文本：还原改变了模型读过的文件，只有输入能把这一点带进上下文 |
 | Web 工作台：轮次入口、改动对话框、还原通知 | Web 工作台 | 客户端功能（[Web workspace](web-workspace.md)） |
 
 Timeline、Dispatcher、事件格式、`ToolEffect`、Session 与分支门面、SessionStore 契约、存储格式都不变。
@@ -280,7 +280,7 @@ WorkspaceTools 的 Session 部件不是 Capability：它不按序号折叠事实
 1. 隔离 home、本地模拟模型：一轮里 `write` 新建文件、`edit` 修改已有文件两次、`exec` 运行一条命令；
    `session.files.changes` 列出两个文件（`created`、`modified`，`calls` 为 1 和 2）与那条命令。
 2. 还原后，被修改的文件与这一轮之前逐字节一致（含 CRLF、BOM 等原样字节），新建的文件被删除；
-   列表变为 `restored`；分支上出现 `dim-file-rewind` 输入，下一次请求的上下文含该标记与指南条目。
+   列表变为 `restored`；分支上出现 `lacus-file-rewind` 输入，下一次请求的上下文含该标记与指南条目。
 3. 这一轮之后用户手工修改其中一个文件：该文件为 `changed`；请求还原它得到 `rewind_conflict`，所有文件不变。
 4. 运行中的轮次请求还原得到 `turn_running`；没有 Session 存储的宿主里，修改已有文件的调用为
    `unrecorded`，新建的文件仍可删除。
@@ -294,4 +294,4 @@ WorkspaceTools 的 Session 部件不是 Capability：它不按序号折叠事实
   `Branch::query` 读取谓词 `turn_id` 下的 `turn/start`、`turn/end`，再分页读取
   `step/tool-call`、`step/tool-result`；路径锁用 `FileWriteCoordinator::lock`；替换用 `write::write_target`。
 - 还原记录：`Branch::input(InputMessageData { blocks: [raw(marker, None)], mode: Some(InputMode::Append), .. })`。
-- 指南条目：`GuideEntries::register(ctx, GuideScope::Session, GuideEntry { markers: ["dim-file-rewind"], .. })`。
+- 指南条目：`GuideEntries::register(ctx, GuideScope::Session, GuideEntry { markers: ["lacus-file-rewind"], .. })`。

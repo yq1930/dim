@@ -22,7 +22,7 @@ the required behavior, not a claim that unimplemented units have passed verifica
 
 ## Context
 
-Dim continues the extracted v4 harness as its own mainline. Its execution kernel already
+Lacus continues the extracted v4 harness as its own mainline. Its execution kernel already
 has typed plugins, scoped services, committed Timeline facts, persistent Sessions and
 generation-owned work. Extension events remain a closed Rust enum; general structural plugin
 management and cross-language capabilities are incomplete. Business source authority is

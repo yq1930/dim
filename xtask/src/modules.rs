@@ -16,11 +16,11 @@ pub(crate) const TYPES_VALUE_DEPENDENCIES: &[&str] = &["serde", "serde_json"];
 /// cyclic package dependencies; this check mainly guards dev-dependencies,
 /// which cargo allows in cycles.
 pub(crate) const APP_SERVER_COMPOSITION_BELOW: &[&str] = &[
-    "dim-agent-runtime",
-    "dim-agent-capabilities",
-    "dim-agent-aimux",
-    "dim-agent-attachments",
-    "dim-agent-questions",
+    "lacus-agent-runtime",
+    "lacus-agent-capabilities",
+    "lacus-agent-aimux",
+    "lacus-agent-attachments",
+    "lacus-agent-questions",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,15 +81,15 @@ pub fn generate(workspace: &Path) -> Result<Vec<(&'static str, String)>> {
         .iter()
         .filter(|p| {
             p["name"].as_str().is_some_and(|name| {
-                name.starts_with("dim-agent-")
+                name.starts_with("lacus-agent-")
                     || matches!(
                         name,
-                        "dim-app-server"
-                            | "dim-client"
-                            | "dim-acp"
-                            | "dim-cli"
-                            | "dim-session-title"
-                            | "dim-goal"
+                        "lacus-app-server"
+                            | "lacus-client"
+                            | "lacus-acp"
+                            | "lacus-cli"
+                            | "lacus-session-title"
+                            | "lacus-goal"
                     )
             })
         })
@@ -97,7 +97,7 @@ pub fn generate(workspace: &Path) -> Result<Vec<(&'static str, String)>> {
     let mut graph = SourceGraph::default();
     for package in &products {
         let name = package["name"].as_str().ok_or("package name missing")?;
-        if name == "dim-agent-types" {
+        if name == "lacus-agent-types" {
             for dependency in package["dependencies"]
                 .as_array()
                 .ok_or("dependencies missing")?
@@ -106,7 +106,7 @@ pub fn generate(workspace: &Path) -> Result<Vec<(&'static str, String)>> {
                     .as_str()
                     .ok_or("dependency name missing")?;
                 if !TYPES_VALUE_DEPENDENCIES.contains(&dependency_name) {
-                    return Err(format!("dim-agent-types dependency {dependency_name} is outside the reviewed value-library allowlist").into());
+                    return Err(format!("lacus-agent-types dependency {dependency_name} is outside the reviewed value-library allowlist").into());
                 }
             }
         }
@@ -115,9 +115,9 @@ pub fn generate(workspace: &Path) -> Result<Vec<(&'static str, String)>> {
                 .as_array()
                 .ok_or("dependencies missing")?
             {
-                if dependency["name"].as_str() == Some("dim-app-server") {
+                if dependency["name"].as_str() == Some("lacus-app-server") {
                     return Err(format!(
-                        "{name} dependency dim-app-server crosses the app-server composition layer"
+                        "{name} dependency lacus-app-server crosses the app-server composition layer"
                     )
                     .into());
                 }
@@ -187,7 +187,7 @@ pub fn generate(workspace: &Path) -> Result<Vec<(&'static str, String)>> {
     let report = json!({
         "analysis": {
             "source":"syn AST: mod declarations, use trees, item definitions and symbol paths",
-            "scope":"dim-agent-*, dim-app-server, dim-client, dim-acp, dim-cli, dim-session-title and dim-goal library/binary targets; cfg branches are conservatively included",
+            "scope":"lacus-agent-*, lacus-app-server, lacus-client, lacus-acp, lacus-cli, lacus-session-title and lacus-goal library/binary targets; cfg branches are conservatively included",
             "glob":"glob/re-export chains are resolved for referenced names; an unused glob does not create every possible dependency",
             "limitations":["Macros are not expanded; unexpandedMacros names are reported per module", "Method receiver types, local-variable shadowing and trait-associated item inference are not resolved", "Qualified unresolved paths are reported; this graph supplements cargo check and is not complete rustc name resolution"],
             "typesAllowedDependencies":TYPES_VALUE_DEPENDENCIES,
@@ -505,18 +505,18 @@ impl SourceGraph {
         symbols
     }
     fn check_boundaries(&self) -> Result<()> {
-        let core = "dim_agent_runtime::core";
+        let core = "lacus_agent_runtime::core";
         for ((from, to), reasons) in &self.edges {
             if reasons.iter().all(|reason| reason.starts_with("mod ")) {
                 continue;
             }
             let is_core = from == core || from.starts_with(&format!("{core}::"));
             let outer = [
-                "dim_agent_runtime::agent",
-                "dim_agent_runtime::assembly",
-                "dim_agent_runtime::timeline_handle",
-                "dim_agent_capabilities",
-                "dim_app_server",
+                "lacus_agent_runtime::agent",
+                "lacus_agent_runtime::assembly",
+                "lacus_agent_runtime::timeline_handle",
+                "lacus_agent_capabilities",
+                "lacus_app_server",
             ];
             if is_core
                 && outer
@@ -529,37 +529,37 @@ impl SourceGraph {
                 )
                 .into());
             }
-            if from.starts_with("dim_agent_types")
-                && (to.starts_with("dim_agent_runtime")
-                    || to.starts_with("dim_agent_capabilities")
-                    || to.starts_with("dim_app_server"))
+            if from.starts_with("lacus_agent_types")
+                && (to.starts_with("lacus_agent_runtime")
+                    || to.starts_with("lacus_agent_capabilities")
+                    || to.starts_with("lacus_app_server"))
             {
                 return Err(format!("types reverse dependency: {from} -> {to}").into());
             }
             let within = |module: &str, root: &str| {
                 module == root || module.starts_with(&format!("{root}::"))
             };
-            if (within(from, "dim_app_server::settings")
-                || within(from, "dim_agent_capabilities::settings"))
-                && ((within(to, "dim_app_server")
-                    && !within(to, "dim_app_server::settings")
-                    && !within(to, "dim_app_server::storage"))
-                    || (within(to, "dim_agent_capabilities")
-                        && !within(to, "dim_agent_capabilities::file_storage")
-                        && !within(to, "dim_agent_capabilities::settings")))
+            if (within(from, "lacus_app_server::settings")
+                || within(from, "lacus_agent_capabilities::settings"))
+                && ((within(to, "lacus_app_server")
+                    && !within(to, "lacus_app_server::settings")
+                    && !within(to, "lacus_app_server::storage"))
+                    || (within(to, "lacus_agent_capabilities")
+                        && !within(to, "lacus_agent_capabilities::file_storage")
+                        && !within(to, "lacus_agent_capabilities::settings")))
             {
                 return Err(format!("settings business dependency: {from} -> {to}").into());
             }
-            if within(from, "dim_app_server::protocol")
-                && within(to, "dim_app_server")
-                && (within(to, "dim_app_server::skills_management")
+            if within(from, "lacus_app_server::protocol")
+                && within(to, "lacus_app_server")
+                && (within(to, "lacus_app_server::skills_management")
                     || to.split("::").any(|part| part == "management"))
             {
                 return Err(format!("protocol management dependency: {from} -> {to}").into());
             }
             if let Some(rule) = cli_layer_violation(from, to) {
                 return Err(format!(
-                    "dim-cli layer dependency ({rule}): {from} -> {to} ({})",
+                    "lacus-cli layer dependency ({rule}): {from} -> {to} ({})",
                     reasons.iter().cloned().collect::<Vec<_>>().join(", ")
                 )
                 .into());
@@ -567,8 +567,8 @@ impl SourceGraph {
         }
         if let Some(id) = self.modules.iter().find_map(|(id, module)| {
             (module.business_document
-                && (id == "dim_app_server::settings"
-                    || id.starts_with("dim_app_server::settings::")))
+                && (id == "lacus_app_server::settings"
+                    || id.starts_with("lacus_app_server::settings::")))
             .then_some(id)
         }) {
             return Err(format!("settings business document: {id}").into());
@@ -576,70 +576,72 @@ impl SourceGraph {
         Ok(())
     }
 }
-/// The layers of dim-cli: shared modules sit below both clients, the
+/// The layers of lacus-cli: shared modules sit below both clients, the
 /// terminal UI does not reach into the line client, text measurement is a
 /// leaf, rendering does not know the transcript, and the parts of the UI
 /// do not reach up into the App that owns them. A violation names its rule.
 fn cli_layer_violation(from: &str, to: &str) -> Option<&'static str> {
     let within =
         |module: &str, root: &str| module == root || module.starts_with(&format!("{root}::"));
-    if !within(from, "dim_cli") || !within(to, "dim_cli") || to == "dim_cli" {
+    if !within(from, "lacus_cli") || !within(to, "lacus_cli") || to == "lacus_cli" {
         return None;
     }
     const LINE_CLIENT: &[&str] = &[
-        "dim_cli::session",
-        "dim_cli::display",
-        "dim_cli::input",
-        "dim_cli::composer",
+        "lacus_cli::session",
+        "lacus_cli::display",
+        "lacus_cli::input",
+        "lacus_cli::composer",
     ];
     const SHARED: &[&str] = &[
-        "dim_cli::attachments",
-        "dim_cli::clipboard",
-        "dim_cli::images",
-        "dim_cli::client",
-        "dim_cli::wire",
-        "dim_cli::mcp",
-        "dim_cli::configure",
-        "dim_cli::model",
+        "lacus_cli::attachments",
+        "lacus_cli::clipboard",
+        "lacus_cli::images",
+        "lacus_cli::client",
+        "lacus_cli::wire",
+        "lacus_cli::mcp",
+        "lacus_cli::configure",
+        "lacus_cli::model",
     ];
     let into = |roots: &[&str]| roots.iter().any(|root| within(to, root));
     let from_in = |roots: &[&str]| roots.iter().any(|root| within(from, root));
-    if from_in(SHARED) && (within(to, "dim_cli::ui") || into(LINE_CLIENT)) {
+    if from_in(SHARED) && (within(to, "lacus_cli::ui") || into(LINE_CLIENT)) {
         return Some("shared modules serve both clients");
     }
-    if (within(from, "dim_cli::ui") || within(from, "dim_cli::session_host")) && into(LINE_CLIENT) {
+    if (within(from, "lacus_cli::ui") || within(from, "lacus_cli::session_host"))
+        && into(LINE_CLIENT)
+    {
         return Some("the terminal UI does not use the line client");
     }
-    if within(from, "dim_cli::session_host") && within(to, "dim_cli::ui") {
+    if within(from, "lacus_cli::session_host") && within(to, "lacus_cli::ui") {
         return Some("the session host does not use the UI");
     }
-    if within(from, "dim_cli::ui::text") && !within(to, "dim_cli::ui::text") {
+    if within(from, "lacus_cli::ui::text") && !within(to, "lacus_cli::ui::text") {
         return Some("text measurement is a leaf");
     }
-    if within(from, "dim_cli::ui::render")
-        && within(to, "dim_cli::ui")
+    if within(from, "lacus_cli::ui::render")
+        && within(to, "lacus_cli::ui")
         && ![
-            "dim_cli::ui::render",
-            "dim_cli::ui::text",
-            "dim_cli::ui::theme",
-            "dim_cli::ui::terminal",
-            "dim_cli::ui::i18n",
+            "lacus_cli::ui::render",
+            "lacus_cli::ui::text",
+            "lacus_cli::ui::theme",
+            "lacus_cli::ui::terminal",
+            "lacus_cli::ui::i18n",
         ]
         .iter()
         .any(|root| within(to, root))
     {
         return Some("rendering does not know the transcript or the panels");
     }
-    if within(to, "dim_cli::ui::tui")
-        && within(from, "dim_cli::ui")
-        && !within(from, "dim_cli::ui::tui")
+    if within(to, "lacus_cli::ui::tui")
+        && within(from, "lacus_cli::ui")
+        && !within(from, "lacus_cli::ui::tui")
     {
         return Some("parts of the UI do not reach up into the App");
     }
-    if within(to, "dim_cli::ui::composer")
-        && within(from, "dim_cli::ui")
-        && !within(from, "dim_cli::ui::composer")
-        && !within(from, "dim_cli::ui::tui")
+    if within(to, "lacus_cli::ui::composer")
+        && within(from, "lacus_cli::ui")
+        && !within(from, "lacus_cli::ui::composer")
+        && !within(from, "lacus_cli::ui::tui")
     {
         return Some("only the App drives the composer");
     }
@@ -768,27 +770,30 @@ mod tests {
     #[test]
     fn cli_layers_reject_upward_and_cross_client_dependencies() {
         for (from, to) in [
-            ("dim_cli::mcp", "dim_cli::display"),
-            ("dim_cli::attachments", "dim_cli::ui::composer"),
-            ("dim_cli::ui::tui", "dim_cli::composer"),
-            ("dim_cli::session_host", "dim_cli::ui::composer"),
-            ("dim_cli::ui::text", "dim_cli::ui::theme"),
+            ("lacus_cli::mcp", "lacus_cli::display"),
+            ("lacus_cli::attachments", "lacus_cli::ui::composer"),
+            ("lacus_cli::ui::tui", "lacus_cli::composer"),
+            ("lacus_cli::session_host", "lacus_cli::ui::composer"),
+            ("lacus_cli::ui::text", "lacus_cli::ui::theme"),
             (
-                "dim_cli::ui::render::panel",
-                "dim_cli::ui::transcript::blocks",
+                "lacus_cli::ui::render::panel",
+                "lacus_cli::ui::transcript::blocks",
             ),
-            ("dim_cli::ui::approvals_panel", "dim_cli::ui::tui"),
-            ("dim_cli::ui::list_panel", "dim_cli::ui::composer::palette"),
+            ("lacus_cli::ui::approvals_panel", "lacus_cli::ui::tui"),
+            (
+                "lacus_cli::ui::list_panel",
+                "lacus_cli::ui::composer::palette",
+            ),
         ] {
             assert!(cli_layer_violation(from, to).is_some(), "{from} -> {to}");
         }
         for (from, to) in [
-            ("dim_cli::ui::tui", "dim_cli::ui::composer"),
-            ("dim_cli::ui::transcript::stream", "dim_cli::ui::render"),
-            ("dim_cli::ui::render::panel", "dim_cli::ui::text"),
-            ("dim_cli::session_host", "dim_cli::mcp"),
-            ("dim_cli::mcp_command", "dim_cli::input"),
-            ("dim_cli::ui::composer", "dim_cli::attachments"),
+            ("lacus_cli::ui::tui", "lacus_cli::ui::composer"),
+            ("lacus_cli::ui::transcript::stream", "lacus_cli::ui::render"),
+            ("lacus_cli::ui::render::panel", "lacus_cli::ui::text"),
+            ("lacus_cli::session_host", "lacus_cli::mcp"),
+            ("lacus_cli::mcp_command", "lacus_cli::input"),
+            ("lacus_cli::ui::composer", "lacus_cli::attachments"),
         ] {
             assert!(cli_layer_violation(from, to).is_none(), "{from} -> {to}");
         }
@@ -797,7 +802,7 @@ mod tests {
     #[test]
     fn business_boundaries_follow_source_aliases_and_preserve_builtin_contracts() {
         let workspace = std::env::temp_dir().join(format!(
-            "dim-module-boundaries-{}-{}",
+            "lacus-module-boundaries-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -805,7 +810,7 @@ mod tests {
                 .as_nanos(),
         ));
         fs::create_dir_all(workspace.join("src")).unwrap();
-        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"dim-app-server\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n").unwrap();
+        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"lacus-app-server\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n").unwrap();
         let definitions = r#"
             mod mcp { pub struct Config; pub mod management { pub struct Request; } }
             mod storage { pub struct Database; }
@@ -866,8 +871,8 @@ mod tests {
 
     #[test]
     fn a_package_binary_resolves_its_library_through_the_crate_name() {
-        let workspace = temporary_workspace("dim-module-bin");
-        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"dim-agent-demo\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\npath = \"src/lib.rs\"\n[[bin]]\nname = \"demo\"\npath = \"src/main.rs\"\n[workspace]\n").unwrap();
+        let workspace = temporary_workspace("lacus-module-bin");
+        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"lacus-agent-demo\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\npath = \"src/lib.rs\"\n[[bin]]\nname = \"demo\"\npath = \"src/main.rs\"\n[workspace]\n").unwrap();
         fs::write(
             workspace.join("src/lib.rs"),
             "pub mod thing { pub struct Value; }\n",
@@ -875,7 +880,7 @@ mod tests {
         .unwrap();
         fs::write(
             workspace.join("src/main.rs"),
-            "use dim_agent_demo::thing::Value;\nfn main() { let _: Option<Value> = None; }\n",
+            "use lacus_agent_demo::thing::Value;\nfn main() { let _: Option<Value> = None; }\n",
         )
         .unwrap();
         let output = generate(&workspace).unwrap();
@@ -892,8 +897,8 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|edge| edge["from"] == "dim_agent_demo::@bin:demo"
-                    && edge["to"] == "dim_agent_demo::thing"),
+                .any(|edge| edge["from"] == "lacus_agent_demo::@bin:demo"
+                    && edge["to"] == "lacus_agent_demo::thing"),
             "a binary must resolve its library through the crate name"
         );
         fs::remove_dir_all(workspace).unwrap();
@@ -901,8 +906,8 @@ mod tests {
 
     #[test]
     fn cyclic_crate_globs_terminate_without_adding_unused_edges() {
-        let workspace = temporary_workspace("dim-module-glob");
-        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"dim-agent-demo\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n").unwrap();
+        let workspace = temporary_workspace("lacus-module-glob");
+        fs::write(workspace.join("Cargo.toml"), "[package]\nname = \"lacus-agent-demo\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n").unwrap();
         fs::write(
             workspace.join("src/lib.rs"),
             "mod a { use crate::b::*; pub struct A; }\nmod b { use crate::a::*; pub struct B; }\nmod c { use crate::a::A; pub fn read(_: A) {} }\n",
@@ -921,15 +926,16 @@ mod tests {
         assert!(
             !edges.iter().any(|edge| matches!(
                 (edge["from"].as_str(), edge["to"].as_str()),
-                (Some("dim_agent_demo::a"), Some("dim_agent_demo::b"))
-                    | (Some("dim_agent_demo::b"), Some("dim_agent_demo::a"))
+                (Some("lacus_agent_demo::a"), Some("lacus_agent_demo::b"))
+                    | (Some("lacus_agent_demo::b"), Some("lacus_agent_demo::a"))
             )),
             "an unused glob must not add an edge"
         );
         assert!(
-            edges.iter().any(
-                |edge| edge["from"] == "dim_agent_demo::c" && edge["to"] == "dim_agent_demo::a"
-            ),
+            edges
+                .iter()
+                .any(|edge| edge["from"] == "lacus_agent_demo::c"
+                    && edge["to"] == "lacus_agent_demo::a"),
             "an actual use creates the edge"
         );
         fs::remove_dir_all(workspace).unwrap();

@@ -1,6 +1,6 @@
 /**
  * Folds one branch's events into the timeline rows the chat page draws,
- * following the TUI's `crates/dim-cli/src/projection.rs`:
+ * following the TUI's `crates/lacus-cli/src/projection.rs`:
  *
  * - events apply once, in sequence order; a replayed or duplicate one is skipped;
  * - reasoning and answer text stream into one row per model request, and the
@@ -492,13 +492,13 @@ type BranchNotice =
 
 /** The record of an undone turn: one line per restored or removed file. */
 function rewindNotice(text: string): { kind: "files-rewound"; count: number } | undefined {
-  if (!text.startsWith("<dim-file-rewind>")) return undefined
-  const lines = elementBody(text, "</dim-file-rewind>").split("\n").filter((line) => line.trim() !== "")
+  if (!text.startsWith("<lacus-file-rewind>")) return undefined
+  const lines = elementBody(text, "</lacus-file-rewind>").split("\n").filter((line) => line.trim() !== "")
   return { kind: "files-rewound", count: lines.length }
 }
 
 function branchNotice(text: string, mode: string | undefined): BranchNotice | undefined {
-  if (text.startsWith("<dim-branch-message")) {
+  if (text.startsWith("<lacus-branch-message")) {
     const from = attr(text, "from")
     if (from === undefined) return undefined
     return {
@@ -506,15 +506,15 @@ function branchNotice(text: string, mode: string | undefined): BranchNotice | un
       from,
       steer: mode === "steer",
       final: attr(text, "final") !== undefined,
-      body: oneLine(unescape(elementBody(text, "</dim-branch-message>"))),
+      body: oneLine(unescape(elementBody(text, "</lacus-branch-message>"))),
     }
   }
-  if (text.startsWith("<dim-branch-idle")) {
+  if (text.startsWith("<lacus-branch-idle")) {
     const branch = attr(text, "branch")
     if (branch === undefined) return undefined
     return { kind: "source-idle", branch, status: attr(text, "status") ?? "idle" }
   }
-  if (text.startsWith("<dim-branch-ended")) {
+  if (text.startsWith("<lacus-branch-ended")) {
     const branch = attr(text, "branch")
     return branch === undefined ? undefined : { kind: "source-ended", branch }
   }

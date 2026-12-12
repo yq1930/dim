@@ -1,18 +1,18 @@
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::{AgentBuilder, AgentConfig, SessionConfig, testing::MinimalHost};
-use dim_agent_types::{EventKind, InputMessageData, InputMode};
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::{AgentBuilder, AgentConfig, SessionConfig, testing::MinimalHost};
+use lacus_agent_types::{EventKind, InputMessageData, InputMode};
 
 fn builder() -> AgentBuilder {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     builder
 }
 
 fn context_input(content: &str) -> InputMessageData {
     InputMessageData {
-        blocks: vec![dim_agent_capabilities::context_block::raw(
-            format!("<dim-state source=\"host/selection\">{content}</dim-state>"),
+        blocks: vec![lacus_agent_capabilities::context_block::raw(
+            format!("<lacus-state source=\"host/selection\">{content}</lacus-state>"),
             Some("selection".into()),
         )],
         ..InputMessageData::default()

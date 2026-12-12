@@ -1,6 +1,6 @@
 # Attachments
 
-Owner: [dim-agent-attachments](../../../../crates/dim-agent-attachments/src/lib.rs).
+Owner: [lacus-agent-attachments](../../../../crates/lacus-agent-attachments/src/lib.rs).
 Registers the `attachment` namespace with `sessionMethods`: `attachment.put` stores a large paste
 as a Session file through SessionStore's `sessionFiles` and returns its path.
 The model reads that path with `read` like any file. Design:
@@ -55,7 +55,7 @@ storage and local execution (`native_home`); elsewhere `attachment.put` is
 
 ## Tests
 
-[attachments_flow.rs](../../../../crates/dim-app-server/tests/attachments_flow.rs)
+[attachments_flow.rs](../../../../crates/lacus-app-server/tests/attachments_flow.rs)
 covers `attachment.put` through Rpc (the reply, the model reading the file
 with `read` without approval, rejections, a storage failure, a closed Session
 and `unknown_method`), and an unload, a Session record gone before the commit

@@ -53,8 +53,8 @@ function option(args, name) {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  const base = option(args, '--base') || process.env.DIM_DOCS_BASE || 'HEAD^1';
-  const erratum = args.includes('--adr-erratum') || process.env.DIM_DOCS_ADR_ERRATUM === '1';
+  const base = option(args, '--base') || process.env.LACUS_DOCS_BASE || 'HEAD^1';
+  const erratum = args.includes('--adr-erratum') || process.env.LACUS_DOCS_ADR_ERRATUM === '1';
   const mergeBase = git(['merge-base', base, 'HEAD']).trim();
   const changes = parseDiff(git(['diff', '--name-status', '--find-renames', mergeBase]));
   const frozen = path => {

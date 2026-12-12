@@ -1,6 +1,6 @@
 # Computer
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process, Session and branch). Platform: macOS.
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process, Session and branch). Platform: macOS.
 
 Computer gives the model one tool, `computer`, that operates desktop apps on the user's Mac: list the running apps, open or switch to one, read its front window as a numbered list of controls and texts with a screenshot, press a control by number, click or scroll at a point, type text, press keys and choose menu bar items. It is off until the user turns it on in Settings, and the first action on each app asks the user to allow that app. Computer writes no Timeline event: every call and result is already a tool call fact.
 

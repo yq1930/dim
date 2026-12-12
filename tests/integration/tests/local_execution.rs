@@ -5,7 +5,7 @@
 mod compaction_support;
 #[path = "local_support/process.rs"]
 mod process_support;
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     adapters::DefaultPrepareModelPlugin,
     execution_settings::{ExecutionSettings, ExecutionSettingsHost},
     file_storage::FileStoragePlugin,
@@ -24,10 +24,10 @@ use dim_agent_capabilities::{
         exec::{Decoder, truncate_preview},
     },
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::{branch_events, timeline_events};
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::{branch_events, timeline_events};
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use process_support::{alive, gone, pid_in};
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, ErrorKind, Key, TypeKey};
 use rutis::{Ctx, Plugin};
@@ -280,7 +280,8 @@ struct Harness {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("dim-local-exec-{}-{name}", uuid::Uuid::new_v4()));
+    let path =
+        std::env::temp_dir().join(format!("lacus-local-exec-{}-{name}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&path).unwrap();
     std::fs::canonicalize(path).unwrap()
 }
@@ -354,7 +355,7 @@ impl Harness {
                 }),
             );
         if compacting {
-            dim_agent_capabilities::defaults::install_with_prompt(
+            lacus_agent_capabilities::defaults::install_with_prompt(
                 &mut builder,
                 Arc::new(EmptyPromptHost),
                 Some(ConfigureUpdate {
@@ -369,7 +370,7 @@ impl Harness {
                 }),
             );
         } else {
-            dim_agent_capabilities::defaults::install(&mut builder);
+            lacus_agent_capabilities::defaults::install(&mut builder);
         }
         workspace_tools::install(
             &mut builder,
@@ -419,8 +420,8 @@ impl Harness {
         SessionConfig {
             cwd: self.cwd.to_string_lossy().into_owned(),
             tools: Some(vec!["exec".into(), "exec_stop".into(), "wait".into()]),
-            permission_policy: dim_agent_runtime::PermissionPolicy {
-                preset: dim_agent_runtime::PermissionPreset::FullAccess,
+            permission_policy: lacus_agent_runtime::PermissionPolicy {
+                preset: lacus_agent_runtime::PermissionPreset::FullAccess,
                 ..Default::default()
             },
             ..SessionConfig::default()
@@ -870,7 +871,7 @@ async fn find_scans_only_its_starting_points() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn commands_see_the_service_environment_with_forced_variables() {
     let harness = Harness::new(
-        platform(&[("FORCE_COLOR", "1"), ("DIM_SERVICE_MARK", "kept")]).await,
+        platform(&[("FORCE_COLOR", "1"), ("LACUS_SERVICE_MARK", "kept")]).await,
         Hook::None,
     )
     .await;
@@ -908,7 +909,7 @@ async fn commands_see_the_service_environment_with_forced_variables() {
                 "{forced}: {output}"
             );
         }
-        assert!(output.contains("DIM_SERVICE_MARK="));
+        assert!(output.contains("LACUS_SERVICE_MARK="));
         assert!(!output.contains("FORCE_COLOR"));
     }
     session.close().await.unwrap();

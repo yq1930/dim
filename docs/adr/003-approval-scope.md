@@ -40,7 +40,7 @@ no configuration fingerprints, no approval state and no approve or revoke method
 
 Enabling or disabling an entry is ordinary configuration, unrelated to approval.
 
-- An entry from a project source (files in the workspace, for example `.dimcode/`) is disabled
+- An entry from a project source (files in the workspace, for example `.lacus/`) is disabled
   by default.
 - Project files cannot enable their own entries. The enabled state of a project entry is stored
   in the user's local configuration, keyed by workspace and entry ID, and is changed only by the

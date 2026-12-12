@@ -56,7 +56,7 @@ The Agent group stays an instanced loader group: its row isolates the Agent's pr
 
 - Creation reads no loader entries, and `Loader::entries()` lists process rows and the Agent group's
   rows only.
-- Dim builds on rutis 0.19.3, as the 0.19 upgrade pins it; nothing is asked of rutis. Foreign copies
+- Lacus builds on rutis 0.19.3, as the 0.19 upgrade pins it; nothing is asked of rutis. Foreign copies
   resolve through 0.19.3's mounter. Rust copies qualify their keys with their scopes' instance ids,
   as they can today.
 - A part's nearest row is its Agent's anchor row.
@@ -68,5 +68,5 @@ The Agent group stays an instanced loader group: its row isolates the Agent's pr
 | Alternative | Why not |
 | --- | --- |
 | Keep the loader instance and thin it to one row (the design's first draft) | The launcher and the extension plugins stay rows or rows' children, and creation still reads the loader's report |
-| A host-side `PluginMounter` | It would rebuild rutis-loader's row plugin for foreign definitions (gating, host leases, refused restarts) in Dim: the shim the 0.19 upgrade rules out |
+| A host-side `PluginMounter` | It would rebuild rutis-loader's row plugin for foreign definitions (gating, host leases, refused restarts) in Lacus: the shim the 0.19 upgrade rules out |
 | Create content instances from the Agent's anchor row | They fall outside the Session's subtree, and Session close has to find them |

@@ -24,7 +24,7 @@ flowchart LR
     HP["HostPlatform of that node"]
     OCR["OCR runtime component"]
   end
-  CLI["CLI dimcode modality, image, ocr, realtime"]
+  CLI["CLI lacus modality, image, ocr, realtime"]
   AdPlug -->|"resolved per task (#861)"| Mod
   Mod -->|"per OCR task"| HP
   HP --> OCR
@@ -43,7 +43,7 @@ All dependencies are process services at the same scope ([ADR 002 D3](../../adr/
 | `Modality` | Process (control node) | Provider model selection (`ModelSelectionHost`) and non-conversational connection resolution; `pluginFiles` (extended: UTF-8 and binary); Settings business source `modality`; the per-task adapter lookup #40 decided, tracked by #861 (not delivered; the slice reads the single process service per call until it lands); HostPlatform of the control node and of each configured OCR node; diagnostics | `modalityTasks` process service; registers `modality` (`modality.*`) with `managementMethods` |
 | Adapter plugins | Process | their own provider dependencies | `modalityAdapter` service, key adapter name, declared in the plugin's `provides`; resolved per task after #861 lands |
 
-**Contracts depended on:** the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, per-call progress sink, connection-bound notifications); the per-task adapter lookup (#861, §9.1); Provider's model selection (`ResolveModelSelection::resolve`, which rejects an unselectable explicit model; [AuxiliaryModel](../appserver/auxiliary-model.md)), its selectable-model read for the option list (§9.2), and, for image generation, editing and enhancement, its non-conversational connection resolution ([overview Appendix B.2](../overview.md#b2-app-server-process-plugins), §9.3); `pluginFiles` (extended) with binary atomic replace and a format version ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)); HostPlatform spawn with isolation ([HostPlatform](../../architecture/rust-agent/plugins/HostPlatform.md), isolation supplement in [overview Appendix B.1](../overview.md#b1-session-and-branch-capabilities)).
+**Contracts depended on:** the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, per-call progress sink, connection-bound notifications); the per-task adapter lookup (#861, §9.1); Provider's model selection (`ResolveModelSelection::resolve`, which rejects an unselectable explicit model; [AuxiliaryModel](../appserver/auxiliary-model.md)), its selectable-model read for the option list (§9.2), and, for image generation, editing and enhancement, its non-conversational connection resolution ([overview Appendix B.2](../overview.md#b2-app-server-process-plugins), §9.3); `pluginFiles` (extended) with binary atomic replace and a format version ([App Server README](../../../crates/lacus-app-server/README.md#trusted-plugin-storage)); HostPlatform spawn with isolation ([HostPlatform](../../architecture/rust-agent/plugins/HostPlatform.md), isolation supplement in [overview Appendix B.1](../overview.md#b1-session-and-branch-capabilities)).
 **Contracts defined here:** category and operation identifiers; default keys `modality.<category>` and `modality.<category>.<operation>` in the `modality` settings document (Modality's own; Provider holds none); the `modalityAdapter` and `modalityTasks` services ([language-neutral](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral), A.2 and A.3; Rust binding in Appendix G); the `modality` settings document and its schema; task record and result formats (format version 1); the `modality.*` methods and the `modality.realtime.event` notification. Provider knows nothing about modalities; Modality knows no provider-specific semantics outside its adapters.
 
 ## 2. Data and state
@@ -87,7 +87,7 @@ The `defaults` member holds one entry per operation key, each a Provider model r
 
 ## 3. Flows
 
-### 3.1 Submit, wait and retrieve (`dimcode image generate`)
+### 3.1 Submit, wait and retrieve (`lacus image generate`)
 
 ```mermaid
 sequenceDiagram
@@ -158,11 +158,11 @@ A connection closes on `close`, when the opening client connection ends, after 1
 
 ### 3.4 Capability listing and default model
 
-`dimcode modality` and the Web settings page call `modality.capabilities`, which returns every category and operation with its availability reasons, selectable options, the persisted default and the model a task or consumer would use now. Nothing is hidden and there is no `--all`. Each unavailable category or operation is shown with its reason per dimension, for example "not in this build", "OCR component not installed", "no adapter", "not configured", "no adapter for the configured model" (decision E16). The last is derived from business configuration Modality has adopted (the default in the `modality` settings document or an explicit model, and its Provider connection) against the adapters Modality can resolve (§9.1).
+`lacus modality` and the Web settings page call `modality.capabilities`, which returns every category and operation with its availability reasons, selectable options, the persisted default and the model a task or consumer would use now. Nothing is hidden and there is no `--all`. Each unavailable category or operation is shown with its reason per dimension, for example "not in this build", "OCR component not installed", "no adapter", "not configured", "no adapter for the configured model" (decision E16). The last is derived from business configuration Modality has adopted (the default in the `modality` settings document or an explicit model, and its Provider connection) against the adapters Modality can resolve (§9.1).
 
 The image operations are the first implementation slice, and that slice ships only a fixture adapter: `generate`, `edit` and `enhance` are adapter operations, and `understand` is selection only. In the product build there is no adapter, so `generate`, `edit` and `enhance` report `unavailable` with an `adapter` reason ("no adapter in this build") and their defaults cannot be set; `understand` resolves and displays its default but has no runtime consumer until §9.4 lands. Flow tests configure the fixture adapter to serve the adapter operations they exercise, so a default can be set for those operations there. This is the intended scope and satisfies the issue's fixture-task acceptance, not a defect. The other categories report a `build` reason until their adapters and runtime exist.
 
-`dimcode modality set-default image.generate <provider>/<model>` and the Web page call `modality.configure`, which validates that the model is selectable through Provider and, for an adapter operation, that an available adapter serves it (for `image.understand`, that it is a selectable vision model), then writes the operation key in Modality's own `modality` settings document through its owner write (Settings CAS). `model: null` clears that key. The reply is the same snapshot `modality.capabilities` returns, including the new `revision`, so a client applies it without a second read.
+`lacus modality set-default image.generate <provider>/<model>` and the Web page call `modality.configure`, which validates that the model is selectable through Provider and, for an adapter operation, that an available adapter serves it (for `image.understand`, that it is a selectable vision model), then writes the operation key in Modality's own `modality` settings document through its owner write (Settings CAS). `model: null` clears that key. The reply is the same snapshot `modality.capabilities` returns, including the new `revision`, so a client applies it without a second read.
 
 A task resolves its model in this order: the explicit `model` in the request; the persisted default for the operation key; automatic resolution — Provider's global default selection when that model is selectable and serving the operation, otherwise the first selectable model that serves it in the order Provider's selectable-model read returns. An explicit model or a persisted default that is no longer selectable fails the task (`model_unavailable` or `default_unavailable`); an operation with no available adapter for the resolved model fails `unavailable`. Modality never substitutes another model. Only an absent default reaches automatic resolution, so clearing a default restores it. The resolved model is written into the task record and does not change when the default changes later.
 
@@ -221,7 +221,7 @@ No model-visible effect. Modality offers no tool, prompt source, input or Timeli
 | `modalityTasks` | Process service, no key | Same operations as the task methods, for other process plugins |
 | `modalityAdapter` | Process service, key adapter name; after #861 resolved per task by name; the image slice reads the single process service per call (§9.1) | Provider-executed categories |
 | `modality` settings document | Business configuration (Settings source, schema declared by Modality, written through Settings typed operations) | Operation defaults, OCR component path per node, limits; read at use time |
-| `dimcode modality`, `image`, `video`, `speech`, `music`, `audio`, `asset`, `motion`, `ocr`, `realtime` | CLI | Thin clients of the methods |
+| `lacus modality`, `image`, `video`, `speech`, `music`, `audio`, `asset`, `motion`, `ocr`, `realtime` | CLI | Thin clients of the methods |
 
 Details in Appendix A.
 
@@ -416,13 +416,13 @@ Records and result files use `pluginFiles` (extended): per-plugin root, UTF-8 an
 
 | Command | Behavior |
 | --- | --- |
-| `dimcode modality` | Table of all categories and operations; unavailable ones marked with their reason; default models |
-| `dimcode modality set-default <category>[.<operation>] <provider>/<model>` / `--clear` | `modality.configure` |
-| `dimcode modality settings [<key> [<value>]]` | Reads or writes the `modality` settings document (OCR component path per node, limits) through Settings' typed operations on that business source (Settings supplement); not a `modality.*` method |
-| `dimcode modality task list\|status\|wait\|cancel` | Task methods; `wait --out <path>` retrieves results |
-| `dimcode image generate\|edit\|enhance`, `video`, `speech synthesize\|transcribe`, `music`, `audio`, `asset`, `motion` | Submit; by default waits and writes results to `--out` or the current directory; `--no-wait` prints the id; `--json` prints the record |
-| `dimcode ocr <file> [--node <id>]` | Submit `ocr.recognize`; prints text |
-| `dimcode realtime` | Open, relay stdin lines as text frames, print events |
+| `lacus modality` | Table of all categories and operations; unavailable ones marked with their reason; default models |
+| `lacus modality set-default <category>[.<operation>] <provider>/<model>` / `--clear` | `modality.configure` |
+| `lacus modality settings [<key> [<value>]]` | Reads or writes the `modality` settings document (OCR component path per node, limits) through Settings' typed operations on that business source (Settings supplement); not a `modality.*` method |
+| `lacus modality task list\|status\|wait\|cancel` | Task methods; `wait --out <path>` retrieves results |
+| `lacus image generate\|edit\|enhance`, `video`, `speech synthesize\|transcribe`, `music`, `audio`, `asset`, `motion` | Submit; by default waits and writes results to `--out` or the current directory; `--no-wait` prints the id; `--json` prints the record |
+| `lacus ocr <file> [--node <id>]` | Submit `ocr.recognize`; prints text |
+| `lacus realtime` | Open, relay stdin lines as text frames, print events |
 
 Invoking an unavailable category prints the same reason as the listing. The first Ctrl+C during a foreground wait stops waiting and prints the task id; the task continues (A8).
 

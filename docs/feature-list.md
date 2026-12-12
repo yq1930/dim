@@ -1,6 +1,6 @@
 # CLI feature list
 
-This list describes the target capabilities of the native `dimcode` CLI. Lacus.app bundles it as `Contents/MacOS/lacus-cli`.
+This list describes the target capabilities of the native `lacus` CLI. Lacus.app bundles it as `Contents/MacOS/lacus-cli`.
 
 The CLI owns terminal and command interactions; the App Server owns host configuration, external protocols and persisted Sessions; Agent v4 Capabilities own branch execution. The [architecture](architecture/README.md) and [foundation ADR](adr/001-harness-foundation.md) define the existing contracts. Provider-specific account behavior belongs to separately maintained plugins under the [managed provider boundary](architecture/development.md#managed-provider-boundary).
 
@@ -80,8 +80,8 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - Streaming output: display Agent replies, model-provided reasoning previews and tool results as they arrive. Reasoning has a single-line preview without a separate full-text expansion entry.
 - Run status: show the current task, tool status and errors; scrollback also shows elapsed run and tool-wait time, and the Web timeline the run's elapsed time. The Web sidebar marks each Session as waiting for the operator, running or unread.
 - Failed runs: in the Web timeline, the notice of a line's latest failed turn offers Retry, which runs the line again from where it stopped without sending the operator's message twice.
-- Terminal status: tell the terminal whether dim is idle, working, waiting on a permission or a question, done or failed (OSC 7501), in both terminal UI modes, so tabs and inboxes can show it; `DIM_TERMINAL_STATUS=off` turns it off.
-- Terminal progress bar: an indeterminate bar while a run works and a paused one while it waits on a permission or a question (OSC 9;4), in both terminal UI modes, on Windows Terminal, ConEmu, Ghostty, WezTerm and iTerm2 3.6.6+; `DIM_TERMINAL_PROGRESS=off` turns it off and `on` draws it in any terminal.
+- Terminal status: tell the terminal whether Lacus is idle, working, waiting on a permission or a question, done or failed (OSC 7501), in both terminal UI modes, so tabs and inboxes can show it; `LACUS_TERMINAL_STATUS=off` turns it off.
+- Terminal progress bar: an indeterminate bar while a run works and a paused one while it waits on a permission or a question (OSC 9;4), in both terminal UI modes, on Windows Terminal, ConEmu, Ghostty, WezTerm and iTerm2 3.6.6+; `LACUS_TERMINAL_PROGRESS=off` turns it off and `on` draws it in any terminal.
 - File change feedback: show write/edit results and diff summaries; a write that replaces a file reports its diff too. The Web workspace's Changes panel lists every file a Session's main line changed, with each change's diff and line numbers; comments on its lines go into the composer as one review message.
 - Web composer commands: `/review` reviews the workspace's uncommitted changes (optionally with a focus), `/status` shows the session's model, mode, context and workspace, `/copy` copies the last reply and `/diff` opens the Changes panel.
 - Tool approvals: allow or deny operations during a run, with one-time authorization and remembered permission decisions. The Web prompt's “Reject and say why” steers the operator's words into the run with the refusal, and keys pressed while it comes up or in a run of typing answer nothing.
@@ -185,43 +185,43 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 
 ## CLI commands
 
-- `dimcode` / `dimcode tui`: start the interactive terminal.
-- `dimcode tui --fullscreen` / `dimcode tui --scrollback`: select the terminal mode.
-- `dimcode tui --fullscreen default` / `dimcode tui --scrollback default`: set the default terminal mode without starting a Session.
-- `dimcode tui --session <id>`: open a specified Session.
-- `dimcode exec`: execute a headless task with stdin, images, model selection, permissions and prompt configuration.
-- `dimcode exec resume`: resume an existing Session and continue execution.
-- `dimcode exec --json`: emit a JSONL event stream.
-- `dimcode exec --rpc`: start a persistent JSON-RPC service.
-- `dimcode exec --verify <command> --repair-attempts <n>`: verify after execution and continue repairing on failure up to the configured attempt count.
-- `dimcode acp`: start the ACP service.
-- `dimcode provider`: manage Providers.
-- `dimcode model`: view and refresh models, and configure subagent model policies.
-- `dimcode login [PROVIDER]`, `dimcode account PROVIDER` and `dimcode logout PROVIDER` sign in, show account status and sign out.
-- `dimcode session`: view, rename, export, delete and clean up Sessions.
-- `dimcode export`: export a Session's whole Timeline, including every final model request ([ADR 005](adr/005-observability.md) D3).
-- `dimcode plugin`: manage plugin installations and marketplaces.
-- `dimcode mcp`: manage MCP servers, their configuration and authorization.
-- `dimcode hooks`: review and manage command Hooks.
-- `dimcode web`: start the Web workspace.
-- `dimcode remote`: manage the Remote service and phone authorization.
-- `dimcode --version` displays the build version.
-- `dimcode help`: command help.
+- `lacus` / `lacus tui`: start the interactive terminal.
+- `lacus tui --fullscreen` / `lacus tui --scrollback`: select the terminal mode.
+- `lacus tui --fullscreen default` / `lacus tui --scrollback default`: set the default terminal mode without starting a Session.
+- `lacus tui --session <id>`: open a specified Session.
+- `lacus exec`: execute a headless task with stdin, images, model selection, permissions and prompt configuration.
+- `lacus exec resume`: resume an existing Session and continue execution.
+- `lacus exec --json`: emit a JSONL event stream.
+- `lacus exec --rpc`: start a persistent JSON-RPC service.
+- `lacus exec --verify <command> --repair-attempts <n>`: verify after execution and continue repairing on failure up to the configured attempt count.
+- `lacus acp`: start the ACP service.
+- `lacus provider`: manage Providers.
+- `lacus model`: view and refresh models, and configure subagent model policies.
+- `lacus login [PROVIDER]`, `lacus account PROVIDER` and `lacus logout PROVIDER` sign in, show account status and sign out.
+- `lacus session`: view, rename, export, delete and clean up Sessions.
+- `lacus export`: export a Session's whole Timeline, including every final model request ([ADR 005](adr/005-observability.md) D3).
+- `lacus plugin`: manage plugin installations and marketplaces.
+- `lacus mcp`: manage MCP servers, their configuration and authorization.
+- `lacus hooks`: review and manage command Hooks.
+- `lacus web`: start the Web workspace.
+- `lacus remote`: manage the Remote service and phone authorization.
+- `lacus --version` displays the build version.
+- `lacus help`: command help.
 
 ## Multimodal
 
-- `dimcode image generate`: generate images.
-- `dimcode image edit`: edit with reference images and masks.
-- `dimcode image enhance`: upscale, restore, denoise, sharpen, remove backgrounds and colorize.
-- `dimcode image read`: understand image content.
-- `dimcode modality`: view capabilities and configure default Providers and models.
-- `dimcode modality task`: view tasks, query status, wait for completion and cancel; show only capabilities supported by the current build.
+- `lacus image generate`: generate images.
+- `lacus image edit`: edit with reference images and masks.
+- `lacus image enhance`: upscale, restore, denoise, sharpen, remove backgrounds and colorize.
+- `lacus image read`: understand image content.
+- `lacus modality`: view capabilities and configure default Providers and models.
+- `lacus modality task`: view tasks, query status, wait for completion and cancel; show only capabilities supported by the current build.
 - The following are available only in specific Desktop builds and are outside the standalone CLI's default scope:
-  - `dimcode video`: video generation, editing and enhancement.
-  - `dimcode speech`: speech synthesis and transcription.
-  - `dimcode music`: music generation.
-  - `dimcode audio`: audio generation.
-  - `dimcode asset`: 3D asset generation.
-  - `dimcode motion`: motion-data generation.
-  - `dimcode realtime`: realtime connections.
-  - `dimcode ocr`: image and PDF text recognition; requires OCR runtime components.
+  - `lacus video`: video generation, editing and enhancement.
+  - `lacus speech`: speech synthesis and transcription.
+  - `lacus music`: music generation.
+  - `lacus audio`: audio generation.
+  - `lacus asset`: 3D asset generation.
+  - `lacus motion`: motion-data generation.
+  - `lacus realtime`: realtime connections.
+  - `lacus ocr`: image and PDF text recognition; requires OCR runtime components.

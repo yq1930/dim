@@ -5,7 +5,7 @@ import { defineStore } from "pinia"
 export type TranscriptView = "normal" | "thinking" | "verbose"
 export const TRANSCRIPT_VIEWS: readonly TranscriptView[] = ["normal", "thinking", "verbose"]
 
-const STORAGE_KEY = "dim-web.preferences.v1"
+const STORAGE_KEY = "lacus-web.preferences.v1"
 
 /** The auto-compaction windows offered for new Sessions, in tokens; 0 follows the model. */
 export const AUTO_COMPACT_WINDOWS: readonly number[] = [0, 128_000, 256_000, 512_000]

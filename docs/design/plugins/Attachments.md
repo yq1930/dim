@@ -39,9 +39,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | `AttachmentsPlugin` | Session | `S:SessionIdentity`; `P:sessionFiles` (SessionStore); `S:sessionMethods` | Registers `attachment` (`attachment.put`) with `sessionMethods` |
 
-Attachments never writes the Timeline, never sees images and owns no data. Its only process dependency, SessionStore, is a core part that Agents already depends on (`When<(SessionStore, SqliteStorage)>` in [agents.rs](../../../crates/dim-app-server/src/agents.rs)), so it adds no reload edge (ADR 002 D3).
+Attachments never writes the Timeline, never sees images and owns no data. Its only process dependency, SessionStore, is a core part that Agents already depends on (`When<(SessionStore, SqliteStorage)>` in [agents.rs](../../../crates/lacus-app-server/src/agents.rs)), so it adds no reload edge (ADR 002 D3).
 
-**Installation.** The App Server's `serve` ([lib.rs](../../../crates/dim-app-server/src/lib.rs)) installs Attachments next to Mcp's Session part when the host has native storage and local execution (`native_home`): SessionStore exists only with native storage, and only local execution gives the model `read`. The part registers `attachment` with its Session's `sessionMethods` when it applies, so every Session of that host has `attachment`; a host without Attachments answers `attachment.put` with `unknown_method`, because no namespace of the Session holds the name ([session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)).
+**Installation.** The App Server's `serve` ([lib.rs](../../../crates/lacus-app-server/src/lib.rs)) installs Attachments next to Mcp's Session part when the host has native storage and local execution (`native_home`): SessionStore exists only with native storage, and only local execution gives the model `read`. The part registers `attachment` with its Session's `sessionMethods` when it applies, so every Session of that host has `attachment`; a host without Attachments answers `attachment.put` with `unknown_method`, because no namespace of the Session holds the name ([session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)).
 
 Contracts depended on:
 
@@ -50,7 +50,7 @@ Contracts depended on:
 - FileStorage (S6, #87): reached only through SessionStore, which looks the Session's node up on each call (#38). Attachments names no FileStorage operation.
 - `read` (WorkspaceTools): reads an absolute path; the Session-owned file `put` returns satisfies file scope without a grant. Tool admission still follows the preset and tool lists ([Permission contract](../../architecture/rust-agent/plugins/Permission.md#policy-contract)).
 - ModelProvider's image handling at request build (S11; requirements in [A.4](#a4-requirements-to-other-owners)).
-- The transport frame limit, 16 MiB per request (`MAX_FRAME_BYTES`, [outbound.rs](../../../crates/dim-app-server/src/outbound.rs)).
+- The transport frame limit, 16 MiB per request (`MAX_FRAME_BYTES`, [outbound.rs](../../../crates/lacus-app-server/src/outbound.rs)).
 
 Contracts defined here: `attachment.put`, its error codes and limits, the CLI image checks and the paste reference format. Attachments names no other plugin's internal type.
 
@@ -136,7 +136,7 @@ The unload waits for the put, as it waits for every call the provider admitted (
 
 ```text
 Client      Rpc        Branch Timeline                      Model           WorkspaceTools
-  |-- session.submit "... [Pasted text: /db-dir/dimcode.sqlite.session-files/<id>/paste.txt (120 lines)]"
+  |-- session.submit "... [Pasted text: /db-dir/lacus.sqlite.session-files/<id>/paste.txt (120 lines)]"
   |          |-- input/message ->|
   |          |                   | input/applied, then consumed with a model request
   |          |                   |-- user text with the path ------>|
@@ -306,7 +306,7 @@ The CLI reads images (clipboard, `@`, pasted paths), checks them (A.1) and sends
 
 Images in tool results are outside this requirement. How S11 reads the capability and where in ModelProvider it converts are S11's design.
 
-**SessionStore: `sessionFiles` (S5a, #59, merged in #95).** Nothing beyond S5a's design: `put` with the codes above, the name rule and the 16 MiB cap, the token checked right before txn 2, and `SessionFilesHost` in dim-agent-capabilities `host` (session files Appendix A). This review aligns session files §9.2 with A.2: the reply has no `lines`, `cancelled` maps to `service_reloading`, and `storage` to `storage_failed`.
+**SessionStore: `sessionFiles` (S5a, #59, merged in #95).** Nothing beyond S5a's design: `put` with the codes above, the name rule and the 16 MiB cap, the token checked right before txn 2, and `SessionFilesHost` in lacus-agent-capabilities `host` (session files Appendix A). This review aligns session files §9.2 with A.2: the reply has no `lines`, `cancelled` maps to `service_reloading`, and `storage` to `storage_failed`.
 
 **FileStorage (S6, #51).** None: Attachments reaches files only through SessionStore.
 
@@ -364,7 +364,7 @@ P2 flow tests, through public RPC on an App Server with native storage and local
 2. A given `name` is kept. An empty `text`, a `name` such as `../x`, `.hidden` or `AUTH.JSON`, and a `text` of 10 MiB plus one byte are rejected with `attachment_invalid` or `attachment_too_large`, and no file appears in the Session-files directory.
 3. A host without native storage answers `attachment.put` with `unknown_method`.
 
-The rest of the A.2 mapping is also tested (Q11). Through RPC, a storage failure (an entry occupying `<db>.session-files`) answers `storage_failed` with nothing owned, and a retry stores the file; a closed Session answers `session_closed`. An unload, a Session record gone before the commit and an inactive node cannot be triggered reliably through RPC, so they run at the `sessionMethods` contract Rpc dispatches to, over the real SessionStore: `service_reloading`, `session_closed` and `node_unavailable`, each with nothing stored. SessionStore's own `too_large` cannot follow the 10 MiB check and has no test. Fork sharing and deletion are covered by S5a at SessionStore's Rust API and by S5c through RPC (`session.fork` and `session.delete` do not exist yet). Tests: [attachments_flow.rs](../../../crates/dim-app-server/tests/attachments_flow.rs).
+The rest of the A.2 mapping is also tested (Q11). Through RPC, a storage failure (an entry occupying `<db>.session-files`) answers `storage_failed` with nothing owned, and a retry stores the file; a closed Session answers `session_closed`. An unload, a Session record gone before the commit and an inactive node cannot be triggered reliably through RPC, so they run at the `sessionMethods` contract Rpc dispatches to, over the real SessionStore: `service_reloading`, `session_closed` and `node_unavailable`, each with nothing stored. SessionStore's own `too_large` cannot follow the 10 MiB check and has no test. Fork sharing and deletion are covered by S5a at SessionStore's Rust API and by S5c through RPC (`session.fork` and `session.delete` do not exist yet). Tests: [attachments_flow.rs](../../../crates/lacus-app-server/tests/attachments_flow.rs).
 
 Image half, owned by S11 and the CLI:
 
@@ -406,14 +406,14 @@ Verification: `./dev check`, `cargo clippy --workspace --all-targets --locked --
 
 ## Appendix G. Rust binding
 
-Attachments is implemented in Rust in its own crate, `dim-agent-attachments` ([lib.rs](../../../crates/dim-agent-attachments/src/lib.rs)), which depends on dim-agent-runtime and dim-agent-capabilities and not on dim-app-server; `xtask check` keeps it below the App Server composition layer. C1's names below are those merged in #83.
+Attachments is implemented in Rust in its own crate, `lacus-agent-attachments` ([lib.rs](../../../crates/lacus-agent-attachments/src/lib.rs)), which depends on lacus-agent-runtime and lacus-agent-capabilities and not on lacus-app-server; `xtask check` keeps it below the App Server composition layer. C1's names below are those merged in #83.
 
 | Neutral contract | Rust binding |
 | --- | --- |
 | Plugin | `TypedPlugin`; `Deps = (Keyed<SessionIdentity>, Keyed<SessionFilesHost>, Keyed<SessionMethods>)` |
-| Installation | `dim_agent_attachments::install(builder)`: `builder.require_feature(Feature::new("Attachments").session("Attachments", |names| names.part(AttachmentsPlugin)))`, a plugin that registers its Session part, required by the profile. `serve` calls it when `native_home` is set; xtask's local graph calls it too |
-| Namespace `attachment` | `methods.register(ctx, "attachment", vec![MethodDecl::new("attachment.put", true, Interruption::Drain)], handler)` on the `Keyed<SessionMethods>` dependency (`dim_agent_capabilities::methods`), called in `apply` after the plugin's own effects. `Handler` takes `(method, params, CancellationToken, Progress)`; `Progress` is unused (`progress: false`) |
+| Installation | `lacus_agent_attachments::install(builder)`: `builder.require_feature(Feature::new("Attachments").session("Attachments", |names| names.part(AttachmentsPlugin)))`, a plugin that registers its Session part, required by the profile. `serve` calls it when `native_home` is set; xtask's local graph calls it too |
+| Namespace `attachment` | `methods.register(ctx, "attachment", vec![MethodDecl::new("attachment.put", true, Interruption::Drain)], handler)` on the `Keyed<SessionMethods>` dependency (`lacus_agent_capabilities::methods`), called in `apply` after the plugin's own effects. `Handler` takes `(method, params, CancellationToken, Progress)`; `Progress` is unused (`progress: false`) |
 | Params and reply | `methods::params::<T>(params)` (`invalid_params` on a wrong shape, unknown fields included) and `methods::reply(value)` |
 | `sessionFiles.put` | `SessionFilesHost(Arc<dyn SessionFilesService>)`: `put(session_id, name, content: Vec<u8>, cancel)` returns `StoredSessionFile {file_id, path, bytes}` or `SessionFileError {code: SessionFileErrorCode, message}` ([session files Appendix A](../appserver/session-files.md#appendix-a-rust-binding)); `session_id` comes from `SessionIdentity`, `cancel` is the handler's token |
 | Errors | `NotFound` → `RpcError::closed()`; `Cancelled` → `RpcError::reloading()`; `Invalid`, `TooLarge`, `NodeUnavailable`, `Storage` and Attachments' own checks → `RpcError::app(-32000, code, message)` with the codes of A.2 |
-| Image content block | `ContentBlock::Image { source: ImageSource { source_type: Base64 \| Url, media_type, data, url } }` ([content.rs](../../../crates/dim-agent-types/src/content.rs)) |
+| Image content block | `ContentBlock::Image { source: ImageSource { source_type: Base64 \| Url, media_type, data, url } }` ([content.rs](../../../crates/lacus-agent-types/src/content.rs)) |

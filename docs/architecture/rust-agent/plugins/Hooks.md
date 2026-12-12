@@ -18,13 +18,13 @@ is in the generated App Server services page.
 A plugin's document is registered through `P:HooksService`, kept as the
 `{dir, hooks}` entry of `hooks-plugins` and read after the user's and the
 project's sources as `plugin:<id>`; its commands read the entry's `dir` as
-`DIM_PLUGIN_ROOT`. The user's and the project's commands never set it, and
+`LACUS_PLUGIN_ROOT`. The user's and the project's commands never set it, and
 `CLAUDE_PLUGIN_ROOT` and `GROK_PLUGIN_ROOT` stay out of every command's
 environment.
 
 ## HooksSession
 
-Owner: [hooks/runner.rs](../../../../crates/dim-agent-capabilities/src/hooks/runner.rs).
+Owner: [hooks/runner.rs](../../../../crates/lacus-agent-capabilities/src/hooks/runner.rs).
 Provides the Session's single `S:HooksRuntime`, which reads the effective hook
 sources for the Session's working directory, builds the payload of one hook
 point, and runs its commands. It also registers the submit check `hooks` with
@@ -42,7 +42,7 @@ start: a change to the user's `hooks.json` or to a project document applies to
 the next hook point, and the catalog is recomputed rather than cached. Reading
 is a `S:HookSourcesHost` call, which the App Server binds to Settings and
 FileStorage; a Session whose host binds no sources (the scripted model
-assembly) sees an empty catalog. `DIMCODE_HOME` comes from the same port, so a
+assembly) sees an empty catalog. `LACUS_HOME` comes from the same port, so a
 Session started by a product daemon passes the daemon's product home into every
 hook command and a Session without one sets nothing.
 
@@ -58,7 +58,7 @@ cancellation token terminates its process tree on close.
 | `S:HookSourcesHost` | Read the effective documents of the user, the workspace and the plugins. |
 | `P:HostPlatform` | Build each command's process spec, environment and process tree. |
 | `S:SessionConfig` | Pass the working directory and permission facts to the payload. |
-| `S:SessionIdentity` | Name the Session in the payload and `DIM_SESSION_ID`. |
+| `S:SessionIdentity` | Name the Session in the payload and `LACUS_SESSION_ID`. |
 | `S:SubmitChecks` | Register `hooks`, the `UserPromptSubmit` check the operator-input entries call. |
 
 <!-- generated:plugin HooksSession — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->
@@ -72,7 +72,7 @@ cancellation token terminates its process tree on close.
 
 ## HooksBranch
 
-Owner: [hooks/runner.rs](../../../../crates/dim-agent-capabilities/src/hooks/runner.rs).
+Owner: [hooks/runner.rs](../../../../crates/lacus-agent-capabilities/src/hooks/runner.rs).
 Folds the branch's committed events into a consumed view and evaluates the hook
 points that follow from them: `PostToolUse` and `PostToolUseFailure` after a
 settled tool result, `PermissionRequest` and `Notification` at an approval
@@ -104,7 +104,7 @@ Before writing, the branch rechecks the consumed view: output whose triggering
 fact an interrupt or a newer *consumed* operator input has overtaken is
 dropped, and `SessionStart` output is also dropped once a turn has started on
 the branch, because its block must come before the first turn. An input counts as the operator's when it carries `user` content and
-its first block is not a `<dim-…>` source marker (session access A.1–A.2), and
+its first block is not a `<lacus-…>` source marker (session access A.1–A.2), and
 only its `input/consumed` counts, so a queued input or another source's input
 drops nothing.
 
@@ -116,12 +116,12 @@ error at 2 KiB for a failure or blocking reason, and a context block at 16 KiB.
 The README of the local profile carries the process facts; the timeout,
 `onFailure`, `async` and de-duplication rules are the design's.
 
-`Stop` writes a `<dim-hooks kind="follow-up">` input only when at least one
+`Stop` writes a `<lacus-hooks kind="follow-up">` input only when at least one
 handler blocks, carrying the block reasons and then the contexts in catalog
 order; a context alone contributes nothing. The input queues a new turn,
 bounded at three consecutive follow-ups, and a turn driven by an operator
 input resets the count. The follow-up is recognized from its own
-`dim-hooks kind="follow-up"` marker as the view folds the branch, so the
+`lacus-hooks kind="follow-up"` marker as the view folds the branch, so the
 identity and the count are rebuilt from the Timeline when the part or the
 Session restores, and another source's queued input is never counted.
 
@@ -163,7 +163,7 @@ reported by `hooks.catalog` rather than at the hook point.
 
 ## Tests
 
-[hooks_flow.rs](../../../../crates/dim-agent-capabilities/tests/hooks_flow.rs):
+[hooks_flow.rs](../../../../crates/lacus-agent-capabilities/tests/hooks_flow.rs):
 `session_start_writes_one_keyed_block_per_hook_and_the_model_sees_it`,
 `session_start_context_is_dropped_once_the_first_turn_has_run`,
 `session_start_context_is_dropped_by_an_interrupt`,
@@ -247,16 +247,16 @@ the two observation hooks is the reported failure, not a block;
 `a_failure_keeps_a_bounded_stderr_excerpt` pins the diagnostic's excerpt; and
 `hooks_settings.rs`'s `a_hook_point_reads_sources_without_authorizing_a_project`
 pins that reading a Session's sources never authorizes a workspace.
-[hooks_settings_flow.rs](../../../../crates/dim-app-server/tests/hooks_settings_flow.rs):
+[hooks_settings_flow.rs](../../../../crates/lacus-app-server/tests/hooks_settings_flow.rs):
 `catalog_reports_sources_states_and_never_reads_foreign_hook_files`,
 `project_hooks_stay_disabled_until_the_user_enables_them_and_edits_apply`,
 `a_user_document_is_saved_with_revisions_and_reports_disable_all_hooks`,
 `plugin_documents_are_registered_listed_and_kept_by_their_owner`;
-[transport_flow/plugin_manager.rs](../../../../crates/dim-app-server/tests/transport_flow/plugin_manager.rs):
+[transport_flow/plugin_manager.rs](../../../../crates/lacus-app-server/tests/transport_flow/plugin_manager.rs):
 `plugin_hooks_run_with_their_plugin_root_and_follow_the_record` and
 `a_refused_plugin_hook_document_stops_only_its_own_kind` pin the owner
 operations end to end, and `plugin_hooks_follow_the_hooks_owner` pins that an
 absent owner skips only its kind and that turning HooksSettings on registers
 that kind;
-[host_platform_flow.rs](../../../../crates/dim-agent-capabilities/tests/host_platform_flow.rs):
+[host_platform_flow.rs](../../../../crates/lacus-agent-capabilities/tests/host_platform_flow.rs):
 `spawn_with_stdin_delivers_the_bytes_and_closes_the_pipe`.

@@ -21,7 +21,7 @@ The following methods apply only to this kind of member.
 The provider-member boundary proposed in ExternalAgent #254
 distinguishes a delivered `agent_id` containing `:` (`<kind>:<rest>`) from the
 native Agents' IDs, which never contain `:`. For a provider member, the field
-named `session_id` carries an opaque member ID, not a dim Session. Never pass
+named `session_id` carries an opaque member ID, not a Lacus Session. Never pass
 it to `session.attach`, `session.history`, `session.stop` or `session.detach`,
 even if its text resembles a Session ID. This compatibility boundary is part
 of the §7 extension; #254's provider implementation/notice availability
@@ -35,9 +35,9 @@ is not delivered by this document.
 | `session.detach {sessionId}` | Release this connection's member observation |
 | `session.stop {sessionId,branchId,reason}` | The existing explicit member interruption control |
 
-The native [connection subscription](../../crates/dim-app-server/src/connection/subscription.rs)
+The native [connection subscription](../../crates/lacus-app-server/src/connection/subscription.rs)
 stores attachments by Session ID; attaching a member does not replace the leader's
-attachment. [History](../../crates/dim-app-server/src/connection/tree.rs) reads the
+attachment. [History](../../crates/lacus-app-server/src/connection/tree.rs) reads the
 named Session and branch through the existing authorization and dispatch boundary.
 Attaching can restore an unloaded member through the existing acquire path and
 keeps it pinned while attached. This does not invoke the CLI's editable resume
@@ -284,7 +284,7 @@ Provider cards retain the leader's request/delivered/result facts. If
 notice's `agentId` and `extSessionId` as member activity. The proposed notice has
 no delegation request ID and is not replayed; it cannot reconstruct a task's
 historical activity or be attributed to a particular reused-member request.
-Show absence as activity not observed on this attachment. No dim model is
+Show absence as activity not observed on this attachment. No Lacus model is
 exposed by that notice, so do not display the leader's model as the provider's.
 
 `session.summaries` is not the current-model source: its `model` comes from the
@@ -425,7 +425,7 @@ labels and result text are sanitized before styling, wrapped at narrow widths
 and kept out of the leader draft. Model/activity loading/error is distinct from
 delegation failure.
 An ended card can show a last-observed Session model only when this client
-actually observed one. A provider card has no dim model/conversation button;
+actually observed one. A provider card has no Lacus model/conversation button;
 its result summary is the leader's actual collaboration result. Later member
 activity does not turn an ended card's metadata into a claim about that task.
 
@@ -517,7 +517,7 @@ the creation model and leader's configuration must not overwrite it.
   stop-all must send no Session attach/history/stop/detach for it. Its leader
   facts remain visible. When #254 supplies activity, show only received
   leader-side notices as member activity; reconnect does not invent replay,
-  request correlation or a dim model. No provider call/approval control is added.
+  request correlation or a Lacus model. No provider call/approval control is added.
 - For Session cards, keyboard focus/Enter and fullscreen click open the correct
   read-only Session.
   Preserve user-message edit/navigation, selection/copy, leader draft, scroll

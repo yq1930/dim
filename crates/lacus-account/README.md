@@ -4,15 +4,15 @@ The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user sign
 
 ## Lacus build
 
-`dimcode` installs the plugin with `lacus_account::row(base)` when it is compiled with `LACUS_ACCOUNT_URL`, the account service's http(s) base URL. A URL that is not http(s) stops `dimcode` at start. See the [managed provider boundary](../../docs/architecture/development.md#managed-provider-boundary).
+`lacus` installs the plugin with `lacus_account::row(base)` when it is compiled with `LACUS_ACCOUNT_URL`, the account service's http(s) base URL. A URL that is not http(s) stops `lacus` at start. See the [managed provider boundary](../../docs/architecture/development.md#managed-provider-boundary).
 
 ```bash
-LACUS_ACCOUNT_URL=https://account.example.com cargo build --release -p dimcode
-target/release/dimcode --home /path/to/development-home login lacus-account
-target/release/dimcode --home /path/to/development-home account lacus-account
+LACUS_ACCOUNT_URL=https://account.example.com cargo build --release -p lacus
+target/release/lacus --home /path/to/development-home login lacus-account
+target/release/lacus --home /path/to/development-home account lacus-account
 ```
 
-The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` show the login page's address, as a link and a QR code, and the attempt's user code, which the page repeats.
+The Web workspace's Account settings, the terminal UI's `/login` and `lacus login` show the login page's address, as a link and a QR code, and the attempt's user code, which the page repeats.
 
 ## Verification
 

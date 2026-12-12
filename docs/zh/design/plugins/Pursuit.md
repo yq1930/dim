@@ -43,7 +43,7 @@
 | `fold.rs` | 折叠读取 `judge`（来自 `set`，`edit` 保留）；评审裁判下，干活模型的 `completed` 块是请求，不改变状态，目标运行时为 `active`（Goal A16 中的例外）。请求既不是 `set` 也不是 `resume`，所以不移动 `A`：计数仍是 `max(A, last_operator)` 之后的续跑数（[Goal §2](Goal.md#2-数据与状态)）。Goal 的 `decided` 也把 `goal:evaluate:N` 的 `branch/create` 算作 `N` 的决定。以及下面的决策和文本 |
 | `branch.rs` | Dispatcher key 新增 `branch/create` 和 `branch/create-failed`；创建评审分支；在评审分支上承担评审角色（§4.2） |
 
-不新增服务、Settings 字段或事件类型，新增的注入只有 Goal 的 `sessionLifecycle`（§13）。评审分支是普通的 host 来源子分支；它的第一条 Queue 输入是提示词（[TimelineTree `first_input`](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs)）。那里的 Goal 没有属于自己的目标，并像在任何子分支上一样写入起始 `clear`（[Goal §3.4](Goal.md#34-新分支清除继承的目标)），所以它不会续跑。
+不新增服务、Settings 字段或事件类型，新增的注入只有 Goal 的 `sessionLifecycle`（§13）。评审分支是普通的 host 来源子分支；它的第一条 Queue 输入是提示词（[TimelineTree `first_input`](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs)）。那里的 Goal 没有属于自己的目标，并像在任何子分支上一样写入起始 `clear`（[Goal §3.4](Goal.md#34-新分支清除继承的目标)），所以它不会续跑。
 
 ## 4. Goal 中的决策
 
@@ -61,7 +61,7 @@
 
 ### 4.2 评审分支
 
-Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `branch/start` 分发时追加的是 Append，不算在内，与 TimelineTree 的创建规则相同）：首行为 `<dim-goal kind="evaluate" branch="B" evaluation="N">` 的用户文本，且 `B` 是本分支 `branch/start` 的 `parent`。随 #427，识别改为读这条线的来源（[§13](#13-结束评审者随-427)）。
+Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `branch/start` 分发时追加的是 Append，不算在内，与 TimelineTree 的创建规则相同）：首行为 `<lacus-goal kind="evaluate" branch="B" evaluation="N">` 的用户文本，且 `B` 是本分支 `branch/start` 的 `parent`。随 #427，识别改为读这条线的来源（[§13](#13-结束评审者随-427)）。
 
 | 消费的事件 | 条件 | 动作 |
 | --- | --- | --- |
@@ -80,12 +80,12 @@ Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `br
 
 | 写入 | 位置、key | 模式 | 文本 |
 | --- | --- | --- | --- |
-| 评审提示词 | E，第一条输入 | Queue | `<dim-goal kind="evaluate" branch="B" evaluation="N">` / `You are an evaluator. Branch B reported that its goal is completed. Only you decide whether it is. Do not continue the work, do not change files or settings, and do not call goal_update.` / 空行 / `Objective:` / `<objective>` / 空行 / `Reported result:` / `<summary>` / 空行 / `Verify the facts yourself by reading files and running checks; do not rely on the report or on earlier messages. End your reply with exactly one of:` / `DONE: <the verified result>` / `CONTINUE: followed by the items that are at least still missing, one per line, each with its evidence` / `BLOCKED: <what only the user can provide>` |
-| 追问 | E，无 key | Queue | `<dim-goal kind="evaluate-again" after="M" branch="E">` / `Your reply did not end with a conclusion. End your reply with exactly one of DONE:, CONTINUE: or BLOCKED: as described above.` |
-| 结论 | B，无 key | Append | `<dim-goal kind="report" result="done\|continue\|blocked\|failed" evaluation="N" evaluator="E" branch="B">` / `Evaluator report:` / `<结论，或 "the evaluator's turn did not complete">` |
-| `done` | B，`goal:status` | Append | `<dim-goal kind="goal" op="completed" by="evaluator" evaluation="N" branch="B">` / `Result:` / `<result>` / 空行 / `An evaluator verified that the goal for branch B is completed. Do not continue working toward it on your own.` |
+| 评审提示词 | E，第一条输入 | Queue | `<lacus-goal kind="evaluate" branch="B" evaluation="N">` / `You are an evaluator. Branch B reported that its goal is completed. Only you decide whether it is. Do not continue the work, do not change files or settings, and do not call goal_update.` / 空行 / `Objective:` / `<objective>` / 空行 / `Reported result:` / `<summary>` / 空行 / `Verify the facts yourself by reading files and running checks; do not rely on the report or on earlier messages. End your reply with exactly one of:` / `DONE: <the verified result>` / `CONTINUE: followed by the items that are at least still missing, one per line, each with its evidence` / `BLOCKED: <what only the user can provide>` |
+| 追问 | E，无 key | Queue | `<lacus-goal kind="evaluate-again" after="M" branch="E">` / `Your reply did not end with a conclusion. End your reply with exactly one of DONE:, CONTINUE: or BLOCKED: as described above.` |
+| 结论 | B，无 key | Append | `<lacus-goal kind="report" result="done\|continue\|blocked\|failed" evaluation="N" evaluator="E" branch="B">` / `Evaluator report:` / `<结论，或 "the evaluator's turn did not complete">` |
+| `done` | B，`goal:status` | Append | `<lacus-goal kind="goal" op="completed" by="evaluator" evaluation="N" branch="B">` / `Result:` / `<result>` / 空行 / `An evaluator verified that the goal for branch B is completed. Do not continue working toward it on your own.` |
 | `blocked` | B，`goal:status` | Append | `op="blocked" by="evaluator"`；`Blocker:` / `<what is needed>` / 空行 / `An evaluator found that the goal for branch B cannot proceed without the user. Do not continue working toward it on your own.` |
-| `continue` | B，Goal 续跑 | Queue | `<dim-goal kind="continuation" count="k" limit="L" after="N" evaluation="N" branch="B">` / `An evaluator checked your report that the goal for branch B is completed and found it is not achieved yet. Its report above lists items that are at least still missing; the list may be incomplete. Assess yourself how far the goal still is, then continue working toward it. When you think it is achieved, call goal_update with status "completed" again.` |
+| `continue` | B，Goal 续跑 | Queue | `<lacus-goal kind="continuation" count="k" limit="L" after="N" evaluation="N" branch="B">` / `An evaluator checked your report that the goal for branch B is completed and found it is not achieved yet. Its report above lists items that are at least still missing; the list may be incomplete. Assess yourself how far the goal still is, then continue working toward it. When you think it is achieved, call goal_update with status "completed" again.` |
 | `failed` | B，`goal:status` | Append | Goal 的暂停文本，原因短语 "the evaluator could not check the result" |
 
 评审裁判下，干活模型的 `completed` 块是请求，不改变折叠中的状态（目标运行时为 `active`）；在结局或变更取代它之前，它一直是最新的状态块。这是 Goal 折叠规则唯一的例外，记录在 Goal A16 中：重放出的状态块读作 `completed`，目标却是 active。结论输入与 Goal 自己的写入一样，没有 key，也没有 `user` 内容，所以不改变状态，不是操作者输入，也不重置计数（Goal A5）。它只有一个块，即报告本身：Goal 从第一个块读取写入的标记（[Goal A.5](Goal.md#a5-模型可见文本)），所以报告若不在其输入的第一个块中，不产生任何决定。
@@ -122,7 +122,7 @@ Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `br
 
 ## 9. 验收
 
-干活的模型和评审者都用假模型，放在 `crates/dim-goal/tests` 的流程测试中：
+干活的模型和评审者都用假模型，放在 `crates/lacus-goal/tests` 的流程测试中：
 
 1. 评审裁判：续跑是 Goal 的。干活的模型报告 `completed`；状态保持 `active`；该回合结束时在 `N` 处创建一个带 `goal:evaluate:N` 的评审分支，不写续跑。`DONE` 得到评审者判定的 `completed`。
 2. 带两行清单的 `CONTINUE` 得到结论和一次续跑（在 `max(A, last_operator)` 之后的续跑上 `count` + 1；干活模型的请求和结论都不移动 `A`，也不重置计数，C5 与任何回合结束时一样适用）；`BLOCKED` 得到 `blocked`；达到 `maxContinuations` 时 `CONTINUE` 得到暂停（`limit`）。
@@ -171,7 +171,7 @@ Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `br
 
 | # | 改动 |
 | --- | --- |
-| E1 | **从线的来源识别。** 当 `treeCommands.info(自己的 id)` 的 `source = {kind: "host", operation_id: "goal:evaluate:N"}` 且 `parent = B` 时，这条线上的 Goal 担任评审者角色，不再读 prompt 的第一行。prompt 保留 `<dim-goal kind="evaluate" …>` 这一首行，只给模型看（§5） |
+| E1 | **从线的来源识别。** 当 `treeCommands.info(自己的 id)` 的 `source = {kind: "host", operation_id: "goal:evaluate:N"}` 且 `parent = B` 时，这条线上的 Goal 担任评审者角色，不再读 prompt 的第一行。prompt 保留 `<lacus-goal kind="evaluate" …>` 这一首行，只给模型看（§5） |
 | E2 | **Goal 结束它的评审者。** 评审 `N` 的结论或失败已经决定（§4.1），或者之后的目标变更已经取代了 `N`，`N` 就在 `B` 上了结。了结之后，`B` 上的 Goal 通过一个写入前复核的自有任务，以 `treeCommands.end(E, {kind: "host", operation_id: "goal:evaluate:N"})` 结束 `E`。如果 `B` 的历史里已经有 `E` 的 `branch/ended`，Goal 什么也不做。加载时用同样的检查补齐：已记录的评审者，若它的 `N` 已了结、而 `B` 上没有它的 `branch/ended`，就结束它 |
 | E3 | **结论之前的外部结束算 `failed`。** `N` 仍是当前评审时，如果 `B` 上 `E` 的 `branch/ended` 出现在 `E` 的结论之前，就判为 `failed`：暂停（`evaluation_failed`），与 §4.1 相同 |
 
@@ -181,7 +181,7 @@ Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `br
 - Goal 的分支部件注入 `sessionLifecycle`（`activated()`）：加载时的结束要等 Session 发布其恢复打开的各条线（E2）。
 - Goal 的分支部件经 Rust 导出使用 `TreeCommands` 的 `create`、`input`、`end` 与 `info`，并读 `TimelineInfo.source` 识别评审线。
 
-验收，使用假模型，放在 `crates/dim-goal/tests` 的流程测试中：
+验收，使用假模型，放在 `crates/lacus-goal/tests` 的流程测试中：
 
 1. 评审者从来源被识别。prompt 首行相同、但 operation id 不同的 host 线不担任任何角色。
 2. `DONE`、`CONTINUE`、`BLOCKED` 或 `failed` 决定之后，`E` 恰好被结束一次，来源是 `goal:evaluate:N`，`B` 上记录它的 `branch/ended`。

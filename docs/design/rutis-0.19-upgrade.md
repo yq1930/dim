@@ -5,14 +5,14 @@ Status: Ready.
 Issue: #681.
 
 Rules: [design rules](../architecture/rust-agent/principles.md), [ADR 002](../adr/002-plugin-scope.md),
-[ADR 006](../adr/006-plugin-contract.md), [How Dim uses rutis](rutis-usage.md).
+[ADR 006](../adr/006-plugin-contract.md), [How Lacus uses rutis](rutis-usage.md).
 [中文](../zh/design/rutis-0.19-upgrade.md)
 
 The upgrade moves `rutis`, `rutis-loader`, `rutis-bridge`, the bundled Node runtime, the repository's
 TypeScript plugins and the Python SDK from 0.17.1 to 0.19.3. rutis 0.18 and 0.19 both break
 compatibility ([0.18 migration](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.18.en.md),
 [0.19 migration](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.19.en.md)). The upgrade
-keeps no compatibility path. Where rutis removed an API, Dim adopts the form rutis prescribes and adds
+keeps no compatibility path. Where rutis removed an API, Lacus adopts the form rutis prescribes and adds
 no wrapper that rebuilds the old one.
 
 ## 1. Scope, and why it is one step
@@ -20,7 +20,7 @@ no wrapper that rebuilds the old one.
 | Item | Now | Target |
 | --- | --- | --- |
 | `Cargo.toml` workspace dependencies | `rutis`, `rutis-bridge` 0.17.1; `rutis-loader` 0.17.1 with `node`, `python` | 0.19.3; `rutis-loader` with `node` only (0.19 has no `python` feature; `node` enables `runtimes`) |
-| New dependency | — | None. Dim starts its runtimes itself (M4); the npm `@arcships/rutis-host` is a test-only development dependency (M10) |
+| New dependency | — | None. Lacus starts its runtimes itself (M4); the npm `@arcships/rutis-host` is a test-only development dependency (M10) |
 | `xtask` | `rutis-bridge` with `exports` | `rutis-types` 0.19.3 |
 | `runtime/package.json` and lock | `@arcships/rutis-runtime`, `@arcships/rutis` 0.17.1 | 0.19.3; plus `@arcships/rutis-host` 0.19.3 as a development dependency (M10) |
 | `runtime/plugins/{goal,scheduler,session-title,workflow}/package.json` and locks | `@arcships/rutis` 0.17.1 | 0.19.3 |
@@ -30,12 +30,12 @@ no wrapper that rebuilds the old one.
 | Node bindings | The Node bindings step runs the plugin tests on 0.17.1's test tool | It exports `RUTIS_HOST` for 0.19's test tool (M10) |
 
 0.19 speaks session protocol 4 and refuses 0.18 and older ends at the handshake, in both directions.
-The App Server, the Node runtime, the Python runtime and the interactive `dimcode` process (a UI leaf,
+The App Server, the Node runtime, the Python runtime and the interactive `lacus` process (a UI leaf,
 M8) therefore move together. Upgrading only the Rust side leaves every TypeScript and Python row unable
 to connect.
 
 The target is 0.19, not 0.18. Most of 0.18's breaks (diagnostics, configuration checks) carry
-into 0.19 unchanged, while the APIs Dim would have adapted to on 0.18 (links, `LocalRuntime`,
+into 0.19 unchanged, while the APIs Lacus would have adapted to on 0.18 (links, `LocalRuntime`,
 `RuntimeResolver`) are removed by 0.19. The pins are 0.19.3. 0.19.1, released on 2026-10-30 on
 crates.io, npm and PyPI, adds the synchronous waterfall M2 needs
 ([rutis#947](https://github.com/arcships/rutis/pull/947)) and the public `mark_scope` that
@@ -50,21 +50,21 @@ a subtree shutdown cancels ([rutis#983](https://github.com/arcships/rutis/issues
 takes it for both.
 
 Not in scope: Go, Swift and Kotlin runtimes, dylib plugins, remote runtimes and node connection rows
-(`rutis-host/dial`, `rutis-host/listen`), the `rutis-host` command, and Cordis hosts. Dim uses none
+(`rutis-host/dial`, `rutis-host/listen`), the `rutis-host` command, and Cordis hosts. Lacus uses none
 of them. `rutis-migrate` stops at 0.18 and is not used.
 
 ## 2. What changed between 0.17.1 and 0.19.3
 
-| Version | What matters to Dim |
+| Version | What matters to Lacus |
 | --- | --- |
 | 0.17.2 | No API change. A bad value fails only its call; a runtime exit blames no other row; `StillWaiting` after 10 s |
 | 0.18 | Error texts carry codes (`session::Error::Binding`); the default error sink writes to standard error; configurations are validated against their schema and filled with defaults; `reconcile` no longer waits for a runtime still starting; objects with methods cross to every language |
 | 0.19 | A local runtime is the far end of a session; the link, peer, transport and identity layer is gone; the catalog shares every unregistered name; runtime rows honour `isolate`; every runtime emit goes through the host; `LoaderPlugin` provides the service `loader`; one `rutis/row` listener per loader instead of one per row ([rutis#808](https://github.com/arcships/rutis/pull/808), the fix #518 waits for); the SDK test tools run on a real `rutis-host`; Python 3.12 or later; `CordisError` is `Error` on the wire |
-| 0.19.1 | The synchronous waterfall is back as `waterfall(event).sync(terminal)` (M2); foreign definition copies resolve in a host's own instances, and `mark_scope` is public (rutis#948, used by #684); `Loader::instance_rows`; a `reconcile` after a runtime's `ready()` loads its rows; rutis-host's runtime plugin is Starting from when it is made (rutis#964; Dim does not use it, M4) |
+| 0.19.1 | The synchronous waterfall is back as `waterfall(event).sync(terminal)` (M2); foreign definition copies resolve in a host's own instances, and `mark_scope` is public (rutis#948, used by #684); `Loader::instance_rows`; a `reconcile` after a runtime's `ready()` loads its rows; rutis-host's runtime plugin is Starting from when it is made (rutis#964; Lacus does not use it, M4) |
 | 0.19.2 | Bug fixes, no API: the close peak of many instances is linear (rutis#978); a loading plugin the driver cancels returns to Pending, and its cleanup errors go to the error sink only (rutis#969, see §8); an abandoned `reconcile` no longer holds later operations; the TypeScript test tool unloads at the end of each test |
 | 0.19.3 | The breaking rename of rutis's own services: `loader` becomes `rutis/loader`, `sessions` becomes `rutis/sessions`, and only code that injects or uses them changes (rutis#986); a construction a dispose or a subtree shutdown cancels unloads to `Disposed` and that dispose or shutdown returns its cleanup errors again (rutis#983); the TypeScript test tool returns when a callback and a fake call interleave (rutis#987), and a failed fake provide ends only its `load` (rutis#988) |
 
-### 2.1 Kernel APIs Dim calls
+### 2.1 Kernel APIs Lacus calls
 
 | 0.17.1 | 0.19.3 |
 | --- | --- |
@@ -76,19 +76,19 @@ of them. `rutis-migrate` stops at 0.18 and is not used.
 `Ctx`, `DynPlugin`, effects, `Key`, `TypeKey`, `Ctx::isolate`, listeners, `on_sync`, `prepend` and
 `#[rutis::service]` keep their 0.17.1 contracts.
 
-### 2.2 Bridge and loader APIs Dim calls
+### 2.2 Bridge and loader APIs Lacus calls
 
 | 0.17.1 | 0.19.3 |
 | --- | --- |
 | `rutis_bridge::runtime::LocalRuntime` (`node`, `python`, `named`, `interpreter`, `python_path`, stdio, `handle`) | A connection row of the host's own: `rutis_bridge::runtime::Launcher`, `pipe::greeted`, `Session::new`, `pipe::Processes`. The guide's `rutis_host::connect::SpawnPlugin` is not used (M4) |
 | `RuntimePlugin`, the service `runtime::Runtime` | Removed; the connection plugin keeps its runtime's `RuntimeStatus` (M4) |
-| `Stdio::Lines` | `pipe::Stdio::Pipe(factory)`; Dim's factory forwards lines to `tracing` |
+| `Stdio::Lines` | `pipe::Stdio::Pipe(factory)`; Lacus's factory forwards lines to `tracing` |
 | `rutis_loader::runtime::RuntimeResolver::node` / `::modules`, `with_catalog`, `invalidate` | One `rutis_loader::runtime::SessionResolver` (`npm(&catalog, row)`, `attach(&loader)`, `follow_row(row)`); no cache to invalidate; Node resolves npm names |
 | `RuntimeRows`, `RowsSource`, `RuntimeRowsPlugin` | `SessionRows::key(row)`; `SessionResolver::follow_row` |
 | `ServiceCatalog::share_registered_only()` | Removed: every name not registered otherwise is shared by name |
 | `Loader::waiting_for(entry)` | `Loader::waits(entry)` |
 | `Loader::set_overlay`, `overlays()` | Removed: a layer of one's own in the list given to `reconcile` |
-| `PeerPlugin`, `LinkConfig`, `LinkState`, `Features`, `Peer`, `peer_key`, `plugins.load` / `plugins.unload` | `Session::handshake(&ctx, channel)`, then mount the `Greeted`, whose `id()` names the far end; running a plugin there is `SessionHandle::run` or a `<row>:<plugin>` loader row, which Dim does not use (M8) |
+| `PeerPlugin`, `LinkConfig`, `LinkState`, `Features`, `Peer`, `peer_key`, `plugins.load` / `plugins.unload` | `Session::handshake(&ctx, channel)`, then mount the `Greeted`, whose `id()` names the far end; running a plugin there is `SessionHandle::run` or a `<row>:<plugin>` loader row, which Lacus does not use (M8) |
 | `Identity`, `StaticIdentity`, `IdentityPlugin`, `identity_key` | `rutis_bridge::LocalId(PeerId)`, one per kernel |
 | `Transport`, `Dial`, `transport_key` | Removed: a connection is a `Channel` handed to a session |
 | `transport::local::framed` | `pipe::framed` |
@@ -100,21 +100,21 @@ of them. `rutis-migrate` stops at 0.18 and is not used.
 `host_key`, `HostDispatch`, `Build`, `ServiceCatalog`, `Builtins`, `Resolved`, `mounter_key`,
 `session::Error` and `settle` keep their contracts.
 
-### 2.3 Behaviour changes that touch Dim's correctness
+### 2.3 Behaviour changes that touch Lacus's correctness
 
 - **Standard error.** The default error sink wrote what it reported to standard error on 0.17.1
   too. 0.18 reports more: a start failure nobody awaits, a runtime going down, a plugin still
   waiting after 10 s. The loader's configuration warnings go there as well. The interactive
-  `dimcode` process holds the terminal while the TUI runs (M7).
+  `lacus` process holds the terminal while the TUI runs (M7).
 - **Configuration is checked** against each row's schema and filled with defaults before `build`
-  (0.18). A missing configuration of an object schema becomes `{}`, so Dim's modules (`NoConfig`) pass.
+  (0.18). A missing configuration of an object schema becomes `{}`, so Lacus's modules (`NoConfig`) pass.
   TypeScript plugins whose configuration does not match their schema now fail their row.
 - **`reconcile` does not wait for a runtime still starting** (0.18). Its rows wait for the runtime and
   are not in the report.
 - **npm names are resolved by the Node runtime** (0.19). An unknown bare name waits for the runtime's
   session instead of failing at once.
-- **Every runtime emit goes through the host** (0.19). Dim's plugins only listen to events Rust emits.
-- **Runtime rows honour `isolate`** (0.19). Dim writes no `isolate` on a runtime row; Session and branch
+- **Every runtime emit goes through the host** (0.19). Lacus's plugins only listen to events Rust emits.
+- **Runtime rows honour `isolate`** (0.19). Lacus writes no `isolate` on a runtime row; Session and branch
   TypeScript parts are definition copies without one.
 - **A session exports and announces.** Every session exports every process-wide shared service that
   a non-platform plugin provides, and announces every listener name, to its far end. That includes
@@ -123,28 +123,28 @@ of them. `rutis-migrate` stops at 0.18 and is not used.
   - Injection still gates a runtime row's start.
   - Methods tied to the calling row refuse a caller that did not declare the name (`not-declared`,
     rutis-bridge `marked.rs:842`).
-  - Dim relies on neither for isolation: installed plugins are trusted code (rule 11).
-- **Error texts change and carry codes** (0.18). Dim matches no rutis error text. Its hand-written
+  - Lacus relies on neither for isolation: installed plugins are trusted code (rule 11).
+- **Error texts change and carry codes** (0.18). Lacus matches no rutis error text. Its hand-written
   dispatchers keep returning `session::Error::Value`.
 - **SDK test tools run on `rutis-host`**, and the plugin under test must be its module's default
   export (0.19).
 - **Python 3.12 or later** (0.19). The downloaded runtime is 3.12.15 and CI uses 3.12.
 
-## 3. Dim's current usage
+## 3. Lacus's current usage
 
 A trial build of all targets (`cargo check --workspace --all-targets --keep-going`) at 76a5105f
-against the released 0.19.1 gives the table below. A second run with the two `dim-agent-runtime`
+against the released 0.19.1 gives the table below. A second run with the two `lacus-agent-runtime`
 errors fixed as M2 and M3 say reached the crates behind it. Crates neither run reached are located by
 search. The same build at 70ad3835 against 0.19.0 gave the same table. The implementation re-runs
 the build on its own base before it starts.
 
 | Crate | Result |
 | --- | --- |
-| `dim-agent-runtime` | 2 errors: `waterfall_sync` (`core/timeline.rs:318`), `share_registered_only` (`names.rs:95`) |
-| `dim-agent-types`, `dim-agent-capabilities`, `dim-agent-aimux`, `dim-agent-attachments`, `dim-agent-questions` and their tests | Build once those two are fixed |
-| `dim-app-server` | 16 errors: `lib.rs` (runtime rows, `NodeRuntime`), `session_typescript.rs`, `runtime_manager.rs`, `plugin_manager.rs`, `ui_leaf.rs` |
+| `lacus-agent-runtime` | 2 errors: `waterfall_sync` (`core/timeline.rs:318`), `share_registered_only` (`names.rs:95`) |
+| `lacus-agent-types`, `lacus-agent-capabilities`, `lacus-agent-aimux`, `lacus-agent-attachments`, `lacus-agent-questions` and their tests | Build once those two are fixed |
+| `lacus-app-server` | 16 errors: `lib.rs` (runtime rows, `NodeRuntime`), `session_typescript.rs`, `runtime_manager.rs`, `plugin_manager.rs`, `ui_leaf.rs` |
 | `tests/integration` | `extensions.rs` (a `LocalRuntime` and its resolver); every other test builds |
-| Not reached, located by search | `dim-cli/src/leaf.rs`; `xtask/src/types.rs`; `dim-app-server/tests/transport_flow/ui_host.rs` and `session_typescript.rs:1674`; `set_overlay` in `transport_flow/{scheduler,workflow,process_typescript}.rs` (9 calls); `examples/session_typescript_spike.rs`; the two `ui.leaf` feature strings M8 renames (`dim-app-server/src/transport.rs:725`, `dim-cli/src/lib.rs:148`) |
+| Not reached, located by search | `lacus-cli/src/leaf.rs`; `xtask/src/types.rs`; `lacus-app-server/tests/transport_flow/ui_host.rs` and `session_typescript.rs:1674`; `set_overlay` in `transport_flow/{scheduler,workflow,process_typescript}.rs` (9 calls); `examples/session_typescript_spike.rs`; the two `ui.leaf` feature strings M8 renames (`lacus-app-server/src/transport.rs:725`, `lacus-cli/src/lib.rs:148`) |
 | Agent placement (M6, not a rutis error) | 120 `build()` and 39 `build_in` calls in 41 files: tests, examples, and `xtask/src/main.rs` (`graph`, `measure`) and `xtask/src/plugins.rs` (the local graph) |
 
 **Open work that meets the upgrade.**
@@ -185,7 +185,7 @@ uses it:
 - `commit` calls `ctx.waterfall(offered).sync(|offered| Ok(Some(offered.draft.clone())))` where it
   calls `waterfall_sync` today. The transforms keep `on_sync` and call `next` as they do today.
 - These are unchanged:
-  - the private name `dim/timeline/{instance}/before` and `Timeline::before`
+  - the private name `lacus/timeline/{instance}/before` and `Timeline::before`
     ([0.16 U2](rutis-0.16-upgrade.md#u2-branch-mechanism-channels-get-private-names));
   - the order: middleware registered earlier wraps later ones, and later registrations transform
     first;
@@ -197,7 +197,7 @@ No product code registers a `before` transform today; only tests do.
 
 Delete `share_registered_only`. Names registered in the catalog keep their keys. A name a foreign row
 injects that the catalog does not register now waits in rutis at its shared key, instead of being left
-to the runtime. [How Dim uses rutis §3.4](rutis-usage.md#34-the-catalog) drops the sentence about
+to the runtime. [How Lacus uses rutis §3.4](rutis-usage.md#34-the-catalog) drops the sentence about
 `share_registered_only`.
 
 ### M4. A local runtime is a connection row
@@ -207,12 +207,12 @@ to the runtime. [How Dim uses rutis §3.4](rutis-usage.md#34-the-catalog) drops 
 rutis-host's `SpawnPlugin` as `LocalRuntime`'s replacement. That plugin serves rutis-host's own
 commands: it keeps `RuntimeStates` for rutis-host's `status` and `restart`, and reads the runtime's
 process through `SessionHandle::process()`, which rutis-bridge hides (`#[doc(hidden)]`; it is for
-rutis-loader). Dim is a host itself and needs neither. In 0.19 a runtime, local or remote, is a
+rutis-loader). Lacus is a host itself and needs neither. In 0.19 a runtime, local or remote, is a
 connection row: a connection of one's own is a plugin that hands a `Channel` to `Session::new`, and a
 runtime its host starts takes `<channel> --id <name> <project>`
 ([0.19 migration](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.19.en.md) "Upgrade
 together"). The plugin that starts the process is the one that knows whether it runs, so it keeps
-that state itself. Dim links no `rutis-host` and copies none of `SpawnPlugin`.
+that state itself. Lacus links no `rutis-host` and copies none of `SpawnPlugin`.
 
 - **The runtime is a connection row.** `session-node` and `py` are process rows. Their plugin,
   `RuntimeConnection`, does what any connection plugin does, with rutis-bridge's public parts:
@@ -229,12 +229,12 @@ that state itself. Dim links no `rutis-host` and copies none of `SpawnPlugin`.
 - **The far end's plugins are rows.** A TypeScript or Python plugin is the row
   `session-node:<plugin>` or `py:<plugin>`. `SessionResolver` resolves it through that session, and
   it waits for `SessionRows::key(row)` until the session is there. When the session ends, its rows wait
-  again. The loader holds all of them; Dim keeps no list of its own.
+  again. The loader holds all of them; Lacus keeps no list of its own.
 - **The connection keeps its runtime's status.** A row's own state cannot say that a runtime died: a
   row is Active once its `apply` returns, and nothing moves an Active row to Failed. rutis's own
   connection rows keep the row Active and report the connection beside it (`rutis-host/dial`'s link
   state, `SpawnPlugin`'s `RuntimeStates`). `RuntimeConnection` does the same with a small value of
-  Dim's own, `RuntimeStatus`: `starting`, `ready`, or `down` with a reason.
+  Lacus's own, `RuntimeStatus`: `starting`, `ready`, or `down` with a reason.
   - It provides the value from the start of its `apply` at a Rust-only process key named after its
     row (`Key::<RuntimeStatus>::dynamic(row)`), as `starting`.
   - It sets `ready` once the session is Active.
@@ -248,10 +248,10 @@ that state itself. Dim links no `rutis-host` and copies none of `SpawnPlugin`.
   `runtime.list` keeps its statuses. `off`, `acquiring` and `failed` are RuntimeManager's own, for
   acquiring the runtime. Once the launch command is provided, RuntimeManager reads the connection's
   `RuntimeStatus`: `starting`, `ready`, or `down` with its reason; while the row has not started, and
-  the key is absent, it is `starting`. `idle` goes. Nothing in Dim holds a `RuntimeStates` or a
+  the key is absent, it is `starting`. `idle` goes. Nothing in Lacus holds a `RuntimeStates` or a
   `RuntimeHandle`.
-- **Launch commands.** Dim keeps the two commands rutis-host's own launchers use for these packages
-  (`languages/node.rs`, `languages/python.rs`), with the interpreters and paths Dim configures today:
+- **Launch commands.** Lacus keeps the two commands rutis-host's own launchers use for these packages
+  (`languages/node.rs`, `languages/python.rs`), with the interpreters and paths Lacus configures today:
   - Node: `node --import tsx src/runner.mjs` in the `@arcships/rutis-runtime` package;
   - Python: `python -m rutis` in its project, with the project and the plugin packages on
     `PYTHONPATH`, and `PYTHONUNBUFFERED=1` and `PYTHONDONTWRITEBYTECODE=1`.
@@ -265,16 +265,16 @@ that state itself. Dim links no `rutis-host` and copies none of `SpawnPlugin`.
   - `runtime.install` of a runtime that is `down` drops the command's `Disposer` and provides the
     command again. rutis restarts a row whose injected service is withdrawn and provided again, so
     the row starts a new process. RuntimeManager mounts no children and holds no handle.
-- **Identity.** The App Server root provides `LocalId("dim-daemon")`. It is the id this kernel greets
+- **Identity.** The App Server root provides `LocalId("lacus-daemon")`. It is the id this kernel greets
   every session with, the runtimes' and the leaves' (M8). It does not mount `Session::service()`:
-  that serves the name `sessions`, which is Dim's `AgentDirectory`.
+  that serves the name `sessions`, which is Lacus's `AgentDirectory`.
 - **Resolving.** One `SessionResolver::npm(catalog, "session-node")` serves both runtimes, last in
   the chain.
   - `attach(&loader)` is called before the loader mounts, and `follow_row` for each runtime row once
     the loader runs, so a runtime's rows are released as soon as its session is there.
   - `runtime(handle)` is not called. It only lists a `RuntimeHandle` under
     `Loader::status().runtimes`; RuntimeManager reads the connection's `RuntimeStatus` instead.
-  - Dim's own wrapper is renamed (`SnapshotResolver`). It keeps checking each row's `provides`
+  - Lacus's own wrapper is renamed (`SnapshotResolver`). It keeps checking each row's `provides`
     snapshot and adding `workflowFiles`, and it no longer routes `py:` names.
   - A runtime that is not running is recognised the way the loader recognises it: no schema, and a
     `meta.schema` text. The wording of that text is not matched.
@@ -288,29 +288,29 @@ that state itself. Dim links no `rutis-host` and copies none of `SpawnPlugin`.
 ### M5. `rutis/loader` reaches foreign rows; rows stay PluginManager's record
 
 0.19.3's `LoaderPlugin` serves the marked service `rutis/loader` (`create`, `reload`, `remove`,
-`status`) at `host_key("rutis/loader")`. The loader registers the name in the catalog Dim gives it,
-so a foreign row injects `rutis/loader` and gets rutis's row service; Dim registers no such name of
+`status`) at `host_key("rutis/loader")`. The loader registers the name in the catalog Lacus gives it,
+so a foreign row injects `rutis/loader` and gets rutis's row service; Lacus registers no such name of
 its own. rutis's own `tests/loader_service.rs` has a Python row do this.
 
-- Dim configures no editable layer: both of its reconciles pass none. `create` and `remove` are
+- Lacus configures no editable layer: both of its reconciles pass none. `create` and `remove` are
   refused ("this host keeps no editable configuration, so rows cannot be added or removed"). `reload`
   and `status` work, and a reload changes no layer.
-- Dim accepts this under rule 11: installed plugins are trusted code, and nothing they can do through
+- Lacus accepts this under rule 11: installed plugins are trusted code, and nothing they can do through
   `rutis/loader` changes configuration. PluginManager stays the only writer of rows, from
   `plugins.json` ([PluginManager](plugins/PluginManager.md)).
-- `LoaderPlugin` is a platform plugin, so no session exports `rutis/loader` to its far end. No Dim row
+- `LoaderPlugin` is a platform plugin, so no session exports `rutis/loader` to its far end. No Lacus row
   provides a service named `rutis/loader`.
 
 ### M6. A loader is per host, and an Agent is built in one
 
 A host has one loader. The App Server's loader is its process's, and the App Server places its Agents
-in it (`dim-app-server/src/agents.rs:1699`). Two other placements break the rule:
+in it (`lacus-app-server/src/agents.rs:1699`). Two other placements break the rule:
 
 - `build()` gives an Agent a private root and a loader of its own.
 - `build_in(ctx)` gives each Agent a loader of its own under a host, and isolates that loader's
   services per Agent so that several Agents can share the host
   ([single-tree](../architecture/rust-agent/single-tree.md),
-  [How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts) "Isolation labels").
+  [How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts) "Isolation labels").
 
 On 0.19 `build_in` no longer works. `LoaderPlugin` also provides `LoaderService`, which is private to
 rutis-loader, so its key cannot be isolated, and a second loader in one host fails with
@@ -327,7 +327,7 @@ rutis-loader, so its key cannot be isolated, and a second loader in one host fai
     root.
 - **Tests and `xtask` are hosts.** No product code places an Agent any other way. The 159 calls of
   `build()` and `build_in` (§3) are all in tests, examples and `xtask`.
-  - A minimal host under `dim-agent-runtime`'s existing `testing` feature assembles one root and its
+  - A minimal host under `lacus-agent-runtime`'s existing `testing` feature assembles one root and its
     loader the way the App Server does: the builder's modules and plugin rows, `agent_row`, and one
     Agent instance. It builds the Agent in that loader with `build`, and it owns the root's lifetime.
     It takes over `own_placement`'s assembly as a host, not as a placement mode of the Agent.
@@ -345,7 +345,7 @@ rutis-loader, so its key cannot be isolated, and a second loader in one host fai
     uses two minimal hosts, and still checks that each has its own part registry.
 - **Documentation.**
   - `AgentBuilder`'s documentation and single-tree name the one placement.
-  - How Dim uses rutis §2 says that tests are hosts like the App Server ("Where plugins run"). It drops
+  - How Lacus uses rutis §2 says that tests are hosts like the App Server ("Where plugins run"). It drops
     the sentence about two Agents sharing a host giving their loader, part registry and mounter one
     label ("Isolation labels").
 
@@ -355,7 +355,7 @@ own pull request (§5).
 
 ### M7. rutis output never reaches the TUI's terminal
 
-- The `dimcode` root is `Ctx::root_with_sink` with a sink that writes nothing.
+- The `lacus` root is `Ctx::root_with_sink` with a sink that writes nothing.
   - Failures of the CLI's plugins already reach the CLI where it awaits them (`DaemonLink`, the leaf,
     `Tui`).
   - 0.17.1's default sink already wrote every kind it reported, with a `[rutis]` prefix. 0.18 reports
@@ -379,11 +379,11 @@ would need a second owner of the loader's layers. Neither is needed:
 - The leaf runs its own `Tui`.
 
 ```text
-daemon root (LocalId dim-daemon)                 dimcode leaf root
+daemon root (LocalId lacus-daemon)                 lacus leaf root
   UiHostPlugin                                     LeafNode
     └─ UiLeaf (ctx.plugin, one per ui.open)          ├─ LocalId ui-<id>
          ├─ ctx isolated for catalog_key()           ├─ accept once, pipe::framed
-         ├─ dial address ──── one channel ─────────► │   handshake: far id must be dim-daemon
+         ├─ dial address ──── one channel ─────────► │   handshake: far id must be lacus-daemon
          ├─ handshake: far id must be ui-<id>        ├─ session ── its end disposes the client tree
          └─ session ◄═════════ rutis session ═══════►┘
                                                     └─ Tui (mounted by the leaf, config from ui.open's reply)
@@ -402,7 +402,7 @@ daemon root (LocalId dim-daemon)                 dimcode leaf root
   nothing on the leaf.
   - It accepts the one connection on its private address, as `Accept` does today (now a plain function
     returning a `Channel`), and greets with `Session::handshake`. A far end whose id is not
-    `dim-daemon` is dropped, which closes the channel.
+    `lacus-daemon` is dropped, which closes the channel.
   - It then mounts the session, and mounts `Tui` once `ui.open` replies. `Tui` takes `uiId`, the token
     and `sessionId` from the reply, and everything else from the leaf's own invocation, as the hosted
     `Tui` did.
@@ -459,12 +459,12 @@ daemon root (LocalId dim-daemon)                 dimcode leaf root
   - **The Tui §8 rewrite.** §8 is rewritten around this set, and its sentence "The leaf link exposes
     no Session or management method" goes.
   - These services are not isolated from the leaf, although rutis's guidance for a service a far end
-    should not see is `isolate` on the providing row. They are Dim's shared cross-language services,
+    should not see is `isolate` on the providing row. They are Lacus's shared cross-language services,
     and the repository's own TypeScript plugins inject them. Isolating them would hide them from those
     plugins as well, for two reasons:
     - SessionTitle's Session part injects `sessions`, `settings`, `sessionMetadata` and
       `auxiliaryModel`. It is a definition copy and carries no row `isolate`
-      ([How Dim uses rutis §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)).
+      ([How Lacus uses rutis §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)).
     - A session exports to every far end alike, and the Node runtime is a session too.
   - The token for `ui.attach` travels only in `ui.open`'s reply, on the local connection.
   - Events are one bus, and listener names are announced in both directions. A leaf can emit any
@@ -477,7 +477,7 @@ daemon root (LocalId dim-daemon)                 dimcode leaf root
 - **Accepted limits.** Tui §10's two limits go: there is no `peer:` row, and no local transport.
   - One limit is accepted instead of raised: the session catalog's key is `#[doc(hidden)]`.
   - It is accepted because rutis-bridge's catalog module documents `catalog_key()` as where a host
-    provides its catalog. Dim uses that documented place, and only to isolate the daemon's catalog
+    provides its catalog. Lacus uses that documented place, and only to isolate the daemon's catalog
     from the leaf.
 
 ### M9. Smaller replacements
@@ -494,7 +494,7 @@ daemon root (LocalId dim-daemon)                 dimcode leaf root
   go through npm resolution. A bare npm name now waits for the runtime instead of failing.
 - `xtask types` uses `rutis_types::Exports`. `npm/branch-services.d.ts` is regenerated once for the new
   header. `AgentErrorThrown` keeps its name: only an error type named `Error` is renamed.
-- Dim's hand-written dispatchers keep `session::Error::Value` for argument and method refusals. Moving
+- Lacus's hand-written dispatchers keep `session::Error::Value` for argument and method refusals. Moving
   them to `Binding` codes is not part of the upgrade.
 
 ### M10. TypeScript plugin tests run on `rutis-host`
@@ -544,9 +544,9 @@ in one pull request. Each step is its own commit.
 | --- | --- | --- |
 | 0 (own pull request, on 0.17.1) | M6: one placement API, the minimal host, and the 41 files moved to it | `cargo test --workspace --locked`; `xtask check` and `graph` with the step 0 graph diff of §6; the placement checks of §6 |
 | 1 | Pins and lock files (M1), to 0.19.3; the authoring pin | `cargo metadata` resolves; the lock files name 0.19.3 |
-| 2 | Kernel and catalog: M2, M3 | The tests of the crates below `dim-app-server` and of `tests/integration` (`extensions.rs` follows in step 3); the Timeline `before` checks of §6 |
+| 2 | Kernel and catalog: M2, M3 | The tests of the crates below `lacus-app-server` and of `tests/integration` (`extensions.rs` follows in step 3); the Timeline `before` checks of §6 |
 | 3 | Runtimes: M4, M5, M9 | Node- and Python-backed flow tests of the App Server and `tests/integration` |
-| 4 | Leaf: M7, M8 | `cargo test -p dimcode --test ui_leaf`; `transport_flow ui_host::` |
+| 4 | Leaf: M7, M8 | `cargo test -p lacus --test ui_leaf`; `transport_flow ui_host::` |
 | 5 | TypeScript packages and tooling: M10, `xtask types`, `RUTIS_HOST` for plugin tests | Plugin tests in `runtime/plugins/*`; `runtime/plugin-sdk.test.mjs`; `xtask check` |
 | 6 | Documentation (§7) | `node scripts/adr-check.mjs`; `node --test scripts/*.test.mjs` |
 
@@ -570,16 +570,16 @@ Run the applicable checks at the workspace root.
 
    Each pull request records its measured diff and explains every change against this list.
 4. `node --test scripts/*.test.mjs`
-5. The actual CLI profiles: `cargo test --locked -p dimcode --test cli_flow -- --ignored`, with
-   `DIM_TEST_APP_SERVER`
+5. The actual CLI profiles: `cargo test --locked -p lacus --test cli_flow -- --ignored`, with
+   `LACUS_TEST_APP_SERVER`
 6. The public Node bindings:
    - `runtime/plugin-sdk.test.mjs`;
    - the goal and session-title plugin tests, the scheduler and workflow `tsc` checks, now with
      `RUTIS_HOST` (M10);
    - the Python environment from `runtime/python-requirements.txt`.
-7. The Node- and Python-backed Rust flows, with `DIM_TEST_NODE`, `DIM_TEST_JS_RUNTIME`,
-   `DIM_TEST_RUTIS_SDK` and `DIM_TEST_PYTHON`:
-   - `cargo test --locked -p dim-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`;
+7. The Node- and Python-backed Rust flows, with `LACUS_TEST_NODE`, `LACUS_TEST_JS_RUNTIME`,
+   `LACUS_TEST_RUTIS_SDK` and `LACUS_TEST_PYTHON`:
+   - `cargo test --locked -p lacus-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`;
    - `cargo test --locked -p xtask node_ -- --ignored`.
 
 Flow checks the suite must cover; extend existing tests only where the contract moved:
@@ -598,7 +598,7 @@ Flow checks the suite must cover; extend existing tests only where the contract 
 - **Snapshot rows (M4):** a row resolved while its runtime is down is accepted against its `provides`
   snapshot.
 - **`rutis/loader` (M5):** a TypeScript row that injects `rutis/loader` can `reload` a row and read
-  `status`; `create` and `remove` are refused because Dim configures no editable layer.
+  `status`; `create` and `remove` are refused because Lacus configures no editable layer.
 - **Placement (M6):** the tests moved to the minimal host keep their assertions.
   - `agents_of_one_builder_mount_only_their_own_plugins_parts` changes purpose. With one placement
     API, a registry belongs to a host, and two self-placed Agents in one host no longer exist. It now
@@ -628,8 +628,8 @@ Flow checks the suite must cover; extend existing tests only where the contract 
 
 ## 7. Documentation to update with the upgrade
 
-- [How Dim uses rutis](rutis-usage.md): §1 and §2 (the "Where plugins run" and "Isolation labels" paragraphs, which describe per-Agent loaders and the label counter M6 removes), §3.4 (M3), §3.5 (runtime
-  rows and `isolate`), §5 ("Dim is on rutis 0.17.1"), Appendix A (`LocalId`, the runtime binding) and
+- [How Lacus uses rutis](rutis-usage.md): §1 and §2 (the "Where plugins run" and "Isolation labels" paragraphs, which describe per-Agent loaders and the label counter M6 removes), §3.4 (M3), §3.5 (runtime
+  rows and `isolate`), §5 ("Lacus is on rutis 0.17.1"), Appendix A (`LocalId`, the runtime binding) and
   Appendix B (Python 3.12).
 - [Tui](plugins/Tui.md): §3.1, §3.6 (diagram, Link, Hosted `Tui` becoming the leaf's own `Tui`, Leaving,
   the `ui.open` reply, the `hello` feature paragraph, Later), §8, §9 and §10 (M8).
@@ -643,8 +643,8 @@ Flow checks the suite must cover; extend existing tests only where the contract 
   - the Python requirement;
   - its zh mirror, [RuntimeManager](../zh/design/plugins/RuntimeManager.md), the same.
 
-  No client renders `idle` on its own: `dimcode runtime list` prints each status as it comes
-  (`dim-cli/src/lib.rs:690-698`), and the TUI has no runtime view.
+  No client renders `idle` on its own: `lacus runtime list` prints each status as it comes
+  (`lacus-cli/src/lib.rs:690-698`), and the TUI has no runtime view.
 - [PluginManager](plugins/PluginManager.md): `waitingFor` and reload (M9, M4), and its rutis 0.17.1
   reference in the requirements section.
 - The [design overview](overview.md):
@@ -677,7 +677,7 @@ Flow checks the suite must cover; extend existing tests only where the contract 
 | rutis prints into the TUI's terminal | M7's sink; rutis-bridge's own `eprintln!` when a session cannot run plugins is covered by the terminal check |
 | TypeScript plugin configurations that did not match their schema now fail | The plugin tests and the Node-backed flows run with the shipped configurations |
 | Unknown npm names wait instead of failing | `RuntimeManager`'s status shows the wait; M9 adjusts the test that relied on the failure |
-| The launch commands Dim keeps drift from the runtime packages | They are pinned with those packages (`runtime/package.json`, `runtime/python-requirements.txt`), and the Node- and Python-backed flows start both runtimes |
+| The launch commands Lacus keeps drift from the runtime packages | They are pinned with those packages (`runtime/package.json`, `runtime/python-requirements.txt`), and the Node- and Python-backed flows start both runtimes |
 | A Session plugin's cleanup fails while a close cancels its construction | 0.19.3 returns the cleanup error from the dispose or subtree shutdown that cancelled the construction, and the runtime keeps it in `Agent::close`'s result; the cancellation itself is not reported as a close failure. `lifecycle_review` checks both |
 | The scheduler and workflow plugin tests are off in CI | `tsc` and the Node-backed flows still cover the plugins; their doubles cannot receive the plugin definition they register until rutis's test tool takes one (M10) |
 
@@ -702,9 +702,9 @@ The upgrade adds no part, event or fact.
 | AGENTS rule 4 (state ownership) | PluginManager stays the only writer of rows: without an editable layer, a plugin can reload a row through `rutis/loader` but not add or remove one (M5). A runtime's state is its connection plugin's `RuntimeStatus`, which that plugin writes and RuntimeManager reads; RuntimeManager keeps only the state of acquiring the runtime (M4) |
 | §4 rule 8 (infrastructure unchanged by default) | The changes come from the dependency upgrade and close inside the runtime crate, the App Server and the CLI; the one requirement on rutis is M2's, answered by rutis#947 in 0.19.1 (§9) |
 | AGENTS rule 11 (trusted plugins, explicit boundaries) | M8 states what the leaf link exposes and keeps the boundary at the local user; no approval or permission changes |
-| AGENTS rule 6 (frozen fixtures) | `crates/dim-agent-types/tests/fixtures/` is not touched |
+| AGENTS rule 6 (frozen fixtures) | `crates/lacus-agent-types/tests/fixtures/` is not touched |
 | ADR 002 D1–D5 | No scope placement, wiring, dependency or configuration change: the runtimes stay process parts and the leaf stays the CLI process's. M6 changes the Agent placement API to one `build(loader, anchor)`, following [ADR 004](../adr/004-loader-plugin-management.md)'s "No second loader" |
-| ADR 006 D2 | Dim uses rutis's sessions and resolver directly. It starts its runtimes with rutis's documented form for a host's own connection, and adds no wrapper for removed APIs |
+| ADR 006 D2 | Lacus uses rutis's sessions and resolver directly. It starts its runtimes with rutis's documented form for a host's own connection, and adds no wrapper for removed APIs |
 
 ## 11. Ablation
 
@@ -718,7 +718,7 @@ The upgrade adds no part, event or fact.
   need one. It is a host there, not a placement mode of the Agent (M6).
 - `git diff --exit-code -- npm/branch-services.d.ts` is not added to CI: `xtask check` already fails
   on a stale file.
-- Dim keeps its own resolver wrapper only for what rutis does not do: the `provides` snapshot check
+- Lacus keeps its own resolver wrapper only for what rutis does not do: the `provides` snapshot check
   and `workflowFiles`.
 - No compatibility shim and no host application. A runtime is a connection row, the form rutis
   documents for a host's own connection, built from rutis-bridge's public parts. The only runtime

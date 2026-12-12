@@ -4,8 +4,8 @@ The Skills plugin is SkillsCatalog at the process. It registers Skills in every 
 
 ## SkillsCatalog
 
-Owner: [skills/catalog.rs](../../../../crates/dim-agent-capabilities/src/skills/catalog.rs)
-and [discovery.rs](../../../../crates/dim-agent-capabilities/src/skills/discovery.rs).
+Owner: [skills/catalog.rs](../../../../crates/lacus-agent-capabilities/src/skills/catalog.rs)
+and [discovery.rs](../../../../crates/lacus-agent-capabilities/src/skills/discovery.rs).
 The Skills plugin. It owns process-wide skill discovery caches and enablement,
 combining the user `.agents/skills` root, the skills roots plugins registered
 and the project `.agents/skills` root, in that order of precedence, into
@@ -96,9 +96,9 @@ settings mutation was durably saved.
 `update_keeps_the_selection_and_reports_the_previous_record`,
 `remove_deletes_only_what_the_record_owns`,
 `a_new_catalog_restores_installations_from_settings`;
-[plugin_manager.rs](../../../../crates/dim-app-server/tests/transport_flow/plugin_manager.rs):
+[plugin_manager.rs](../../../../crates/lacus-app-server/tests/transport_flow/plugin_manager.rs):
 `plugin_content_reaches_sessions_through_its_owners`;
-[skills_installation.rs](../../../../crates/dim-app-server/tests/transport_flow/skills_installation.rs):
+[skills_installation.rs](../../../../crates/lacus-app-server/tests/transport_flow/skills_installation.rs):
 `skills_preview_install_update_and_remove_a_repository`,
 `skills_replies_and_the_user_document_stay_safe`,
 `skills_startup_removes_a_staging_root_an_abnormal_end_left`.
@@ -114,7 +114,7 @@ settings mutation was durably saved.
 
 ## Skills
 
-Owner: [skills/session.rs](../../../../crates/dim-agent-capabilities/src/skills/session.rs).
+Owner: [skills/session.rs](../../../../crates/lacus-agent-capabilities/src/skills/session.rs).
 Selects content from the catalog, owns Session loader content instances and
 aggregates their contributions into the skill tool and instructions/list prompt sources.
 
@@ -126,10 +126,10 @@ the instructions are mixed.
 
 | Text | Class and sentences |
 | --- | --- |
-| `dim/skills/instructions`, in the system prefix | Protocol: "A skill is a local instruction bundle stored in a SKILL.md file." states what a skill is, "Discovery: The latest `<dim-state source="dim/skills/list">` lists the skills available in this session, each with a name and, when space allows, a description." names the state source the list arrives in, "A `$skill: name` marker names the exact skill to load." names a marker, "Use `skill({ "skill_name": "<name>" })` to load the full SKILL.md instructions." states the call shape, and "A `$skill: name` marker followed in the same message by a `<dim-skill name="name">` block means that skill is already loaded: follow the block and do not call `skill` for it." states which path loaded it. Policy: the trigger rules, loading, multiple-match, missing-or-blocked, context-hygiene and safety guidance, and "Use the `skill` tool to load the full instructions before applying a skill." |
-| `dim/skills/list`, as a `<dim-state>` block | Protocol: the format — one `- <name>: <description>` or `- <name>` line per enabled skill, names listed always and descriptions added cheapest first within the character budget, escaped — and the source name the block carries. The names and descriptions are the skills' own data |
+| `lacus/skills/instructions`, in the system prefix | Protocol: "A skill is a local instruction bundle stored in a SKILL.md file." states what a skill is, "Discovery: The latest `<lacus-state source="lacus/skills/list">` lists the skills available in this session, each with a name and, when space allows, a description." names the state source the list arrives in, "A `$skill: name` marker names the exact skill to load." names a marker, "Use `skill({ "skill_name": "<name>" })` to load the full SKILL.md instructions." states the call shape, and "A `$skill: name` marker followed in the same message by a `<lacus-skill name="name">` block means that skill is already loaded: follow the block and do not call `skill` for it." states which path loaded it. Policy: the trigger rules, loading, multiple-match, missing-or-blocked, context-hygiene and safety guidance, and "Use the `skill` tool to load the full instructions before applying a skill." |
+| `lacus/skills/list`, as a `<lacus-state>` block | Protocol: the format — one `- <name>: <description>` or `- <name>` line per enabled skill, names listed always and descriptions added cheapest first within the character budget, escaped — and the source name the block carries. The names and descriptions are the skills' own data |
 
-The list arrives in a `<dim-state>` block, so its guide entry is Prompt's
+The list arrives in a `<lacus-state>` block, so its guide entry is Prompt's
 ([Prompt §4](../../../design/plugins/Prompt.md#4-the-built-in-entries-and-their-writers)):
 Skills writes no marker of its own and contributes no entry. The `skill` tool's
 declaration is built-in and mixed: its schema is protocol, and so is "Load and
@@ -219,7 +219,7 @@ loading uses the current view rather than an old model-visible list.
 `catalog_changes_during_assembly_wait_for_session_publication`,
 `a_closing_session_creates_no_content_instances`,
 `unavailable_settings_isolate_skills_and_refresh_recovers_existing_sessions`.
-The `skills` check is covered by `crates/dim-app-server/tests/transport_flow/skill_references.rs`
+The `skills` check is covered by `crates/lacus-app-server/tests/transport_flow/skill_references.rs`
 (`a_reference_loads_the_skill_with_the_submitted_input`, `a_steer_reference_gets_the_block`,
 `a_branch_prompt_gets_no_block`, `a_disabled_or_unknown_name_adds_nothing`,
 `repeated_references_load_one_block_each_in_first_reference_order`,
@@ -237,7 +237,7 @@ The `skills` check is covered by `crates/dim-app-server/tests/transport_flow/ski
 
 ## SkillsBranch
 
-Owner: [skills/session.rs](../../../../crates/dim-agent-capabilities/src/skills/session.rs).
+Owner: [skills/session.rs](../../../../crates/lacus-agent-capabilities/src/skills/session.rs).
 Exposes the Session skill view from a branch and requests adoption of a changed
 skill list through `ConfigureControl`; initial adoption belongs to Prompt.
 
@@ -252,7 +252,7 @@ skill list through `ConfigureControl`; initial adoption belongs to Prompt.
 ### Events and lifetime
 
 No direct Timeline subscription or production. A tracked watcher starts after
-activation, coalesces Session view changes and requests `dim/skills/list`
+activation, coalesces Session view changes and requests `lacus/skills/list`
 configuration. Generation cancellation stops the watcher; cleanup joins it.
 Reload creates a new watcher, not a filesystem watcher or durable catalog.
 Failed adoption is logged; a later view change can retry.
@@ -274,7 +274,7 @@ Failed adoption is logged; a later view change can retry.
 
 ## SkillContentInstances
 
-Owner: [skills/mod.rs](../../../../crates/dim-agent-capabilities/src/skills/mod.rs).
+Owner: [skills/mod.rs](../../../../crates/lacus-agent-capabilities/src/skills/mod.rs).
 The instanced loader group containing one [SkillContent](Skills.md#skillcontent) leaf.
 
 ### Dependencies
@@ -304,7 +304,7 @@ instances and selective replacement through public Session flows.
 
 ## SkillContent
 
-Owner: [skills/content.rs](../../../../crates/dim-agent-capabilities/src/skills/content.rs).
+Owner: [skills/content.rs](../../../../crates/lacus-agent-capabilities/src/skills/content.rs).
 An immutable enabled Skill definition contributed by a Session-owned loader instance.
 
 ### Dependencies

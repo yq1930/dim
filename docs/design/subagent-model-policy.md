@@ -112,7 +112,7 @@ itself, not another configuration wrapper:
 This is one tagged type. Reject unknown fields/modes, a missing fixed model,
 empty IDs, and a model supplied with another mode at the external boundary.
 Fixed/agent mode starts with the existing resolver's catalog defaults. Dedicated
-subagent effort/tier preferences, a `/settings` entry and `dimcode model` are deferred;
+subagent effort/tier preferences, a `/settings` entry and `lacus model` are deferred;
 this design covers only the model-policy slice of those feature-list entries.
 Inheritance keeps the effort/tier already adopted by its requesting branch.
 Extending this closed source with preferences requires an explicit compatible

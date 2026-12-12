@@ -17,7 +17,7 @@ PromptSuggestion 提示用户接下来可能发送的消息。当一个看到某
 
 进程部件在本 daemon 其他业务来源所在的位置声明该来源，与 `ExecutionSettings`、`ModelLog` 并列；该来源是各 Session 共用的进程状态，所以不是 Session 部件（[ADR 002 D1](../../adr/002-plugin-scope.md)）。Session 部件在每次决策时通过宿主端口读取该来源（[ADR 002 D4](../../adr/002-plugin-scope.md)）：修改 `enabled` 或 `maxChars` 从不重载任何部件。
 
-部件装载在连接方式已知的位置，从不推断。`prompt_suggestion::install` 要求 process 的 `ProviderConnectionResolver`；产品根在 `install_compaction` 旁调用它（[`crates/dim-app-server/src/cli.rs`](../../../crates/dim-app-server/src/cli.rs)），其他模型由 process 解析的装配也一样。模型为本地时，装配改调 `prompt_suggestion::install_local`，由它像 `ModelProviderPlugin::new` 一样发送 `ModelConnection::Local`；进程内传输测试夹具与架构图属于这类装配。`defaults::install_local_execution` 不装载该部件，因此忘记调用的根没有建议，而不是把建议发到一条从未解析的连接上。设置在关闭时它保持空闲：不发起请求，也不调用模型。
+部件装载在连接方式已知的位置，从不推断。`prompt_suggestion::install` 要求 process 的 `ProviderConnectionResolver`；产品根在 `install_compaction` 旁调用它（[`crates/lacus-app-server/src/cli.rs`](../../../crates/lacus-app-server/src/cli.rs)），其他模型由 process 解析的装配也一样。模型为本地时，装配改调 `prompt_suggestion::install_local`，由它像 `ModelProviderPlugin::new` 一样发送 `ModelConnection::Local`；进程内传输测试夹具与架构图属于这类装配。`defaults::install_local_execution` 不装载该部件，因此忘记调用的根没有建议，而不是把建议发到一条从未解析的连接上。设置在关闭时它保持空闲：不发起请求，也不调用模型。
 
 没有绑定 `PromptSuggestionSettingsHost` 的装配（评测、架构图）该功能为关闭。
 
@@ -358,7 +358,7 @@ metadata：turnId 与 extensions.requestId 加 "/suggestion"
 
 ## 附录 B. 验收
 
-传输流程（`crates/dim-app-server/tests/transport_flow/prompt_suggestion.rs`）：
+传输流程（`crates/lacus-app-server/tests/transport_flow/prompt_suggestion.rs`）：
 
 1. 对 `anthropic`、`openai-compatible`、`openai-responses` 三种协议各跑一轮与一次建议，记录端点收到：建议请求体的 `system`、`tools` 与每条更早消息的文本与该轮最后一次请求相等，其后恰好是助手消息与指令，且 `max_tokens`、推理、工具选择与 service tier 相等。`anthropic` 上比较忽略自动 `cache_control` 标记，因为转换器把它放在最后一条 user 消息上，因而会移到指令上。
 2. 分支的事件在建议前后相同，下一次真实请求有无建议都相同。
@@ -369,7 +369,7 @@ metadata：turnId 与 extensions.requestId 加 "/suggestion"
 7. 上下文门：模型的用量让 `main` 的头超过阈值时，`request` 答复 `compaction_due` 且不发出任何模型请求。
 8. 设置：默认开启、`maxChars` 有范围校验、项目作用域被拒绝、修改无需重载即生效；`maxChars` 的修改保留正在显示的提示，关闭开关则以 `disabled` 清除。
 
-CLI 流程（`crates/dimcode/tests/cli_flow/prompt_suggestion.rs`）用脚本化 daemon：只在完成的轮次之后、输入框为空时才发送请求；提示在两种布局中绘制，窄终端截断；`Right` 只插入不发送；`Tab` 在滚动视图接受、在全屏聚焦卡片；空输入框上的 `Enter` 不发送；`Esc` 与编辑会隐藏并发送 `respond dismiss`；`/settings` 可切换开关；`throttled` 拒绝在每个 Session 中只播报一次。
+CLI 流程（`crates/lacus/tests/cli_flow/prompt_suggestion.rs`）用脚本化 daemon：只在完成的轮次之后、输入框为空时才发送请求；提示在两种布局中绘制，窄终端截断；`Right` 只插入不发送；`Tab` 在滚动视图接受、在全屏聚焦卡片；空输入框上的 `Enter` 不发送；`Esc` 与编辑会隐藏并发送 `respond dismiss`；`/settings` 可切换开关；`throttled` 拒绝在每个 Session 中只播报一次。
 
 ## 附录 C. 评测
 

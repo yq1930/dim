@@ -94,7 +94,7 @@ Cordis 挂载（本工作区未启用 `cordis` feature）。
 | 节点 `EventsPlugin`、`NodeEvent`、`Features { outbound, inbound }` | `Features { export, import }`；本项目未使用 |
 
 本项目不自行构造 `Mount`：`NodeRuntime` 以 Session ctx 转发 `rutis::Plugin::apply`
-（`crates/dim-app-server/src/lib.rs:1044`），所以 0.15 会自动把 `Mount::ctx` 设为 Session ctx。
+（`crates/lacus-app-server/src/lib.rs:1044`），所以 0.15 会自动把 `Mount::ctx` 设为 Session ctx。
 之后加载的行需要显式传入 `scope`。
 
 ### 2.4 0.15：对 Rust 嵌入方新增或修复的内容
@@ -119,7 +119,7 @@ Cordis 挂载（本工作区未启用 `cordis` feature）。
   （`rutis: listener of <name> in row <row> failed: …`），不会回到发送方，所以现有的
   `tracing::warn!(%error, "… was not announced")` 仍然只覆盖拒绝情形。
 - `parallel` 的失败以 `CordisError::ListenersFailed { name, errors }` 到达，
-  `AgentError::aggregate`（`crates/dim-agent-runtime/src/error.rs:37`）不会展平它
+  `AgentError::aggregate`（`crates/lacus-agent-runtime/src/error.rs:37`）不会展平它
   （它只展平 `Aggregate`）。本项目有两处 `parallel`；补上这种展平，使诊断保持“每个原因一行”。
 - 卸载现在会等待运行中的监听器调用。本项目的处理器会等待存储与服务，因此慢处理器最多会把分支
   关闭延长 `RUTIS_SHUTDOWN_TIMEOUT`（10 秒）后才被取消。分发器的监听器
@@ -136,14 +136,14 @@ Cordis 挂载（本工作区未启用 `cordis` feature）。
 
 | 事件 | 名字 | 载荷 | 当前 serde |
 | --- | --- | --- | --- |
-| `SessionBroadcastEvent`（`crates/dim-agent-capabilities/src/session_broadcast.rs:13`） | `session.broadcast`，以及动态的 `session/{id}` | `Arc<AgentEvent>`、`Arc<SessionNotice>`、`Fence`、`Closed` | 枚举本身无 derive；`SessionNotice` 只有 `Serialize` |
-| `Committed`（`crates/dim-agent-runtime/src/core/dispatcher.rs:17`） | `timeline.committed` | `Arc<AgentEvent>` | 无 derive |
-| `BeforeCommit`（`crates/dim-agent-runtime/src/core/timeline.rs:25`） | `timeline.before` | `EventDraft` + `Mutex<Vec<TraceStep>>` | 无 derive；`steps` 非 serde |
-| `SettingsChanged`（`crates/dim-agent-capabilities/src/settings.rs:19`） | 动态 `settings/{source}` | `source`、scope、revision | 是 |
-| `CatalogChanged`（`crates/dim-agent-capabilities/src/skills/catalog.rs:29`） | `skills.catalog_changed` | `u64` 版本号 | 无 derive |
+| `SessionBroadcastEvent`（`crates/lacus-agent-capabilities/src/session_broadcast.rs:13`） | `session.broadcast`，以及动态的 `session/{id}` | `Arc<AgentEvent>`、`Arc<SessionNotice>`、`Fence`、`Closed` | 枚举本身无 derive；`SessionNotice` 只有 `Serialize` |
+| `Committed`（`crates/lacus-agent-runtime/src/core/dispatcher.rs:17`） | `timeline.committed` | `Arc<AgentEvent>` | 无 derive |
+| `BeforeCommit`（`crates/lacus-agent-runtime/src/core/timeline.rs:25`） | `timeline.before` | `EventDraft` + `Mutex<Vec<TraceStep>>` | 无 derive；`steps` 非 serde |
+| `SettingsChanged`（`crates/lacus-agent-capabilities/src/settings.rs:19`） | 动态 `settings/{source}` | `source`、scope、revision | 是 |
+| `CatalogChanged`（`crates/lacus-agent-capabilities/src/skills/catalog.rs:29`） | `skills.catalog_changed` | `u64` 版本号 | 无 derive |
 | `ToolsChanged`、`ToolProviderChanged`（`tool_registry.rs:28`、`:35`） | `tools.changed`、`tools.provider_changed` | 单元 | 无 derive |
-| `ProjectAuthorized`（`crates/dim-app-server/src/settings.rs:74`） | `settings.project_authorized` | `root`、`cwd` | 是 |
-| `SessionRestored`（`crates/dim-app-server/src/agents.rs:80`） | `agent/session-restored` | `agent_id`、**`Session` 句柄** | 无 derive；句柄非 serde |
+| `ProjectAuthorized`（`crates/lacus-app-server/src/settings.rs:74`） | `settings.project_authorized` | `root`、`cwd` | 是 |
+| `SessionRestored`（`crates/lacus-app-server/src/agents.rs:80`） | `agent/session-restored` | `agent_id`、**`Session` 句柄** | 无 derive；句柄非 serde |
 | `UnloadedSessionDeleted`（`agents.rs:93`） | `agent/unloaded-session-deleted` | 两个 id | 无 derive |
 
 `SessionRestored` 无法满足 0.13 的约束：`Session` 是运行时句柄。`BeforeCommit` 携带本地 trace
@@ -231,7 +231,7 @@ Cordis 挂载（本工作区未启用 `cordis` feature）。
 
 事件键失去实例身份；隔离来自 loader 标记的实例链（每个创建的组实例都会
 `Ctx::mark_scope`）。本项目没有代码调用 `mark_scope`；`Loader::create_instance` 已经产生
-装配使用的实例（`crates/dim-agent-runtime/src/assembly.rs:543`、`:549`）。在所有位置移除
+装配使用的实例（`crates/lacus-agent-runtime/src/assembly.rs:543`、`:549`）。在所有位置移除
 `EventKey::of().instance(..)`（§3.2），并在没有其他读取者后删除只用于喂键的 `instance` 字段
 （`Timeline`、`Dispatcher`）。
 
@@ -243,7 +243,7 @@ Cordis 挂载（本工作区未启用 `cordis` feature）。
 
 Settings 与项目授权无需改动：它们的发送方与全部监听方都是根 scope 的进程行
 （`SettingsPlugin`、`NodeRows`、`McpPlugin` 都注册在进程 loader 的 `builtins` 中，
-`crates/dim-app-server/src/lib.rs:478`），投递是同级的，保持原样。真正断裂的是两条“消费方位于
+`crates/lacus-app-server/src/lib.rs:478`），投递是同级的，保持原样。真正断裂的是两条“消费方位于
 发送方之下、且已持有所有者服务”的流向：
 
 - `ToolBinding`（分支）改为读取 `ToolRegistry` 现有的来源状态 watch
@@ -289,9 +289,9 @@ Settings 与项目授权无需改动：它们的发送方与全部监听方都�
 
 中继（`forward_session_events`、`forward_settings_events`）与运行时都是进程行，因此它们的 ctx
 是进程根；`NodeRuntime` 用该上下文应用运行时，0.15 因此把 `Mount::ctx` 设为它
-（`crates/dim-app-server/src/lib.rs:478`）。用根上下文分发不会到达任何行，因为行位于 Session 与
+（`crates/lacus-app-server/src/lib.rs:478`）。用根上下文分发不会到达任何行，因为行位于 Session 与
 分支 scope 中（已对 0.15.0 验证：根部 `emit` 只到达根监听器）。中继必须在 agent 实例内分发；
-App Server 已经持有该上下文：`AgentHost.ctx`（`crates/dim-app-server/src/agents.rs:76`），
+App Server 已经持有该上下文：`AgentHost.ctx`（`crates/lacus-app-server/src/agents.rs:76`），
 可从 `AgentIndex` 取得：
 
 ```rust
@@ -316,7 +316,7 @@ alogChanged`、`ToolsChanged`、
   （反序列化时用默认值）。trace 按设计从不跨进程；该事件只由分支自己的
   `waterfall_sync` 在进程内分发。
 - `SessionRestored` 携带 `agent_id` 与 `session_id`；监听器通过 `AgentIndex` 解析 `Session`，
-  句柄本来就在那里（`crates/dim-app-server/src/collaboration.rs:522`）。事件里放句柄在 0.13
+  句柄本来就在那里（`crates/lacus-app-server/src/collaboration.rs:522`）。事件里放句柄在 0.13
   是违反约定的。
 
 ### D6 —— 监听器迁移是机械的，只有一处取消语义变化
@@ -376,9 +376,9 @@ tokio::select! {
    四个插件测试（`runtime/plugins/{goal,web,session-title,workflow}/*.test.mjs`）以及三个
    `tsc -p runtime/plugins/*/tsconfig.json` 类型检查；
    `git diff --exit-code -- npm/branch-services.d.ts` 确认生成的声明（也即 `Exports` 生成器）没有变化。
-7. Node 驱动的 Rust 流程：设置 `DIM_TEST_NODE`、`DIM_TEST_JS_RUNTIME`、`DIM_TEST_RUTIS_SDK`
-   后运行 `dim-app-server` 的 `node_` 测试，以及
-   `cargo test -p dimcode --test cli_flow -- --ignored`。
+7. Node 驱动的 Rust 流程：设置 `LACUS_TEST_NODE`、`LACUS_TEST_JS_RUNTIME`、`LACUS_TEST_RUTIS_SDK`
+   后运行 `lacus-app-server` 的 `node_` 测试，以及
+   `cargo test -p lacus --test cli_flow -- --ignored`。
 
 本次改动必须覆盖的流程检查（优先复用现有测试，只在约定变化处扩展）：
 
@@ -397,7 +397,7 @@ D4/D6/D5 片段中的 API 映射按原样可编译；(b) §4 的 scope 规则成
 仍是合并门槛。
 
 受管提供方插件（私有，按 rutis 0.10 API 2 打包，在
-`crates/dim-app-server/src/lib.rs:542` 校验）会在升级后的 Node 运行时中运行。0.13+ 运行时仍可
+`crates/lacus-app-server/src/lib.rs:542` 校验）会在升级后的 Node 运行时中运行。0.13+ 运行时仍可
 加载 API 2 插件，但它的 `emit` 时序与内置 SDK 必须在发布前对 0.15 宿主重新验证；除非重建该插件，
 `rutisVersion` 校验保持原样。
 
@@ -443,7 +443,7 @@ D4/D6/D5 片段中的 API 映射按原样可编译；(b) §4 的 scope 规则成
 - **通用能力**：目录服务上的版本 watch（`SkillsCatalog::changes()`），契约见 D3.2。
 - **顺序影响**：对 Timeline、存储与装配无影响。唤醒仍是合并式的、发布后生效：该行已把首次更新
   推迟到 `SessionLifecycle::activated()`。
-- **所有者与 issue**：`dim-agent-capabilities` 的 `SkillsCatalog`：
+- **所有者与 issue**：`lacus-agent-capabilities` 的 `SkillsCatalog`：
   #362。在它落地前，P1 保留事件。
 
 本次升级没有其他机制是 0.15 缺失的：host→row 分发使用 App Server 已持有的 agent 上下文（D4），
@@ -467,7 +467,7 @@ D4/D6/D5 片段中的 API 映射按原样可编译；(b) §4 的 scope 规则成
 | §4.1 Capability 与 `Deps` | 不新增 Capability。由于 `ToolBinding` 与 Skills Session 行已在 `Deps` 中声明 `ToolRegistry` / `SkillsCatalog`，D3 不需要新的依赖声明。 |
 | §4.2 关键效果走事件 | 留在总线上的部分不变。两个事件被删除（D3），因为其唯一消费方是向下的；不引入新事件，也不把协调改成对 Capability 不拥有的句柄的直接调用。 |
 | §4.4 状态归属 | D3 让状态留在所有者处（注册表的来源状态、目录的版本号），由依赖方读取；不复制、缓存或从事件重建状态。 |
-| §4.6 冻结 fixture | `crates/dim-agent-types/tests/fixtures/` 不动：事件种类、种类的键与存储格式都不移动。 |
+| §4.6 冻结 fixture | `crates/lacus-agent-types/tests/fixtures/` 不动：事件种类、种类的键与存储格式都不移动。 |
 | §4.7 复用现有机制 | 使用 `Dispatcher`、既有的状态 watch；不新增端口或宿主 trait。 |
 | ADR 002 D1–D5 | D1/D2：不新增接线模块，不做跨插件直接调用；D4 在既有总线上从既有上下文分发。D5：只有具名服务承载状态；不新增绑定。 |
 | 需要上报给机制所有者的需求 | 一项：R1（§10），`SkillsCatalog` 版本 watch，含问题、替代方案、契约（D3.2）、顺序影响与所有者。它阻塞 P1。按 Session 分发的替代方案属于后续项（§11），不是前置，因为从既有 agent 上下文分发今天即可用。 |

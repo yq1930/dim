@@ -3,7 +3,7 @@
 Decision status: Proposed. Applies to the plugin designs in `docs/design/` and to future plugins.
 
 Extended by [ADR 006](006-plugin-contract.md): D1–D4 stand. D5 is completed by the
-[plugin contract](../design/plugin-contract.md): Dim's runtime services join the named catalog, a
+[plugin contract](../design/plugin-contract.md): Lacus's runtime services join the named catalog, a
 part's placement is its loader row's group, and Rust is one binding of the contract. D2 and D5
 amended on 2026-10-26 to name the tool mechanism as built: a part registers a tool with the Session's
 `toolRegistry` (ADR 006 D4), and `toolContribution`, `SessionToolSource` and `Contributions<T>` are
@@ -13,7 +13,7 @@ D4's location of structural configuration is corrected by [ADR 007](007-plugin-c
 
 ## Context
 
-Dim assembles plugins at three scopes: the process, a Session, and a branch
+Lacus assembles plugins at three scopes: the process, a Session, and a branch
 ([single-tree](../architecture/rust-agent/single-tree.md)). A plugin's scope decides which services
 it can depend on, which events it can observe, which facts it can write and how long it lives.
 

@@ -153,7 +153,7 @@ New bindings automatically adopt the replacement through the existing flow below
 
 - 来源方注入 ToolRegistry 以注册来源（沿用第 3 节），不注入 ToolBinding。
 - 审批由 ToolExecutor 注入 `B:Approval` 调用，Tools 不涉及。
-- 类型位置：`ToolProvider`、`ToolSourceSet`、`ToolSourcesState` 在 `dim-agent-capabilities/src/tool_registry.rs`；注册表按名保存注册的表 `Registrations` 在 `dim-agent-runtime/src/registrations.rs`，PromptRegistry 共用；`ToolBinding` 在 `tool_binding.rs`。`Prompt::adopt_tools` 是 crate 内部入口，因此 ToolBinding 与 Prompt 同在该 crate。持久化类型 `ToolSourceVersion` 在 `dim-agent-types`。
+- 类型位置：`ToolProvider`、`ToolSourceSet`、`ToolSourcesState` 在 `lacus-agent-capabilities/src/tool_registry.rs`；注册表按名保存注册的表 `Registrations` 在 `lacus-agent-runtime/src/registrations.rs`，PromptRegistry 共用；`ToolBinding` 在 `tool_binding.rs`。`Prompt::adopt_tools` 是 crate 内部入口，因此 ToolBinding 与 Prompt 同在该 crate。持久化类型 `ToolSourceVersion` 在 `lacus-agent-types`。
 - 注册：来源方在 `apply` 中调用 `register_source(ctx, name, provider)`，注册在其卸载时撤回。来源名须满足 `[A-Za-z0-9_-]{1,64}`（与工具名语法相同，不含注册表自有键使用的 `#`），否则注册失败：`tool source name <name> must match [A-Za-z0-9_-]{1,64}`；同名已被注册时也失败。App Server 的 McpSession 注册 `mcp`。只有 Rust 部件注册来源，直到其他语言的部件需要。
 - `ToolSourcesState` 经只读的 `S:ToolSourcesView`（`PublicService`）对外提供；ToolRegistry 能交出处理器，不公开。
 
@@ -172,7 +172,7 @@ pub struct ToolSourceSet {
 }
 ```
 
-来源方保证：定义已在其外部边界解析完成；`sets()` 中去掉某个键即撤销该键；替换集合后用自身上下文向 `tool_provider_changes(<Session 实例>)`（私有名 `dim/tools/{instance}/provider-changed`）发出通知，消费方每次读完整的当前集合。trait 不叫 `ToolSource`，以免遮蔽 `dim_agent_types::ToolSource`（`ToolDefinition.source` 的展示分类）。
+来源方保证：定义已在其外部边界解析完成；`sets()` 中去掉某个键即撤销该键；替换集合后用自身上下文向 `tool_provider_changes(<Session 实例>)`（私有名 `lacus/tools/{instance}/provider-changed`）发出通知，消费方每次读完整的当前集合。trait 不叫 `ToolSource`，以免遮蔽 `lacus_agent_types::ToolSource`（`ToolDefinition.source` 的展示分类）。
 
 ### 7.3 状态
 
@@ -201,7 +201,7 @@ ToolRegistry 的来源变化是 Session 内状态，不写 Timeline。以下通�
 
 | 通知 | 生产者 → 消费者 | 内容与顺序 |
 | --- | --- | --- |
-| `dim/tools/{instance}/provider-changed` | 来源方 → ToolRegistry | 空通知；来源方完成状态替换后发出，注册表只读取本 Session 已注册的来源 |
+| `lacus/tools/{instance}/provider-changed` | 来源方 → ToolRegistry | 空通知；来源方完成状态替换后发出，注册表只读取本 Session 已注册的来源 |
 | `sources_state()`（watch） | ToolRegistry → 各分支 ToolBinding | 注册表完成集合替换/撤销后更新 `ToolSourcesState` |
 
 注册表先订阅再初读来源；来源通知变化时重读全部已注册来源，因此另一来源让出工具名后，被拒来源能自动恢复。注册与撤回不经总线：Session 发布后，注册表的任务随每次注册与撤回重读。

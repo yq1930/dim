@@ -2,7 +2,7 @@
 
 F6（#77）覆盖[总体设计附录 D](overview.md#附录-d-cli-层)和[功能清单](../../feature-list.md#cli-commands)
 列出的命令入口、对话导出和 JSONL 执行。原生 CLI 仍是现有守护进程的客户端。本文定义实现所依据的
-CLI 接口；当前可执行文件由[原生 CLI 合同](../../../crates/dim-cli/README.md)描述。
+CLI 接口；当前可执行文件由[原生 CLI 合同](../../../crates/lacus-cli/README.md)描述。
 
 [附件输入合同](../../design/cli-attachment-input.md)定义空闲草稿编辑器、本地图片来源和粘贴处理。
 多行/粘贴编辑器、无头 exec 的图片参数、剪贴板/文件插入、补全和拖入路径已实现。附件合同记录了
@@ -169,7 +169,7 @@ Home / End          滚动（fullscreen，草稿为空） 滚动（fullscreen，
 本节规定原生客户端用它们做什么。该命令与 `/compact` 一样列在命令菜单里。
 
 两种 TUI 模式中，用 Enter 或 Tab 选择 `/goal` 只会把 `/goal ` 填入输入框并关闭命令面板，
-不会执行。用户再次提交空参数草稿时，先打印 Dim 支持的用法，再显示当前目标及状态，或该线没有目标的提示。
+不会执行。用户再次提交空参数草稿时，先打印 Lacus 支持的用法，再显示当前目标及状态，或该线没有目标的提示。
 行模式下直接提交 `/goal` 也显示相同的帮助和状态。
 
 ```text
@@ -373,10 +373,10 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 ╰─ Select to copy · Enter opens link ──────────╯
 ```
 
-`dimcode login [PROVIDER]` 在行客户端启动同样的流程，并打印守护进程返回的 URL 或验证码，
+`lacus login [PROVIDER]` 在行客户端启动同样的流程，并打印守护进程返回的 URL 或验证码，
 输出是终端时先把设备签到的完整 URL 打印成二维码；
-不给 PROVIDER 时列出被描述的账号。`dimcode logout PROVIDER` 让其中一个账号退出；
-`dimcode account PROVIDER` 打印它的非机密状态。`--help` 列出这些形式，且从不连接守护进程。
+不给 PROVIDER 时列出被描述的账号。`lacus logout PROVIDER` 让其中一个账号退出；
+`lacus account PROVIDER` 打印它的非机密状态。`--help` 列出这些形式，且从不连接守护进程。
 没有 Lacus 账户提供方的构建会从这些命令里说明这一点，并指出 API-key 提供方这一替代方式。
 
 ## 插件运行时
@@ -384,7 +384,7 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 RuntimeManager 提供插件代码运行的 Node 与 Python 运行时（[RuntimeManager](plugins/RuntimeManager.md)）。
 守护进程在动作应用配置的那一刻才读配置（RuntimeManager §3.3），所以客户端可以让用户打开运行时、
 选择它的来源、看它在做什么，而不必手改 `<home>/runtimes/config.json`，也不必重启任何东西。
-`/runtime` 在两种终端模式下打开同一个面板；行客户端与 CLI 里对应的区域是 `dimcode runtime`。
+`/runtime` 在两种终端模式下打开同一个面板；行客户端与 CLI 里对应的区域是 `lacus runtime`。
 
 ### 面板
 
@@ -487,17 +487,17 @@ RuntimeManager 提供插件代码运行的 Node 与 Python 运行时（[RuntimeM
 ```
 
 ```text
-$ dimcode runtime list
+$ lacus runtime list
 node    download  24.21.0   ready
 python  system    3.12.15   off       未安装
-$ dimcode runtime install node
+$ lacus runtime install node
 node    download  24.21.0   acquiring
-$ dimcode runtime config python --source system --auto on
+$ lacus runtime config python --source system --auto on
 python  system    3.12.15   off
 ```
 
-`dimcode runtime list` 每个运行时打印一行制表符分隔的字段，与面板显示的一致。哪些插件在等某个运行时是
-`/plugins` 的答案（行客户端里是 `dimcode plugin list`），不是这条命令的职责：按插件列出的地方只有一处，
+`lacus runtime list` 每个运行时打印一行制表符分隔的字段，与面板显示的一致。哪些插件在等某个运行时是
+`/plugins` 的答案（行客户端里是 `lacus plugin list`），不是这条命令的职责：按插件列出的地方只有一处，
 面板只就当前查看的那个运行时重复一次。
 `install` 与 `config` 在调用后打印该运行时的行，即 `acquiring` 或它回到的状态；调用失败则打印错误并以
 非零退出。`--help` 列出这些形态，且从不连接守护进程。
@@ -508,7 +508,7 @@ python  system    3.12.15   off
 ## 进程隔离设置
 
 `/settings` 在 Permissions 分组提供 `Process isolation` 控件，替代旧 `Execution` 面板和独立 Sandbox 入口，
-不保留重复开关；没有原生 `dimcode isolation`、`/isolation` 命令或策略文件。选项与布尔值的映射属于
+不保留重复开关；没有原生 `lacus isolation`、`/isolation` 命令或策略文件。选项与布尔值的映射属于
 [进程隔离设计](../../design/host-platform-isolation.md#process-isolation)，不属于 Permission。
 `/permissions` 只链接到这里，不再承载这个控件。
 
@@ -542,11 +542,11 @@ Reset 要求确认后把两个布尔值都写为 false。Off 可保留无效的�
 每个领域在原生客户端里有两个界面：
 
 - 终端 UI 面板 `/<area>`，两种 TUI 模式都有，遵循[命令菜单契约](#命令菜单)；
-- 子命令 `dimcode <area> <verb>`。
+- 子命令 `lacus <area> <verb>`。
 
-两个界面使用同一个领域适配器。`dimcode hooks list|enable|disable` 保持现有输出与退出码，只有来源的状态行与面板共用同一措辞；`dimcode hooks edit` 与 `dimcode hooks set PATH` 经同一个适配器写入。
+两个界面使用同一个领域适配器。`lacus hooks list|enable|disable` 保持现有输出与退出码，只有来源的状态行与面板共用同一措辞；`lacus hooks edit` 与 `lacus hooks set PATH` 经同一个适配器写入。
 
-管理文字在两个界面上都按界面语言生成。面板的文字从下一次回复起跟随 `/language`，`dimcode <area>` 使用已保存的语言，没有保存时使用系统的语言。
+管理文字在两个界面上都按界面语言生成。面板的文字从下一次回复起跟随 `/language`，`lacus <area>` 使用已保存的语言，没有保存时使用系统的语言。
 
 ### 适配器
 
@@ -596,10 +596,10 @@ Esc 关闭面板。动作键要么是 Ctrl 组合键，要么是筛选从不接�
 
 底部边框放不下的键提示会画在朴素底边之上的几行里，在 ` · ` 分隔处换行；比一行还宽的部件按显示宽度换行，任何键和动作都不会被截掉。这些行与页脚一样从列表中占用空间，所以任何宽度下每个键都可见，删除确认也不例外。
 
-- add 用外部编辑器打开适配器给出的新建条目文档——所有者的创建形态，填入示例值——并以领域的创建方法写入。文档没有改动时不写入；被拒绝时保留草稿，下次 Ctrl+N 重新打开用户的文本，与 Ctrl+E 对编辑的处理一致。冲突时也同样保留：新建没有 revision，丢弃草稿与过期 revision 的关联只是编辑的规则，不适用于新建。把条目追加到已读到列表的 add（如命令规则领域）改为重试冲突，因为追加不覆盖任何内容。`dimcode <area> add PATH`（`-` 表示 stdin）是不经编辑器的同一次写入。
-- remove 先在键提示里询问，动词随条目报告：会把条目移出的删除是 `Remove <label>? Enter confirm · Esc cancel`，会把条目恢复为默认的重置是 `Reset <label>? Enter confirm · Esc cancel`。除 Enter 外的任何键都取消且什么都不改。Enter 调用领域的移除方法，然后重新读取该领域，消息也用同一个动词。`dimcode <area> remove ID` 不提问直接移除，因为命令行上输入的 id 就是意图，与 `dimcode logout PROVIDER` 不提问直接退出一致。
+- add 用外部编辑器打开适配器给出的新建条目文档——所有者的创建形态，填入示例值——并以领域的创建方法写入。文档没有改动时不写入；被拒绝时保留草稿，下次 Ctrl+N 重新打开用户的文本，与 Ctrl+E 对编辑的处理一致。冲突时也同样保留：新建没有 revision，丢弃草稿与过期 revision 的关联只是编辑的规则，不适用于新建。把条目追加到已读到列表的 add（如命令规则领域）改为重试冲突，因为追加不覆盖任何内容。`lacus <area> add PATH`（`-` 表示 stdin）是不经编辑器的同一次写入。
+- remove 先在键提示里询问，动词随条目报告：会把条目移出的删除是 `Remove <label>? Enter confirm · Esc cancel`，会把条目恢复为默认的重置是 `Reset <label>? Enter confirm · Esc cancel`。除 Enter 外的任何键都取消且什么都不改。Enter 调用领域的移除方法，然后重新读取该领域，消息也用同一个动词。`lacus <area> remove ID` 不提问直接移除，因为命令行上输入的 id 就是意图，与 `lacus logout PROVIDER` 不提问直接退出一致。
 - run 对所选条目调用领域的具名操作。答复会改变领域所列内容的运行——Scheduler 的立即运行会加入任务的历史和上次结果——重新读取该领域，并把答复作为消息报告；所有者跳过的一次运行会说明原因。答复不改变领域所列内容的运行，像 inspect 一样把答复作为详情显示，且不重新读取该领域：MCP 的 test 是临时连接发现的工具列表。所有者是否把该方法声明为 mutating 并不决定这一点，因为 `mcp.test` 会运行该条目，却仍然不写入领域所列的任何内容。需要参数的操作是该领域自己的步骤，不属于这个种类：条目携带输入文档，run 种类在调用前用外部编辑器打开它。
-- inspect 向适配器索取条目的详情：一个标题和若干行，而不是一个视图。面板用它替代列表显示，方向键与 PageUp/PageDown 滚动，Esc 带着保留的选中项回到列表，再按一次 Esc 关闭面板。`dimcode <area> inspect ID` 打印同样的行，或该领域自己的动词，如果它的设计另有规定。
+- inspect 向适配器索取条目的详情：一个标题和若干行，而不是一个视图。面板用它替代列表显示，方向键与 PageUp/PageDown 滚动，Esc 带着保留的选中项回到列表，再按一次 Esc 关闭面板。`lacus <area> inspect ID` 打印同样的行，或该领域自己的动词，如果它的设计另有规定。
 
 `/workflow:save` 让领域在面板的新建编辑器中打开：第一个视图到达时，面板像 Ctrl+N 那样在新建文档上打开编辑器；领域不提供 add 时，面板停留在列表，并显示支持检查给出的那句话。
 
@@ -628,13 +628,13 @@ Esc 关闭面板。动作键要么是 Ctrl 组合键，要么是筛选从不接�
 - 编辑器运行期间终端 UI 挂起——退出原始模式和备用屏幕，结束后恢复——两种 TUI 模式都一样。
 - 文件内容没有变化时不写入；编辑器以非零状态退出时同样不写入：消息说明退出状态和保留用户文本的文件。
 - 文本解析失败或所有者拒绝时，显示错误，编辑键带着用户的文本再次打开编辑器。
-- 交互式编辑需要终端。每次编辑都有一个非交互的孪生命令 `dimcode <area> set PATH`（`-` 表示 stdin），它用写入前紧邻读到的那次 revision 写入。
+- 交互式编辑需要终端。每次编辑都有一个非交互的孪生命令 `lacus <area> set PATH`（`-` 表示 stdin），它用写入前紧邻读到的那次 revision 写入。
 - 文档可以包含命令、环境变量和请求头。临时文件的暴露面与用户自己的设置文件相同，不会更多。
 
 ### 会话端口与唯一的面板
 
 - 管理经会话端口上的一个通用请求和一个通用回复，各自携带领域与类型化的动作或视图：`Command::Management(ManagementRequest)` 与 `Update::Management(ManagementReply)`。
-- 一个面板类型绘制所有领域。它建立在共享列表面板（[`ListPanel`](../../../crates/dim-cli/src/ui/list_panel.rs)）之上，确认、忙碌和消息状态只有一处。
+- 一个面板类型绘制所有领域。它建立在共享列表面板（[`ListPanel`](../../../crates/lacus-cli/src/ui/list_panel.rs)）之上，确认、忙碌和消息状态只有一处。
 - 新增一个领域意味着：一个适配器、它的命令菜单行、它的子命令动词和它的设计表格行。它不新增 `Prompt`、`Command` 或 `Update` 变体。
 - `/plugins` 保留自己的面板。`/permissions` 保留面板与按键，其 Command rules 行打开下面的领域；三个控件是值的选择，不是条目，所以仍留在同一个面板的页面里。
 
@@ -650,19 +650,19 @@ Esc 关闭面板。动作键要么是 Ctrl 组合键，要么是筛选从不接�
    └─ Ctrl+E ──► 外部编辑器 ──► Command { area, Save { id?, expectedRevision, document } }
                                 ──► hooks.save ──► hooks.catalog
 
-dimcode skills enable ID ──────────────────────────────► 同一个适配器，用自己的连接
-dimcode hooks set PATH   ──────────────────────────────► 同一个适配器，用自己的连接
+lacus skills enable ID ──────────────────────────────► 同一个适配器，用自己的连接
+lacus hooks set PATH   ──────────────────────────────► 同一个适配器，用自己的连接
 ```
 
 ### 最先承载的两个领域
 
-Skills（#814）：`/skills` 面板与 `dimcode skills list|enable|disable|reload`，经 `skills.catalog`、`skills.set_enabled` 与 `skills.refresh`；`/reload-skills` 不打开面板，直接运行 reload 动作并报告结果。条目按 id 启用或停用，所以 toggle 不需要自己的 revision。安装和删除 Skill 包仍归插件安装（[总览](overview.md#附录-d-cli-层)）所有。
+Skills（#814）：`/skills` 面板与 `lacus skills list|enable|disable|reload`，经 `skills.catalog`、`skills.set_enabled` 与 `skills.refresh`；`/reload-skills` 不打开面板，直接运行 reload 动作并报告结果。条目按 id 启用或停用，所以 toggle 不需要自己的 revision。安装和删除 Skill 包仍归插件安装（[总览](overview.md#附录-d-cli-层)）所有。
 
-Hooks（#809）：`/hooks` 面板与 `dimcode hooks list|enable|disable|edit|set PATH`。面板把每个来源列为一个带状态的条目；toggle 经 `hooks.set_enabled` 启用或停用项目来源（项目来源初始为停用，只有用户可以启用它）；edit 用编辑器打开用户文档，并以 `hooks.save` 写入，即 Settings 来源 `hooks` 的 CAS 写入。`dimcode hooks set PATH`（`-` 表示 stdin）是不经编辑器的同一次写入；revision 过期时两者都把用户文本留在 `<home>/edit/` 下它自己的文件里。用户来源提供 edit、不提供 toggle，因为它始终生效；插件来源两者都不提供，详情说明所属插件。
+Hooks（#809）：`/hooks` 面板与 `lacus hooks list|enable|disable|edit|set PATH`。面板把每个来源列为一个带状态的条目；toggle 经 `hooks.set_enabled` 启用或停用项目来源（项目来源初始为停用，只有用户可以启用它）；edit 用编辑器打开用户文档，并以 `hooks.save` 写入，即 Settings 来源 `hooks` 的 CAS 写入。`lacus hooks set PATH`（`-` 表示 stdin）是不经编辑器的同一次写入；revision 过期时两者都把用户文本留在 `<home>/edit/` 下它自己的文件里。用户来源提供 edit、不提供 toggle，因为它始终生效；插件来源两者都不提供，详情说明所属插件。
 
 ### Scheduler 领域
 
-Scheduler（#815）：`/scheduled` 面板，`/schedule` 在两种模式下都是它的别名，以及 `dimcode scheduled list|enable ID|disable ID|edit ID|set ID PATH|add PATH|remove ID|run ID|history ID`，经 `schedule.list`、`schedule.save`、`schedule.delete`、`schedule.set_enabled`、`schedule.run_now` 与 `schedule.history`（[Scheduler §A.3](plugins/Scheduler.md#a3-管理方法)）。每个任务是条目：名称是标签，调度、下次窗口与上次结果分别是详情。所有者无法使用其调度的任务标记为无效，详情带上所有者的消息；已停用的任务说明没有下次窗口。所有者不报告分组，所以任务共用 `jobs` 一个分组。
+Scheduler（#815）：`/scheduled` 面板，`/schedule` 在两种模式下都是它的别名，以及 `lacus scheduled list|enable ID|disable ID|edit ID|set ID PATH|add PATH|remove ID|run ID|history ID`，经 `schedule.list`、`schedule.save`、`schedule.delete`、`schedule.set_enabled`、`schedule.run_now` 与 `schedule.history`（[Scheduler §A.3](plugins/Scheduler.md#a3-管理方法)）。每个任务是条目：名称是标签，调度、下次窗口与上次结果分别是详情。所有者无法使用其调度的任务标记为无效，详情带上所有者的消息；已停用的任务说明没有下次窗口。所有者不报告分组，所以任务共用 `jobs` 一个分组。
 
 任务的文档就是所有者写入的那条记录；客户端只改动 `schedule.save` 接受的字段——`name`、`schedule`、`prompt`、`cwd`、`model`、`mode`、`policy`、`max_run_minutes`、`enabled`、`session_id` 与 `agent_id`——并把 id 放在 Save 动作上、把任务的 revision 作为草稿读取时的 revision。`schedule.save` 是合并到已存任务上的补丁，所以一次编辑只写入草稿改动的成员：适配器重新读取该任务，草稿的 revision 不再等于任务的就拒绝，然后带着 id 与 revision 只发送改动的成员。没有改动任何可编辑成员的草稿不写入；草稿删除的成员无法清除，因为补丁没有 null：写入在发送前就被拒绝，并指出该成员。例外是 `mode` 变为 `create` 时被删除的 `session_id`，由所有者自己清除。revision 过期就是 `schedule_conflict`，即类型化的冲突：什么都不写，重新读取任务，下次编辑打开当前记录。`created_by`、`policy_cap` 与 `enabled_at` 由所有者推导，客户端从不发送。新条目从所有者的创建形态开始——一个名称、一个 `every` 示例调度、一个提示词与会话的工作区——以不带 revision 的 `schedule.save` 写入。`inspect` 就是 `history`：任务最近的运行，最新的在前，带所有者记录的状态。
 
@@ -690,11 +690,11 @@ Ctrl+T 立即运行所选任务，并报告所有者的答复——`launching`�
 ╰───────────────────────────────────── ↑↓ scroll · Esc back ─╯
 ```
 
-`dimcode scheduled add PATH`（`-` 表示 stdin）是不经编辑器的创建；`dimcode scheduled history ID` 打印详情显示的那些行；`dimcode scheduled remove ID` 不经面板的确认直接删除。
+`lacus scheduled add PATH`（`-` 表示 stdin）是不经编辑器的创建；`lacus scheduled history ID` 打印详情显示的那些行；`lacus scheduled remove ID` 不经面板的确认直接删除。
 
 ### Models 领域
 
-Models 领域（#818）：`/models` 里的 `Edit models` 打开单个提供方的面板，`dimcode models PROVIDER enable|disable|remove|inspect MODEL`、`edit MODEL`、`set MODEL PATH` 与 `add PATH` 是它在命令行上的同一领域，经 `provider.management` 与 `provider.models.*` 写入（[提供方管理](appserver/provider-management.md)）。提供方是领域的一部分，所以另一个提供方的回复不会落到面板里，面板标题也写明提供方（`Models · <name>`）。`dimcode models PROVIDER` 保持原有列表与四个标志；`--refresh` 就是该领域在命令行上的 reload。
+Models 领域（#818）：`/models` 里的 `Edit models` 打开单个提供方的面板，`lacus models PROVIDER enable|disable|remove|inspect MODEL`、`edit MODEL`、`set MODEL PATH` 与 `add PATH` 是它在命令行上的同一领域，经 `provider.management` 与 `provider.models.*` 写入（[提供方管理](appserver/provider-management.md)）。提供方是领域的一部分，所以另一个提供方的回复不会落到面板里，面板标题也写明提供方（`Models · <name>`）。`lacus models PROVIDER` 保持原有列表与四个标志；`--refresh` 就是该领域在命令行上的 reload。
 
 一个模型是一个条目。标签是显示名，详情是 id、两个上限（或 `undeclared`）、端点及其覆盖，以及所有者报告的不可用原因。条目按所有者报告的来源分组：默认模型在 `catalog`，descriptor 覆盖在 `overrides`，用户新增在 `added`，顺序固定。所有者报告为不可用的模型保留 `unavailable` 状态词，详情说明原因。账号条目在没有目录记录时没有条目；本次读取的 issue 说明它还没有目录。
 
@@ -741,17 +741,17 @@ Select a model
 Enter select · ←/→ effort · Ctrl+X clear saved · Esc clear/close
 ```
 
-`dimcode models PROVIDER remove MODEL` 不经面板的确认直接移除；`dimcode models PROVIDER inspect MODEL` 打印详情显示的那些行。
+`lacus models PROVIDER remove MODEL` 不经面板的确认直接移除；`lacus models PROVIDER inspect MODEL` 打印详情显示的那些行。
 
 ### Workflow 领域
 
-Workflow（#816）：`/workflow` 面板，`/workflow:save` 在两种模式下打开它的新建编辑器，以及 `dimcode workflow list|enable NAME|disable NAME|edit NAME|set NAME PATH|add PATH|start NAME [PATH]|history NAME`，经 `workflow.list`、`workflow.save`、`workflow.start` 与 `workflow.status`（[Workflow](plugins/Workflow.md#a3-管理方法)），再加上启用所需的 Settings 客户端方法。每个定义都是一个条目，按所有者报告的分组归类：`user`、`project` 与 `plugin:<包 id>`。用户定义始终启用，其文档就是条目的文档；项目定义默认停用，是仓库中的文件；包定义由安装提供，不提供写入。所有者无法使用的条目标记为无效，详情带上所有者的问题。
+Workflow（#816）：`/workflow` 面板，`/workflow:save` 在两种模式下打开它的新建编辑器，以及 `lacus workflow list|enable NAME|disable NAME|edit NAME|set NAME PATH|add PATH|start NAME [PATH]|history NAME`，经 `workflow.list`、`workflow.save`、`workflow.start` 与 `workflow.status`（[Workflow](plugins/Workflow.md#a3-管理方法)），再加上启用所需的 Settings 客户端方法。每个定义都是一个条目，按所有者报告的分组归类：`user`、`project` 与 `plugin:<包 id>`。用户定义始终启用，其文档就是条目的文档；项目定义默认停用，是仓库中的文件；包定义由安装提供，不提供写入。所有者无法使用的条目标记为无效，详情带上所有者的问题。
 
 项目定义的启用状态是用户 Settings 文档中的 `projectEnabled[cwd][name]` 成员。所有者自己的服务拒绝修改它（`userOnly`），所以 toggle 是一次客户端写入：`settings.read`，在按读取原样复制的文档上设置该成员，再以读取报告的 revision 调 `settings.update`。文档按读取原样复制，因此定义、限额或另一个工作区的映射都不会丢失。`settings_conflict` 走冲突路径：什么都没有写入，重新读取定义，消息说明这一点。
 
-add 用一个文档 `{source, document}` 写入任一来源，`source` 默认 `user`；项目保存创建或替换 `.dimcode/workflows/<name>.yaml`，并且保持停用，消息会说明。edit 只为用户定义提供：列表的 Settings 读取带上文档，保存带上面板读到的 revision，`conflict` 答复意味着编辑期间定义已变：什么都不写，重新读取领域，草稿保留用户的文本。CAS 单位是整个用户文档，所以编辑期间另一个定义或某个启用状态变了，保存同样返回 `conflict`。保存不得重命名定义：所有者以文档的 name 为键，重命名的编辑会保存第二个定义并留下旧的，而本领域没有 remove；写入在调用前被拒绝，草稿保留。项目定义在它所在的地方编辑，与项目 Hook 文档一样，条目的详情给出其路径。
+add 用一个文档 `{source, document}` 写入任一来源，`source` 默认 `user`；项目保存创建或替换 `.lacus/workflows/<name>.yaml`，并且保持停用，消息会说明。edit 只为用户定义提供：列表的 Settings 读取带上文档，保存带上面板读到的 revision，`conflict` 答复意味着编辑期间定义已变：什么都不写，重新读取领域，草稿保留用户的文本。CAS 单位是整个用户文档，所以编辑期间另一个定义或某个启用状态变了，保存同样返回 `conflict`。保存不得重命名定义：所有者以文档的 name 为键，重命名的编辑会保存第二个定义并留下旧的，而本领域没有 remove；写入在调用前被拒绝，草稿保留。项目定义在它所在的地方编辑，与项目 Hook 文档一样，条目的详情给出其路径。
 
-run 为任何来源中已启用且有效的定义提供。声明了参数的定义会用编辑器打开一个 JSON 对象，每个参数一个键：定义给出 `default` 时用默认值，否则用空字符串。读回的文档必须是键都在定义声明之内的字符串对象；其他情况以 `Parameters are a JSON object of strings.` 拒绝，什么都不启动。空字符串是一个给定值，不是省略。没有参数的定义立即启动。启动带上条目的名称、来源与工作区；从面板发起时还带上 `report_to {session_id, branch_id}`，指向会话与转录所显示的那一条线，也就是提交消息所去的那条线，`/tasks` 下次打开时据此找到管理启动的运行。尚无会话的面板（例如 `/new` 之后、第一条消息之前）所启动的运行不向任何地方报告。命令行没有会话，所以 `dimcode workflow start` 不发送 `report_to`，其运行不在 `/tasks` 中。消息是 `Started <name>: <run_id>.`。在面板打开的 run 文档里，保持在打开时取值上的参数不会发送，由所有者应用定义自身的完整默认值；来自文件或 stdin 的文档则原样发送。
+run 为任何来源中已启用且有效的定义提供。声明了参数的定义会用编辑器打开一个 JSON 对象，每个参数一个键：定义给出 `default` 时用默认值，否则用空字符串。读回的文档必须是键都在定义声明之内的字符串对象；其他情况以 `Parameters are a JSON object of strings.` 拒绝，什么都不启动。空字符串是一个给定值，不是省略。没有参数的定义立即启动。启动带上条目的名称、来源与工作区；从面板发起时还带上 `report_to {session_id, branch_id}`，指向会话与转录所显示的那一条线，也就是提交消息所去的那条线，`/tasks` 下次打开时据此找到管理启动的运行。尚无会话的面板（例如 `/new` 之后、第一条消息之前）所启动的运行不向任何地方报告。命令行没有会话，所以 `lacus workflow start` 不发送 `report_to`，其运行不在 `/tasks` 中。消息是 `Started <name>: <run_id>.`。在面板打开的 run 文档里，保持在打开时取值上的参数不会发送，由所有者应用定义自身的完整默认值；来自文件或 stdin 的文档则原样发送。
 
 inspect 读取 `workflow.status {}`，把保留的运行过滤到该条目的名称与来源。项目定义属于一个工作区，所以它的运行还按本工作区的 `cwd` 过滤：另一个工作区的同名定义是另一个定义。用户或包定义在任何地方都是同一个，所以它的运行来自所有工作区，每行给出该运行的 `cwd`。详情是定义的行、一行 `Recent runs`，以及最多十条运行，最新的在前。本领域没有 remove：所有者没有删除方法，用户定义只能通过编辑 Settings 文档移除，项目定义通过删除其文件移除。
 
@@ -770,14 +770,14 @@ inspect 读取 `workflow.status {}`，把保留的运行过滤到该条目的名
 ╰─ Ctrl+E edit · Ctrl+R reload · Ctrl+N add · Ctrl+T run · Tab inspect · Esc close ─────────────╯
 ```
 
-`dimcode workflow list` 每个定义打印一行（名称、来源、状态、描述）以及无效定义的问题；`enable` 与 `disable` 作用于该名称的项目定义；`edit` 与 `set` 作用于用户定义，遇到项目名称时给出要编辑的文件并拒绝；`add` 是不经编辑器的新建；`start NAME [PATH]` 从 PATH（`-` 表示 stdin）读取参数，没有 PATH 时不带参数启动；`history NAME` 打印详情的行。裸名称按 `workflow.start` 的规则解析：先找启用的定义，再找任何定义，每一轮都按 project、然后 user、然后 package 的顺序。项目定义默认停用，因此裸名称仍能指向它。在 Settings 不认识的工作区运行命令时，打印所有者的 `definition_source_failed` 消息并以 1 退出。所有者在一个载荷处截断的列表仍打印已有的定义，并说明后续定义被省略。
+`lacus workflow list` 每个定义打印一行（名称、来源、状态、描述）以及无效定义的问题；`enable` 与 `disable` 作用于该名称的项目定义；`edit` 与 `set` 作用于用户定义，遇到项目名称时给出要编辑的文件并拒绝；`add` 是不经编辑器的新建；`start NAME [PATH]` 从 PATH（`-` 表示 stdin）读取参数，没有 PATH 时不带参数启动；`history NAME` 打印详情的行。裸名称按 `workflow.start` 的规则解析：先找启用的定义，再找任何定义，每一轮都按 project、然后 user、然后 package 的顺序。项目定义默认停用，因此裸名称仍能指向它。在 Settings 不认识的工作区运行命令时，打印所有者的 `definition_source_failed` 消息并以 1 退出。所有者在一个载荷处截断的列表仍打印已有的定义，并说明后续定义被省略。
 ### MCP 领域
 
-MCP 不新增种类。它的条目就是生效目录——各服务器按 id 合并，project 最后——按 `user`、`project`、`plugin` 的顺序分组，组内按 id 排列；条目的标签和 id 都是服务器的 id。面板与 `dimcode mcp` 用 toggle、edit、reload、add、remove、run 与 inspect，经 `mcp.catalog`、`mcp.configuration`、`mcp.update`、`mcp.save`、`mcp.remove`、`mcp.set_enabled`、`mcp.test` 与 `mcp.inspect`（[MCP 管理](appserver/mcp-management.md)）。
+MCP 不新增种类。它的条目就是生效目录——各服务器按 id 合并，project 最后——按 `user`、`project`、`plugin` 的顺序分组，组内按 id 排列；条目的标签和 id 都是服务器的 id。面板与 `lacus mcp` 用 toggle、edit、reload、add、remove、run 与 inspect，经 `mcp.catalog`、`mcp.configuration`、`mcp.update`、`mcp.save`、`mcp.remove`、`mcp.set_enabled`、`mcp.test` 与 `mcp.inspect`（[MCP 管理](appserver/mcp-management.md)）。
 
-每个按 `ID` 点名一个已存条目的 `dimcode mcp` 命令都接受可选的 `--source SOURCE`，取值就是 `mcp list` 打印的来源名：`user`、`project`、`plugin`。同一个解析函数把 `(catalog, id, source)` 解析成唯一一个条目，有效或损坏的都算。给了来源时就是该来源的条目，没有则拒绝并指出该来源；不给来源时，只有一个来源列出该 id 才是那个条目，多个来源列出则拒绝，并指出这些来源和该选项。客户端从不自己挑一个。面板用同一个解析函数，来源取动作所在行的来源；`mcp list` 本就打印每个 id 所在的来源。
+每个按 `ID` 点名一个已存条目的 `lacus mcp` 命令都接受可选的 `--source SOURCE`，取值就是 `mcp list` 打印的来源名：`user`、`project`、`plugin`。同一个解析函数把 `(catalog, id, source)` 解析成唯一一个条目，有效或损坏的都算。给了来源时就是该来源的条目，没有则拒绝并指出该来源；不给来源时，只有一个来源列出该 id 才是那个条目，多个来源列出则拒绝，并指出这些来源和该选项。客户端从不自己挑一个。面板用同一个解析函数，来源取动作所在行的来源；`mcp list` 本就打印每个 id 所在的来源。
 
-toggle 以 `mcp.catalog` 紧接写入前报告的 revision 写该来源的启用状态，所以比较并交换只覆盖这段窗口；它只作用于一个 id，不会覆盖来源中别处的改动。用户条目的启用状态是本地记录；项目条目一开始是停用的，只有 toggle 或 `dimcode mcp enable|disable` 会启用它。edit 先读 `mcp.configuration` 取得条目的 revision 与文档，再写 `mcp.update`，绝不用 `mcp.save`：save 接收完整配置，而读取会隐藏机密，往返一次就会把它们抹掉。
+toggle 以 `mcp.catalog` 紧接写入前报告的 revision 写该来源的启用状态，所以比较并交换只覆盖这段窗口；它只作用于一个 id，不会覆盖来源中别处的改动。用户条目的启用状态是本地记录；项目条目一开始是停用的，只有 toggle 或 `lacus mcp enable|disable` 会启用它。edit 先读 `mcp.configuration` 取得条目的 revision 与文档，再写 `mcp.update`，绝不用 `mcp.save`：save 接收完整配置，而读取会隐藏机密，往返一次就会把它们抹掉。
 
 编辑文档就是 patch：省略的字段保留已存值，给出的值替换它，`env` 或 `headers` 只改动它点名的键。它还可以给出 `timeout`——该条目的工具调用时限，毫秒，1000 到 86400000；给 `null` 清除它，按十分钟默认值执行（[MCP 管理 §D20](appserver/mcp-management.md#d20-a-tool-call-waits-as-long-as-its-entry-allows)）。种子文档给出命令与工作目录、空的 `env` 与 `headers`，以及已配置 OAuth 的已报告字段；它从不给出已存参数、环境变量值、请求头值、Bearer 令牌或 URL，因为这些要么被隐藏，要么整体替换。文档不带 transport，因为已存条目的 transport 是固定的。stdio 的 patch 点名命令、工作目录与要改动的环境变量键：
 
@@ -831,7 +831,7 @@ run 就是 `mcp.test`：它执行或联系已存条目一次，不写入领域�
 
 ### 命令规则领域
 
-命令规则（#819）：Permissions 面板的 Command rules 行，以及 `dimcode permissions list|add PATH|remove RULE`，管理用户的命令规则（[权限控制](#权限控制)、[命令规则](appserver/permission-command-rules.md)）。所有者用 `permission.rules` 报告规则列表及其 Settings revision，并用 `permission.set_rules` 按该 revision 替换整个列表；revision 过期即为 `permission_rules_conflict`。
+命令规则（#819）：Permissions 面板的 Command rules 行，以及 `lacus permissions list|add PATH|remove RULE`，管理用户的命令规则（[权限控制](#权限控制)、[命令规则](appserver/permission-command-rules.md)）。所有者用 `permission.rules` 报告规则列表及其 Settings revision，并用 `permission.set_rules` 按该 revision 替换整个列表；revision 过期即为 `permission_rules_conflict`。
 
 该行追加在三个权限档之后，现有行因此保持原位置。它打开本领域的面板，Esc 返回 Permissions 面板。
 
@@ -853,7 +853,7 @@ run 就是 `mcp.test`：它执行或联系已存条目一次，不写入领域�
 ╭─ Command rules ───────────────────────────────────────────────╮
 │ >                                                             │
 │   user                                                        │
-│ › allow exact cargo test -p dim-cli                           │
+│ › allow exact cargo test -p lacus-cli                           │
 │   deny prefix git push                                        │
 │                                                               │
 │   Matches only this command.                                  │
@@ -862,7 +862,7 @@ run 就是 `mcp.test`：它执行或联系已存条目一次，不写入领域�
 ╰──── Ctrl+R reload · Ctrl+N add · Ctrl+X remove · Esc close ───╯
 ```
 
-每条规则是一个条目。所有者没有为规则提供 id，所以 id 与标签就是规则的值，`DECISION MATCH COMMAND`——`allow exact cargo test -p dim-cli`、`deny prefix git push`。规则只有允许或拒绝的决定，没有开关状态，所以条目不上报启用状态（`enabled: None`），面板既不画 `enabled` 也不画 `disabled`；条目也没有 states，因为所有者无法使用的已存规则会让整次读取失败。领域提供三种动作：reload 重新读取 `permission.rules`（所有者每次调用都读取 Settings 来源，所以没有 rescan 方法），add 追加一条规则，remove 删除条目所指的规则。不提供 toggle、edit、run 与 inspect：规则没有开关，唯一一次写入替换整个列表，而一条规则的全部内容就是它的标签与两条详情。
+每条规则是一个条目。所有者没有为规则提供 id，所以 id 与标签就是规则的值，`DECISION MATCH COMMAND`——`allow exact cargo test -p lacus-cli`、`deny prefix git push`。规则只有允许或拒绝的决定，没有开关状态，所以条目不上报启用状态（`enabled: None`），面板既不画 `enabled` 也不画 `disabled`；条目也没有 states，因为所有者无法使用的已存规则会让整次读取失败。领域提供三种动作：reload 重新读取 `permission.rules`（所有者每次调用都读取 Settings 来源，所以没有 rescan 方法），add 追加一条规则，remove 删除条目所指的规则。不提供 toggle、edit、run 与 inspect：规则没有开关，唯一一次写入替换整个列表，而一条规则的全部内容就是它的标签与两条详情。
 
 Add 用外部编辑器打开一条规则，即所有者写入单元去掉 revision：
 
@@ -870,94 +870,94 @@ Add 用外部编辑器打开一条规则，即所有者写入单元去掉 revisi
 {"command": "replace-with-a-command", "match": "prefix", "decision": "deny"}
 ```
 
-命令是一个没人会保留的占位值，所以模板读起来就是示例：把文档原样保存不会写入任何内容（共享的创建规则），面板会说 `No change.`。`deny` 配 `prefix` 是失败关闭的示例：用户只替换命令，规则仍然拒绝。适配器把文档解码为命令规则，并用行内提示符的 `permission::rule` 校验（按词归一、命令非空、不含 shell 分隔符）；写入调用 `permission::add_rule`，也就是行内提示符自己的操作：读取 `permission.rules`，除非已有相等的规则否则追加，并按读到的 revision 写入。add 是唯一会重试冲突的动作，最多三次，因为追加不依赖其他规则，也不会覆盖任何内容。相等的规则不写入，并说明它已存在。`dimcode permissions add PATH`（`-` 表示 stdin）是不经编辑器的同一次写入。
+命令是一个没人会保留的占位值，所以模板读起来就是示例：把文档原样保存不会写入任何内容（共享的创建规则），面板会说 `No change.`。`deny` 配 `prefix` 是失败关闭的示例：用户只替换命令，规则仍然拒绝。适配器把文档解码为命令规则，并用行内提示符的 `permission::rule` 校验（按词归一、命令非空、不含 shell 分隔符）；写入调用 `permission::add_rule`，也就是行内提示符自己的操作：读取 `permission.rules`，除非已有相等的规则否则追加，并按读到的 revision 写入。add 是唯一会重试冲突的动作，最多三次，因为追加不依赖其他规则，也不会覆盖任何内容。相等的规则不写入，并说明它已存在。`lacus permissions add PATH`（`-` 表示 stdin）是不经编辑器的同一次写入。
 
-Remove 先在提示栏询问，`Remove deny prefix git push? Enter confirm · Esc cancel`，然后按适配器读到的 revision 写入去掉该规则的列表。动作本身不携带 revision：规则的 id 就是它的值，所以 remove 作用在用户看到的那条规则上，面板打开期间其他规则的变化不算冲突。两种失败都什么都不写，并显示当前的规则列表：规则已不在列表中（`That command rule is no longer listed; nothing was removed.`），或另一客户端在读取与写入之间写入、所有者的答复是 `permission_rules_conflict`（`Command rules changed since they were read; nothing was removed.`）。`dimcode permissions remove 'deny prefix git push'` 把整条规则作为一个加引号的参数，不做确认直接删除，因为命令行上写出的规则就是意图。
+Remove 先在提示栏询问，`Remove deny prefix git push? Enter confirm · Esc cancel`，然后按适配器读到的 revision 写入去掉该规则的列表。动作本身不携带 revision：规则的 id 就是它的值，所以 remove 作用在用户看到的那条规则上，面板打开期间其他规则的变化不算冲突。两种失败都什么都不写，并显示当前的规则列表：规则已不在列表中（`That command rule is no longer listed; nothing was removed.`），或另一客户端在读取与写入之间写入、所有者的答复是 `permission_rules_conflict`（`Command rules changed since they were read; nothing was removed.`）。`lacus permissions remove 'deny prefix git push'` 把整条规则作为一个加引号的参数，不做确认直接删除，因为命令行上写出的规则就是意图。
 
-领域只有用户作用域：Permission 只有一个用户 Settings 来源，没有项目规则，`.dimcode/permission.json` 不起作用。没有任何缓存：面板在打开时、Ctrl+R 时以及每次自己的写入之后读取列表，所以由"总是允许"、行内提示符或 Web 写入的规则会出现在下一次这样的读取里，而不会在面板空闲时出现。
+领域只有用户作用域：Permission 只有一个用户 Settings 来源，没有项目规则，`.lacus/permission.json` 不起作用。没有任何缓存：面板在打开时、Ctrl+R 时以及每次自己的写入之后读取列表，所以由"总是允许"、行内提示符或 Web 写入的规则会出现在下一次这样的读取里，而不会在面板空闲时出现。
 
-`dimcode permissions list` 每行打印一条规则，用制表符分隔决定、匹配方式与命令，然后打印列说明以及 deny 的含义。`dimcode permissions remove` 把整条规则作为一个加引号的参数，因此全局选项不会产生歧义。
+`lacus permissions list` 每行打印一条规则，用制表符分隔决定、匹配方式与命令，然后打印列说明以及 deny 的含义。`lacus permissions remove` 把整条规则作为一个加引号的参数，因此全局选项不会产生歧义。
 
 ## 命令
 
 | 入口 | 行为 |
 | --- | --- |
-| `dimcode tui` | 打开现有的交互式滚动回显客户端。 |
-| `dimcode exec [-p TEXT] [--image PATH ...] [--json]` | 运行文本和/或本地图片后退出；没有 `-p` 时读取重定向的 stdin。 |
-| `dimcode exec resume SESSION_ID [-p TEXT] [--image PATH ...] [--json]` | 用文本和/或图片继续指定的已持久化 Session。 |
-| `dimcode session export SESSION_ID --format markdown\|json [--output PATH]` | 导出主分支；未给输出路径时写到 stdout。 |
-| `dimcode session rename SESSION TITLE` | 经 `session.rename` 设置该 Session 的手动标题，并打印服务端返回的标题。 |
-| `dimcode session rename SESSION --clear` | 清除手动标题，Session 回到无标题状态。 |
-| `dimcode session delete SESSION` | 永久删除该 Session 及存储为它保留的一切；不弹出确认。 |
-| `dimcode session cleanup (--older-than DURATION\|--keep N) [--yes]` | 列出某个选择器命中的 Session，确认后删除。 |
+| `lacus tui` | 打开现有的交互式滚动回显客户端。 |
+| `lacus exec [-p TEXT] [--image PATH ...] [--json]` | 运行文本和/或本地图片后退出；没有 `-p` 时读取重定向的 stdin。 |
+| `lacus exec resume SESSION_ID [-p TEXT] [--image PATH ...] [--json]` | 用文本和/或图片继续指定的已持久化 Session。 |
+| `lacus session export SESSION_ID --format markdown\|json [--output PATH]` | 导出主分支；未给输出路径时写到 stdout。 |
+| `lacus session rename SESSION TITLE` | 经 `session.rename` 设置该 Session 的手动标题，并打印服务端返回的标题。 |
+| `lacus session rename SESSION --clear` | 清除手动标题，Session 回到无标题状态。 |
+| `lacus session delete SESSION` | 永久删除该 Session 及存储为它保留的一切；不弹出确认。 |
+| `lacus session cleanup (--older-than DURATION\|--keep N) [--yes]` | 列出某个选择器命中的 Session，确认后删除。 |
 | `/rename TITLE` 或 `/rename --clear` | 设置或清除所显示 Session 的手动标题；该文本是命令，永不成为模型输入。 |
 | `/resume` | 在当前工作区上打开 Session 选择面板（[`/resume` 选择面板](#resume-选择面板)）；`Ctrl+S` 依次循环当前工作区、提供时的当前仓库与所有工作区。 |
 | `/export markdown PATH` 或 `/export json PATH` | 交互客户端空闲时把当前主分支导出到文件。 |
-| `dimcode export SESSION_ID [--output PATH] [--database PATH]` | 不经守护进程，把 Session 的完整 Timeline 写成带版本的 JSONL（[Timeline 导出](appserver/timeline-export.md)）；未给输出路径时写到 stdout。 |
-| `dimcode daemon vacuum [--database PATH]` | 用 SQLite `VACUUM` 重写离线原生库，回收已删除 Session 留下的页，并打印操作前后的大小（[存储格式](appserver/native-storage-format.md#sqlite-运行参数与空间回收)）；守护进程持库时失败，也不创建或升级库。 |
-| `dimcode skills list` | 经 `skills.catalog` 列出工作区的 Skills：每个条目的名称、来源、状态、文件与描述，然后是目录的 issues。 |
-| `dimcode skills enable\|disable ID` | 经 `skills.set_enabled` 启用或停用单个 Skill，然后再次报告目录。 |
-| `dimcode skills reload` | 经 `skills.refresh` 重新扫描用户与项目根，并通过 [Skills 管理界面](#管理界面)报告结果。 |
+| `lacus export SESSION_ID [--output PATH] [--database PATH]` | 不经守护进程，把 Session 的完整 Timeline 写成带版本的 JSONL（[Timeline 导出](appserver/timeline-export.md)）；未给输出路径时写到 stdout。 |
+| `lacus daemon vacuum [--database PATH]` | 用 SQLite `VACUUM` 重写离线原生库，回收已删除 Session 留下的页，并打印操作前后的大小（[存储格式](appserver/native-storage-format.md#sqlite-运行参数与空间回收)）；守护进程持库时失败，也不创建或升级库。 |
+| `lacus skills list` | 经 `skills.catalog` 列出工作区的 Skills：每个条目的名称、来源、状态、文件与描述，然后是目录的 issues。 |
+| `lacus skills enable\|disable ID` | 经 `skills.set_enabled` 启用或停用单个 Skill，然后再次报告目录。 |
+| `lacus skills reload` | 经 `skills.refresh` 重新扫描用户与项目根，并通过 [Skills 管理界面](#管理界面)报告结果。 |
 | `/skills` | 打开会话所在工作区的 Skills 面板（[管理界面](#管理界面)）。 |
 | `/reload-skills` | 不打开面板，直接为会话所在工作区运行 reload 动作并报告找到的条目与 issues。 |
-| `dimcode hooks list [--cwd DIR]` | 经 `hooks.catalog` 列出生效的 Hook 目录（[Hooks](plugins/Hooks.md#a7-管理方法)）：每个来源的路径、启用状态与状态，以及每个处理器的事件、匹配器、命令与状态。 |
-| `dimcode hooks enable\|disable [--cwd DIR]` | 经 `hooks.set_enabled` 启用或停用 `DIR`（默认当前目录）所在工作区的项目 Hook，记录在 Settings 为其授权的项目根上。 |
-| `dimcode hooks edit` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开用户 Hook 文档，并以 `hooks.catalog` 报告的 revision 经 `hooks.save` 写回；交互式编辑需要终端。 |
-| `dimcode hooks set PATH` | 从 `PATH`（`-` 表示 stdin）读取用户 Hook 文档并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
+| `lacus hooks list [--cwd DIR]` | 经 `hooks.catalog` 列出生效的 Hook 目录（[Hooks](plugins/Hooks.md#a7-管理方法)）：每个来源的路径、启用状态与状态，以及每个处理器的事件、匹配器、命令与状态。 |
+| `lacus hooks enable\|disable [--cwd DIR]` | 经 `hooks.set_enabled` 启用或停用 `DIR`（默认当前目录）所在工作区的项目 Hook，记录在 Settings 为其授权的项目根上。 |
+| `lacus hooks edit` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开用户 Hook 文档，并以 `hooks.catalog` 报告的 revision 经 `hooks.save` 写回；交互式编辑需要终端。 |
+| `lacus hooks set PATH` | 从 `PATH`（`-` 表示 stdin）读取用户 Hook 文档并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
 | `/hooks` | 打开会话所在工作区的 Hooks 面板（[管理界面](#管理界面)）：每个来源一个条目，项目来源提供 toggle，用户文档提供 edit。 |
-| `dimcode scheduled list` | 经 `schedule.list` 列出 Scheduler 持有的任务（[Scheduler](plugins/Scheduler.md#a3-管理方法)）：每个任务的 id、名称、计划、状态、下一次窗口与上次结果，然后是计划无法被 owner 使用的任务。 |
-| `dimcode scheduled enable\|disable ID` | 经 `schedule.set_enabled` 启用或暂停单个任务，然后再次报告任务。 |
-| `dimcode scheduled edit ID` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开单个任务的文档，并以列表报告的 revision 经 `schedule.save` 写回；交互式编辑需要终端。 |
-| `dimcode scheduled set ID PATH` | 从 `PATH`（`-` 表示 stdin）读取单个任务的文档并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
-| `dimcode scheduled add PATH` | 从 `PATH`（`-` 表示 stdin）读取文档，不经 revision 经 `schedule.save` 创建任务：id、`created_by` 与 `policy_cap` 由 owner 推导。 |
-| `dimcode scheduled remove ID` | 不经确认，经 `schedule.delete` 删除单个任务：命令行上的 id 就是意图。 |
-| `dimcode scheduled run ID` | 经 `schedule.run_now` 立即运行单个任务，并报告 owner 返回的内容，或它跳过这次运行的原因。 |
-| `dimcode scheduled history ID` | 经 `schedule.history` 打印单个任务最近的运行，最新的在前，并带上每次运行的状态与时间。 |
+| `lacus scheduled list` | 经 `schedule.list` 列出 Scheduler 持有的任务（[Scheduler](plugins/Scheduler.md#a3-管理方法)）：每个任务的 id、名称、计划、状态、下一次窗口与上次结果，然后是计划无法被 owner 使用的任务。 |
+| `lacus scheduled enable\|disable ID` | 经 `schedule.set_enabled` 启用或暂停单个任务，然后再次报告任务。 |
+| `lacus scheduled edit ID` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开单个任务的文档，并以列表报告的 revision 经 `schedule.save` 写回；交互式编辑需要终端。 |
+| `lacus scheduled set ID PATH` | 从 `PATH`（`-` 表示 stdin）读取单个任务的文档并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
+| `lacus scheduled add PATH` | 从 `PATH`（`-` 表示 stdin）读取文档，不经 revision 经 `schedule.save` 创建任务：id、`created_by` 与 `policy_cap` 由 owner 推导。 |
+| `lacus scheduled remove ID` | 不经确认，经 `schedule.delete` 删除单个任务：命令行上的 id 就是意图。 |
+| `lacus scheduled run ID` | 经 `schedule.run_now` 立即运行单个任务，并报告 owner 返回的内容，或它跳过这次运行的原因。 |
+| `lacus scheduled history ID` | 经 `schedule.history` 打印单个任务最近的运行，最新的在前，并带上每次运行的状态与时间。 |
 | `/scheduled`、`/schedule` | 打开 Scheduler 面板（[管理界面](#管理界面)）：每个任务一个条目，带计划、下一次窗口与上次结果，以及 toggle、edit、add、remove、run 与 inspect 种类；Scheduler 中 inspect 的动词是 history。任务属于主机，不属于会话或工作区；只有新建任务的默认 `cwd` 来自会话。 |
-| `dimcode workflow list` | 经 `workflow.list` 列出定义（[Workflow](plugins/Workflow.md#a3-管理方法)）：每个定义的名称、来源、状态与描述，然后是无效定义的问题。 |
-| `dimcode workflow enable\|disable NAME` | 经 `settings.read` 与 `settings.update` 启用或停用该名称的项目定义，然后再次报告定义。 |
-| `dimcode workflow edit NAME` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开用户定义的文档，并以用户文档读取时的 revision 经 `workflow.save` 写回；给出项目名称时改为给出要编辑的文件。 |
-| `dimcode workflow set NAME PATH` | 从 `PATH`（`-` 表示 stdin）读取用户定义并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
-| `dimcode workflow add PATH` | 从 `PATH`（`-` 表示 stdin）读取定义，经 `workflow.save` 创建或替换：文档给出 `source`（默认 `user`）与 `document`。 |
-| `dimcode workflow start NAME [PATH]` | 经 `workflow.start` 启动定义，参数取自 `PATH`（`-` 表示 stdin），没有 PATH 时不带参数；报告 `Started NAME: RUN_ID`，不带 `report_to`。 |
-| `dimcode workflow history NAME` | 经 `workflow.status` 打印定义的行与最近的运行，并按 `workflow.start` 的规则解析名称。 |
+| `lacus workflow list` | 经 `workflow.list` 列出定义（[Workflow](plugins/Workflow.md#a3-管理方法)）：每个定义的名称、来源、状态与描述，然后是无效定义的问题。 |
+| `lacus workflow enable\|disable NAME` | 经 `settings.read` 与 `settings.update` 启用或停用该名称的项目定义，然后再次报告定义。 |
+| `lacus workflow edit NAME` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开用户定义的文档，并以用户文档读取时的 revision 经 `workflow.save` 写回；给出项目名称时改为给出要编辑的文件。 |
+| `lacus workflow set NAME PATH` | 从 `PATH`（`-` 表示 stdin）读取用户定义并写入，用写入前紧邻读到的 revision；内容没有变化时不写入。 |
+| `lacus workflow add PATH` | 从 `PATH`（`-` 表示 stdin）读取定义，经 `workflow.save` 创建或替换：文档给出 `source`（默认 `user`）与 `document`。 |
+| `lacus workflow start NAME [PATH]` | 经 `workflow.start` 启动定义，参数取自 `PATH`（`-` 表示 stdin），没有 PATH 时不带参数；报告 `Started NAME: RUN_ID`，不带 `report_to`。 |
+| `lacus workflow history NAME` | 经 `workflow.status` 打印定义的行与最近的运行，并按 `workflow.start` 的规则解析名称。 |
 | `/workflow` | 打开会话所在工作区的 Workflow 面板（[管理界面](#管理界面)）：每个定义一个条目，带来源、状态、参数与问题，以及 toggle、edit、add、run 与 inspect 种类。 |
 | `/workflow:save` | 在新建编辑器中打开 Workflow 面板。 |
-| `dimcode mcp list` | 经 `mcp.catalog` 列出生效目录（[MCP 领域](#mcp-领域)）：每个条目的 id、来源、transport、启用状态与授权，然后是各来源 application 的错误。 |
-| `dimcode mcp add PATH` | 以面板的新建文档（`-` 表示 stdin）经 `mcp.save` 创建条目，带 `mcp.catalog` 报告的来源 revision；目录已列出的 id 会被拒绝。 |
-| `dimcode mcp edit ID [--source SOURCE]` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开条目的 `mcp.update` patch，并以 `mcp.configuration` 报告的 revision 写回；内容没有变化时不写入。 |
-| `dimcode mcp set ID [--source SOURCE] PATH` | 从 `PATH`（`-` 表示 stdin）读取 patch 并写入，用写入前紧邻读到的 revision。 |
-| `dimcode mcp remove ID [--source SOURCE]` | 不经确认，经 `mcp.remove` 以来源 revision 删除单个条目：命令行上的 id 就是意图。 |
-| `dimcode mcp test ID [--source SOURCE]` | 经 `mcp.test` 运行已存条目一次，并打印临时连接发现的工具；不保存任何内容。 |
-| `dimcode mcp inspect ID [--source SOURCE]` | 经 `mcp.inspect` 打印生效配置与会话连接，不联系服务器。 |
-| `dimcode mcp disconnect ID [--source SOURCE]` | 经 `mcp.disconnect` 关闭条目的活动连接；它不写配置，条目下次使用时重新连接。 |
-| `dimcode mcp login\|logout\|enable\|disable ID [--source SOURCE]` | 行为保持不变：浏览器或设备签到、退出，以及两个 `/mcp` 客户端共用的启用/停用。 |
+| `lacus mcp list` | 经 `mcp.catalog` 列出生效目录（[MCP 领域](#mcp-领域)）：每个条目的 id、来源、transport、启用状态与授权，然后是各来源 application 的错误。 |
+| `lacus mcp add PATH` | 以面板的新建文档（`-` 表示 stdin）经 `mcp.save` 创建条目，带 `mcp.catalog` 报告的来源 revision；目录已列出的 id 会被拒绝。 |
+| `lacus mcp edit ID [--source SOURCE]` | 用 `$VISUAL`、`$EDITOR` 或平台默认编辑器打开条目的 `mcp.update` patch，并以 `mcp.configuration` 报告的 revision 写回；内容没有变化时不写入。 |
+| `lacus mcp set ID [--source SOURCE] PATH` | 从 `PATH`（`-` 表示 stdin）读取 patch 并写入，用写入前紧邻读到的 revision。 |
+| `lacus mcp remove ID [--source SOURCE]` | 不经确认，经 `mcp.remove` 以来源 revision 删除单个条目：命令行上的 id 就是意图。 |
+| `lacus mcp test ID [--source SOURCE]` | 经 `mcp.test` 运行已存条目一次，并打印临时连接发现的工具；不保存任何内容。 |
+| `lacus mcp inspect ID [--source SOURCE]` | 经 `mcp.inspect` 打印生效配置与会话连接，不联系服务器。 |
+| `lacus mcp disconnect ID [--source SOURCE]` | 经 `mcp.disconnect` 关闭条目的活动连接；它不写配置，条目下次使用时重新连接。 |
+| `lacus mcp login\|logout\|enable\|disable ID [--source SOURCE]` | 行为保持不变：浏览器或设备签到、退出，以及两个 `/mcp` 客户端共用的启用/停用。 |
 | `/mcp` | 打开会话所在工作区的 MCP 面板（[管理界面](#管理界面)）：每个服务器一个条目，按 `user`、`project`、`plugin` 分组，带 toggle、edit、add、remove、test 与 inspect 种类。 |
-| `/mcp list\|login\|callback\|logout\|disconnect\|enable\|disable` | 行命令：`list` 打印目录与会话的服务器状态，`disconnect` 关闭一个条目的活动连接，其余用于签到、完成回调、退出或切换启用状态。凡是按 ID 指名一个已存条目的命令（`login`、`logout`、`disconnect`、`enable`、`disable`）都接受可选的 `--source SOURCE`，与 `dimcode mcp` 相同；多个 source 列出同一 id 时必须指定。 |
+| `/mcp list\|login\|callback\|logout\|disconnect\|enable\|disable` | 行命令：`list` 打印目录与会话的服务器状态，`disconnect` 关闭一个条目的活动连接，其余用于签到、完成回调、退出或切换启用状态。凡是按 ID 指名一个已存条目的命令（`login`、`logout`、`disconnect`、`enable`、`disable`）都接受可选的 `--source SOURCE`，与 `lacus mcp` 相同；多个 source 列出同一 id 时必须指定。 |
 
-| `dimcode permissions list` | 经 `permission.rules` 列出用户的命令规则：每条规则的决定、匹配方式与命令，然后是列说明以及 deny 的含义。 |
-| `dimcode permissions add PATH` | 从 `PATH`（`-` 表示 stdin）添加一条规则，经 `permission.rules` 与 `permission.set_rules` 写入：规则已存在时不写入；冲突时重新读取并重试，最多三次。 |
-| `dimcode permissions remove RULE` | 删除 `RULE` 指定的规则，`RULE` 是作为单个加引号参数的整条 `'DECISION MATCH COMMAND'`；经刚读到的 revision 调用 `permission.rules` 与 `permission.set_rules`；规则已不存在或写入被并发修改时什么都不写，退出码 1。 |
-| `dimcode login [PROVIDER] [--directory URL] [--device] [--redirect-uri URI]` | 启动被描述账号的浏览器或设备签到（[提供方账号](#提供方账号)）；不给 PROVIDER 时列出被描述的账号。 |
-| `dimcode account PROVIDER` | 打印被描述账号的非机密状态。 |
-| `dimcode logout PROVIDER` | 让被描述的账号退出。 |
+| `lacus permissions list` | 经 `permission.rules` 列出用户的命令规则：每条规则的决定、匹配方式与命令，然后是列说明以及 deny 的含义。 |
+| `lacus permissions add PATH` | 从 `PATH`（`-` 表示 stdin）添加一条规则，经 `permission.rules` 与 `permission.set_rules` 写入：规则已存在时不写入；冲突时重新读取并重试，最多三次。 |
+| `lacus permissions remove RULE` | 删除 `RULE` 指定的规则，`RULE` 是作为单个加引号参数的整条 `'DECISION MATCH COMMAND'`；经刚读到的 revision 调用 `permission.rules` 与 `permission.set_rules`；规则已不存在或写入被并发修改时什么都不写，退出码 1。 |
+| `lacus login [PROVIDER] [--directory URL] [--device] [--redirect-uri URI]` | 启动被描述账号的浏览器或设备签到（[提供方账号](#提供方账号)）；不给 PROVIDER 时列出被描述的账号。 |
+| `lacus account PROVIDER` | 打印被描述账号的非机密状态。 |
+| `lacus logout PROVIDER` | 让被描述的账号退出。 |
 | `/connect` | 列出 `provider.management` 报告的提供方；被描述的账号打开签到或退出步骤，其他提供方打开连接表单。 |
 | `/exit` | 在空闲的交互提示符处断开并退出。 |
 | `!command` / `!!command` | 以 record/private 模式调用 Session 现有的 `shell.run`，模型回合进行中也可用。 |
-| `--permission read-only\|ask\|workspace-write\|full-access` | 为 `dimcode`、`tui`、`exec` 和 `exec resume` 选择新建或恢复的 Session 的预设（[权限控制](#权限控制)）。 |
+| `--permission read-only\|ask\|workspace-write\|full-access` | 为 `lacus`、`tui`、`exec` 和 `exec resume` 选择新建或恢复的 Session 的预设（[权限控制](#权限控制)）。 |
 | `/goal [OBJECTIVE \| set OBJECTIVE \| edit OBJECTIVE \| pause \| resume \| clear]` | 在行客户端和两种终端 UI 模式下读取并写入当前显示线的目标（[目标](#目标)）。 |
 | `/permissions` | 打开 Permissions 面板：三个预设以及各自允许什么、链接到 Settings 进程隔离控件的行，以及列出、添加、删除用户命令规则的 Command rules 行（[权限控制](#权限控制)）。 |
 | `/approvals`、`/approval` | `/permissions` 的兼容别名，支持相同的预设参数。 |
 
-`dimcode hooks` 只写用户的 Hook 文档，而且只经 edit 这一种类：`dimcode hooks edit`、
-`dimcode hooks set PATH` 以及 `/hooks` 里的 Ctrl+E 都调用守护进程所服务 home 的 Settings
+`lacus hooks` 只写用户的 Hook 文档，而且只经 edit 这一种类：`lacus hooks edit`、
+`lacus hooks set PATH` 以及 `/hooks` 里的 Ctrl+E 都调用守护进程所服务 home 的 Settings
 来源 `hooks`（原生存储中为 `user/hooks`，独立 home 中为 `hooks.json`）上的 `hooks.save`。
-项目文档是仓库中的 `.dimcode/hooks.json`，在仓库里编辑。`dimcode hooks enable|disable`
+项目文档是仓库中的 `.lacus/hooks.json`，在仓库里编辑。`lacus hooks enable|disable`
 把该工作区记录在用户本地的 `hooks-projects` 中，所以项目文件不能启用自己
 （[Hooks](plugins/Hooks.md#a7-管理方法)）。
 
 全局的 home、工作区、server 和模型配置选项保持现有含义，放在命令前后都可以。`--server PATH`
-指向独立的 `dim-app-server` 二进制，CLI 按它自己的名字直接运行；默认则运行本可执行文件的
+指向独立的 `lacus-app-server` 二进制，CLI 按它自己的名字直接运行；默认则运行本可执行文件的
 `app-server` 子命令，因此指向本可执行文件是参数错误。指向不存在的路径、程序在开始服务前
 退出，或未及时开始服务时，也按同一要求报错，除非它留下了[启动说明](#守护进程启动失败)。现有的
 login/account/logout、models、MCP 和 daemon 命令仍然可用。现有的 `--prompt`、管道 stdin 和
@@ -974,30 +974,30 @@ login/account/logout、models、MCP 和 daemon 命令仍然可用。现有的 `-
 `sysconf(_SC_OPEN_MAX)`，都没有时取 65,536），因此没有哪条路径会留下
 继承来的描述符。守护进程是 detached 的，
 stderr 追加到 `daemon.log`，所以每次启动的一份说明是唯一既不解析历史、也不依赖客户端
-可能关闭的管道的通道。启动前 CLI 删除 `<native home>/dimcode.sqlite.startup`；原生 home
+可能关闭的管道的通道。启动前 CLI 删除 `<native home>/lacus.sqlite.startup`；原生 home
 是守护进程自己的 home，即 `<home>/rust`。子进程在客户端连上之前退出时，CLI 读取这份
 说明（最多 16 KiB，且只接受普通文件；Unix 上还要求属于当前用户、组和其他用户都没有
 权限）。Unix 上这套权限就是说明的保护，因为守护进程以 0600 写它；Windows 上 CLI 只
 检查普通文件、大小和首行，边界是 home 目录继承的 ACL。CLI 要求首行是
-`dimcode-startup-failure v1 pid=<child pid>`，去掉正文中除换行和制表符以外的控制字符，
+`lacus-startup-failure v1 pid=<child pid>`，去掉正文中除换行和制表符以外的控制字符，
 把正文作为命令的错误返回，并在后面加上 `Details: <native home>/daemon.log`。存储门禁在
 诊断出不兼容时写这份说明，写明库、标记、守护进程支持的格式、库是更新、标记与结构
 不符、无法识别还是过旧，以及恢复办法（[原生存储格式 §
 启动不兼容诊断](../../design/appserver/native-storage-format.md#启动不兼容诊断)）。
 没有匹配的说明时，内嵌守护进程保留现有的 `App Server exited (<status>); see ...`，
-`--server` 指定的程序则报出该选项必须指向独立的 `dim-app-server` 二进制。失败的启动读完后
+`--server` 指定的程序则报出该选项必须指向独立的 `lacus-app-server` 二进制。失败的启动读完后
 删除说明；连接成功也删除任何说明。CLI 从不打印 `daemon.log`，从不删除、重建、降级或
 改写库，并以 1 退出。开发说明继续使用 `./dev` 和它的隔离 home；终端说明本身只给兼容
 构建或 `--home PATH` 两条路。
 
 ```text
-$ dima
-Error: Cannot open native store /Users/me/.dimcode-alpha/rust/dimcode.sqlite.
+$ lacus
+Error: Cannot open native store /Users/me/.lacus-alpha/rust/lacus.sqlite.
   Store format: v30
   Daemon format: v29
   This daemon cannot read the store. Existing data was preserved.
   Run a build supporting v30, or use --home PATH for a separate environment.
-  Details: /Users/me/.dimcode-alpha/rust/daemon.log
+  Details: /Users/me/.lacus-alpha/rust/daemon.log
 ```
 
 交互式导出解析器读取格式词，把行的其余部分当作字面路径（包括空格），不做 shell 求值或引号展开。
@@ -1006,7 +1006,7 @@ Error: Cannot open native store /Users/me/.dimcode-alpha/rust/dimcode.sqlite.
 
 ### `/resume` 选择面板
 
-`/resume` 打开在 `dimcode` 启动时的工作区上：`--cwd` 指定的目录，经过规范化，也就是
+`/resume` 打开在 `lacus` 启动时的工作区上：`--cwd` 指定的目录，经过规范化，也就是
 `session.create` 为在那里创建的 Session 记录的工作区。客户端只把它解析一次为 UTF-8，
 不是合法 UTF-8 的路径在连接守护进程之前就被拒绝。恢复 Session 并在提示词上运行的对话
 （`--resume ID -p TEXT`，或从标准输入读入的提示词）不指名工作区：它只连接、读历史并提交，
@@ -1055,7 +1055,7 @@ TUI 仍然指名工作区。列表只含恰好属于该工作区的已存 Sessio
 - 当前工作区范围、没有 Session 且没有查询时，列表显示 `No saved sessions in this workspace. Ctrl+S shows more.`；
   其余空列表与无匹配文案不变。
 - 没有 `session.catalog` 的守护进程经 `session.summaries` 列目录，客户端用同样的精确匹配把范围应用到收到的行上。
-- `dimcode --resume ID` 仍可恢复任何工作区的 Session，清理也在所有工作区范围内选择。
+- `lacus --resume ID` 仍可恢复任何工作区的 Session，清理也在所有工作区范围内选择。
 
 ### 会话标题
 
@@ -1068,7 +1068,7 @@ TUI 仍然指名工作区。列表只含恰好属于该工作区的已存 Sessio
 Session 回答 `unknown_method`，客户端将其报告为不支持的守护进程错误，输入的文字绝不会
 作为替代被提交。尚未附加 Session 时同理：没有显示中的 Session，`/rename` 直接说明并不发送任何内容。
 
-`dimcode session rename SESSION TITLE` 打印服务端返回的标题，`--clear` 打印该 Session 已无标题。
+`lacus session rename SESSION TITLE` 打印服务端返回的标题，`--clear` 打印该 Session 已无标题。
 TITLE 与 `--clear` 必须恰好给出一个，所以漏写参数是用法错误，绝不因此清除标题；空白或只含空格的
 TITLE 视为缺失，也按同样方式拒绝。
 `/rename TITLE` 与 `/rename --clear` 对所显示的 Session 做同样的事，并用一行状态说明发生了
@@ -1076,17 +1076,17 @@ TITLE 视为缺失，也按同样方式拒绝。
 输入；对空的 `/rename` 回车会得到 `needs <title>` 提示且不发送任何内容，`--clear` 是唯一
 无需标题即可清除的形式。两种形式都是客户端处理的命令：文本从不入队、从不提交，模型回合进行
 中也是如此。`/resume` 列表每次打开都读取 `session.catalog`，在没有该目录的守护进程上退回
-`session.summaries`，因此显示新标题。窗口标题把 Session 存储的标题显示为 `DIM | <标题>`：
+`session.summaries`，因此显示新标题。窗口标题把 Session 存储的标题显示为 `LACUS | <标题>`：
 它由 `session.attach` 的回复初始化，并由 `source` 为 `SessionStore`、`kind` 为 `title` 的
 `session.notice` 记录保持更新，因此自动生成的标题和来自任何客户端的重命名都会到达它。
 只有当通知的 `titleRevision` 高于客户端持有的值时才会采用。在 Session 有标题之前，窗口
 标题显示首条消息的主题；占位符 `New session` 在窗口标题和 `/resume` 行中都视为没有标题。
-`/new` 把窗口标题恢复为 `DIM`。空闲的行式客户端读取同样的两种形式，对空的 `/rename` 打印
+`/new` 把窗口标题恢复为 `LACUS`。空闲的行式客户端读取同样的两种形式，对空的 `/rename` 打印
 `Use /rename TITLE or /rename --clear`。
 
 ### 会话删除与清理
 
-`dimcode session delete SESSION` 删除该 Session 及其存储为它保留的一切
+`lacus session delete SESSION` 删除该 Session 及其存储为它保留的一切
 （[Session 删除](appserver/session-deletion-and-fork.md)）。不弹出确认：命令行上给出的 id 就是意图。
 回复说明本次调用是否移除了它（[`deleted`](appserver/session-deletion-and-fork.md#31-method)）：为
 `true` 时打印 `Deleted ID`，为 `false` 时在 stderr 打印
@@ -1094,7 +1094,7 @@ TITLE 视为缺失，也按同样方式拒绝。
 在这个 id 下没有行，是一次什么都没移除的成功删除；这不是用法错误，命令行本身写错才是。回复不带该字段
 （来自更旧的 App Server）时按一次删除处理：两种情况下行都已不在，也就是所要求的状态。
 
-`dimcode session cleanup` 用同样的两个方法组合删除，符合
+`lacus session cleanup` 用同样的两个方法组合删除，符合
 [§5.1](appserver/session-deletion-and-fork.md#51-cleanup-by-age-or-count) 的要求。它用
 `includeClosed: true` 读 `session.summaries`，因此本守护进程关闭的 Session 也会列出，并在预览里
 标为 `closed`：它的行仍在存储中，而别的列目录都不显示它
@@ -1115,7 +1115,7 @@ TITLE 视为缺失，也按同样方式拒绝。
 （[分类](../../design/appserver/session-classification.md#35-catalog-visibility)）：来源为 `client` 或 `unknown`。
 `internal` 的 Session
 永远不会被选中：成员随其 leader 的删除一起消失，启动的 Session 属于它的插件。`acp` 的 Session
-同样不会被选中；用 `dimcode session delete ID` 删除它。不被选中的 Session 既不占用 `--keep N`
+同样不会被选中；用 `lacus session delete ID` 删除它。不被选中的 Session 既不占用 `--keep N`
 的名额，也不出现在预览里。
 
 轮次正在运行或仍有客户端附着的 Session 会被保留：预览在选择结果之后以 `Kept (active):` 列出这些
@@ -1123,14 +1123,14 @@ TITLE 视为缺失，也按同样方式拒绝。
 一律不删除，`--yes` 也一样。失败或正在关闭的线不是保留的理由：线上没有工作，删除自身的关闭会结算它，
 所以没有别的使用在用时，清理会删除这样的 Session。`--keep N` 仍然保留最近活跃的 N 个 Session；
 比这 N 个更旧的活跃 Session
-也保留，且不占用 N 中的一个名额。`dimcode session delete ID` 仍可有意删除一个活跃 Session：服务端
+也保留，且不占用 N 中的一个名额。`lacus session delete ID` 仍可有意删除一个活跃 Session：服务端
 允许，这条规则属于批量命令。这个划分是预览对 `running`（只覆盖 `main`）与 `attachedClients` 的读取；
 每个删除都带 `requireInactive: true`，所以所有者在删除时再查一次，逐条线，并把使用与 hold 都算进去。
 被所有者以 `session_active` 拒绝的 Session 在删除之后以 `Kept (in use at the delete):` 列出，列相同，
 其后是所有者的
 原因；拒绝不是失败，不改变退出状态。回复为 `deleted: false` 的删除表示摘要读出之后另一个调用方已把该
 Session 移除：命令打印 `Already gone: ID`，既不算作删除也不算作失败。回复中没有该字段则算作删除，与
-`dimcode session delete` 的读法一致。选中的 Session 全部被保留时，命令打印
+`lacus session delete` 的读法一致。选中的 Session 全部被保留时，命令打印
 `Nothing to delete: every matching Session is active.` 并以 0 退出，无论预览把它们全部保留还是
 所有者拒绝了每一次删除。
 
@@ -1139,7 +1139,7 @@ Session 移除：命令打印 `Already gone: ID`，既不算作删除也不算�
 才删除：
 
 ```text
-$ dimcode session cleanup --keep 1
+$ lacus session cleanup --keep 1
 a1b2c3d4-…  Notes on the build  3d ago
 5e6f7a8b-…  -                   12d ago  closed
 Kept (active):
@@ -1151,7 +1151,7 @@ Deleted 5e6f7a8b-…
 
 在终端上只有 `y` 或 `yes` 确认。没有终端时任何输入都不算确认，脚本要传 `--yes`，它同时跳过提示；
 否则命令拒绝并点名 `--yes`。确认后的运行即使某个 id 失败也会删除其余每个选中的 id：每个失败都连同
-其 id 和方法错误一起报告，并为每个失败的 id 打印可重试的命令（`dimcode session delete ID`），
+其 id 和方法错误一起报告，并为每个失败的 id 打印可重试的命令（`lacus session delete ID`），
 整次运行以 1 退出。选择器没有选中任何 Session 时，命令说明它保留了什么：`--keep N` 打印
 `Nothing to delete: --keep N keeps every Session.`，`--older-than DURATION` 打印
 `Nothing to delete: no Session is older than DURATION.`；两种情况都以 0 退出。
@@ -1203,13 +1203,13 @@ current directory; ~ is literal; use an absolute path for another base`。调用
 收到参数前展开它。
 
 其他目标命令依赖各自的功能。F6 不实现全屏界面、常驻 RPC/ACP 服务、验证/修复循环、Provider
-编辑器或 Session 删除/分叉。`dimcode export` 是 [Timeline 导出](appserver/timeline-export.md)（ADR 005 D3）：每个最终模型请求都是其中的一行 `model/call`；功能清单中请求快照的过滤项尚未实现。
+编辑器或 Session 删除/分叉。`lacus export` 是 [Timeline 导出](appserver/timeline-export.md)（ADR 005 D3）：每个最终模型请求都是其中的一行 `model/call`；功能清单中请求快照的过滤项尚未实现。
 
 ## 终端交互
 
 ```text
-$ dimcode tui --home /tmp/dim-work
-dimcode · model: provider/model
+$ lacus tui --home /tmp/lacus-work
+lacus · model: provider/model
 workspace: /workspace/project
 session: <session-id>
 
@@ -1226,8 +1226,8 @@ Exported JSON: /tmp/events.json
 > /exit
 $
 
-$ dimcode session export <session-id> --format markdown > notes.md
-$ dimcode exec -p 'Explain this project' --json > run.jsonl
+$ lacus session export <session-id> --format markdown > notes.md
+$ lacus exec -p 'Explain this project' --json > run.jsonl
 ```
 
 提示符保持键盘焦点，终端保留滚动回显。没有新的对话框、浮层或固定宽度的列。路径和错误信息使用
@@ -1244,7 +1244,7 @@ Session 保留 Approval 现有的所有者侧策略（#98 D10）。`--permission
 中断为 130。传输失败不重试提交。重复的 `--image` 参数遵循无头附件合同：先文本，再按参数顺序放入
 经过校验的原始图片字节，路径相对于调用进程。只有图片的调用是有效的。连接仍在时，提交错误保持
 "结果不确定"的诊断/退出路径，除非其 `error.data.appError` 是七种
-[保证在提交前拒绝](../../../crates/dim-app-server/README.md#session-submission-errors)之一：
+[保证在提交前拒绝](../../../crates/lacus-app-server/README.md#session-submission-errors)之一：
 `invalid_params`、`session_invalid_input`、`session_closed`、`session_build_failed`、
 `service_reloading`、`unknown_method` 或 `input_blocked`。这些保留普通的错误诊断。其他错误，包括
 `submission_unknown` 和不透明的发布/存储失败，都可能发生在提交之后，不得触发再次发送。
@@ -1328,7 +1328,7 @@ deny 规则在任何预设下都生效。allow 规则只把简单命令的询问
 
 ### 启动时选择
 
-`--permission read-only|ask|workspace-write|auto|full-access` 适用于 `dimcode`、`tui`、`exec` 和
+`--permission read-only|ask|workspace-write|auto|full-access` 适用于 `lacus`、`tui`、`exec` 和
 `exec resume`，放在命令前后都可以。其他取值、重复给出或用在其他命令上，都是守护进程启动前的
 参数错误。
 
@@ -1345,12 +1345,12 @@ Home > /permissions > Read only
 ```
 
 ```text
-$ dimcode exec --permission full-access -p 'Run the tests'
+$ lacus exec --permission full-access -p 'Run the tests'
   hello
   session.create {cwd, permissionPolicy: {preset: "full-access"}}
   attach -> history -> submit -> idle -> detach
 
-$ dimcode exec resume <session-id> --permission read-only -p 'Summarize'
+$ lacus exec resume <session-id> --permission read-only -p 'Summarize'
   hello
   session.permission.get {sessionId, branchId: "main"}  -> {version: v, policy}
      预设已是 read-only：不写入
@@ -1373,8 +1373,8 @@ $ dimcode exec resume <session-id> --permission read-only -p 'Summarize'
 总览、Settings 和紧凑 TUI scrollback 状态显示当前预设。
 
 ```text
-$ dimcode --permission read-only
-dimcode · model: provider/model
+$ lacus --permission read-only
+lacus · model: provider/model
 local files: /workspace/project
 session: <session-id>
 permission: read-only
@@ -1432,7 +1432,7 @@ Session 创建配置 --> main 当前策略 --分支点--> 子分支策略
 保存失败既不改变记住的选择，也不回退到其他预设。
 
 Process isolation 行链接到 Settings 的进程隔离控件；Esc 返回本面板。
-Command rules 行打开[命令规则领域](#命令规则领域)的管理面板，在那里列出、添加和删除规则；Esc 返回本面板。终端 UI 中 `/permissions` 后面的参数改为打开该面板，而不是被忽略；面板打开时就带着一行说明参数在哪里生效——行内提示符与 `dimcode permissions`——这行一直显示在面板的答复之上，直到用户在这里按下第一个键，无论首次读取要多久；紧凑语法属于行内提示符。
+Command rules 行打开[命令规则领域](#命令规则领域)的管理面板，在那里列出、添加和删除规则；Esc 返回本面板。终端 UI 中 `/permissions` 后面的参数改为打开该面板，而不是被忽略；面板打开时就带着一行说明参数在哪里生效——行内提示符与 `lacus permissions`——这行一直显示在面板的答复之上，直到用户在这里按下第一个键，无论首次读取要多久；紧凑语法属于行内提示符。
 
 ```text
 Permissions (main branch)
@@ -1458,14 +1458,14 @@ The preset fixes the path boundary.
 > /permissions
 permission: workspace-write
 Command rules (user scope, every Session):
-  1  allow  exact   cargo test -p dim-cli
+  1  allow  exact   cargo test -p lacus-cli
   2  deny   prefix  git push
 
 > /permissions deny prefix git push
 Rule already present: deny prefix `git push`
 
 > /permissions remove 1
-Rule removed: allow exact `cargo test -p dim-cli`
+Rule removed: allow exact `cargo test -p lacus-cli`
 Command rules (user scope, every Session):
   1  deny   prefix  git push
 ```
@@ -1481,8 +1481,8 @@ Command rules (user scope, every Session):
 `remove N` 针对最后打印的编号列表。列出规则、添加规则、删除规则以及删除冲突都会打印结果列表，只有打印过的
 列表才会保留给 `remove`，所以编号不会指向用户没看到的位置。不打印列表的形式（规则已存在、切换预设、回合中
 的"总是"回答）保留最后打印的列表；如果此后规则有变化，它的修订号会让下一次 `remove` 失败，冲突时打印当前
-列表。本进程中还没有打印过列表时，`remove` 提示先运行 `/permissions`。`remove N` 保留编号，是因为它作用于本提示符打印过的那份列表并持有该列表的修订号；而 `dimcode permissions remove` 与面板取规则的值，因为它们各自在写入前才读取列表，没有可编号的打印列表。COMMAND 是该行的剩余部分；CLI 在发出任何调用前拒绝空命令或含分隔字符的命令
-（`dim_agent_types::COMMAND_SEPARATORS`，即 F2 校验的字符集）。已经生效的预设不会再次写入。守护进程
+列表。本进程中还没有打印过列表时，`remove` 提示先运行 `/permissions`。`remove N` 保留编号，是因为它作用于本提示符打印过的那份列表并持有该列表的修订号；而 `lacus permissions remove` 与面板取规则的值，因为它们各自在写入前才读取列表，没有可编号的打印列表。COMMAND 是该行的剩余部分；CLI 在发出任何调用前拒绝空命令或含分隔字符的命令
+（`lacus_agent_types::COMMAND_SEPARATORS`，即 F2 校验的字符集）。已经生效的预设不会再次写入。守护进程
 没有声明相应方法时，命令报告该守护进程不提供它们。调用挂起期间，Ctrl+C 提示 CLI 正在等待结果，与
 `/export` 相同。错误作为命令错误打印，从不成为模型输入。
 
@@ -1497,9 +1497,9 @@ Command rules (user scope, every Session):
 
 ```text
 [approval] exec: Tool `exec` requires approval for starting processes under the workspace-write preset
-  command: cargo test -p dim-cli
+  command: cargo test -p lacus-cli
 Allow once, always, or deny? [y/a/N] a
-Always allow `cargo test -p dim-cli` (exact). Press Enter, or type its leading words for a prefix rule: cargo test
+Always allow `cargo test -p lacus-cli` (exact). Press Enter, or type its leading words for a prefix rule: cargo test
 [rule saved] allow prefix `cargo test`
 [tool] exec
 [done] exec
@@ -1582,7 +1582,7 @@ ACP、Hooks 和 Web 使用同一预设策略合同；进程隔离属于 executio
 | 规则 | 回答 |
 | --- | --- |
 | 设计规则 §1（插件有界，App Server 只负责装配） | 没有新插件或 Capability；CLI 是现有方法的客户端 |
-| 设计规则 §3（依赖方向） | CLI 依赖 `dim-agent-types` 中的 `PermissionPolicy`、`CommandRule` 和 `COMMAND_SEPARATORS`，与它已经依赖事件类型一样；没有部件依赖 CLI |
+| 设计规则 §3（依赖方向） | CLI 依赖 `lacus-agent-types` 中的 `PermissionPolicy`、`CommandRule` 和 `COMMAND_SEPARATORS`，与它已经依赖事件类型一样；没有部件依赖 CLI |
 | §4 第 1 条（指令事件） | 策略修改经 Permission 现有的 `session.permission.update`，由它写 `permission/changed`；规则经其所有者的类型化写操作 |
 | §4 第 2 条（交接） | 不变 |
 | §4 第 3 条（before 回调） | 不使用 |
@@ -1601,7 +1601,7 @@ ACP、Hooks 和 Web 使用同一预设策略合同；进程隔离属于 executio
 - 受阻：功能清单中的权限策略和工具审批设置需要一个供新 Session 使用的默认值。`session.create` 从
   守护进程配置固定的 `session_defaults` 取默认值（产品和配置型配置为 `workspace-write`），没有任何
   Settings 来源保存用户的选择。
-- 考虑过：CLI 文件或环境变量（只有 `dimcode` 会遵守；其他客户端和自动化会以另一个默认值创建
+- 考虑过：CLI 文件或环境变量（只有 `lacus` 会遵守；其他客户端和自动化会以另一个默认值创建
   Session）；`permission` 来源中的字段（所有者正确，但会改变 F2 文档和 `session.create`，属于服务端改动）。
 - 需要：一个用户作用域（从不是项目作用域）的值，请求省略 `permissionPolicy` 时由 `session.create` 使用，
   通过类似 `permission.rules` 的仅限本地、带修订号的方法管理。已有 Session 不会再读取它：其
@@ -1720,13 +1720,13 @@ callId 或同一模型请求中的其他调用不复用旧提示状态。审批/
 Ctrl+C 保持 TUI 既有中断/退出规则；实际中断时，先停止问题所在分支及仍在运行的 leader
 回合，不先停止另行运行的 shell。行模式及无终端输入的策略不变。
 
-[CLI 合同](../../../crates/dim-cli/README.md#questions-in-the-terminal-ui) 记录具体交互。
+[CLI 合同](../../../crates/lacus-cli/README.md#questions-in-the-terminal-ui) 记录具体交互。
 验收通过真实 TUI/NDJSON 边界覆盖结构化答案、重试、重复 identity、分支恢复、成员隔离和
 草稿保留；实际 App Server/模型流程验证下一次模型请求通过 ToolResult.content 读到回答。
 
 ## 实现与验证
 
-改动限于 `crates/dim-cli`：`args.rs`/`main.rs` 选择命令，`session.rs` 复用 Session 执行及其共享的
+改动限于 `crates/lacus-cli`：`args.rs`/`main.rs` 选择命令，`session.rs` 复用 Session 执行及其共享的
 分页历史读取器，`display.rs` 把给人看的渲染与 JSON 输出分开，`export.rs` 格式化对话并写新文件。
 `permission.rs` 存放任何 CLI 客户端都能调用的权限操作，不读终端、不做输出：带版本检查地读取和更新
 `main` 的策略，带修订号检查地列出、添加和删除命令规则，以及"总是允许"的各个步骤（可用的命令、建议的
@@ -1746,7 +1746,7 @@ Unix 文件私密性。只使用隔离的 home。实现需要通过相关的 CLI
 读取/更新、参数错误、`/permissions` 列表、旧别名与确认、冲突报告、添加和删除规则并在每次之后打印新的编号
 列表、连续两次删除时第二个编号针对第一次打印的列表、带前缀规则的"总是"提示、冲突重试、写入失败后回退
 为允许一次、已存在的规则不再写入、写入期间 Ctrl+C 放弃规则，以及含分隔符的命令不提供"总是"。
-针对构建出的 App Server 的流程（设置 `DIM_TEST_APP_SERVER`）应检查：
+针对构建出的 App Server 的流程（设置 `LACUS_TEST_APP_SERVER`）应检查：
 `exec --permission full-access` 不询问就运行进程工具；默认的 `exec` 仍以 3 退出；`exec resume
 --permission` 修改恢复的分支；"总是"写入精确规则，之后相同的调用不再询问，直到 `/permissions remove`
 删除该规则。

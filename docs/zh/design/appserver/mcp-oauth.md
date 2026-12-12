@@ -27,13 +27,13 @@ OAuth 协议步骤来自工作区里已有的官方 Rust SDK：rmcp 3.5.0 的 `a
 
 ## 2. 依据
 
-| 来源 | 确定了什么 | Dim 采用什么 |
+| 来源 | 确定了什么 | Lacus 采用什么 |
 | --- | --- | --- |
 | MCP 2026-07-28 [Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)、[Authorization Server Discovery](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery)、[Client Registration](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)、[Security Considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations) | OAuth 2.1 加 PKCE `S256`。受保护资源元数据（RFC 9728），来自 `WWW-Authenticate` 的 `resource_metadata` 或 well-known URI（先带路径的形式，再根路径）。授权服务器元数据按固定顺序走 RFC 8414 或 OIDC 发现，`issuer` 须与所用 URL 一致。注册优先级：预注册，然后客户端 ID 元数据文档（CIMD），然后动态客户端注册（RFC 7591，已弃用），最后由用户输入。授权请求和令牌请求都带 `resource`（RFC 8707）。校验 `iss`（RFC 9207）。缺少 `code_challenge_methods_supported` 时客户端 MUST 拒绝。授权服务器端点 MUST 用 HTTPS，重定向 URI MUST 是 `localhost` 或 HTTPS。每个请求都带 bearer 令牌，绝不放进查询串。`403 insufficient_scope` 要求以 scope 并集提升授权。授权服务器轮换公共客户端的刷新令牌 | §§5 至 10 中所有规范性要求 |
 | rmcp 3.5.0，feature `auth`（`src/transport/auth.rs`） | `auth` 模块覆盖元数据发现、DCR 与 CIMD 客户端选择、PKCE 与 `state`、带 `resource` 和 `iss` 的授权码交换，以及带轮换的刷新。`CredentialStore` 与 `StateStore` trait 可替换。它与传输层共用同一个 reqwest 0.13 | 协议引擎；缺口见附录 A |
 | Claude Code（`/mcp`、`claude mcp login`、[文档](https://code.claude.com/docs/en/mcp)） | `.mcp.json` 中的 `oauth` 对象：`clientId`、`callbackPort`、`authServerMetadataUrl`、`scopes`。重定向为 `http://localhost:PORT/callback`；曾改成 `127.0.0.1`，使按注册 URI 精确匹配的服务器失败，后已改回。重定向失败时粘贴回调 URL。客户端密钥不进配置。遇到 `401` 先刷新，再重试一次 | `oauth` 的字段名和类型、重定向形式、粘贴兜底、密钥不进配置 |
 | MCP TypeScript 与 Python SDK（`OAuthClientProvider`、`TokenStorage`） | 存储与重定向处理由宿主注入。凭据带 issuer 标记，不匹配时丢弃。`invalid_client` 清除注册，`invalid_grant` 清除令牌 | 所有者提供的存储、issuer 绑定、清除规则 |
-| 托管提供方的浏览器登录（`account.login.browser.begin/complete`、`dim-cli/src/login.rs`） | 守护进程返回 `{attemptId, authorizationUrl, expiresAt}`。客户端把粘贴的回调 URL 送回，输入时隐藏回显。令牌存于 home 根目录的 `auth.json`，经 FileStorage 租约原子替换为 0600 | 尝试的形状、粘贴输入、存储方式 |
+| 托管提供方的浏览器登录（`account.login.browser.begin/complete`、`lacus-cli/src/login.rs`） | 守护进程返回 `{attemptId, authorizationUrl, expiresAt}`。客户端把粘贴的回调 URL 送回，输入时隐藏回显。令牌存于 home 根目录的 `auth.json`，经 FileStorage 租约原子替换为 0600 | 尝试的形状、粘贴输入、存储方式 |
 
 ## 3. 结构
 
@@ -111,7 +111,7 @@ PKCE verifier 与 `state` 从不持久化。守护进程重启会放弃待完成
 ### 4.3 配置（`mcp` 业务来源）
 
 远程条目可以带一个 `oauth` 对象，字段名和类型与 Claude Code 的 `.mcp.json` 一致，
-因此与它共用的文件在 Dim 中也能通过校验：
+因此与它共用的文件在 Lacus 中也能通过校验：
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -201,12 +201,12 @@ PKCE verifier 与 `state` 从不持久化。守护进程重启会放弃待完成
 1. **`oauth.clientId`。** 机密客户端由用户提供密钥，CLI 在 `mcp.auth.start {clientSecret}` 中
    发送一次。Mcp 把它存入记录，在配置的 `clientId` 与记录的 issuer 都一致时复用，从不返回它。
 2. **CIMD。** 构建中带有客户端元数据 URL，且授权服务器声明了
-   `client_id_metadata_document_supported` 时使用。客户端 ID 是 Dim 发布的文档的 HTTPS URL：
-   `client_name` 为 `Dim`，`redirect_uris` 为 `["http://localhost:1456/callback"]`，
-   `token_endpoint_auth_method` 为 `none`。维护者决定（#111）：Dim 目前不发布客户端元数据文档，
+   `client_id_metadata_document_supported` 时使用。客户端 ID 是 Lacus 发布的文档的 HTTPS URL：
+   `client_name` 为 `Lacus`，`redirect_uris` 为 `["http://localhost:1456/callback"]`，
+   `token_endpoint_auth_method` 为 `none`。维护者决定（#111）：Lacus 目前不发布客户端元数据文档，
    先用 DCR；等有服务器要求 CIMD 时再定。在此之前 F4 不带这个 URL，跳过这一步（附录 C）。
    启用后，`callbackPort` 不是 1456 时也跳过，因为文档只列出那一个重定向 URI。
-3. **DCR。** 授权服务器有 `registration_endpoint` 时使用。请求带 `client_name` `Dim`（从不取自
+3. **DCR。** 授权服务器有 `registration_endpoint` 时使用。请求带 `client_name` `Lacus`（从不取自
    配置）、重定向 URI、授权类型 `authorization_code` 与 `refresh_token`、
    `token_endpoint_auth_method` `none` 和 `application_type` `native`。服务器仍签发的密钥存入记录。
    `callbackPort` 改变后，重定向 URI 与当前不同的已存 DCR 客户端会重新注册。
@@ -329,7 +329,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
    +---- logout，从 required、authorized 或 expired
 ```
 
-`absent`：Dim 对该 key 没有记录，也没有记下的质询。登出会删除记录并清除质询。此时目录没有 `auth` 字段。
+`absent`：Lacus 对该 key 没有记录，也没有记下的质询。登出会删除记录并清除质询。此时目录没有 `auth` 字段。
 
 ## 7. 时序与冲突
 
@@ -428,7 +428,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
 
 | `appError` | 何时 | 客户端动作 |
 | --- | --- | --- |
-| `mcp_auth_unsupported` | stdio 条目；配置了 `auth` 或 `Authorization` 请求头；非回环的纯 `http` 服务器；存储格式版本未知 | 停止：修正条目，或使用写出该存储的 Dim 版本 |
+| `mcp_auth_unsupported` | stdio 条目；配置了 `auth` 或 `Authorization` 请求头；非回环的纯 `http` 服务器；存储格式版本未知 | 停止：修正条目，或使用写出该存储的 Lacus 版本 |
 | `mcp_auth_discovery_failed` | 没有 PRM 也没有 `authServerMetadataUrl`；`resource` 或 `issuer` 不符；没有 `S256`；非 HTTPS 端点 | 修正服务器，或设置 `authServerMetadataUrl` |
 | `mcp_auth_client_required` | 没有客户端 ID、没有可用的 CIMD、没有 `registration_endpoint`；或配置的 `clientId` 记录在另一个 issuer 下 | 设置 `oauth.clientId`；issuer 改变后先登出 |
 | `mcp_auth_attempt_closed` | 尝试未知、已过期、已完成、已被取代或已被登出关闭；`start` 被登出抢先 | 重新开始 |
@@ -444,7 +444,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
 
 | # | 决定 | 被否决的方案及原因 |
 | --- | --- | --- |
-| D1 | OAuth 引擎：rmcp 3.5.0 `auth`（`AuthorizationManager`）负责发现、动态注册和授权请求（PKCE `S256`、`state`、`resource`），由 `McpAuth` 通过自己的 HTTP 客户端驱动，并用一个 `StateStore` 把 verifier 和 `state` 交给尝试。所有令牌请求（授权码交换、刷新、撤销）由 Mcp 自己发送，并补上附录 A 的缺口 | Dim 自写 OAuth 客户端要重新跟进官方 SDK 已在跟进的每次规范修订。rmcp 高层的 `OAuthState` 与 `AuthClient` 每个 HTTP 客户端持有一个 manager，默认用内存存储，会静默退回猜测的端点，也不能在 Session 之间共享一次刷新。通过 `CredentialStore` 使用 rmcp 的 `refresh_token`：重启后它发送基础 URL 而不是记录的 `resource`，`invalid_client` 只以文本报告，还要为一个 Mcp 在授权码交换时本就自己发送的请求在记录外包一层适配器 |
+| D1 | OAuth 引擎：rmcp 3.5.0 `auth`（`AuthorizationManager`）负责发现、动态注册和授权请求（PKCE `S256`、`state`、`resource`），由 `McpAuth` 通过自己的 HTTP 客户端驱动，并用一个 `StateStore` 把 verifier 和 `state` 交给尝试。所有令牌请求（授权码交换、刷新、撤销）由 Mcp 自己发送，并补上附录 A 的缺口 | Lacus 自写 OAuth 客户端要重新跟进官方 SDK 已在跟进的每次规范修订。rmcp 高层的 `OAuthState` 与 `AuthClient` 每个 HTTP 客户端持有一个 manager，默认用内存存储，会静默退回猜测的端点，也不能在 Session 之间共享一次刷新。通过 `CredentialStore` 使用 rmcp 的 `refresh_token`：重启后它发送基础 URL 而不是记录的 `resource`，`invalid_client` 只以文本报告，还要为一个 Mcp 在授权码交换时本就自己发送的请求在记录外包一层适配器 |
 | D2 | 所有部分都在 Mcp 内：一个进程级权威，加上现有的 Session 发现、连接实例和管理方法 | 单独的 OAuth 插件只把 Mcp 接到它自己的令牌上，是接线模块（ADR 002 D2）；托管 OAuth 宿主服务固定的 Provider，不认识 MCP 发现。每个 Session 一份凭据意味着每个 Session 登录一次 |
 | D3 | 发现严格按规范；`authServerMetadataUrl` 只在没有有效 PRM 时生效；拒绝缺少 PKCE 元数据和非 HTTPS 端点 | rmcp 的基础 URL 发现以及合成的 `/authorize`、`/token`、`/register`：规范要求用 PRM 发现，否则以中止或使用预先配置的值结束，猜测的端点可能把用户带到意外的页面。覆盖值优先于有效 PRM（Claude Code 的语义）会让项目文件把用户引到另一个授权服务器，即便服务器已经指明了自己的授权服务器 |
 | D4 | 注册：`clientId`，然后 CIMD（产品 URL，发布后），然后 DCR，然后 `mcp_auth_client_required`。机密客户端的密钥在登录时输入并存入记录 | 配置中的密钥（`clientSecretRef`）：`.mcp.json` 与项目共享，项目条目可以把密钥指向自己的令牌端点；而且要等 S8b |
@@ -486,12 +486,12 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
   记录授权码，所以 Mcp 自己发送授权码交换（§5.4）。rmcp 的其他 `auth` 日志只通过 `oauth2` 会打码的
   密钥类型输出令牌。不依赖宿主的日志过滤器。
 - **钓鱼。** 打开浏览器之前，CLI 显示服务器的 `resource` 和授权服务器的 `issuer`。DCR 的
-  `client_name` 固定为 `Dim`，配置无法设置。
+  `client_name` 固定为 `Lacus`，配置无法设置。
 - **项目条目。**
   - 只有用户启用后才运行（ADR 003 D3），登录也要求如此。
   - 它们的 `oauth` 字段不带密钥，所以项目文件无法把用户的密钥送到任何地方。
   - 与用户条目共享 key 时，令牌只发往同一个 URL；启用项目条目即视为信任它（ADR 003 D4）。
-- **授权不是批准。** 登录是用户在授权服务器上的同意。Dim 不保存任何授予，Approval 与 Permission
+- **授权不是批准。** 登录是用户在授权服务器上的同意。Lacus 不保存任何授予，Approval 与 Permission
   仍然准入每次 MCP 工具调用（ADR 003 D1）。
 
 ## 12. 规则检查
@@ -520,7 +520,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
 
 对 CLI 负责人（zerob13）的需求，以行为描述；CLI 的内部实现由其自定：
 
-1. **登录。** `dimcode mcp` 的登录命令和 `/mcp` 的操作，对 `mcp list` 显示的条目调用
+1. **登录。** `lacus mcp` 的登录命令和 `/mcp` 的操作，对 `mcp list` 显示的条目调用
    `mcp.auth.start`，与 `mcp enable ID` 相同。
    - 打开浏览器之前，显示 `resource` 和 `issuer` 中的授权服务器主机。
    - 尽力打开浏览器。
@@ -531,7 +531,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
      粘贴完整的回调 URL。
    - 收到 `mcp_auth_callback_invalid` 时再次询问。
 3. **停止等待。** 按 Ctrl-C 或到达 `expiresAt` 时停止，并提示如何重新开始；尝试无需清理。
-4. **登出。** `dimcode mcp` 的登出命令和 `/mcp` 的操作调用 `mcp.auth.logout`，并报告 `revoked`。
+4. **登出。** `lacus mcp` 的登出命令和 `/mcp` 的操作调用 `mcp.auth.logout`，并报告 `revoked`。
    删除 `auth.status` 为 `authorized` 的条目时，先提示登出。
 5. **状态。** `mcp list` 和 `/mcp` 把目录的 `auth.status` 显示为需要登录、已登录或登录已过期，
    并显示 `missingScopes`。Session 视图显示 `auth_required` 并给出登录提示。
@@ -551,7 +551,7 @@ Mcp 自己检查 `error` 参数，因为 rmcp 把任何带该请求头的 `403` 
 Ctrl-C 或到期会释放监听和隐藏输入状态。已经提交的 RPC 在返回交互提示前读完回复，保留现有响应身份
 约束，不增加尝试取消方法、令牌状态、后台轮询或守护进程入口。当前 CLI 配置操作是启用和禁用条目；
 通过配置 API 删除条目时仍需遵守上述先提示登出的要求。
-[CLI README](../../../../crates/dim-cli/README.md#mcp-servers) 提供交互示意。
+[CLI README](../../../../crates/lacus-cli/README.md#mcp-servers) 提供交互示意。
 
 其他后续事项，不是需求：
 
@@ -577,16 +577,16 @@ Ctrl-C 或到期会释放监听和隐藏输入状态。已经提交的 RPC 在�
 | `StreamableHttpClientTransport` | 其 worker 等待第一条消息时不响应取消，因此关闭一个从未发送消息的传输不会结束 | 先轮询一次握手，再响应取消 |
 | `StreamableHttpError::AuthRequired` 与 `InsufficientScope` | 任何带 `WWW-Authenticate` 的 `403` 都是 `InsufficientScope` | Mcp 读取 `error="insufficient_scope"` |
 | 无 | 没有 RFC 7009 撤销 | `mcp.auth.logout` 中每个令牌一个请求 |
-| 无 | 没有 SSE 客户端传输（rmcp 0.11 已移除） | Dim 自己的旧版 SSE 传输附加租约并报告 `401` |
+| 无 | 没有 SSE 客户端传输（rmcp 0.11 已移除） | Lacus 自己的旧版 SSE 传输附加租约并报告 `401` |
 
 ## 附录 B. 验收（流程测试）
 
-`crates/dim-app-server/tests/mcp_oauth_flow.rs` 在使用隔离 home 的守护进程上，经 `mcp.auth.*`、
+`crates/lacus-app-server/tests/mcp_oauth_flow.rs` 在使用隔离 home 的守护进程上，经 `mcp.auth.*`、
 `mcp.catalog` 和 `session.mcp` 覆盖第 1 至 10 项和第 13 项，流式 HTTP 与旧版 SSE 都有。第 11 项
 通过发现阶段的 `403` 覆盖；工具调用的固定文本没有流程测试，因为测试模型不发起工具调用。第 12 项
 （issuer 变化）尚无流程测试。
 
-在 `dim-app-server` 的流程测试中，以回环上的模拟 MCP 服务器和模拟授权服务器为对象，使用隔离的 home：
+在 `lacus-app-server` 的流程测试中，以回环上的模拟 MCP 服务器和模拟授权服务器为对象，使用隔离的 home：
 
 1. **未授权。** 未授权的连接使 `session.mcp` 为 `auth_required`、目录 `auth.status` 为 `required`，
    且不发布工具。
@@ -626,4 +626,4 @@ Ctrl-C 或到期会释放监听和隐藏输入状态。已经提交的 RPC 在�
 
 | 事项 | 为何不阻塞 F4 | 负责人 |
 | --- | --- | --- |
-| 发布 Dim 的客户端元数据文档（CIMD） | 维护者决定（#111）：目前不发布，没有它的服务器由 DCR 和 `clientId` 覆盖。等有服务器要求 CIMD 时再定；届时开启需要一个稳定的项目 HTTPS URL | 维护者（发布） |
+| 发布 Lacus 的客户端元数据文档（CIMD） | 维护者决定（#111）：目前不发布，没有它的服务器由 DCR 和 `clientId` 覆盖。等有服务器要求 CIMD 时再定；届时开启需要一个稳定的项目 HTTPS URL | 维护者（发布） |

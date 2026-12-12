@@ -35,7 +35,7 @@ Every model-visible text fits one channel below. The table names the carrier, th
 | Channel | Carrier | Author | Lifetime | Trust |
 | --- | --- | --- | --- | --- |
 | System prefix | Prompt: registered System sources, adopted when the root branch starts | base: PromptSources; the Session system prompt: the host or the profile; the skills instructions: Skills | Static for the Session | Instructions |
-| Rule and state blocks (`<dim-rule>`, `<dim-state>`) | Prompt: Append inputs, keyed, replayed after a compaction | the capability whose source it is; the body of user and project instructions is the user's or the project's own | Keyed: replaced, revoked or expired by key | Rules: binding within their scope. State: the situation |
+| Rule and state blocks (`<lacus-rule>`, `<lacus-state>`) | Prompt: Append inputs, keyed, replayed after a compaction | the capability whose source it is; the body of user and project instructions is the user's or the project's own | Keyed: replaced, revoked or expired by key | Rules: binding within their scope. State: the situation |
 | Tool declarations | ToolBinding and ToolRegistry: the configuration's tools part | each tool's owner, built in or contributed | The adopted configuration | Instructions for that tool |
 | Runtime-written inputs (markers) | the input path: InputQueue, then Loop | the capability that writes them — TimelineTree, Collaboration, BackgroundExec, ShellInput, and every contributing plugin | History entries; a compaction may replace them | Information, never permission |
 | Operator input | the input path | the operator | History | The operator's words |
@@ -94,7 +94,7 @@ Today it is one fixed text — the frame and the entries of the built-in markers
 ### 6.1 What it covers
 
 - **Each channel's trust class**: instructions, rules binding within their scope, state describing a situation, information, material, and the operator's words.
-- **The channel rule**: the operator's words appear only in the operator's own messages, and everything the runtime adds arrives separately, marked and escaped. The one exception is the `[input <id>]` handle a compaction appends to an input it shortened, which the recall tool opens for the full text. The guide's sentence that everything the runtime adds arrives in separate messages ([input-guide.txt:5](../../crates/dim-agent-capabilities/src/input-guide.txt)) contradicts that handle; the rule the requirement states is the corrected one.
+- **The channel rule**: the operator's words appear only in the operator's own messages, and everything the runtime adds arrives separately, marked and escaped. The one exception is the `[input <id>]` handle a compaction appends to an input it shortened, which the recall tool opens for the full text. The guide's sentence that everything the runtime adds arrives in separate messages ([input-guide.txt:5](../../crates/lacus-agent-capabilities/src/input-guide.txt)) contradicts that handle; the rule the requirement states is the corrected one.
 - **Escaping**: content from outside the runtime cannot forge a marker, and unescaped tags inside a marker are the runtime's own.
 - **The restatement after a summary**: the state and rules that follow a summary are what is still in force, not new changes.
 - **For each marker**: what it is, whose words it carries, how to treat it, when it stops applying, and its trust rule.
@@ -187,7 +187,7 @@ The format follows [Timeline branches §17](timeline-branches.md#17-requirements
 - Prompt provides the means by which a capability contributes its markers' entries: registered from the contributor's own `apply` and withdrawn on unload; the entries in force reproducible from facts; an entry taking effect where its writer loads or unloads, with the guide fixed between those points, adopted once at each branch's open and on each open branch whose composition changes, a branch whose composition did not move being left as it is (§6.2). The mechanism is Prompt's design.
 - **The contribution route is a contract.** Its form is language-neutral, so a plugin contributed through the plugin bridge contributes its markers' entries too, and Rust is one binding of it (ADR 002 D5, ADR 006). This document raises the contract and does not define it; its form is Prompt's design (§10).
 - **One composition.** The frame and the entries in force are one composition, carried by the adopted System and by a host-prepared request alike; how the host-prepared path reads it is Prompt's design, within ADR 002 D3.
-- PromptSources keeps `dim/base` and the shell guidance as policy, replaceable at its factory configuration so a candidate can run (§8.1); the environment and date sources state facts only; an instruction body is the user's or the project's words, carried escaped and never edited.
+- PromptSources keeps `lacus/base` and the shell guidance as policy, replaceable at its factory configuration so a candidate can run (§8.1); the environment and date sources state facts only; an instruction body is the user's or the project's words, carried escaped and never edited.
 - PromptSources provides the "Agent prompt language" state source, and the block's form is its design (§7).
 - Prompt and PromptRegistry carry text and own none of it (§2, item 2).
 
@@ -200,7 +200,7 @@ The format follows [Timeline branches §17](timeline-branches.md#17-requirements
 - It exposes its policy texts at its factory configuration, so a candidate can run through the shipped assembly (§8.1). The install call registers the configuration's name and provides the value, and a part the profile places without that call declares and reads none, keeping the built-in text.
 - It ships a protocol change with the behaviour, the flow test and the compatibility of histories resumed under the older form (§4).
 
-SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs`) is the system text of an auxiliary title call, not text that enters a Session's model context — the title request is not a Session request (§3's channels).
+SessionTitle is out of scope: its `SYSTEM` (`crates/lacus-session-title/src/lib.rs`) is the system text of an auxiliary title call, not text that enters a Session's model context — the title request is not a Session request (§3's channels).
 
 ### 9.3 ToolRegistry and ToolBinding
 

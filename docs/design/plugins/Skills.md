@@ -6,7 +6,7 @@ Scope: process.
 Issue: #740.
 Rules: [design rules](../../architecture/rust-agent/principles.md), [ADR 002](../../adr/002-plugin-scope.md).
 
-This document owns one part of the Skills owner: how a Skill source that is not a Dim plugin
+This document owns one part of the Skills owner: how a Skill source that is not a Lacus plugin
 package is previewed, installed into the user scope, updated and removed. Skill discovery,
 precedence, enablement, the Session view and the `skill` tool are the Skills capability's
 existing contract ([Skills](../../architecture/rust-agent/plugins/Skills.md)); plugin packages
@@ -287,7 +287,7 @@ record and publication. Route management methods behind the existing local-trans
 paired and legacy clients see `local_transport_required` exactly as for `skills.catalog`.
 
 Acquisition and the link check are the crate's existing implementation
-(`crates/dim-app-server/src/plugin_manager/acquire.rs`), used here and by PluginManager: one place
+(`crates/lacus-app-server/src/plugin_manager/acquire.rs`), used here and by PluginManager: one place
 states the rules, and the two callers differ only in the destination they own, the staging
 directory they use and the record they write. Skills states none of them again.
 
@@ -297,7 +297,7 @@ directory they use and the record they write. Skills states none of them again.
 
 | Field | Content |
 | --- | --- |
-| Problem | The Web Settings allowlist carries `skills.catalog`, `skills.set_enabled` and `skills.refresh` only, so a manifest-free source cannot be previewed, selectively installed, updated or removed from the browser. The current page offers `plugin.install` instead, which needs `dim-plugin.json`. |
+| Problem | The Web Settings allowlist carries `skills.catalog`, `skills.set_enabled` and `skills.refresh` only, so a manifest-free source cannot be previewed, selectively installed, updated or removed from the browser. The current page offers `plugin.install` instead, which needs `lacus-plugin.json`. |
 | Why existing mechanisms do not suffice | `plugin.install` installs a whole package and requires a manifest; the generic `settings.update` path is user-only for the `model-log`, `execution`, `workflow` and `prompt-suggestion` sources and must not become a JSON editor; a browser-side filesystem or Git write would duplicate an owner. |
 | Required capability and ordering | Admission of `skills.preview`, `skills.install`, `skills.update`, `skills.remove` and `skills.installations` on the authenticated local Web entry, filtered by the same list that dispatch uses; the Skills page renders preview, selection, overwrite confirmation, update and confirmed removal from these replies, keeps the draft on failure and refreshes the catalog after success. The Web advertisement must not offer them when the server lacks them. |
 | Owner and issue | Web workspace ([WebEntry](../web-workspace.md)); #740. |
@@ -340,7 +340,7 @@ skills.remove         mutating, no progress
 skills.installations  read
 ```
 
-Owner-side additions (Rust, `dim-agent-capabilities`):
+Owner-side additions (Rust, `lacus-agent-capabilities`):
 
 ```rust
 pub struct SkillInstallation {
@@ -418,7 +418,7 @@ and a source directory with several Skills and no manifest:
   directory is already gone;
 - the record survives a catalog reload and a process restart.
 
-App Server flows, in [transport_flow](../../../crates/dim-app-server/tests/transport_flow/), over
+App Server flows, in [transport_flow](../../../crates/lacus-app-server/tests/transport_flow/), over
 a disposable home and a local Git fixture: preview, install, catalog, update to a new commit and
 remove through the real protocol; the Web entry advertises the five methods while a remote and a
 legacy connection refuse them; a credential-bearing URL and a failing clone produce replies and
@@ -456,20 +456,20 @@ trip, and no AgentLoop change. The design is:
   resolved once, in the order of its first reference. References are read from the operator's own
   content only: a block that starts with a runtime marker, which includes the blocks every submit
   check adds, never adds one, so a steer of a queued input loads the same Skills as its submit.
-- **One block per Skill.** The block is `<dim-skill name="{name}">`, the exact text the `skill`
-  tool returns, and `</dim-skill>`. The name is escaped with the attribute escaping every
-  `<dim-…>` marker uses, and one function renders the loaded text for both the tool result and
+- **One block per Skill.** The block is `<lacus-skill name="{name}">`, the exact text the `skill`
+  tool returns, and `</lacus-skill>`. The name is escaped with the attribute escaping every
+  `<lacus-…>` marker uses, and one function renders the loaded text for both the tool result and
   the block, so the two paths cannot drift. The block is a text block of the input's `user`
   content, never a raw block, so the input stays operator input.
 - **The model-facing text says which path loaded the Skill.** The instructions state that a
-  `$skill: name` marker followed in the same message by a `<dim-skill name="name">` block means
+  `$skill: name` marker followed in the same message by a `<lacus-skill name="name">` block means
   the Skill is already loaded: follow it, and do not call `skill` for it. A marker without such
   a block is loaded with the tool, as today. Every other rule stays.
 - **Consumers see the block where hook contexts appear.** SessionTitle's title text and Recall
   read the input's `user` content, so they see the added block after the operator's text,
   exactly as they see a `UserPromptSubmit` context (Hooks A.6.2). That is accepted.
 - **Clients show one line.** A text block of an operator input's `user` content that is not the
-  first block and starts with `<dim-skill name="` is shown as one line naming the loaded Skill,
+  first block and starts with `<lacus-skill name="` is shown as one line naming the loaded Skill,
   never as its text ([clients](../clients.md)). The ACP gateway applies the same rule when it
   replays an input to the editor on `session/load` and on a history read. A prefill for edit or
   fork takes the operator's text only, so resending does not load the Skill twice. Export keeps

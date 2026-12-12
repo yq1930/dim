@@ -223,13 +223,13 @@ namespace and it was withdrawn; an owner that never registered answers
 
 | Case | Native process owner | TypeScript process owner ([process rows](../process-typescript.md)) | Shipped configuration today |
 | --- | --- | --- | --- |
-| Pending on a dependency whose row is Failed, Unresolved or Disabled | No. A required host row that fails during startup fails startup (`lib.rs`, required failures); after startup only `RunningServer::restart` can fail one, it has no caller in this repository, and its allow-list (`Rpc`, `Connection`, `Transport`, `Agents`, `Mcp`) holds no provider of an owner dependency | Yes, through the embedding input: an extension row's failure is its own diagnostic and does not fail startup (process rows §2.1), so an owner that injects another process row's service stays Pending when that row fails | None. `dimcode` configures no process rows; the planned Scheduler and Workflow owners inject only `sessions`, `settings`, `pluginFiles` and, respectively, `sessionPermissions` ([Scheduler §1](../plugins/Scheduler.md#1-structure)) and `workflowFiles` ([Workflow §1.3](../plugins/Workflow.md#13-concrete-package-rows)), all provided by required host rows that cannot be restarted (process rows §5.1) |
+| Pending on a dependency whose row is Failed, Unresolved or Disabled | No. A required host row that fails during startup fails startup (`lib.rs`, required failures); after startup only `RunningServer::restart` can fail one, it has no caller in this repository, and its allow-list (`Rpc`, `Connection`, `Transport`, `Agents`, `Mcp`) holds no provider of an owner dependency | Yes, through the embedding input: an extension row's failure is its own diagnostic and does not fail startup (process rows §2.1), so an owner that injects another process row's service stays Pending when that row fails | None. `lacus` configures no process rows; the planned Scheduler and Workflow owners inject only `sessions`, `settings`, `pluginFiles` and, respectively, `sessionPermissions` ([Scheduler §1](../plugins/Scheduler.md#1-structure)) and `workflowFiles` ([Workflow §1.3](../plugins/Workflow.md#13-concrete-package-rows)), all provided by required host rows that cannot be restarted (process rows §5.1) |
 | Pending on a service no row provides | No: assembly wires every native dependency | Yes, once the owner has registered and reloads; before that its names are `unknown_method`, as process rows acceptance 2 asserts | None, as above |
-| Node runtime lost after startup | — | Yes: when the Node process exits, rutis-bridge 0.16.0 `watch_exit` (`runtime/plugin.rs`) records `RuntimeState::Down` and withdraws the runtime service, but the local runtime wrapper has already returned `Effect::Done` (`runtime/local.rs`), so its row stays `Running(Active)` while every owner on that runtime goes back to `Running(Pending)`. A probe with the real Workflow row from #306 and `kill -KILL` on the runtime confirmed it (review) | Reachable by an explicitly installed optional package such as Workflow (#306, open); not by `dimcode`'s default configuration. Accepted, see below |
+| Node runtime lost after startup | — | Yes: when the Node process exits, rutis-bridge 0.16.0 `watch_exit` (`runtime/plugin.rs`) records `RuntimeState::Down` and withdraws the runtime service, but the local runtime wrapper has already returned `Effect::Done` (`runtime/local.rs`), so its row stays `Running(Active)` while every owner on that runtime goes back to `Running(Pending)`. A probe with the real Workflow row from #306 and `kill -KILL` on the runtime confirmed it (review) | Reachable by an explicitly installed optional package such as Workflow (#306, open); not by `lacus`'s default configuration. Accepted, see below |
 | Disposed itself, row Inactive | No owner disposes itself | Yes: a JavaScript row whose plugin ends disposes its fiber (rutis-bridge `on_row_ended`, called from rutis-loader `runtime.rs`), and the process loader has no editable layer, so `SelfDisposed` carries the edit error | None, as above |
 | Session method whose part failed | — | — | Handled by the row-copy status (#207, contract A.1) |
 
-No client here retries on `service_reloading`: `dimcode` returns the error
+No client here retries on `service_reloading`: `lacus` returns the error
 (`session.rs`). The harm of the misleading reply is therefore a client that
 retries for ever, and there is no such client and no shipped configuration
 that reaches the dependency or self-disposal cases. Rpc keeps its current
@@ -255,7 +255,7 @@ raised to rutis.
 
 Revisit when any of these becomes true:
 
-1. A shipped configuration (`dimcode`, package installation, or a first-party
+1. A shipped configuration (`lacus`, package installation, or a first-party
    plugin) runs a management owner that injects a service of a row that can be
    Failed, Unresolved or Disabled while the host runs: a TypeScript process
    owner that injects another process row's service, a production caller of
@@ -338,7 +338,7 @@ reopened design uses their existing loader status, `Ctx::diagnostics` and
 ([contract §9.3](../contracts/session-boundary.md#93-listing-the-active-providers-of-a-process-scoped-service));
 if rutis adds it, Rpc uses it in place of the table. Runtime loss is not a
 requirement on rutis either: rutis-bridge already reports `RuntimeState::Down`,
-and whether dim acts on it is the runtime lane's D3 decision, not made here.
+and whether Lacus acts on it is the runtime lane's D3 decision, not made here.
 
 ## Notifications
 
@@ -362,7 +362,7 @@ settlement.
 RemoteGateway, rutis-link export, connection-bound CallChannel notifications and
 shutdown reply handoff are not implemented in this subset. The Session method
 table (`SessionMethods`) shares its `MethodTable`, declarations, handler, errors
-and call admission, which live in dim-agent-capabilities `methods`
+and call admission, which live in lacus-agent-capabilities `methods`
 ([methods contract Appendix F](../contracts/session-boundary.md#appendix-f-rust-binding)). There is no new settings authority, loader or authorization system.
 
 `managementMethods.register` is the D5 binding: native and foreign owners

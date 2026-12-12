@@ -3,7 +3,7 @@
 
 mod local_support;
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     defaults,
     history::HistoryRenderer,
     host::*,
@@ -13,10 +13,10 @@ use dim_agent_capabilities::{
         ToolSourceSet, ToolSourcesState, ToolSourcesView, definition, tool_provider_changes,
     },
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use local_support::*;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, ErrorKind, InstanceId, Key, TypeKey};
 use rutis::{Ctx, Plugin};
@@ -226,7 +226,7 @@ async fn env_named(
         .require_feature(
             Feature::new("PrepareModelHost").session("PrepareModelHost", |names| {
                 Ok(Box::new(
-                    dim_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
+                    lacus_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
                 ))
             }),
         );
@@ -479,12 +479,12 @@ fn unconfigured_builder(prepare: Arc<dyn PrepareModel>) -> AgentBuilder {
     let mut builder = AgentBuilder::new(AgentConfig::default());
     defaults::tool_host(
         &mut builder,
-        Arc::new(dim_agent_capabilities::adapters::MockTools),
+        Arc::new(lacus_agent_capabilities::adapters::MockTools),
     );
     builder
         .session_value(Arc::new(HistoryRenderer::default()))
         .process_value(Arc::new(ModelHost(Arc::new(
-            dim_agent_capabilities::adapters::EchoModel,
+            lacus_agent_capabilities::adapters::EchoModel,
         ))))
         .session_value(Arc::new(PrepareContextHost(Arc::new(IdentityContext))))
         .session_value(Arc::new(ContextModelHost(None)))
@@ -509,7 +509,7 @@ async fn a_preparing_request_keeps_its_contributor_generation() {
             history: &[Arc<Message>],
             available_tools: &[ToolDefinition],
         ) -> std::result::Result<ModelSettings, HostError> {
-            let settings = dim_agent_capabilities::adapters::DefaultPrepareModel {
+            let settings = lacus_agent_capabilities::adapters::DefaultPrepareModel {
                 config: self.config.clone(),
             }
             .prepare(turn_id, request_id, history, available_tools)?;
@@ -639,7 +639,7 @@ async fn custom_preparation_keeps_none_empty_and_filtered_declarations() {
             Ok(settings)
         }
     }
-    let echo = dim_agent_capabilities::adapters::MockTools
+    let echo = lacus_agent_capabilities::adapters::MockTools
         .definitions()
         .into_iter()
         .find(|tool| tool.name == "echo")
@@ -1305,7 +1305,7 @@ async fn tool_updates_wait_for_branch_activation_and_do_not_run_after_failed_ass
                 "PrepareModelHost",
                 |names| {
                     Ok(Box::new(
-                        dim_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
+                        lacus_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
                     ))
                 },
             ));

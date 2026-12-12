@@ -36,7 +36,7 @@ Prompt 拥有：
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `scope` | `"session"` 或 `{ "branch": <分支 id> }` | 条目在哪里生效 |
-| `entry.markers` | 字符串列表，至少一个 | 这条条目解释的标记元素名，例如 `["dim-branch-line", "dim-branch-lines"]` |
+| `entry.markers` | 字符串列表，至少一个 | 这条条目解释的标记元素名，例如 `["lacus-branch-line", "lacus-branch-lines"]` |
 | `entry.order` | 整数 | 条目在条目之间的位置（[§3.2](#32-顺序)） |
 | `entry.text` | 字符串 | 条目本身，原样，即模型读到的文字 |
 
@@ -107,23 +107,23 @@ Prompt 自己的两个调用点留在原处：ContextPreparation 放置它发布
 
 | 顺序 | 标记 | 登记者 | 作用域 | 条目 |
 | --- | --- | --- | --- | --- |
-| 10 | `dim-notification` | BackgroundExec | 分支 | exec 通知 |
-| 20 | `dim-agent-report` | Collaboration 的 Session 部件 | Session | 委派工作的结果 |
-| 30 | `dim-agent-message` | Collaboration 的 Session 部件 | Session | 另一个 agent 的消息 |
-| 40 | `dim-branch-line` | TimelineTree | Session | 你是这个 Session 的哪条线 |
-| 40 | `dim-branch-lines` | BranchLine | 分支 | `main` 上的线列表；`order` 相同时身份条目在前 |
-| 50 | `dim-branch-message`、`dim-branch-idle`、`dim-branch-ended` | BranchLine | 分支 | 另一条线发来的消息，以及运行时关于某条线的报告 |
-| 60 | `dim-state` | PromptGuide | Session | 状态块是什么 |
-| 70 | `dim-rule` | PromptGuide | Session | 规则块是什么、怎样结束 |
-| 80 | `dim-summary` | ContextCompaction 的摘要策略部件 | Session | 摘要是什么 |
-| 90 | `dim-digest` | ContextCompaction 的上下文准备部件 | 分支 | 清单是什么 |
-| 100 | `dim-shell-input` | ShellInput | Session | 操作者自己运行的 shell 命令及其输出 |
-| 110 | `dim-scheduler` | Scheduler 的 Session 部件 | Session | 定时运行携带的提示词与运行结果报告 |
-| 120 | `dim-workflow` | Workflow 的 Session 部件 | Session | 运行的报告与阶段标记 |
+| 10 | `lacus-notification` | BackgroundExec | 分支 | exec 通知 |
+| 20 | `lacus-agent-report` | Collaboration 的 Session 部件 | Session | 委派工作的结果 |
+| 30 | `lacus-agent-message` | Collaboration 的 Session 部件 | Session | 另一个 agent 的消息 |
+| 40 | `lacus-branch-line` | TimelineTree | Session | 你是这个 Session 的哪条线 |
+| 40 | `lacus-branch-lines` | BranchLine | 分支 | `main` 上的线列表；`order` 相同时身份条目在前 |
+| 50 | `lacus-branch-message`、`lacus-branch-idle`、`lacus-branch-ended` | BranchLine | 分支 | 另一条线发来的消息，以及运行时关于某条线的报告 |
+| 60 | `lacus-state` | PromptGuide | Session | 状态块是什么 |
+| 70 | `lacus-rule` | PromptGuide | Session | 规则块是什么、怎样结束 |
+| 80 | `lacus-summary` | ContextCompaction 的摘要策略部件 | Session | 摘要是什么 |
+| 90 | `lacus-digest` | ContextCompaction 的上下文准备部件 | 分支 | 清单是什么 |
+| 100 | `lacus-shell-input` | ShellInput | Session | 操作者自己运行的 shell 命令及其输出 |
+| 110 | `lacus-scheduler` | Scheduler 的 Session 部件 | Session | 定时运行携带的提示词与运行结果报告 |
+| 120 | `lacus-workflow` | Workflow 的 Session 部件 | Session | 运行的报告与阶段标记 |
 
-登记者是写该标记的部件，不是撰写该来源措辞的部件。Prompt 把任何 `Context` 或 `State` 来源写成 `<dim-rule>` 或 `<dim-state>` 输入，所以即使措辞是 PromptSources 的，这两个标记也是 Prompt 的。只装 Prompt 不装 PromptSources 的 profile 仍可能被宿主塞入上下文来源，它写出的标记需要自己的条目。
+登记者是写该标记的部件，不是撰写该来源措辞的部件。Prompt 把任何 `Context` 或 `State` 来源写成 `<lacus-rule>` 或 `<lacus-state>` 输入，所以即使措辞是 PromptSources 的，这两个标记也是 Prompt 的。只装 Prompt 不装 PromptSources 的 profile 仍可能被宿主塞入上下文来源，它写出的标记需要自己的条目。
 
-压缩产生的替换内容属于任何策略都要经由的 ContextPolicy，而不属于某一个策略：无论哪个策略返回，清单都由 ContextPolicy 组合（[ContextCompaction §5.10](ContextCompaction.md#510-第-3a-类清单)）。因此该条目由绑定 ContextPolicy 的部件登记，且只在有策略绑定时登记——没有策略的 Session 不做压缩，也就不写清单。绑定了产品策略之外策略的 Session 仍然会发送 `<dim-digest>`，它的指南会解释它。
+压缩产生的替换内容属于任何策略都要经由的 ContextPolicy，而不属于某一个策略：无论哪个策略返回，清单都由 ContextPolicy 组合（[ContextCompaction §5.10](ContextCompaction.md#510-第-3a-类清单)）。因此该条目由绑定 ContextPolicy 的部件登记，且只在有策略绑定时登记——没有策略的 Session 不做压缩，也就不写清单。绑定了产品策略之外策略的 Session 仍然会发送 `<lacus-digest>`，它的指南会解释它。
 
 写了标记却不登记条目的能力，是模型读不到解释的能力；为没人写的标记登记条目，是运行时兑现不了的承诺。两者都归写入者自己修，而 [#551](../model-prompts.md#92-每个写入面向模型文字的能力) 让每个写入者在自己流程里断言这一对。
 
@@ -197,7 +197,7 @@ Rust 是 §2 与 §3 的一个绑定。名字与语义在上文；这一节只�
 ```rust
 /// 输入指南的一条条目：它解释的标记与它的文字。
 pub struct GuideEntry {
-    /// 这条条目解释的标记元素名，例如 `dim-branch-line`。
+    /// 这条条目解释的标记元素名，例如 `lacus-branch-line`。
     pub markers: Vec<String>,
     /// 在条目之间的位置；并列按第一个标记名排序。
     pub order: i32,

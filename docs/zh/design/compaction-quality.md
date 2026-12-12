@@ -54,7 +54,7 @@
 下面这些全部是要求，而且全部是客户端的部分。
 
 - **TUI 里的一行压缩记录。** 先是运行中，然后给出结果——完成、跳过、失败或取消——以及已完成的压缩没达到 §5 上限时的空间不足标记。
-- **压缩记录展开后只显示摘要正文。** 隐藏包裹摘要的 `<dim-summary>` … `</dim-summary>` 标签，以及运行时添加的固定开场背景说明和结束语。不带包装的摘要正文，以及摘要内部引用的相同措辞，保持不变。这一行不显示工具效果清单或钉住的输入。此显示规则不改变已存储的压缩记录或发送给模型的替换内容。
+- **压缩记录展开后只显示摘要正文。** 隐藏包裹摘要的 `<lacus-summary>` … `</lacus-summary>` 标签，以及运行时添加的固定开场背景说明和结束语。不带包装的摘要正文，以及摘要内部引用的相同措辞，保持不变。这一行不显示工具效果清单或钉住的输入。此显示规则不改变已存储的压缩记录或发送给模型的替换内容。
 - **`/compact` 命令**，接到 `session.context.compact`。
 - **常驻的上下文用量指示。**
 - **接近自动阈值时的警告。**
@@ -98,19 +98,19 @@
 - **线性滚动。** 只读上一次的摘要和新切出来的条目，更早的不读。
 - **§5 的成本诊断信息。**
 - **摘要实质性检查。** 非空，且必要部分齐备。
-- **§1 里过时的那句话。** [ContextCompaction §1](plugins/ContextCompaction.md#1-概要) 说自动压缩"从不在生产环境运行"并引用 `main.rs`。它在生产环境运行：产品配置和 `--models` 配置都通过 `defaults::install_compaction` 安装压缩（[cli.rs:308](../../../crates/dim-app-server/src/cli.rs)），只有 mock 配置绑定 `ContextModelHost(None)`。所有者自行更正自己的文字。
+- **§1 里过时的那句话。** [ContextCompaction §1](plugins/ContextCompaction.md#1-概要) 说自动压缩"从不在生产环境运行"并引用 `main.rs`。它在生产环境运行：产品配置和 `--models` 配置都通过 `defaults::install_compaction` 安装压缩（[cli.rs:308](../../../crates/lacus-app-server/src/cli.rs)），只有 mock 配置绑定 `ContextModelHost(None)`。所有者自行更正自己的文字。
 
 ### 7.2 Recall
 
 **所有者：** Recall；在 #529 下实现。
 
-工具描述要说明：Recall 读的是压缩之前的历史，钉住的输入里带的把手就是它的 id。今天描述只说它回忆本次对话中更早发生的事，没说压缩不是它的边界（[recall.rs](../../../crates/dim-agent-capabilities/src/recall.rs)）；这个行为本来就是 [Recall §1](plugins/Recall.md#1-问题与范围) 的约定。
+工具描述要说明：Recall 读的是压缩之前的历史，钉住的输入里带的把手就是它的 id。今天描述只说它回忆本次对话中更早发生的事，没说压缩不是它的边界（[recall.rs](../../../crates/lacus-agent-capabilities/src/recall.rs)）；这个行为本来就是 [Recall §1](plugins/Recall.md#1-问题与范围) 的约定。
 
 ### 7.3 WorkspaceTools（FileReads）
 
 **所有者：** WorkspaceTools（FileReads）；在 #524 下实现。
 
-覆盖写已有文件的 `write` 需要一次仍在上下文里的读取。一次已完成的压缩把绑定该文件的那个操作切出去之后，`write` 会拒绝，直到重新读到这个文件的任意一部分。`edit` 保留它的绑定，因为它用精确的 `oldText` 匹配核对内容本身。留在尾部里的读取仍然算数。绑定是"这条分支上模型看过这个文件的什么"，绑定放在内存里、压缩从不碰它（[file_reads.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/file_reads.rs)）。具体怎么判断由所有者设计，依据是分支自己的事实。
+覆盖写已有文件的 `write` 需要一次仍在上下文里的读取。一次已完成的压缩把绑定该文件的那个操作切出去之后，`write` 会拒绝，直到重新读到这个文件的任意一部分。`edit` 保留它的绑定，因为它用精确的 `oldText` 匹配核对内容本身。留在尾部里的读取仍然算数。绑定是"这条分支上模型看过这个文件的什么"，绑定放在内存里、压缩从不碰它（[file_reads.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/file_reads.rs)）。具体怎么判断由所有者设计，依据是分支自己的事实。
 
 ### 7.4 ToolRegistry（工具合同）
 
@@ -122,7 +122,7 @@
 
 **所有者：** CLI 与 TUI；在 #530 下实现。
 
-§4 的清单，仅此而已。#530 补上的缺口：投影把两个压缩事件都丢掉了，所以行、运行状态、结果和摘要都到不了用户（[projection.rs](../../../crates/dim-cli/src/projection.rs)）；命令列表里没有 `/compact`（[commands.rs](../../../crates/dim-cli/src/ui/commands.rs)），也没有任何客户端调用已经存在的 `session.context.compact` 方法（[context_methods.rs](../../../crates/dim-agent-capabilities/src/context_methods.rs)）；用量接近阈值时没有任何提示，只有 `/usage` 会显示它；记下的摘要只能通过导出读到，导出会写入原始的 `context/compaction` 事件及其 `replacement`（[export.rs](../../../crates/dim-cli/src/export.rs)、[storage/export.rs](../../../crates/dim-app-server/src/storage/export.rs)）；在运行之外完成的压缩不触发刷新，读数会保持陈旧，直到下一次刷新。§4 的用量指示是随 composer 显示的 `输入 / 窗口` 读数（[tui.rs:4491-4500](../../../crates/dim-cli/src/ui/tui.rs)）；`poll_context`（[session_host.rs:1641-1651](../../../crates/dim-cli/src/session_host.rs)）在读数被标记为陈旧后的第一次轮询里读一次 `session.context.usage`：进入会话时（[session_host.rs:795](../../../crates/dim-cli/src/session_host.rs)）、切换模型后（[session_host.rs:2833](../../../crates/dim-cli/src/session_host.rs)）、`main` 上每次模型请求结束时（[session_host.rs:1761](../../../crates/dim-cli/src/session_host.rs)）、`main` 上的一次运行结束时（[session_host.rs:1795](../../../crates/dim-cli/src/session_host.rs)）以及 `main` 上压缩结果到达时（[session_host.rs:3391-3393](../../../crates/dim-cli/src/session_host.rs)）。
+§4 的清单，仅此而已。#530 补上的缺口：投影把两个压缩事件都丢掉了，所以行、运行状态、结果和摘要都到不了用户（[projection.rs](../../../crates/lacus-cli/src/projection.rs)）；命令列表里没有 `/compact`（[commands.rs](../../../crates/lacus-cli/src/ui/commands.rs)），也没有任何客户端调用已经存在的 `session.context.compact` 方法（[context_methods.rs](../../../crates/lacus-agent-capabilities/src/context_methods.rs)）；用量接近阈值时没有任何提示，只有 `/usage` 会显示它；记下的摘要只能通过导出读到，导出会写入原始的 `context/compaction` 事件及其 `replacement`（[export.rs](../../../crates/lacus-cli/src/export.rs)、[storage/export.rs](../../../crates/lacus-app-server/src/storage/export.rs)）；在运行之外完成的压缩不触发刷新，读数会保持陈旧，直到下一次刷新。§4 的用量指示是随 composer 显示的 `输入 / 窗口` 读数（[tui.rs:4491-4500](../../../crates/lacus-cli/src/ui/tui.rs)）；`poll_context`（[session_host.rs:1641-1651](../../../crates/lacus-cli/src/session_host.rs)）在读数被标记为陈旧后的第一次轮询里读一次 `session.context.usage`：进入会话时（[session_host.rs:795](../../../crates/lacus-cli/src/session_host.rs)）、切换模型后（[session_host.rs:2833](../../../crates/lacus-cli/src/session_host.rs)）、`main` 上每次模型请求结束时（[session_host.rs:1761](../../../crates/lacus-cli/src/session_host.rs)）、`main` 上的一次运行结束时（[session_host.rs:1795](../../../crates/lacus-cli/src/session_host.rs)）以及 `main` 上压缩结果到达时（[session_host.rs:3391-3393](../../../crates/lacus-cli/src/session_host.rs)）。
 
 ### 7.6 摘要评估（#170）
 
@@ -138,7 +138,7 @@
 
 **所有者：** 面向模型的提示词；在 #429 下实现。
 
-摘要提示词的措辞是产品策略。改动它要走 §6 的相对评估。提示词就是 [summary_strategy.rs:19](../../../crates/dim-agent-capabilities/src/summary_strategy.rs) 里那份固定的文本。
+摘要提示词的措辞是产品策略。改动它要走 §6 的相对评估。提示词就是 [summary_strategy.rs:19](../../../crates/lacus-agent-capabilities/src/summary_strategy.rs) 里那份固定的文本。
 
 这份文本以及整个提示词层的需求见 [面向模型的提示词](model-prompts.md)。
 

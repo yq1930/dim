@@ -4,17 +4,17 @@
 
 ## 1. 目标和固定边界
 
-1. `AcpGateway` 是接入方进程中的 rutis 插件。`dimcode acp` 装载它；其他宿主复用同一实现或启动同一命令。它不是 daemon 的 loader row，也不是分支 Capability。
+1. `AcpGateway` 是接入方进程中的 rutis 插件。`lacus acp` 装载它；其他宿主复用同一实现或启动同一命令。它不是 daemon 的 loader row，也不是分支 Capability。
 2. Agent core、RPC 框架、内置 Session 协议、Timeline 事件和存储格式不变。MCP 业务模块注册独立的临时 Session 插件及通用 MCP 绑定方法；持久 MCP 管理不变。Gateway 只使用公开 RPC v3，不链接 App Server 的私有 `Connection` / `RpcService`，不新增 ACP 专用 RPC、反向调用通道或资源节点。
 3. Gateway 拥有 ACP 连接、RPC 连接、请求生命周期、订阅、回放和协议投影。Session、turn、审批、Goal、任务、账户和持久化继续由现有所有者管理。
 4. 现有接口不能保证的语义标为不支持；完成首版验收后再评估。不得用额外账本、状态预查、猜测字段或模拟成功补齐。
-5. 首版目标是 Lody 和 acpx 的 ACP **agent** 接入。Dim 调用其他 ACP agent 是 [ExternalAgent](plugins/ExternalAgent.md) / #145，独立交付。
+5. 首版目标是 Lody 和 acpx 的 ACP **agent** 接入。Lacus 调用其他 ACP agent 是 [ExternalAgent](plugins/ExternalAgent.md) / #145，独立交付。
 
 ## 2. 核对基线和协议清单
 
 | 来源 | 固定依据 | 用途 |
 | --- | --- | --- |
-| Dim | `7cf77abf`；下文链接指向仓库内现有所有者 | 判断 RPC、事件和数据是否已存在 |
+| Lacus | `7cf77abf`；下文链接指向仓库内现有所有者 | 判断 RPC、事件和数据是否已存在 |
 | ACP v1 | [schema/meta，`66ff8076`](https://github.com/agentclientprotocol/agent-client-protocol/tree/66ff8076ec2320d85e84fedc83cb779e9d906a89/schema/v1) | 稳定协议和 `schema.unstable.json` 的完整方法盘点 |
 | Rust SDK | [`agent-client-protocol` 3.5.0，`5ef0fa3a`](https://github.com/agentclientprotocol/rust-sdk/tree/5ef0fa3aa9e1f268ce16b58b1219b91f2fc24399/src/agent-client-protocol) | typed protocol、JSON-RPC、stdio；只选择需要的功能，不打开总 `unstable` |
 | Lody Core | [0.2.0，`11e0708d`](https://github.com/LodyAI/acp-extension-core/tree/11e0708df0669568f44e287f17626a3944921dc5/src) | 每项独立 version 1；方法、元数据和计数语义 |
@@ -31,7 +31,7 @@ Lody / acpx / another ACP client
                  |
                  | stdin / stdout: ACP JSON-RPC
                  v
-dimcode acp / another native host
+lacus acp / another native host
   rutis client tree
     host inputs: owned ACP I/O + App Server connect configuration
     AcpGateway
@@ -51,16 +51,16 @@ existing Session and business owners
 
 ### 3.1 实施路径
 
-dim-client 提供共享 RPC、产品事件和 Questions 边界以及 callback I/O；dim-acp 实现 Gateway，CLI 提供 acp 宿主入口。
+lacus-client 提供共享 RPC、产品事件和 Questions 边界以及 callback I/O；lacus-acp 实现 Gateway，CLI 提供 acp 宿主入口。
 
 | 路径 | 职责和输入输出 | 调用者 / 依赖 |
 | --- | --- | --- |
-| `crates/dim-client/` | 从现有 `dim-cli/src/client.rs` 提取 RPC framing、request/response、hello、socket/pipe 安全连接；复用现有 loopback callback capture 的纯 I/O 部分。输入连接配置，输出已有 Client/Message/RpcError 语义 | CLI 和 Gateway 共用；不依赖 `dim-cli` 或 `dim-app-server`，不包含 OAuth provider 实现 |
-| `crates/dim-acp/` | `AcpGateway` 插件及其 ACP、Session、prompt、更新和 Lody 协议实现 | 依赖 `dim-client`、`dim-agent-types`、rutis、官方 ACP SDK；不依赖 TUI / App Server 实现 |
-| `crates/dim-app-server/src/mcp/temporary.rs` | 独立的 TemporaryMcp Session 部件、临时绑定与服务器子插件；合同见 [TemporaryMcp](plugins/TemporaryMcp.md) | 由现有 MCP 功能注册，复用 McpServer、ToolRegistry 和 Session lifecycle；不改 RPC 框架或 Agent core |
-| `crates/dim-cli/src/client.rs` | 保留 CLI 的 daemon 定位、启动、产品安装路径和命令策略，调用提取后的连接实现 | 保留全部既有调用者；不把 CLI Options 作为共享库合同 |
-| `crates/dim-cli/src/args.rs`、`lib.rs`、`plugins.rs` | 解析 `acp`，取得宿主输入、装载插件、等待终止、返回退出码；`acp --auth-setup METHOD_ID` 是独立交互认证入口 | 不写协议 handler；普通 ACP 入口不装载 Tui、UiLeaf、WebHold 或更新提示 |
-| `crates/dimcode/` 和既有打包验证 | 同一个 executable 分发 `acp`；保留跨平台打包和启动行为，仅发现实际打包缺口时修改脚本 | 不新增常驻进程或独立 ACP daemon |
+| `crates/lacus-client/` | 从现有 `lacus-cli/src/client.rs` 提取 RPC framing、request/response、hello、socket/pipe 安全连接；复用现有 loopback callback capture 的纯 I/O 部分。输入连接配置，输出已有 Client/Message/RpcError 语义 | CLI 和 Gateway 共用；不依赖 `lacus-cli` 或 `lacus-app-server`，不包含 OAuth provider 实现 |
+| `crates/lacus-acp/` | `AcpGateway` 插件及其 ACP、Session、prompt、更新和 Lody 协议实现 | 依赖 `lacus-client`、`lacus-agent-types`、rutis、官方 ACP SDK；不依赖 TUI / App Server 实现 |
+| `crates/lacus-app-server/src/mcp/temporary.rs` | 独立的 TemporaryMcp Session 部件、临时绑定与服务器子插件；合同见 [TemporaryMcp](plugins/TemporaryMcp.md) | 由现有 MCP 功能注册，复用 McpServer、ToolRegistry 和 Session lifecycle；不改 RPC 框架或 Agent core |
+| `crates/lacus-cli/src/client.rs` | 保留 CLI 的 daemon 定位、启动、产品安装路径和命令策略，调用提取后的连接实现 | 保留全部既有调用者；不把 CLI Options 作为共享库合同 |
+| `crates/lacus-cli/src/args.rs`、`lib.rs`、`plugins.rs` | 解析 `acp`，取得宿主输入、装载插件、等待终止、返回退出码；`acp --auth-setup METHOD_ID` 是独立交互认证入口 | 不写协议 handler；普通 ACP 入口不装载 Tui、UiLeaf、WebHold 或更新提示 |
+| `crates/lacus/` 和既有打包验证 | 同一个 executable 分发 `acp`；保留跨平台打包和启动行为，仅发现实际打包缺口时修改脚本 | 不新增常驻进程或独立 ACP daemon |
 | Gateway 公开流程测试 | 从 stdio 驱动真实 Gateway，再连接隔离 mock-model daemon | 使用现有 transport/CLI fixture；不测私有映射 helper |
 
 共享 RPC 提取是为了复用已有实现，不能复制第二个 RPC client。安全检查、16 MiB framing、Windows authenticated pipe bridge、profile mismatch 和错误内容必须保留。daemon 启动、安装路径、Web assets 查找仍留在 CLI；Gateway 只接收连接参数并自行恢复它拥有的连接。提取时枚举 `client::` 的全部调用者，保留既有行为，不顺带重构命令或 UI。
@@ -69,7 +69,7 @@ dim-client 提供共享 RPC、产品事件和 Questions 边界以及 callback I/
 
 宿主提供两个明确的进程级输入：独占的 ACP reader/writer；App Server endpoint、server executable 和预期 model profile 等连接配置。可选登录输入复用现有宿主账户登录配置与 browser/terminal 能力，见 §4.4；不把实际账户 realm、client ID 或 token 流程写入 Gateway。I/O 只交出一次。宿主提供自己的错误报告/退出入口，协议正文只写 ACP writer。上述为本地宿主输入，不是 daemon 新服务、loader 配置或跨语言 API。
 
-实现使用 rutis 现有 Plugin 和 effect，不新建插件容器。客户端树没有 Dim 的 Session/branch group，也不需要 AgentBuilder。AcpGateway 的连接、连接配置和 ACP I/O 都由宿主在构造时一次性交出，插件不读取外部服务，因此 Deps 为 `()`；不存在以 raw Arc 或手工 key 绕过 catalog 的服务依赖。#434 U3 中既有 CLI 插件是否迁移的讨论仍独立，不在此重写 TUI、引入 AcpHost 服务或等待 #403/#405。
+实现使用 rutis 现有 Plugin 和 effect，不新建插件容器。客户端树没有 Lacus 的 Session/branch group，也不需要 AgentBuilder。AcpGateway 的连接、连接配置和 ACP I/O 都由宿主在构造时一次性交出，插件不读取外部服务，因此 Deps 为 `()`；不存在以 raw Arc 或手工 key 绕过 catalog 的服务依赖。#434 U3 中既有 CLI 插件是否迁移的讨论仍独立，不在此重写 TUI、引入 AcpHost 服务或等待 #403/#405。
 
 ```text
 parse CLI options (including isolated --home / --cwd / --server / --agent)
@@ -109,7 +109,7 @@ Zed 通过原生 CLI 启动 ACP。下例假设 `lacus` 在 `PATH` 中，也可�
 
 ## 4. 稳定 ACP v1 方法逐项映射
 
-原生参数和返回值以 [protocol.rs](../../crates/dim-app-server/src/protocol.rs)、[tree_protocol.rs](../../crates/dim-app-server/src/tree_protocol.rs) 及所属插件为准。下文保留两端各自的字段拼写，转换只发生在协议边界。
+原生参数和返回值以 [protocol.rs](../../crates/lacus-app-server/src/protocol.rs)、[tree_protocol.rs](../../crates/lacus-app-server/src/tree_protocol.rs) 及所属插件为准。下文保留两端各自的字段拼写，转换只发生在协议边界。
 
 ### 4.1 Client → agent
 
@@ -124,7 +124,7 @@ Zed 通过原生 CLI 启动 ACP。下例假设 `lacus` 在 `PATH` 中，也可�
 | `session/list` | 条件可接 | `session.summaries {agentId?}`；不存在时用 `session.list {agentId?}` 并省略不可得的 updatedAt。按 ACP cwd 在内存过滤；毫秒时间转 ISO 8601。返回完整的一页，不声明原生分页，不制造 nextCursor；非空未知 cursor 报错。原生全量响应超过 frame limit 就报错，不循环扫描凑页 |
 | `session/prompt` | 可接 | §5；`session.submit {sessionId, branchId:"main", submissionId:<uuid>, user:<mapped>, mode:"queue"}`。回复携带原生已提交 event；等消费该 input 的 turn 终态才回复 ACP。每 Session 同时只接受一个 prompt |
 | `session/cancel` | 可接 | §6；作用于该连接已登记的 Session，有本连接 prompt 时先撤回尚未采用的 input，再按需 `session.stop {sessionId,branchId:"main"}`；没有本连接 prompt 时，仍可请求该 Session main 的当前 turn 停止。不能因本地没有 prompt 就忽略取消 |
-| `session/close` | 条件可接 | 原生 `session.close {sessionId}`；这是显式关闭整个 Dim Session，影响其他客户端和分支。等待原生结算成功后清理本 runtime、回复 `{}`；不是 detach。当前 daemon 对关闭 id 的再 attach 可能拒绝，不能承诺关闭后可立即 resume |
+| `session/close` | 条件可接 | 原生 `session.close {sessionId}`；这是显式关闭整个 Lacus Session，影响其他客户端和分支。等待原生结算成功后清理本 runtime、回复 `{}`；不是 detach。当前 daemon 对关闭 id 的再 attach 可能拒绝，不能承诺关闭后可立即 resume |
 | `session/delete` | 条件可接 | 原生 `session.delete {sessionId}`，等待原生持久化删除结果，再删除本 runtime。失败保留诊断，不本地隐藏记录冒充删除 |
 | `session/set_mode` | 条件可接 | 仅提供 `read-only`、`ask`、`workspace-write`、`full-access`。先 get policy/version，再 update `{sessionId,branchId:"main",expectedVersion,policy:<保留工具列表，仅替换 preset>}`。冲突返回错误并刷新；不盲重试旧 policy，不映射 plan mode |
 | `session/set_config_option` | 条件可接 | `mode` 复用上一行。`model` 仅在安全 provider catalog 和 `session.model.update` 可用时提供：保留 catalog 中 native model id，使用生成该选项的 providerId 调用 `{sessionId,branchId:"main",providerId,modelId}`。等待原生 `{model,outcome:"adopted"|"unchanged"}` 并接收 `context/configured`，再返回完整 configOptions；`configuration_superseded` 时刷新并报错，不把请求值直接当 currentValue |
@@ -141,11 +141,11 @@ new/load/resume/fork 通过独立的 [TemporaryMcp](plugins/TemporaryMcp.md) Ses
 | `session/request_permission` | 可接 | `approval.request` → `allow_once` / `reject_once`，分别转 `approval.respond {sessionId,branchId,requestId,decision:"allow"|"deny"}`；不提供 always 选项。client cancelled 不替用户作决定；native resolved/cancelled 后忽略迟到答案 |
 | `elicitation/create` | 条件可接 | client 明确支持 form 且该 Session 存在 `session.question.respond`；从未结束的 `ask_user` tool-call 生成 form，使用 branchId/requestId/callId 关联。有效 accept → native answers；decline、client cancel、无效或空答案、client RPC error → `declined:true`；turn cancel / EOF 只释放本地等待，不伪造回答。不是 MCP-server elicitation |
 | `elicitation/complete` | 首版不发送 | 不支持 URL elicitation 或 out-of-band completion；form 请求正常响应即结算 |
-| `fs/read_text_file`、`fs/write_text_file` | 首版不调用 | 无现有客户端文件访问/未保存 buffer backend 接线；仍由 Dim 工作区工具访问资源节点 |
-| `terminal/create`、`terminal/output`、`terminal/wait_for_exit`、`terminal/kill`、`terminal/release` | 首版不调用 | 执行继续归 Dim 的 exec/BackgroundExec；不把客户端 terminal 接成第二个工具执行入口 |
+| `fs/read_text_file`、`fs/write_text_file` | 首版不调用 | 无现有客户端文件访问/未保存 buffer backend 接线；仍由 Lacus 工作区工具访问资源节点 |
+| `terminal/create`、`terminal/output`、`terminal/wait_for_exit`、`terminal/kill`、`terminal/release` | 首版不调用 | 执行继续归 Lacus 的 exec/BackgroundExec；不把客户端 terminal 接成第二个工具执行入口 |
 | `$/cancel_request` | 有限支持 | 可以取消本地只读准备/回放及 §4.4 的认证等待，按 SDK 返回 cancelled。已投递变更不回滚、不宣称未执行；认证只取消自己尚 pending 的 attempt。`session/prompt` 的运行取消通过 `session/cancel`；首版不承诺所有原生 RPC 都可按 request id 撤销 |
 
-提问表单沿用 [Questions](plugins/Questions.md) 的 options、multiSelect、allowCustom 及答案合同；优先复用 CLI 中与终端无关的 [question projection](../../crates/dim-cli/src/question/mod.rs)，不能复制另一套工具校验。仅存在真实 Lody question 字段时附加 elicitation metadata；answer notes、secret、preview、auto-answer 无来源，不发布。另一客户端先回答时服从 native `question_already_answered` / `question_cancelled`。
+提问表单沿用 [Questions](plugins/Questions.md) 的 options、multiSelect、allowCustom 及答案合同；优先复用 CLI 中与终端无关的 [question projection](../../crates/lacus-cli/src/question/mod.rs)，不能复制另一套工具校验。仅存在真实 Lody question 字段时附加 elicitation metadata；answer notes、secret、preview、auto-answer 无来源，不发布。另一客户端先回答时服从 native `question_already_answered` / `question_cancelled`。
 
 多选数组使用 ACP 的 `items.anyOf`，`minItems:1`。没有自定义答案时，选择字段为 required；允许自定义答案时保留选择字段可选，以支持仅填自定义文本。每个已完成的客户端请求都会提交有效答案或 decline，不留下无法再次呈现的 pending call。
 
@@ -171,7 +171,7 @@ attachment 上传成功而后续 submit 失败时，文件仍归原生 Session�
 
 本地 socket/pipe 的身份校验决定谁能连接 daemon；模型账户登录决定对应 managed provider 能否取得凭据。两者不是同一认证，前者成功不能推出后者已登录。
 
-现有公开接线已经完整：[ManagedProvider](../../crates/dim-app-server/src/managed_provider.rs) → [account methods](../../crates/dim-app-server/src/managed_provider/management.rs) → 插件的 browser/device/login attempt 实现。启用 `LACUS_ACCOUNT_URL` 的构建通过 `run_with` 安装 `crates/lacus-account`。Gateway 只使用公开 RPC，不导入账户实现、client ID、token 或存储格式。浏览器发起/完成调用见 [CLI login](../../crates/dim-cli/src/login.rs)，自动 callback capture 和结算见 [SessionHost](../../crates/dim-cli/src/session_host.rs)；复用 [Capture](../../crates/dim-cli/src/mcp.rs) 的纯 loopback I/O 部分，不复制 HTTP parser 或 OAuth 实现。
+现有公开接线已经完整：[ManagedProvider](../../crates/lacus-app-server/src/managed_provider.rs) → [account methods](../../crates/lacus-app-server/src/managed_provider/management.rs) → 插件的 browser/device/login attempt 实现。启用 `LACUS_ACCOUNT_URL` 的构建通过 `run_with` 安装 `crates/lacus-account`。Gateway 只使用公开 RPC，不导入账户实现、client ID、token 或存储格式。浏览器发起/完成调用见 [CLI login](../../crates/lacus-cli/src/login.rs)，自动 callback capture 和结算见 [SessionHost](../../crates/lacus-cli/src/session_host.rs)；复用 [Capture](../../crates/lacus-cli/src/mcp.rs) 的纯 loopback I/O 部分，不复制 HTTP parser 或 OAuth 实现。
 
 #### Discovery 和认证方法
 
@@ -182,9 +182,9 @@ attachment 上传成功而后续 submit 失败时，文件仍归原生 Session�
 5. 无可交付 UI/终端的 headless 宿主不发布不可执行的方法。device 已有原生接口，但首版通过上述交互 helper 提供，不另造 ACP user-code/form 流程。终端 helper 是独立交互进程，其文本输出不进入 ACP 连接 stdout。复用 Gateway 的宿主通过 `Login.terminal_args` 提供完整启动前缀；`None` 表示没有终端入口。
 
 ```text
-ACP client -> dimcode acp --home /isolated/home ...
+ACP client -> lacus acp --home /isolated/home ...
            <- terminal auth: args=[acp, --home, /isolated/home, ..., --auth-setup, ID]
-ACP client -> dimcode <advertised args> -> existing interactive login
+ACP client -> lacus <advertised args> -> existing interactive login
            <- helper exits -> client retries the original ACP request
 ```
 
@@ -228,7 +228,7 @@ EOF、插件卸载、用户取消或 `$/cancel_request` 结束本地认证等待
 
 ### 4.5 Provider 管理与现有插件
 
-Provider 业务已经由 daemon 的 [ProviderPlugin](../../crates/dim-app-server/src/provider.rs) 拥有，并通过 [management methods](../../crates/dim-app-server/src/provider/management.rs) 发布。现有 [CLI Provider flow](../../crates/dim-cli/src/session_host.rs) 调用 `provider.management`、`provider.probe`、`provider.create` 和 `provider.update`。Gateway 应复用这些公开方法；不新增 ACP Provider 插件、registry、数据库或与 ProviderPlugin 平行的模型路由所有者。字段、版本、secret 和 action 的权威合同是 [Provider management](appserver/provider-management.md)，对应 #329 / #349；下表只描述 ACP 边界转换。
+Provider 业务已经由 daemon 的 [ProviderPlugin](../../crates/lacus-app-server/src/provider.rs) 拥有，并通过 [management methods](../../crates/lacus-app-server/src/provider/management.rs) 发布。现有 [CLI Provider flow](../../crates/lacus-cli/src/session_host.rs) 调用 `provider.management`、`provider.probe`、`provider.create` 和 `provider.update`。Gateway 应复用这些公开方法；不新增 ACP Provider 插件、registry、数据库或与 ProviderPlugin 平行的模型路由所有者。字段、版本、secret 和 action 的权威合同是 [Provider management](appserver/provider-management.md)，对应 #329 / #349；下表只描述 ACP 边界转换。
 
 #### 已有调用与边界转换
 
@@ -253,9 +253,9 @@ CLI 的 Disconnect 是 `{credential:{action:"clear"},enabled:false}`，不适合
 
 固定基线的 [Configurable LLM Providers RFD](https://github.com/agentclientprotocol/agent-client-protocol/blob/66ff8076ec2320d85e84fedc83cb779e9d906a89/docs/rfds/custom-llm-endpoint.mdx) 写明配置为 process-scoped，并 **SHOULD NOT** 持久化；后者是推荐而非禁止。RFD 没有为代理加共享 daemon 的架构指定该进程必须是哪一个，更没有要求每 ACP connection / Session 隔离。Lody Core 本身不定义 `providers/*`，也没有改写此处作用域。独立 Gateway 进程并不自动构成必须隔离配置的协议要求。
 
-当前原生 `provider.update` 将版本化记录写入产品 home 的数据库，重启后仍在，共享该 home/daemon 的其他客户端后续模型请求也可能受影响。**若产品选择 ACP 管理 Dim 的共享设置，上表读写路径可复用，持久化本身不构成关闭 capability 的充分理由**；但必须明确共享影响及与 RFD 推荐的差异。**若产品选择仅本次 ACP 运行的临时路由覆盖，当前公开接口没有对应合同**，不能以 Gateway 本地 map 改 list 结果却继续使用旧模型连接，也不能暂存/还原共享记录。
+当前原生 `provider.update` 将版本化记录写入产品 home 的数据库，重启后仍在，共享该 home/daemon 的其他客户端后续模型请求也可能受影响。**若产品选择 ACP 管理 Lacus 的共享设置，上表读写路径可复用，持久化本身不构成关闭 capability 的充分理由**；但必须明确共享影响及与 RFD 推荐的差异。**若产品选择仅本次 ACP 运行的临时路由覆盖，当前公开接口没有对应合同**，不能以 Gateway 本地 map 改 list 结果却继续使用旧模型连接，也不能暂存/还原共享记录。
 
-参考实现 [CodexAcpClient](https://github.com/LodyAI/acp-extension-codex/blob/df464ab94e3028ce49a95ae0a9377957c54d8b93/src/CodexAcpClient.ts) 将 ACP set 保存为内存 `gatewayConfig`，通过 `mergeGatewayConfig` 合入原生 Session 建立参数；[CodexAcpServer](https://github.com/LodyAI/acp-extension-codex/blob/df464ab94e3028ce49a95ae0a9377957c54d8b93/src/CodexAcpServer.ts) 在必要时排空并替换其自有 app-server。Dim 不拥有共享 daemon，不能复制该重启路径。该适配器的 disable 清除 override、恢复 native routing，list 随后仍有 current；这与 RFD 所述禁用后 current:null 不一致，不能把参考实现的行为当成协议授权，或等同于 Dim 停用持久化 Provider。
+参考实现 [CodexAcpClient](https://github.com/LodyAI/acp-extension-codex/blob/df464ab94e3028ce49a95ae0a9377957c54d8b93/src/CodexAcpClient.ts) 将 ACP set 保存为内存 `gatewayConfig`，通过 `mergeGatewayConfig` 合入原生 Session 建立参数；[CodexAcpServer](https://github.com/LodyAI/acp-extension-codex/blob/df464ab94e3028ce49a95ae0a9377957c54d8b93/src/CodexAcpServer.ts) 在必要时排空并替换其自有 app-server。Lacus 不拥有共享 daemon，不能复制该重启路径。该适配器的 disable 清除 override、恢复 native routing，list 随后仍有 current；这与 RFD 所述禁用后 current:null 不一致，不能把参考实现的行为当成协议授权，或等同于 Lacus 停用持久化 Provider。
 
 两种产品语义仍待选择；当前不发布 `agentCapabilities.providers`、不启用 SDK `unstable_llm_providers`，不是协议禁止持久化的裁定。无论选择哪种，都复用现有 Provider 所有者；临时覆盖需要在实际模型连接采用处具备合同，不新增第二个路由业务所有者。相关公开流程复用现有 Provider fixture，覆盖完整 headers 替换/省略清空、auth header 分离、协议不匹配、managed 记录拒绝、未知 id、disable 保留 credential、CAS 冲突和 Drain 回复丢失，并验证真实模型调用的路由。产品语义未确定前，先验证 capability 缺席、调用不支持方法不修改隔离 home 的 Provider 记录。
 
@@ -301,7 +301,7 @@ native reply、事件和 live progress 可以先后任意到达。先登记 subm
 
 `submissionId` 是查询关联键，不是服务端的 exactly-once 保证。不得自动重发已送出的 create、fork、delete、attachment.put、configuration update 或 approval response。
 
-submit 的拒绝/不确定性遵循 [现有提交合同](../../crates/dim-app-server/README.md#session-submission-errors)：明确保证未提交的错误才是 rejection；其他错误、断线和 `submission_unknown` 都不能报告“未发送”。重连后 `session.input_lookup {sessionId,branchId:"main",submissionId}` 返回 accepted 时继续关联同一个 input；unknown 时可能原调用仍未完成，不立即重发。恢复窗口内继续查询与 catch-up；仍无证据则返回 `submission_unknown`，提示客户端 load 检查，禁止自动生成新 submissionId 重试。
+submit 的拒绝/不确定性遵循 [现有提交合同](../../crates/lacus-app-server/README.md#session-submission-errors)：明确保证未提交的错误才是 rejection；其他错误、断线和 `submission_unknown` 都不能报告“未发送”。重连后 `session.input_lookup {sessionId,branchId:"main",submissionId}` 返回 accepted 时继续关联同一个 input；unknown 时可能原调用仍未完成，不立即重发。恢复窗口内继续查询与 catch-up；仍无证据则返回 `submission_unknown`，提示客户端 load 检查，禁止自动生成新 submissionId 重试。
 
 ## 6. 生命周期与连接管理
 
@@ -380,13 +380,13 @@ cancel 到达 submit reply 之前时保留 cancel 标志，等拿到 input id �
 | child branch 普通内容 | 首版不混入主线 assistant 输出，也不借状态流声明已经接入 child 输出流 |
 | plan / proposal plan / scheduled task | 没有完整、已接入的公开来源，首版不合成 |
 
-共享 [wire.rs](../../crates/dim-client/src/wire.rs) 定义产品事件、progress 和固定头历史页边界，CLI 与 Gateway 直接消费同一类型。保留 input/consumed、turn/start、model/usage 等关联事实，不用 UI running 状态补猜，也不在投影层重复 parse 已知数据。
+共享 [wire.rs](../../crates/lacus-client/src/wire.rs) 定义产品事件、progress 和固定头历史页边界，CLI 与 Gateway 直接消费同一类型。保留 input/consumed、turn/start、model/usage 等关联事实，不用 UI running 状态补猜，也不在投影层重复 parse 已知数据。
 
 ## 8. Lody 方法和能力逐项决策
 
 ### 8.1 合同来源与协商
 
-以固定版本的 [capabilities.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/capabilities.ts)、[methods.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/methods.ts)、[session.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/session.ts) 及其语义注释为接线依据。Core 定义 7 个 request、5 个 notification；标准 ACP 可表达时沿用标准方法，缺字段时放 `_meta.lody`，最后才使用自定义方法。历史 Dim 和参考适配器只提供实现证据，不能覆盖合同。
+以固定版本的 [capabilities.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/capabilities.ts)、[methods.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/methods.ts)、[session.ts](https://github.com/LodyAI/acp-extension-core/blob/11e0708df0669568f44e287f17626a3944921dc5/src/session.ts) 及其语义注释为接线依据。Core 定义 7 个 request、5 个 notification；标准 ACP 可表达时沿用标准方法，缺字段时放 `_meta.lody`，最后才使用自定义方法。历史 Lacus 和参考适配器只提供实现证据，不能覆盖合同。
 
 Agent 在 initialize response 的 `agentCapabilities._meta.lody` 按项声明；Client 在 request 的 `clientCapabilities._meta.lody` 声明。每项独立 version 1，没有“全套 Lody v1”开关。Core 的 Client 类型只有 `subagentEvents` 和 `elicitation`；不能捏造 client usage/rateLimits capability，也不能等待第一次 `_lody/*` 调用才启用已协商的通知。仅 subagentEvents 必须双方都声明；其他项按各自合同执行，不因看到任意 Lody metadata 而全部开启。
 
@@ -414,7 +414,7 @@ Core README 在 capability catalog 中提到 sessionConfig，但固定版本的 
 | `_meta.lody.sessionConfig` | session.create 可接 model、modelPreferences、permissionPolicy；attach/fork 没有同等 startup override | new 可接 model 和 mode 选择；显式 modelId 优先于 configOptionValues.model，模型使用本 Gateway 发布的候选映射，不能自行拆 provider id。mode 选择映射到同一 create 的 permissionPolicy.preset。缺 metadata 保持默认。其他配置项、load/resume/fork 的非空覆盖在变更前拒绝；不能先 attach/fork 后 update 冒充建立前采用，见 §8.3 |
 | Lody elicitation metadata | Questions 可表达部分表单字段 | 仅实际 question/options/multiSelect/allowCustom；不声明 answerNotes，不合成 secret/preview/自动应答 |
 | toolName / notice / messagePhase / plan_mode / proposal plan | 标准工具名和真实错误已有；独立计划模式等来源不完整 | 标准 name/title 保留真实工具名；Lody toolName 仅可写 LODY_TOOL_NAMES 的 ImageGeneration/CronCreate/CronDelete/CronList/ScheduleWakeup，且必须有对应真实 flow，不能写任意 native name。notice 只展示真实诊断。messagePhase、独立 boolean plan_mode、提案计划不支持，plan_mode 不得替代 Permission preset |
-| `_dimcode/rewind-files/preview`、`_dimcode/rewind-files`、`_dimcode/reapply-files`、`_dimcode/file-undo-state` | native 没有历史实现中的文件回滚合同 | 不支持，不以 session.fork 冒充文件回滚 |
+| `_lacus/rewind-files/preview`、`_lacus/rewind-files`、`_lacus/reapply-files`、`_lacus/file-undo-state` | native 没有历史实现中的文件回滚合同 | 不支持，不以 session.fork 冒充文件回滚 |
 
 `_meta.lody` 是附加元数据，不替代标准字段。subagentEvents 只有双向 version 1 才主动发送；不设置“收到第一个 Lody 请求才启用”之类额外总开关。普通 ACP 客户端继续消费标准 task/tool 活动，忽略未识别的 metadata；不向它发送未协商的 subagent 自定义通知。未知 request 返回 method-not-found；未知 notification 仅忽略/诊断，不生成 JSON-RPC response。已识别但不支持的控制字段拒绝执行，其他未知非控制元数据按 ACP 忽略。
 
@@ -422,7 +422,7 @@ Core README 在 capability catalog 中提到 sessionConfig，但固定版本的 
 
 **Startup config**：在任何 native 写入之前解析 `{version:1,modelId?,configOptionValues}`。接受 model 和 mode 两个选项；未知选项以参数错误拒绝，错误信息及 data.field 指明配置路径。modelId 若存在即为唯一模型选择，否则取 configOptionValues.model；被覆盖的 model 选项不再参与选择，但整个 DTO 仍须合法。通过安全 catalog 和生成 ACP model option 时保留的映射取得 `{provider,modelId}`，放入同一 `session.create` 请求的 `model`。mode 只接受 `read-only`、`ask`、`workspace-write`、`full-access`，放入同一请求的 `permissionPolicy:{preset:mode}`，沿用原生显式创建策略；未提供 mode 时不发送 permissionPolicy，保留原生默认。两项可以单独提供，不调用 provider.select/update 或创建后的 permission.update，不改共享默认值。显式模型选择要求 catalog 能解析唯一目标，不能退回默认。load/resume/fork 若携带有效非空选择，在 attach/fork 之前拒绝；空配置无副作用。native 建立成功后才从实际响应生成 config options。
 
-**Background exec**：直接消费已提交的 `exec/started` / `exec/ended`，来源是现有 [BackgroundExec](../../crates/dim-agent-capabilities/src/workspace_tools/background.rs)，不另造 task 业务服务。开始时生成与发起工具不同的稳定 ACP toolCallId，并以 parentToolCallId 关联；这样原工具因转后台返回 completed 后，不会被重新改成 in_progress。任务状态开始为 in_progress，原生 completed → completed，failed/cancelled → failed 并保留真实原因，不能造 Core 不存在的 task cancelled 状态。结束通知允许发生在 prompt response 之后；不因此延长或重新打开那个 prompt。固定头回放重建投影并去重，live 后续仅处理新的 sequence。EOF/卸载只丢弃显示关联，不停止原生后台任务。
+**Background exec**：直接消费已提交的 `exec/started` / `exec/ended`，来源是现有 [BackgroundExec](../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs)，不另造 task 业务服务。开始时生成与发起工具不同的稳定 ACP toolCallId，并以 parentToolCallId 关联；这样原工具因转后台返回 completed 后，不会被重新改成 in_progress。任务状态开始为 in_progress，原生 completed → completed，failed/cancelled → failed 并保留真实原因，不能造 Core 不存在的 task cancelled 状态。结束通知允许发生在 prompt response 之后；不因此延长或重新打开那个 prompt。固定头回放重建投影并去重，live 后续仅处理新的 sequence。EOF/卸载只丢弃显示关联，不停止原生后台任务。
 
 **Subagent snapshots**：从主分支 `collaboration/request` 的 event id 识别一次执行，生成 opaque runId，并用其 branchId/requestId/callId 关联 parentToolCallId；member Session 可复用，不能作为 runId。request → pending；匹配 `collaboration/delivered.op_event_id` 的成功交付 → running，失败交付 → failed；`collaboration/result.request_event_id` → completed/failed/cancelled。native result 的文本可作为 summary，不伪装成已订阅 child stream。先发送每个 run 的 snapshot，再处理同一连接内的后续更新；不将别的委派结果匹配到这个 run。仅声明空输出流、无 progress/read/cancel 的最小 support，故不需要额外 member attach 或修改 App Server。RPC 观察丢失时为仍开放的 run 发 unknown + outputIncomplete + disconnected；重连按固定头重建新的观察 activation 和新 runId，不在已终态 run 上倒退。ACP EOF 无法可靠发出终态，释放本地关联即可，不能取消 member 执行。
 
@@ -453,17 +453,17 @@ Steering 的 handoff 允许上游换 turn，并不允许脱离 ACP prompt 槽启
 
 错误的 ACP `data.code` 是 Gateway 的外部错误分类，native appError 作为诊断保留，不再通过错误文本猜原因。原生 RPC 的 -32000 是通用 app error，**不能原样穿透为 ACP -32000**，因为后者专指 Authentication required。ACP 的 parse/invalid-request/method-not-found/invalid-params、request-cancelled、resource-not-found 按其标准 code 输出；可确认需要认证才用 -32000，其余已知业务失败用 Gateway 的 Other code -32001，意外内部错误用 -32603。这样 turn_failed、provider_failed 或存储错误不会错误触发客户端登录。stdout 只允许 ACP，stderr/日志不输出 auth headers、secret references、完整 prompt 或未授权的工具正文。
 
-live `session.submit` 仅将[原生保证集合](../../crates/dim-app-server/README.md#session-submission-errors)中的错误视为确定未提交；集合外的回复同样返回 `submission_unknown` 和两个标识。传输中断沿既有恢复路径查询，不重发输入；本地 `request_too_large` 则已确认未写入。
+live `session.submit` 仅将[原生保证集合](../../crates/lacus-app-server/README.md#session-submission-errors)中的错误视为确定未提交；集合外的回复同样返回 `submission_unknown` 和两个标识。传输中断沿既有恢复路径查询，不重发输入；本地 `request_too_large` 则已确认未写入。
 
 ## 10. 交付单元和验收顺序
 
 | 单元 | 交付路径 | 接线和验收，完成条件 |
 | --- | --- | --- |
-| A. 共享 RPC 与宿主 | 已完成：dim-client、现有 CLI client/MCP callback 调用者 | 保留 socket/pipe/profile/frame/security 行为；Gateway 构造接收自有输入且 Deps=()，不迁移既有 CLI 插件。2 个公共传输/callback 边界测试、94 个现有 CLI flows、受影响 crate 全 target Clippy、xtask check 通过；10 个需额外环境的既有 CLI flows 未运行。无 ACP handler，无 daemon diff |
-| B. 插件与标准会话 | 已完成：dim-acp、CLI acp 入口、共享产品事件边界 | initialize/new/list/load/resume/prompt；3 个 ACP stdio flows 覆盖真实 daemon 与 loopback model、消费输入关联、emoji 去重、固定头空页和并发准备。受影响 CLI flows 共 97 通过，10 个额外环境用例未运行 |
+| A. 共享 RPC 与宿主 | 已完成：lacus-client、现有 CLI client/MCP callback 调用者 | 保留 socket/pipe/profile/frame/security 行为；Gateway 构造接收自有输入且 Deps=()，不迁移既有 CLI 插件。2 个公共传输/callback 边界测试、94 个现有 CLI flows、受影响 crate 全 target Clippy、xtask check 通过；10 个需额外环境的既有 CLI flows 未运行。无 ACP handler，无 daemon diff |
+| B. 插件与标准会话 | 已完成：lacus-acp、CLI acp 入口、共享产品事件边界 | initialize/new/list/load/resume/prompt；3 个 ACP stdio flows 覆盖真实 daemon 与 loopback model、消费输入关联、emoji 去重、固定头空页和并发准备。受影响 CLI flows 共 97 通过，10 个额外环境用例未运行 |
 | C. 交互与结算 | 已完成：同一 Gateway 的 auth/permission/question/config/content | managed provider discovery、browser authenticate、terminal helper；输入撤回/stop、审批、form、mode/model、图片/文本资源和 close/delete。101 个 CLI flows 通过、10 个额外环境用例跳过；另有 2 个公共 Gateway 宿主流程验证真实 loopback callback、native exchange 和请求取消。RPC recovery 与输出/卸载结算在 E 验证 |
 | D. 有依据的 Lody 子集 | 已完成接线：history/forkAtTurn/compaction、startup model/mode、后台 task、最小 subagent snapshots | 公开 stdio flows 覆盖固定头历史、真实终态锚点、task 与父工具独立、压缩取消、同 member 多次委派的 run 身份、startup model 优先级、三种 permission mode 与非 new 覆盖拒绝，以及断线 unknown/恢复新 activation。Lody GUI 基本聊天通过；不能据协议流测试声明所有 GUI 扩展已验收 |
-| E. 连接恢复、宿主退出与实机 | 已完成：RPC recovery、dimcode 原生入口、文档和验收记录 | 本轮 CLI 回归 123 passed、11 ignored、1 个恢复截止用例 filtered；Node MCP stdio 流程单独通过。覆盖不重发不确定变更、请求取消、输出预算、卸载结算。macOS acpx 基本聊天通过；Lody GUI MCP 工具验收受登录页阻塞，真实 OAuth、Windows/Linux 和发布包待验收。证据见验收记录 |
+| E. 连接恢复、宿主退出与实机 | 已完成：RPC recovery、lacus 原生入口、文档和验收记录 | 本轮 CLI 回归 123 passed、11 ignored、1 个恢复截止用例 filtered；Node MCP stdio 流程单独通过。覆盖不重发不确定变更、请求取消、输出预算、卸载结算。macOS acpx 基本聊天通过；Lody GUI MCP 工具验收受登录页阻塞，真实 OAuth、Windows/Linux 和发布包待验收。证据见验收记录 |
 
 这是串行交付范围，不为每个字段建立独立任务或 agent。实际实现路径引入 crate/依赖时运行 xtask check；装配变化按项目规则生成 graph，禁止手写 generated 输出。
 
@@ -471,7 +471,7 @@ A 的消融复核：传输只保留一份，CLI 继续拥有 daemon 启动策略
 
 B 的消融复核：没有服务注册层、业务 Session store 或额外 daemon。每个原生连接仅一个 RPC reader；每 Session 一个准备槽位合并并发建立，保留旧 runtime 只用于建立失败恢复。history cursor 校验和产品事件解析移至共享边界，删除 CLI 的重复定义。
 
-C 的消融复核：Questions 的协议解析移入 dim-client，CLI 和 Gateway 使用同一校验及答案编码；保留原有终端交互。认证只接公开账户方法和宿主 browser/callback 配置，无 token、私有 realm 或独立 OAuth 实现。配置使用原生 CAS 和采用结果，没有第二个 Provider registry。
+C 的消融复核：Questions 的协议解析移入 lacus-client，CLI 和 Gateway 使用同一校验及答案编码；保留原有终端交互。认证只接公开账户方法和宿主 browser/callback 配置，无 token、私有 realm 或独立 OAuth 实现。配置使用原生 CAS 和采用结果，没有第二个 Provider registry。
 
 D 的消融复核：Lody 只是同一投影的 metadata 和受协商约束的通知，没有扩展注册框架、后台执行器或 member Session attach。run 映射由原生 request event 身份重建；唯一额外观察 cursor 防止显式 history 重放重复发布同一 activation 的 snapshots。取消与 close 的顺序由当前 Session 的实际在途操作管理，不新增业务状态机。
 
@@ -503,7 +503,7 @@ D 的消融复核：Lody 只是同一投影的 metadata 和受协商约束的通
 ```bash
 ACP_TEST_ROOT=$(mktemp -d)
 mkdir -p "$ACP_TEST_ROOT/home" "$ACP_TEST_ROOT/workspace"
-ACP_TEST_BIN="$PWD/target/debug/dimcode"
+ACP_TEST_BIN="$PWD/target/debug/lacus"
 ACP_TEST_MODEL_CONFIG=/absolute/path/to/controlled-model.json
 ACP_TEST_COMMAND="\"$ACP_TEST_BIN\" acp --home \"$ACP_TEST_ROOT/home\" --cwd \"$ACP_TEST_ROOT/workspace\" --model-config \"$ACP_TEST_MODEL_CONFIG\""
 acpx --version
@@ -511,7 +511,7 @@ acpx --agent "$ACP_TEST_COMMAND" --cwd "$ACP_TEST_ROOT/workspace" \
   --deny-all --format json --timeout 45 exec 'Reply with ACP_OK.'
 ```
 
-使用受控 loopback provider / mock fixture，不用个人真实凭据和生产 `~/.dimcode`。本机 acpx 0.7.0 的 config、sessions、queues 使用其用户 `.acpx` 目录，未发现受支持的独立 cache/home 参数；上面的命令仍可能写 acpx 自身记录。手工验收用唯一临时 cwd 和 session 名，不清空或覆盖既有 acpx 配置/记录；需要全隔离时在独立测试用户/容器内运行同一已安装版本。不得改写 shell 的 HOME，也不能臆造 `--home`、`--mcp-config` 等 acpx 参数。上面的 `--home` 属于 dimcode 命令。退出后只关闭本次隔离 home 的 daemon，不用 pkill 处理产品进程。
+使用受控 loopback provider / mock fixture，不用个人真实凭据和生产 `~/.lacus`。本机 acpx 0.7.0 的 config、sessions、queues 使用其用户 `.acpx` 目录，未发现受支持的独立 cache/home 参数；上面的命令仍可能写 acpx 自身记录。手工验收用唯一临时 cwd 和 session 名，不清空或覆盖既有 acpx 配置/记录；需要全隔离时在独立测试用户/容器内运行同一已安装版本。不得改写 shell 的 HOME，也不能臆造 `--home`、`--mcp-config` 等 acpx 参数。上面的 `--home` 属于 lacus 命令。退出后只关闭本次隔离 home 的 daemon，不用 pkill 处理产品进程。
 
 | 工具 | 场景与证据 |
 | --- | --- |
@@ -519,7 +519,7 @@ acpx --agent "$ACP_TEST_COMMAND" --cwd "$ACP_TEST_ROOT/workspace" \
 | acpx sessions / set / set-mode / cancel | 依本机 help 使用命名 session：new、load/resume、历史、model/mode、第二个客户端取消、close。记录实际使用的方法，不假定 CLI 覆盖全部 SDK 方法 |
 | 公开协议驱动 | 覆盖 acpx 0.7.0 未暴露的方法、能力拒绝、并发、drop reply、EOF、故障恢复、elicitation 和 Lody 请求；通过真实 stdio 驱动 SDK Gateway，连接公开 native RPC |
 | 账户认证 | 在具备账户插件的隔离构建/home 上验证实际 authMethods：agent authenticate 自动捕获 callback；terminal 支持时另开交互 helper；无 terminal 的客户端不收到 terminal method。验证取消/过期、重复登录、端口冲突、RPC 断线及从同一 home 继续 Session；不保存真实授权 URL/callback/token |
-| Lody 自定义 agent | command 使用本次构建的绝对 dimcode 路径；arguments 为 `acp --home <isolated> --cwd <temporary-workspace> ...`，不使用 npx 默认 Dim。确认握手 agentInfo 和实际进程路径 |
+| Lody 自定义 agent | command 使用本次构建的绝对 lacus 路径；arguments 为 `acp --home <isolated> --cwd <temporary-workspace> ...`，不使用 npx 默认 Lacus。确认握手 agentInfo 和实际进程路径 |
 | Lody 基本交互 | 新建、重开、图片、工具、允许/拒绝审批、form 选项/custom/decline、取消、切模型/模式；与另一个 native 客户端观察同一 Session |
 | Lody 扩展 | history、终态 fork、自动/手动压缩活动；usage/Goal/steer/subagent 等未声明的按钮应隐藏或显示不支持，不允许 UI 发起后静默成功 |
 | 生命周期 | 关闭 ACP 连接后 native 执行继续；主动 session close 结束；重启 Gateway 后 load，RPC/daemon 断线和恢复；检查不会重复工具执行或产生第二个 Session |

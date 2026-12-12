@@ -1,24 +1,24 @@
 ---
 name: plugin-authoring
-description: Write a TypeScript Dim plugin that adds tools or settings, then install and reload it with the `plugin` tool. Use when asked to write, create, change or install a Dim plugin or a new agent tool.
+description: Write a TypeScript Lacus plugin that adds tools or settings, then install and reload it with the `plugin` tool. Use when asked to write, create, change or install a Lacus plugin or a new agent tool.
 ---
 
-# Writing a Dim plugin
+# Writing a Lacus plugin
 
-A plugin is a directory. Dim loads its code in its Node runtime; you install it with the
-`plugin` tool and reload it after each edit, without restarting Dim.
+A plugin is a directory. Lacus loads its code in its Node runtime; you install it with the
+`plugin` tool and reload it after each edit, without restarting Lacus.
 
 ## Layout
 
 ```
 echo-plugin/
-  dim-plugin.json    the manifest
+  lacus-plugin.json    the manifest
   index.ts           the entry module (TypeScript, loaded as is; no build step)
   package.json       pins the rutis SDK
   node_modules/      from `npm install`
 ```
 
-`dim-plugin.json`:
+`lacus-plugin.json`:
 
 ```json
 {
@@ -33,7 +33,7 @@ echo-plugin/
 - `code.entry`: the entry file, relative to the directory.
 - `code.inject`: every service the entry's default export injects, the same list as its `inject`.
 
-`package.json` (the SDK version must be exactly the one Dim runs, 0.17.1):
+`package.json` (the SDK version must be exactly the one Lacus runs, 0.17.1):
 
 ```json
 { "name": "echo-plugin", "private": true, "type": "module",
@@ -118,7 +118,7 @@ Rules:
   `read` returns `{ ok: true, value: { revision, document } }` or `{ ok: false, error }`.
 - **Lifetime.** Do no work at module top level besides imports and constants. Register in
   `apply`; registrations end when the plugin is reloaded, turned off or removed. Write
-  diagnostics with `console.warn` / `console.error` (they go to Dim's log).
+  diagnostics with `console.warn` / `console.error` (they go to Lacus's log).
 - **Reload** imports `index.ts` again but not the modules it imports, so keep the code you will
   edit in `index.ts`.
 

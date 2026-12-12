@@ -4,11 +4,11 @@ Status: Accepted under [ADR 006](../adr/006-plugin-contract.md). Each section st
 and the [design rules](../architecture/rust-agent/principles.md), is unchanged and applies now.
 [中文](../zh/design/plugin-contract.md)
 
-This document is Dim's architecture as it applies to plugins, in any language: what the instance
-tree means, where a part is placed, the services and bus events Dim defines, Timeline facts and their
+This document is Lacus's architecture as it applies to plugins, in any language: what the instance
+tree means, where a part is placed, the services and bus events Lacus defines, Timeline facts and their
 consumption, how bus events are consumed, Capability, and publication and closing. How a part is
 mounted, names its services, crosses languages and uses the rutis lifecycle and bus is in
-[How Dim uses rutis](rutis-usage.md), whose appendices are the Rust and TypeScript bindings. A binding
+[How Lacus uses rutis](rutis-usage.md), whose appendices are the Rust and TypeScript bindings. A binding
 adds no semantics. When a binding seems to need a rule that neither document states, change the
 documents first.
 
@@ -16,7 +16,7 @@ documents first.
 
 | You are | Read |
 | --- | --- |
-| Writing or reviewing any plugin | [Time bus](../architecture/rust-agent/time-bus.md), then §1–§8 here, then [How Dim uses rutis](rutis-usage.md) and its appendix for your language |
+| Writing or reviewing any plugin | [Time bus](../architecture/rust-agent/time-bus.md), then §1–§8 here, then [How Lacus uses rutis](rutis-usage.md) and its appendix for your language |
 | Designing a plugin | Also [ADR 002](../adr/002-plugin-scope.md) (placement, configuration) and §6 (which rules usually apply) |
 | Changing a mechanism (Timeline, Dispatcher, assembly, catalog) | Also [principles §4 rule 8](../architecture/rust-agent/principles.md) and §9 |
 | Touching an existing part | Its page under [`plugins/`](../architecture/rust-agent/plugins/README.md) or [`design/plugins/`](plugins/README.md) |
@@ -34,14 +34,14 @@ required reading for writing a plugin.
 | Part | What a plugin runs in one scope: the plugin itself in the process, and in each Session or branch the part that instance mounts from the plugin's registration |
 | Scope | Where a part lives: the process, a Session or a branch (§2, §3). rutis realises each Session and branch as an instance of an instanced loader group, which mounts the parts registered for its scope ([rutis usage §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)) |
 | Service | A named object that a part provides to other parts; its identity is a name and one scope ([rutis usage §3](rutis-usage.md#3-services-by-name)) |
-| Catalog | The names Dim defines (§4) |
+| Catalog | The names Lacus defines (§4) |
 | Timeline | A branch's ordered, durable log of facts |
 | Fact | A committed Timeline event: the `AgentEvent` envelope (`id`, `sequence`, a creation time, optional `tags`, and `type`, `name`, `data`) |
 | Domain | An event's `type`. The core reserves its domains; an extension writes only its own (§5.1) |
 | Command | A fact or input that asks the owner of some state to change it. The owner decides and writes the result |
 | Dispatcher | The branch mechanism that delivers committed facts, in sequence order, to the parts registered with it |
 | `before` | A synchronous transform of a draft fact inside the commit lock. Rust, in process only (§5.1) |
-| Bus event | A rutis event on the root's flat bus ([rutis usage §5](rutis-usage.md#5-the-event-bus)); how Dim's parts consume bus events is §5.3. Not to be confused with a Session notice, one kind of payload on the Session broadcast |
+| Bus event | A rutis event on the root's flat bus ([rutis usage §5](rutis-usage.md#5-the-event-bus)); how Lacus's parts consume bus events is §5.3. Not to be confused with a Session notice, one kind of payload on the Session broadcast |
 | Generation | One load of a part, from `apply` to unload ([rutis usage §4](rutis-usage.md#4-lifecycle-rutis-provides)). A reload starts a new generation |
 | Capability | A part that is a state machine on a branch Timeline (§6) |
 | Owner | The part that writes a piece of state or a domain. Every state has exactly one |
@@ -81,7 +81,7 @@ the Session and branch mechanism services cross languages.
 
 A part's placement is its scope: the process for the plugin itself, and the Session or branch that
 mounts a registered part ([rutis usage §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)).
-Which scope that is, is a Dim decision:
+Which scope that is, is a Lacus decision:
 
 1. **Place by the owner of the state** ([ADR 002 D1](../adr/002-plugin-scope.md#d1-scope-follows-the-owner-of-the-state-and-its-lifecycle)).
    State shared across Sessions, or outliving them, goes in the process. State shared by a Session's
@@ -95,13 +95,13 @@ Which scope that is, is a Dim decision:
    Business settings live in the owner's source, read through `settings` when they are used. Changing
    them reloads nothing.
 
-## 4. Dim's services
+## 4. Lacus's services
 
-The names Dim defines, each following the identity and shape rules of
+The names Lacus defines, each following the identity and shape rules of
 [rutis usage §3](rutis-usage.md#3-services-by-name). The authoritative table is the
 [generated catalog](../architecture/rust-agent/generated/catalog.md): `xtask graph` writes it from the
 real assembly with each name's group, provider, methods and whether it crosses languages (rutis usage
-R4). This table says what each name Dim defines is for.
+R4). This table says what each name Lacus defines is for.
 
 | Name | Scope | Provider | Crosses languages today | Notes |
 | --- | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ core parts, written in Rust. This design does not change that.
 ### 5.1 Timeline facts
 
 A part writes facts through its branch's `timeline` service. The Timeline checks only the envelope and
-rejects an opaque append in a core domain (`RESERVED_DOMAINS` in `dim-agent-types`: `input`, `stop`,
+rejects an opaque append in a core domain (`RESERVED_DOMAINS` in `lacus-agent-types`: `input`, `stop`,
 `approval`, `permission`, `exec`, `turn`, `prompt`, `context`, `model`, `step`, `branch`,
 `collaboration`, `session`). An extension writes its own domain, such as its plugin id; `type` and
 `name` are non-empty and contain no `/` or `*` ([ADR 001](../adr/001-harness-foundation.md#events-and-ownership-issue-2)).
@@ -285,7 +285,7 @@ two shapes must agree on ordering and on where a page ends, or the difference is
 where that consumer's move is followed ([ADR 019](../adr/019-event-query.md) D2, D5).
 
 The request and reply are serde data of the `timeline` name
-([How Dim uses rutis §3.2](rutis-usage.md#32-shape)), so the spelling of a scope or an order
+([How Lacus uses rutis §3.2](rutis-usage.md#32-shape)), so the spelling of a scope or an order
 belongs to a binding: its Rust form is [appendix A](rutis-usage.md#appendix-a-rust-binding), and the
 generated declarations are where the other languages read its shape. This section states the query,
 not the rest of its spelling.
@@ -322,7 +322,7 @@ usually apply; a rule that does not apply is answered with the reason.
 ### 7.1 Phases
 
 Build, `apply` and unload are rutis's ([rutis usage §4](rutis-usage.md#4-lifecycle-rutis-provides)).
-Dim adds two phases between them, for Session and branch parts:
+Lacus adds two phases between them, for Session and branch parts:
 
 | Phase | The part may | The mechanism does |
 | --- | --- | --- |
@@ -353,13 +353,13 @@ The rules a design answers (§6) are conventions. Three things check them:
 
 Each requirement comes from the mechanism's own responsibility and closes inside it
 ([principles §4 rule 8](../architecture/rust-agent/principles.md)). Issues are opened when this
-design is merged. R4–R7 concern how Dim uses rutis and are in
+design is merged. R4–R7 concern how Lacus uses rutis and are in
 [rutis usage §6](rutis-usage.md#6-requirements-raised-to-mechanism-owners).
 
 ### R1. Ordered consumption with rebuild as one Dispatcher registration
 
 - **Blocked:** the subscribe-and-rebuild steps of the [capability reload protocol](../architecture/rust-agent/single-tree.md#能力重载协议). Every Capability states them for itself. Examples are
-  `crates/dim-agent-capabilities/src/wait.rs:395-413` and `crates/dim-goal/src/branch.rs:167-182`.
+  `crates/lacus-agent-capabilities/src/wait.rs:395-413` and `crates/lacus-goal/src/branch.rs:167-182`.
   A mistake (a cutoff read before subscribing, reading the chain instead of the branch) silently
   loses or double-counts events.
 - **Existing mechanisms considered:** `subscribe`/`listen` plus `committed` and a query are correct
@@ -375,7 +375,7 @@ design is merged. R4–R7 concern how Dim uses rutis and are in
   difference, not a second interface.
 - **Effect on sequence, batch, interruption, reload:** none on the Timeline. The delivery order equals
   the hand-written protocol's. Reload behaviour is that of §7.2.
-- **Owner:** Dim runtime (Dispatcher). Delivered in phase 5
+- **Owner:** Lacus runtime (Dispatcher). Delivered in phase 5
   (#380): `consume` in every language; the rebuild is
   one call the part makes, not one call per fact.
 
@@ -394,14 +394,14 @@ design is merged. R4–R7 concern how Dim uses rutis and are in
   setup carried, so the setup goes. The process scope gets none: process parts follow the host's
   start and shutdown through the rutis lifecycle.
 - **Effect:** none on the Timeline. It exposes the existing phases.
-- **Owner:** Dim runtime (SessionScope) and App Server (catalog). Delivered in phase 4
+- **Owner:** Lacus runtime (SessionScope) and App Server (catalog). Delivered in phase 4
   (#376).
 
 ### R3. Rpc maps service errors of contributed methods to wire errors
 
 - **Blocked:** ADR 002 D5 (errors are data). Goal's TypeScript Session part mapped native error variants (`InvalidInput`,
   `UnknownBranch`, `Closed`, `Reloading`) to JSON-RPC `appError` codes itself; the native part forwards them through
-  `RpcError::from` (`crates/dim-goal/src/session.rs:164`). Every method provider that forwards a native error would
+  `RpcError::from` (`crates/lacus-goal/src/session.rs:164`). Every method provider that forwards a native error would
   otherwise repeat the mapping, and a new native code needs a change in every plugin.
 - **Existing mechanisms considered:** the `MethodReply` error form `{code, appError, message}` puts the
   wire code into the plugin contract.
@@ -415,7 +415,7 @@ design is merged. R4–R7 concern how Dim uses rutis and are in
 
 ## 10. Migration
 
-Each phase is a complete, reviewable change with its tests and documentation. Dim is unreleased, so no
+Each phase is a complete, reviewable change with its tests and documentation. Lacus is unreleased, so no
 phase keeps a compatibility path: no aliases, shims or transition shapes for anyone outside the
 repository. A phase changes the SDK, the repository's plugins and the documents where it needs to.
 This design changes no persisted or wire format.
@@ -424,9 +424,9 @@ R1–R3 are in §9 and R4–R7 in [rutis usage §6](rutis-usage.md#6-requirement
 | Phase | Work | Acceptance |
 | --- | --- | --- |
 | P1 | The [rutis 0.16 upgrade](rutis-0.16-upgrade.md) | That design's flow checks and the full CI sequence |
-| P2 | Catalog and Rust binding: register Dim's names and groups; a Rust part declares dependencies by name and provides at the same keys, each key taken from the catalog for the name and the copy's instances ([rutis usage §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name), [appendix A](rutis-usage.md#appendix-a-rust-binding)); the old types remain only until P3 has moved every part | A Rust part that imports no layer type mounts in process, `session` and `branch`, injecting and providing by name; a misplaced row fails at composition with the group it needs |
+| P2 | Catalog and Rust binding: register Lacus's names and groups; a Rust part declares dependencies by name and provides at the same keys, each key taken from the catalog for the name and the copy's instances ([rutis usage §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name), [appendix A](rutis-usage.md#appendix-a-rust-binding)); the old types remain only until P3 has moved every part | A Rust part that imports no layer type mounts in process, `session` and `branch`, injecting and providing by name; a misplaced row fails at composition with the group it needs |
 | P3 | Move every part to name dependencies, in batches: process and simple parts; core Session and branch parts; the rest. Then the part registry and the instances' mounting ([ADR 006 D3](../adr/006-plugin-contract.md#d3-a-plugin-is-one-row-each-instance-mounts-the-parts-registered-for-it), [rutis usage §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)): every plugin, the App Server's host plugins included, becomes one process row that registers its Session and branch parts; library hosts and tests add plugins to the Agent builder, and the registry belongs to a placement (#402). R6: contributions register with their owner, in every language, and the registration ends with the caller (#382). Check every plugin's parts that share a scope and merge those with one owner and no reason to stay apart, such as reload isolation; a merge is its own commit, separate from the migration. Delete the `Capability` trait, the scope types, the `In*`/`*Gate` wrappers, the `*Service` markers, `session_plugin`/`timeline_plugin`, `session_part`/`branch_part`, the Session and branch rows and the name pre-registration. Regenerate the plugin pages, grouped by plugin | `xtask check` passes; no layer type remains in code or documentation; the configuration holds no Session or branch row; a plugin loaded while Sessions are open has its parts mounted into each, and its unload removes them; every merge lands in its own commit; existing multi-Session and multi-branch flow tests, ordering, cancellation and facade restrictions unchanged |
-| P4 | Cross-language parity: R2, R3 and R5. Their first form was delivered in #376; R5's second form, a foreign plugin as one row that registers its parts in code as rutis plugin definitions, is delivered for TypeScript and Python (#403); export Dim's cross-language services with `#[rutis::service]`; the authoring guide says which names a row registers or isolates inside an instance ([rutis usage §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)); foreign runtimes' output reaches the process log instead of being discarded ([ADR 005](../adr/005-observability.md)); the SDK and the authoring guide change with it; the private managed-provider plugin follows | A TypeScript and a Python plugin, each one row, register a Session and a branch part that mount without host inference, consume facts, submit inputs and provide a tool; an unmodified Cordis 4 plugin registered as a branch part gets its own branch's services. The Node-backed flow tests pass |
+| P4 | Cross-language parity: R2, R3 and R5. Their first form was delivered in #376; R5's second form, a foreign plugin as one row that registers its parts in code as rutis plugin definitions, is delivered for TypeScript and Python (#403); export Lacus's cross-language services with `#[rutis::service]`; the authoring guide says which names a row registers or isolates inside an instance ([rutis usage §3.5](rutis-usage.md#35-how-each-runtime-resolves-a-name)); foreign runtimes' output reaches the process log instead of being discarded ([ADR 005](../adr/005-observability.md)); the SDK and the authoring guide change with it; the private managed-provider plugin follows | A TypeScript and a Python plugin, each one row, register a Session and a branch part that mount without host inference, consume facts, submit inputs and provide a tool; an unmodified Cordis 4 plugin registered as a branch part gets its own branch's services. The Node-backed flow tests pass |
 | P5 | R1 | Every Capability rebuild test passes with the one-registration form; the hand-written form still passes |
 | P6 | Guidance and generated documents final: the plugin pages, the authoring guide, single-tree and lifecycle describe the implemented contract | `xtask check`; no document requires an API that does not exist |
 

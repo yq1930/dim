@@ -4,15 +4,15 @@
 //! `auth.json`, rotates its tokens and reports the account's identity and
 //! usage. While an account is signed in, it also sends the token count of
 //! each model call to the service (see [`usage`]). It serves no models, so its
-//! catalog is empty. `dimcode` installs it through [`row`] when built with
+//! catalog is empty. `lacus` installs it through [`row`] when built with
 //! `LACUS_ACCOUNT_URL`.
 mod service;
 mod store;
 mod usage;
 
-use dim_agent_capabilities::file_storage::FileStorage;
-use dim_agent_runtime::{Names, PartRegistry, PartScope, register_part};
-use dim_app_server::managed_provider::{
+use lacus_agent_capabilities::file_storage::FileStorage;
+use lacus_agent_runtime::{Names, PartRegistry, PartScope, register_part};
+use lacus_app_server::managed_provider::{
     AccountSnapshot, CredentialLease, ManagedCatalog, ManagedError, ManagedFuture, ManagedProvider,
     ManagedProviderRow, ProviderDescriptor, WebSearchRequest, WebSearchResponse,
     management::{
@@ -373,7 +373,7 @@ pub fn service_url(url: &str) -> std::result::Result<Url, String> {
 pub fn row(base: Url) -> ManagedProviderRow {
     ManagedProviderRow(Arc::new(move |builtins, root| {
         let base = base.clone();
-        register_part(builtins, &dim_app_server::catalog(), move |names| {
+        register_part(builtins, &lacus_app_server::catalog(), move |names| {
             Ok(Box::new(LacusAccountPlugin::new(
                 names,
                 root,

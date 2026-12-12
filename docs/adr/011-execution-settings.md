@@ -48,7 +48,7 @@ approve such a write.
   `host-isolation.json` and the Command isolation row are removed by ADR 010; this decision adds
   the source and the port that replace their read and management.
 - `settings-service.md`, `clients.md` and its Chinese mirror, `overview.md`,
-  `crates/dim-cli/README.md`, `docs/design/cli-commands.md` and its Chinese mirror, the
+  `crates/lacus-cli/README.md`, `docs/design/cli-commands.md` and its Chinese mirror, the
   `HostPlatform.md` page, `dev`, `host_platform.rs` and the F5 design are updated under their
   owners after acceptance. `readOnlyPaths`, `writablePaths` and `environment` have no
   replacement. The change is tracked in #691.

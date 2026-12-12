@@ -1,14 +1,14 @@
-use dim_agent_capabilities::host::{HostFuture, ToolExecutionContext};
-use dim_agent_capabilities::tool_registry::{
+use lacus_agent_capabilities::host::{HostFuture, ToolExecutionContext};
+use lacus_agent_capabilities::tool_registry::{
     ToolContribution, ToolHandler, ToolProvider, ToolRegistry, ToolSourceSet, definition,
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::{branch_events, chain_events};
-use dim_agent_runtime::*;
-use dim_agent_types::BranchSource;
-use dim_agent_types::EventKind;
-use dim_agent_types::InputMode;
-use dim_agent_types::{ToolCall, ToolResult};
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::{branch_events, chain_events};
+use lacus_agent_runtime::*;
+use lacus_agent_types::BranchSource;
+use lacus_agent_types::EventKind;
+use lacus_agent_types::InputMode;
+use lacus_agent_types::{ToolCall, ToolResult};
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, FiberState, FiberView, Key, TypeKey};
 use rutis::{Ctx, Plugin};
 use std::sync::Arc;
@@ -18,8 +18,8 @@ use test_extension_b::{Consumer, Snapshot};
 use tokio_util::sync::CancellationToken;
 fn builder() -> AgentBuilder {
     let mut b = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut b);
-    dim_agent_capabilities::defaults::install(&mut b);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut b);
+    lacus_agent_capabilities::defaults::install(&mut b);
     b
 }
 /// The external consumer as a feature of one branch part.
@@ -1730,7 +1730,7 @@ async fn nested_instances_preserve_optional_rows_and_cleanup_across_create_resto
                 .await
                 .unwrap()
                 .iter()
-                .any(|event| matches!(event.kind, dim_agent_types::EventKind::TurnEnd(_)))
+                .any(|event| matches!(event.kind, lacus_agent_types::EventKind::TurnEnd(_)))
         );
         agent.close().await.unwrap();
         assert!(

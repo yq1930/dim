@@ -6,7 +6,7 @@ Scope: Session, branch.
 Issue: #594.
 Rules: [design rules](../architecture/rust-agent/principles.md), [ADR 002](../adr/002-plugin-scope.md),
 [ADR 004](../adr/004-loader-plugin-management.md), [ADR 006](../adr/006-plugin-contract.md) D3, D4 and D6,
-[How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts).
+[How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts).
 
 Builds on: rutis 0.19.3, which the 0.19 upgrade (#730) pins
 and has landed. It replaces the "one row per instance" draft of this design, and the row-handle
@@ -24,7 +24,7 @@ mounted, rutis resolves the instance names it injects (`sessionMethods`, `toolRe
 - the mounter calls `Loader::build_at`, which matches the copy's scope chain against the loader's
   instances (rutis-loader 0.17.1 `loader/mod.rs:287`, 0.19.0 `:331`).
 
-Everything else an instance does is Dim's: the mounters mount parts with `ctx.plugin`, creation waits
+Everything else an instance does is Lacus's: the mounters mount parts with `ctx.plugin`, creation waits
 for the required parts, closing goes through rutis's ownership of children. Being a loader instance
 costs this:
 
@@ -49,13 +49,13 @@ Non-goals:
 
 - **The Agent group.** It stays an instanced loader group: its row isolates the Agent's process values
   (`AgentBuilder::agent_row`), and `agent.create` places Agents as its instances
-  (`dim-app-server/src/agents.rs:1297`). Nothing in it scans the loader's entries.
+  (`lacus-app-server/src/agents.rs:1297`). Nothing in it scans the loader's entries.
 - **Names and the catalog.** The catalog's groups (`session`, `branch`), the naming scheme, the keys
   a part gets, and the `instanceNames` a foreign process row declares stay as they are. `Names` keeps
   its role and `Names::check`'s rule; only `Names::copy` takes the scopes' instances instead of a
   loader `Build`, and `named` refuses a Rust-typed instance name (§2.2).
 - **The mounters' contract.** They call the generators, follow the registry and hand what they mount
-  to creation (How Dim uses rutis §2 "Mounting").
+  to creation (How Lacus uses rutis §2 "Mounting").
 
 ## 2. Own contract
 
@@ -80,7 +80,7 @@ agent group (instanced)
   their own `apply`.
 - Creation then finds the instance's rows by scanning `Loader::entries()`: to report the required
   rows' failures, to wait for them to be Active, and to let the optional rows settle
-  (`dim-agent-runtime/src/assembly.rs:1597`, `:1609`, `:1615`). The assembly check scans the same
+  (`lacus-agent-runtime/src/assembly.rs:1597`, `:1609`, `:1615`). The assembly check scans the same
   way (`scope_rows`, `:2145`).
 - Creation is bounded by `StartupProgress`: it gives up after no progress in its roots' subtrees for
   the startup timeout (`:37-118`, #666). Its roots closure finds the instance by scanning too
@@ -188,16 +188,16 @@ tree shows where their content sits.
 - **The anchor must not reload.** Today a Session is a sibling of the anchor in the Agent group;
   now it is the anchor's child. A reload of the anchor would dispose every Session of that Agent
   without `Agent::close`'s settlement. It does not reload today: `AgentScope` depends only on the
-  directory and the loader, which do not reload (`dim-app-server/src/agents.rs:1677`). A dependency
+  directory and the loader, which do not reload (`lacus-app-server/src/agents.rs:1677`). A dependency
   added to it, or to `AgentAnchor`, must keep that.
 - **Loader entries:** `Loader::entries()` no longer lists any Session, branch, mounter or extension
   row. PluginManager lists process rows only, so `plugin.list` does not change.
 - **Creation cost:** nothing scans the loader's entries, which is #594's own proposal. `xtask measure`
   at 1, 10, 100 and 1000 Sessions records the effect.
 - **`ctx.row()` of a part:** a part's nearest row was its mounter row; it is now the Agent's anchor
-  row. `MethodTable::register` records it (`dim-agent-capabilities/src/methods.rs:525`). The Session
+  row. `MethodTable::register` records it (`lacus-agent-capabilities/src/methods.rs:525`). The Session
   method router looked a withdrawn namespace's row up among the rows of this Session's instance
-  (`dim-app-server/src/methods.rs:218-235`). There are none now, so that lookup goes, and a withdrawn
+  (`lacus-app-server/src/methods.rs:218-235`). There are none now, so that lookup goes, and a withdrawn
   Session namespace answers `service_reloading` until it is registered again. The row it found was a
   mounter row, which is Active while the Session lives, so the answer is the same as today.
   Management namespaces keep their lookup: they are registered by process rows.
@@ -215,7 +215,7 @@ durable identities, so Session and branch ids are unaffected.
 - **rutis-loader 0.19.3:** `Definition::at` through its mounter, by the copy's position in the tree;
   `ServiceCatalog::key_in`, to tell a name's group; the Agent group as an instanced group.
 - **rutis-bridge:** `host_key_in`.
-- The part registry and the mounters, as in How Dim uses rutis §2.
+- The part registry and the mounters, as in How Lacus uses rutis §2.
 - The 0.19 upgrade (#730), which pins 0.19.3 and has landed.
 
 ## 5. Cross-module requirements
@@ -237,12 +237,12 @@ instances from its position in the tree, and a host marks its own scopes with `m
 | §4 rule 8 (infrastructure unchanged by default) | The need is the assembly's own (#594's creation cost), and it closes inside the assembly, using rutis 0.19.3 as #730 pins it. Nothing is asked of rutis (§5) |
 | ADR 002 D1–D5 | Parts stay in their Session or branch. No wiring module, configuration or language contract changes; foreign parts still resolve their names |
 | ADR 004 | Its ownership stands: connections belong to a Session, closing a Session closes only its generations, configuration stays private and immutable, and no second loader or lifecycle manager comes in. Its mechanism, a connection generation as an instanced group with the loader owning disposal, is superseded by [ADR 015](../adr/015-scopes-are-plugins.md) |
-| ADR 006 D3 | The instance still mounts the parts registered for it, from its scope. The scope and the mounters are the instance's mounting mechanism, built by Dim, with no configuration, enablement or reload of their own, so "a plugin is one row" does not cover them. "Inside a part" now holds literally for McpSession and Skills |
+| ADR 006 D3 | The instance still mounts the parts registered for it, from its scope. The scope and the mounters are the instance's mounting mechanism, built by Lacus, with no configuration, enablement or reload of their own, so "a plugin is one row" does not cover them. "Inside a part" now holds literally for McpSession and Skills |
 | ADR 006 D4 | Names resolve to the nearest enclosing instance of their group, now the nearest scope marked with it, through the same catalog |
 
 ## 7. Verification
 
-- The Session and branch flows of `dim-agent-capabilities` and `tests/integration`, with their
+- The Session and branch flows of `lacus-agent-capabilities` and `tests/integration`, with their
   assertions unchanged:
   - a required part registered late holds creation until it is Active;
   - a required part that fails to build fails creation with its own error;
@@ -264,7 +264,7 @@ instances from its position in the tree, and a host marks its own scopes with `m
 
 ## 8. Documentation to update with the implementation
 
-- [How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts) "Mounting":
+- [How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts) "Mounting":
   "holds two mounter rows" becomes "mounts two mounters as the scope's children", and "It does not
   wait in its own `apply`, because the loader's instance creation waits for every Loading row"
   becomes "Creation waits for the mounters, then for what they hand". Appendix A.2's `SessionLoader`
@@ -289,12 +289,12 @@ instances from its position in the tree, and a host marks its own scopes with `m
   becomes "the Session and branch scopes isolate their services".
 - [ADR 005](../adr/005-observability.md) `:101` (Proposed): the `SessionExtension` mechanism it lists
   as unchanged is removed.
-- `crates/dim-app-server/README.md:205-214`: `McpOwner::new(ctx)`, no `standalone_template` (the
+- `crates/lacus-app-server/README.md:205-214`: `McpOwner::new(ctx)`, no `standalone_template` (the
   standalone `McpConnections` template, `mcp/publication.rs:216-226`, goes) and no "declared Session
   loader".
-- `AgentScopePlugin`'s doc comment (`dim-app-server/src/agents.rs:1677`): its Sessions are its
+- `AgentScopePlugin`'s doc comment (`lacus-app-server/src/agents.rs:1677`): its Sessions are its
   children, which is why it must not reload.
-- The Chinese mirrors: [How Dim uses rutis](../zh/design/rutis-usage.md) `:359` and
+- The Chinese mirrors: [How Lacus uses rutis](../zh/design/rutis-usage.md) `:359` and
   [Plugin contract](../zh/design/plugin-contract.md) `:52`.
 - The generated graphs, through `xtask graph`.
 - #645 landed on 0.19.2 as a follow-up that reads current row handles through the published

@@ -11,7 +11,7 @@ const { plugins } = manifest;
 /** Plugins `--with` stages beside the default list; the list in the repository is unchanged. */
 const added = [];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const registry = process.env.DIMCODE_NPM_REGISTRY ?? 'https://registry.npmjs.org';
+const registry = process.env.LACUS_NPM_REGISTRY ?? 'https://registry.npmjs.org';
 
 const copy = (source, target) => cpSync(source, target, {
   recursive: true,
@@ -108,7 +108,7 @@ const swap = (partial, target, rename) => {
 const include = (name) => {
   if (name in plugins) return;
   const relative = `plugins/${name}`;
-  assert(existsSync(path.join(path.dirname(defaults), relative, 'dim-plugin.json')), `runtime/${relative} is not a plugin`);
+  assert(existsSync(path.join(path.dirname(defaults), relative, 'lacus-plugin.json')), `runtime/${relative} is not a plugin`);
   plugins[name] = relative;
   added.push(name);
 };

@@ -178,7 +178,7 @@ App Server 有原生存储时，Agents 每隔宽限期 `idle_unload_after`（默
 
 “关键运行缺陷关闭 Session”是 Rust 首版策略，用于保持 v1 的故障通知与生命周期可解释；不是宣称原设计 D2/D3 已经最终定案。业务错误保留类型化枚举；跨包基础设施错误携带组件、实例、操作身份和原始错误，不解析错误字符串决定行为。
 
-rutis error sink 进入诊断与监督，不能代替业务终态，也不能作为唯一的关闭成功判断。App Server 的根把它接到 `tracing`；`dimcode` 的根用一个什么都不写的 sink，所以 rutis 的输出不会进入 TUI 的终端。
+rutis error sink 进入诊断与监督，不能代替业务终态，也不能作为唯一的关闭成功判断。App Server 的根把它接到 `tracing`；`lacus` 的根用一个什么都不写的 sink，所以 rutis 的输出不会进入 TUI 的终端。
 
 ## 7. 禁止形成的等待环
 
@@ -192,4 +192,4 @@ rutis error sink 进入诊断与监督，不能代替业务终态，也不能作
 
 ## 8. 验收
 
-验证跨 crate 能力依赖与异步回滚；初始化开始前和执行中取消；宿主清理屏障；stop 后再提交；脱离工作跨 turn；关闭调用者放弃等待；并发 close；工厂、元数据和 Future 构造/poll panic；子插件清理失败；反复创建/关闭后 driver 和插件回收。公开流程测试见 `crates/*/tests`（如 `crates/dim-agent-runtime/tests/lifecycle_review.rs`）与 `tests/integration`。
+验证跨 crate 能力依赖与异步回滚；初始化开始前和执行中取消；宿主清理屏障；stop 后再提交；脱离工作跨 turn；关闭调用者放弃等待；并发 close；工厂、元数据和 Future 构造/poll panic；子插件清理失败；反复创建/关闭后 driver 和插件回收。公开流程测试见 `crates/*/tests`（如 `crates/lacus-agent-runtime/tests/lifecycle_review.rs`）与 `tests/integration`。

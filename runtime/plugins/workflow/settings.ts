@@ -21,7 +21,7 @@ export const settings: SourceDeclaration = {
           "properties": {
             "schema": {
               "type": "string",
-              "const": "dim.workflow/v1"
+              "const": "lacus.workflow/v1"
             },
             "name": {
               "type": "string",

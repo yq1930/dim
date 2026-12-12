@@ -43,7 +43,7 @@
 
 | # | 场景 | 状态 |
 | --- | --- | --- |
-| S1 | **插件开的线。** 插件按自己的设计开线。例如 [Pursuit](plugins/Pursuit.md) 的评审者：它是 host 来源的子分支，切在执行者那一轮结束处，结论以输入的形式写回（已实现，#422；`crates/dim-goal`） | 已交付。本设计给它加上身份块（§7.1）。Goal 对评审者的识别和结束随之改变（[Pursuit §13](plugins/Pursuit.md#13-结束评审者随-427)） |
+| S1 | **插件开的线。** 插件按自己的设计开线。例如 [Pursuit](plugins/Pursuit.md) 的评审者：它是 host 来源的子分支，切在执行者那一轮结束处，结论以输入的形式写回（已实现，#422；`crates/lacus-goal`） | 已交付。本设计给它加上身份块（§7.1）。Goal 对评审者的识别和结束随之改变（[Pursuit §13](plugins/Pursuit.md#13-结束评审者随-427)） |
 | S2 | **agent 从 main 开线。** 例如：main 继续读代码时，在两条线上分别验证一个 bug 的两种假设；main 实现的同时，让一条线随改动逐个评审；main 继续工作时，让一条线调研某个 API 或代码的某个区域；在另外的文件上尝试第二种做法 | 本设计 |
 | S3 | **用户从历史某点开线、比较、采纳。** `session.branch_create` 已经能开 host 线。有了本设计，用户可以跟随这些线、与它们对话、结束它们。比较和采纳需要单独设计：采纳一条线，对 main 的上下文和共享的工作区意味着什么 | 以后，在本设计之后 |
 
@@ -67,7 +67,7 @@
 
   来源可以从 `TimelineInfo.source` 读到，由 `TreeCommands.list` 和 `info` 返回，`main` 上没有（§5）。host 线的来源是 `{kind: "host", operation_id}`：开线一方的不透明标签，核心从不解释它。开线一方按自己的 operation id 约定找到自己的线，例如 Goal 的 `goal:evaluate:` 前缀。客户端开的线带的是 App Server 的 id。
 - **工具的作用范围。** 工具的 `read` 动作读调用方被切出来的那条线，`main` 读它开的工具线；host 线同样读它被切出来的那条线。`message` 和 `end` 只在 `main` 与它开的工具线之间生效。host 线不在 main 的名册上，工具不给它发消息，也不结束它。
-- **父线块。** 一条线的 BranchLine 在父线结束一轮、且父线在 `max(读取游标, 上次告知的头部, 开启点)` 之后有新活动时，在这条线自己身上写一个带 key 的 `<dim-branch-parent>` 块（§7.1.1、§12.1）。块只报位置，是状态而不是请求；内容仍留在读取返回的页里。
+- **父线块。** 一条线的 BranchLine 在父线结束一轮、且父线在 `max(读取游标, 上次告知的头部, 开启点)` 之后有新活动时，在这条线自己身上写一个带 key 的 `<lacus-branch-parent>` 块（§7.1.1、§12.1）。块只报位置，是状态而不是请求；内容仍留在读取返回的页里。
 
 | 线 | 用工具开线 | 用工具发消息 | 用工具读 | 由谁结束（按约定） |
 | --- | --- | --- | --- | --- |
@@ -79,7 +79,7 @@
 
 ## 5. 部件
 
-所有部件都属于 TimelineTree 插件（[timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs)），每个部件放在拥有其状态的作用域（[ADR 002](../adr/002-plugin-scope.md) D1）。
+所有部件都属于 TimelineTree 插件（[timeline_tree.rs](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs)），每个部件放在拥有其状态的作用域（[ADR 002](../adr/002-plugin-scope.md) D1）。
 
 | 部件 | 作用域 | Capability | 在本设计中负责 |
 | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ BranchLine 注入 `B:Dispatcher`、`B:TimelineIdentity`、`B:BranchLifecycle` �
 - 创建时，取自这次创建本身；
 - 恢复时，取自恢复中的父分支对自己历史的读取。
 
-这次读取已经存在。恢复中的父分支在构建时把历史读到它的头部，并报告它记录为失败的创建（[timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs) 中 `Opening::Resume` 的 `failed_creates`）。现在它还报告每次创建的来源，以及每条 `branch/ended`，恢复规则会用到它们（§10）。存储的目录行不变（[存储格式](../../design/appserver/native-storage-format.md#427-v20-格式决定)）。
+这次读取已经存在。恢复中的父分支在构建时把历史读到它的头部，并报告它记录为失败的创建（[timeline_tree.rs](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) 中 `Opening::Resume` 的 `failed_creates`）。现在它还报告每次创建的来源，以及每条 `branch/ended`，恢复规则会用到它们（§10）。存储的目录行不变（[存储格式](../../design/appserver/native-storage-format.md#427-v20-格式决定)）。
 
 ## 6. 线之间的消息
 
@@ -112,29 +112,29 @@ BranchLine 注入 `B:Dispatcher`、`B:TimelineIdentity`、`B:BranchLifecycle` �
 
 这两个模式和用词与 Collaboration 的消息相同（`append`、`steer`），含义也相同，因为两者用的都是 InputQueue 的模式。
 
-- **标记。** `<dim-branch-message from="C" to="P">`。接收方凭这个标记把消息和用户的话区分开。RPC 只接收操作者内容、不接收块，所以客户端无法伪造消息。
+- **标记。** `<lacus-branch-message from="C" to="P">`。接收方凭这个标记把消息和用户的话区分开。RPC 只接收操作者内容、不接收块，所以客户端无法伪造消息。
 - **允许的两端。** 消息：`main` 和它每条未结束的工具线之间，双向都可以。读取：一条线读它被切出来的那条线，这一对两端都可以（工具线读 `main`，`main` 读它的工具线，host 线读开出它的那条线）。其他任何组合都由工具结果拒绝，什么也不写：兄弟分支、工具线读 host 线、host 线收发消息、已结束的线。拒绝码仍是 `branch_not_kin` 和 `branch_not_tool_line`；`main` 仍然绝不通过工具读 host 线。
 - **读取。** `read {branch, after?, limit?}` 返回目标已提交历史的一页，未结束或已结束都可以，经 `TreeCommands.page` 从存储读取，按 Collaboration 的 `read` 渲染成员页面的方式呈现：输入、文本、工具调用与结果、每轮结束，带 `nextCursor`。目标是调用方被切出来的那条线；在 `main` 上则是它开的工具线。两个方向共用一条游标规则：
   - 不带 `after` 时，读取从调用方上一次成功读取该线的位置继续：最后一次返回了页的读取的 `nextCursor`。此前没有读过时，一条线第一次读父线从它的切点开始，`main` 第一次读一条线从该线的第一个事件开始。
   - 显式 `after` 从该点读取。读父线时，低于切点的值会抬到切点，因为切点之前的事件已经是这条线自己的历史。`main` 的值原样使用，所以 `after: 0` 会从一条线的开头重读。
   - 每次成功读取都把游标移到它的 `nextCursor`，显式 `after` 的读取也一样；以最后一次为准。游标是调用方自己那条线的事实：BranchLine 从调用方自己的 `step/tool-use` 和 `step/tool-result` 折叠得到，所以重载和压缩都能重建它。
   - 一页可能在目标某一轮的中间结束：它读到目标已发布的头部，下一次读取从这一页之后继续。
-- **知道何时读。** 读取是按需的，所以一条线还需要知道父线动了。带 key 的 `<dim-branch-parent>` 块（§4、§7.1.1）给出父线的头部和这条线的游标；线据此决定读哪些页。块从不携带内容，读这个块也不是在读父线。
+- **知道何时读。** 读取是按需的，所以一条线还需要知道父线动了。带 key 的 `<lacus-branch-parent>` 块（§4、§7.1.1）给出父线的头部和这条线的游标；线据此决定读哪些页。块从不携带内容，读这个块也不是在读父线。
 - **不设上限。** 线的数量、消息数、steer 数都不设上限。消息往复由提示词规则（§12）、某条线自行结束，或用户（中断或结束）来终止。为什么这样是安全的，以及需要时由谁负责限制，见 §6.1。
-- **空闲通知。** 一条工具线的一轮结束时，这条线上的 BranchLine 给 `main` 写一条 steer（`<dim-branch-idle>`，§12.1），除非下列之一成立：
+- **空闲通知。** 一条工具线的一轮结束时，这条线上的 BranchLine 给 `main` 写一条 steer（`<lacus-branch-idle>`，§12.1），除非下列之一成立：
   - 这一轮已经给 `main` 发过 steer 消息；
   - 这一轮调用了 `end`；
   - 这条线还有待处理的驱动输入。
 
   这样，一条线一声不响地停下时，`main` 不会一直等下去；已经 steer 过 `main` 的线，也不会重复通知它。通知带这一轮的状态（`completed`、`failed` 或 `cancelled`）。
-- **等待。** `main` 用现有的 `wait` 工具等它的线。steer 消息、空闲通知或结束通知都会唤醒它（[wait.rs](../../../crates/dim-agent-capabilities/src/wait.rs)）。
+- **等待。** `main` 用现有的 `wait` 工具等它的线。steer 消息、空闲通知或结束通知都会唤醒它（[wait.rs](../../../crates/lacus-agent-capabilities/src/wait.rs)）。
 
 ### 6.1 资源与限制
 
 不设上限是安全的，因为线没有带来新的资源类别：
 
 - 一条线的工作就是同一个 Session 的普通轮次，使用同一个 provider，受同样的 Permission 和 Approval 约束。
-- 一条线同一时间最多运行一轮：Loop 每条线只持有一轮（[agent_loop.rs:106](../../../crates/dim-agent-capabilities/src/agent_loop.rs)）。
+- 一条线同一时间最多运行一轮：Loop 每条线只持有一轮（[agent_loop.rs:106](../../../crates/lacus-agent-capabilities/src/agent_loop.rs)）。
 - 一条消息是由一次工具调用写入的一条有界的 `input/message`，大小受模型自己的输出约束。
 - RPC 准入按连接设有上限（[架构](../../architecture/README.md)）。
 - Collaboration 的成员也没有数量上限。
@@ -189,7 +189,7 @@ BranchLine 注入 `B:Dispatcher`、`B:TimelineIdentity`、`B:BranchLifecycle` �
   名册列出每条未结束的工具线，带它的 id 和目的的第一行。没有未结束的工具线时，这个 key 退役。
 - **覆盖。** 子分支在继承的前缀里也带着父分支的名册。它自己同一 key 下的身份块覆盖了那份名册。从子分支的开启输入起，子分支上最新的有效 `branch:line` 块就是它的身份。
 
-key 与模式互不相关（[history.rs](../../../crates/dim-agent-capabilities/src/history.rs) 的 `render_input`）。Goal 的 `set` 已经在 Queue 输入里放带 key 的块（[Goal §5](plugins/Goal.md#5-上下文映射)）。
+key 与模式互不相关（[history.rs](../../../crates/lacus-agent-capabilities/src/history.rs) 的 `render_input`）。Goal 的 `set` 已经在 Queue 输入里放带 key 的块（[Goal §5](plugins/Goal.md#5-上下文映射)）。
 
 身份放在开启输入里，而不是在 `branch/start` 时写一条 Append，原因有两个：
 
@@ -243,7 +243,7 @@ key 与模式互不相关（[history.rs](../../../crates/dim-agent-capabilities/
 - 根线确定 system 和模型，子分支不改它们（[prompt](../../architecture/rust-agent/prompt.md)）。
 - 提示词来源按 main 的作用域加载，由子分支继承（[PromptSources](../../architecture/rust-agent/plugins/PromptSources.md)）。
 - 每个 Session 只有一个 ToolRegistry，所以每条线的工具列表都一样。这就是子分支上的 `create` 由工具结果拒绝、而不是拿掉工具的原因。
-- 协议只缓存显式标记内容时，请求会给这份前缀打上缓存断点：最多两个，System 末尾一个，最后一条用户或工具结果消息的最后一个块一个，且只在各自条件成立时才放置（[Anthropic 提示缓存断点](../../../crates/dim-agent-aimux/README.md#anthropic-提示缓存断点)）。
+- 协议只缓存显式标记内容时，请求会给这份前缀打上缓存断点：最多两个，System 末尾一个，最后一条用户或工具结果消息的最后一个块一个，且只在各自条件成立时才放置（[Anthropic 提示缓存断点](../../../crates/lacus-agent-aimux/README.md#anthropic-提示缓存断点)）。
 - 身份块是子分支自己的第一个事件，紧跟在继承的前缀之后。所以子分支的第一次请求能复用父分支到切点为止的前缀。
 - 名册更新是追加在 `main` 历史末尾的 Append。
 - 父线块是追加在这条线自己历史末尾的 Append，所以它们从不移动任何线继承的前缀。
@@ -253,24 +253,24 @@ key 与模式互不相关（[history.rs](../../../crates/dim-agent-capabilities/
 
 **规则。** 一条线的开启输入由 TimelineTree 写入。它的第一个块是 `branch:line` 标记，所以按 [Goal A5](plugins/Goal.md#附录-e-假设)（操作者输入是"带 `user` 内容、且第一个原始块不是来源标记"），它是有来源的输入，不是操作者输入，不管创建者给了什么 `user` 内容。Goal 的冲突表记录了这一点（[Goal 附录 B](plugins/Goal.md#附录-b-完整冲突表)）。Goal 自己的规则不变。它的代码只随 [Pursuit 修订](plugins/Pursuit.md#13-结束评审者随-427)改变。
 
-在本设计之前，host 线的开启输入（创建者的 prompt 作为 `user`，没有块）算操作者输入。工具线的不算：它带 `dim-branch-task` 块，没有 `user`。现在两者都是有来源的输入。
+在本设计之前，host 线的开启输入（创建者的 prompt 作为 `user`，没有块）算操作者输入。工具线的不算：它带 `lacus-branch-task` 块，没有 `user`。现在两者都是有来源的输入。
 
 为什么这不改变 Goal 的任何行为：
 
 | Goal 的决定 | 身份块的影响 |
 | --- | --- |
-| 基于块的决定：已决定集合、续跑列表、`conclusionOf`，以及带 key 的目标和状态折叠 | 没有影响。`marker()` 只匹配 `^<dim-goal `，折叠还要求 `goal:*` key，所以这些决定都看不到身份块 |
+| 基于块的决定：已决定集合、续跑列表、`conclusionOf`，以及带 key 的目标和状态折叠 | 没有影响。`marker()` 只匹配 `^<lacus-goal `，折叠还要求 `goal:*` key，所以这些决定都看不到身份块 |
 | 操作者判断 | 它唯一改变的字段：开启输入不再设置 `lastOperator` |
 | `count` | `lastOperator` 只在这里使用：`since = max(active, lastOperator)` |
 | 计数窗口 | 折叠只看本线的事件，并在这条线自己的开启处从头开始。子分支开始时没有目标，Goal 会写入开始时的 `clear`（[Goal §3.4](plugins/Goal.md#34-新分支清除继承的目标)）。`active` 只在之后的本地 `set` 或 `resume` 时移动，而这两者总在开启输入之后。所以开启输入从不改变 `since`，计数保持不变 |
-| 评审者识别 | [Pursuit 修订](plugins/Pursuit.md#13-结束评审者随-427)之后，Goal 从 `TimelineInfo.source` 和 `parent` 识别评审者，不再读第一条 Queue 输入的 `user` 文本。身份放在 `blocks` 里，`render_input` 先渲染原始块，再渲染操作者的话（[history.rs:181](../../../crates/dim-agent-capabilities/src/history.rs)），所以模型先看到身份，再看到 prompt。上面的 A5 规则照原文不变 |
+| 评审者识别 | [Pursuit 修订](plugins/Pursuit.md#13-结束评审者随-427)之后，Goal 从 `TimelineInfo.source` 和 `parent` 识别评审者，不再读第一条 Queue 输入的 `user` 文本。身份放在 `blocks` 里，`render_input` 先渲染原始块，再渲染操作者的话（[history.rs:181](../../../crates/lacus-agent-capabilities/src/history.rs)），所以模型先看到身份，再看到 prompt。上面的 A5 规则照原文不变 |
 
 ## 8. 工作区
 
 各线共用 Session 的工作区。没有哪条线能知道文件是谁改的，本设计也不去归属改动。现有的保护已经够用：
 
 - FileReads 按线保留读取绑定。
-- 文件在这条线上次读取之后改变时，`edit` 和 `write` 以 `file_modified_since_read` 拒绝，不管是谁改的（[edit.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/files/edit.rs)、[write.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/files/write.rs)）。
+- 文件在这条线上次读取之后改变时，`edit` 和 `write` 以 `file_modified_since_read` 拒绝，不管是谁改的（[edit.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/files/edit.rs)、[write.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/files/write.rs)）。
 
 其余靠协议，写在工具线的身份块和工具描述里：
 
@@ -304,7 +304,7 @@ WorkspaceTools 不变。
 | 来源 | 发起方 |
 | --- | --- |
 | `{kind: "tool", turn_id, request_id, call_id}` | 要结束的那条线自己的一次工具调用：`branch` 工具的 `end` |
-| `{kind: "host", operation_id}` | 一次宿主操作。可以是 App Server 的 `session.branch_end`，它像 `session.branch_create` 那样生成 `operation_id`（一个 uuid，[connection/tree.rs](../../../crates/dim-app-server/src/connection/tree.rs)），也可以是带自己 id 的插件，例如 Goal 的 `goal:evaluate:N` |
+| `{kind: "host", operation_id}` | 一次宿主操作。可以是 App Server 的 `session.branch_end`，它像 `session.branch_create` 那样生成 `operation_id`（一个 uuid，[connection/tree.rs](../../../crates/lacus-app-server/src/connection/tree.rs)），也可以是带自己 id 的插件，例如 Goal 的 `goal:evaluate:N` |
 
 `ancestor` 指向用自己那次结束发起连锁的线：也就是本身不带 `ancestor` 的那次结束。连锁结束的每条后代都带这条线，`source` 也从同一次结束复制，于是（source, ancestor）这对值指明一次结束操作：谁要求的，在哪条线上。自己要求结束的线有 `source`、没有 `ancestor`；已被连锁结束之前就提交了自己结束的后代，保留它自己的那对值。`branch/ended` 从这条线的 `branch/end` 复制 `source` 和 `ancestor`，并且总是写在结束的那条线自己的父分支上，取自目录。
 
@@ -325,7 +325,7 @@ WorkspaceTools 不变。
 4. 关闭时机：
    - `tool` 来源：在 `branch/end` 之后这条线第一次结束一轮时关闭，因为这次调用就在那一轮里；线空闲时立即关闭；
    - `host` 来源，以及因祖先结束而结束的线：立即关闭，中断当前这一轮。
-5. `Branch::close()` 中断这条线、结算它的工作并卸载它（[branch.rs](../../../crates/dim-agent-runtime/src/branch.rs)）。
+5. `Branch::close()` 中断这条线、结算它的工作并卸载它（[branch.rs](../../../crates/lacus-agent-runtime/src/branch.rs)）。
 6. TimelineTree 最后在父分支上写 `branch/ended`。
 
 在父分支上，BranchLine 只处理工具线；host 线归它们的创建者：
@@ -382,19 +382,19 @@ WorkspaceTools 不变。
 
 | 写入 | 位置、key | 模式 | 文本 |
 | --- | --- | --- | --- |
-| 身份，工具线 | `C`，开启输入的第一个块，`branch:line` | Queue | `<dim-branch-line branch="C" parent="P" source="tool">` / `You are line C of this session. Line P opened you at this point of its history to work in parallel with it. You are the same agent as P: everything above is your own history, and you continue from here on your own line. P keeps working on its line; you can read its work after this point, and it can read yours. Messages above that were addressed to P, such as its list of open lines, are P's, not yours.` / 空行 / `Your purpose, as P wrote it:` / `<prompt>` / 空行 / `How you work with P:` / `- Work on this purpose only. You cannot open lines; if more parallel work is needed, tell P.` / `- Read P with the branch tool (action read, branch "P") when what P did or decided since your cut changes your work; the parent block reports when P has moved. Message P only for what it must act on: a decision that changes its work, a blocker only the user can settle, a conflict with another line, or a change to your purpose. Use mode "steer" for what P must act on now, "append" for what P should see at its next step. Do not send P a progress report it can read, and do not page through P's whole stream: read the page that answers your question, then act.` / `- You share the workspace with P and its other lines. Change only the files P gave you; before changing any other file, tell P which. If edit or write fails because the file was modified after it was last read, another line may have changed the file: read it again and tell P before you continue.` / `- The user can talk to you directly. Answer the user, and ask with ask_user when only the user can decide.` / `- When your purpose is done, or cannot be done, call the branch tool with action "end" and content saying what you found, did, changed and left undone. If you already told P that in a message, your end content carries only what is new. Read P once more before you end if the parent block says P has moved, so your last word still holds. That is your last action; P receives it.` / `</dim-branch-line>` |
-| 身份，host 线 | `C`，开启输入的第一个块，`branch:line`。创建者的 prompt 是这条输入的 `user` | Queue | `<dim-branch-line branch="C" parent="P" source="host">` / `You are line C of this session, opened from line P at this point of its history. You are the same agent as P: everything above is your own history, and you continue from here on your own line, in parallel with P. You can read P's work after this point. Messages above that were addressed to P are P's, not yours. The message after this one says what this line is for.` / `</dim-branch-line>` |
-| 名册 | `P`，`branch:line` | Append | `<dim-branch-lines branch="main">` / `Lines you opened that are still open. Each is you, working in parallel from the point you opened it; it can read your work after that point, and you can read its.` / `- C1: <目的的第一行，最多 120 个字符>` / … / ``They message you when they find something, need you, or end. Use the branch tool to message or read them, and the `wait` tool to wait for them; end the wait when your lines have nothing left to tell you.`` / `</dim-branch-lines>` |
-| 名册，没有未结束的线 | `P`，`branch:line` 退役 | Append | `<dim-branch-lines branch="main">` / `All lines you opened have ended.` / `</dim-branch-lines>` |
-| 父线块 | `C`，`branch:parent` | Append | `<dim-branch-parent branch="P" head="H" after="A">` / `Line P has new activity: it was at H when this was written, and you have read it to A. Read what is new with the branch tool (action read, branch "P"); with no after, the read continues from A. Read it when what P did changes what you do, and before your final message; do not page through all of P's work.` / `</dim-branch-parent>` |
-| 父线块，嵌套线开启时 | `C`，开启输入，身份块之后，`branch:parent` | Queue | `<dim-branch-parent branch="P" head="H" after="H">` / `Line P has no new activity since you were cut from it at H. Parent blocks above this point were written for P and are not yours.` / `</dim-branch-parent>` |
-| 消息 | 接收方，无 key | `append` 或 `steer` | `<dim-branch-message from="C" to="P">` / `<content>` / `</dim-branch-message>` |
-| 最终消息 | `P`，无 key | Steer | `<dim-branch-message from="C" to="P" final="true">` / `<content>` / 空行 / `Line C ends with this message.` / `</dim-branch-message>` |
-| 空闲通知 | `P`，无 key | Steer | `<dim-branch-idle branch="C" status="completed\|failed\|cancelled">` / `Line C's turn ended (<status>) without a message to you, and C is waiting. Read it if you need its state; message it with mode "steer" to give it more work, or leave it.` / `</dim-branch-idle>` |
-| 结束通知 | `P`，无 key，与名册在同一条输入里；工具线除自己的 `end` 之外的任何结束 | Steer | `<dim-branch-ended branch="C">` / `Line C was ended from outside its own line, by the user or a host operation. It no longer receives messages; read it if you need what it did.` / `</dim-branch-ended>` |
+| 身份，工具线 | `C`，开启输入的第一个块，`branch:line` | Queue | `<lacus-branch-line branch="C" parent="P" source="tool">` / `You are line C of this session. Line P opened you at this point of its history to work in parallel with it. You are the same agent as P: everything above is your own history, and you continue from here on your own line. P keeps working on its line; you can read its work after this point, and it can read yours. Messages above that were addressed to P, such as its list of open lines, are P's, not yours.` / 空行 / `Your purpose, as P wrote it:` / `<prompt>` / 空行 / `How you work with P:` / `- Work on this purpose only. You cannot open lines; if more parallel work is needed, tell P.` / `- Read P with the branch tool (action read, branch "P") when what P did or decided since your cut changes your work; the parent block reports when P has moved. Message P only for what it must act on: a decision that changes its work, a blocker only the user can settle, a conflict with another line, or a change to your purpose. Use mode "steer" for what P must act on now, "append" for what P should see at its next step. Do not send P a progress report it can read, and do not page through P's whole stream: read the page that answers your question, then act.` / `- You share the workspace with P and its other lines. Change only the files P gave you; before changing any other file, tell P which. If edit or write fails because the file was modified after it was last read, another line may have changed the file: read it again and tell P before you continue.` / `- The user can talk to you directly. Answer the user, and ask with ask_user when only the user can decide.` / `- When your purpose is done, or cannot be done, call the branch tool with action "end" and content saying what you found, did, changed and left undone. If you already told P that in a message, your end content carries only what is new. Read P once more before you end if the parent block says P has moved, so your last word still holds. That is your last action; P receives it.` / `</lacus-branch-line>` |
+| 身份，host 线 | `C`，开启输入的第一个块，`branch:line`。创建者的 prompt 是这条输入的 `user` | Queue | `<lacus-branch-line branch="C" parent="P" source="host">` / `You are line C of this session, opened from line P at this point of its history. You are the same agent as P: everything above is your own history, and you continue from here on your own line, in parallel with P. You can read P's work after this point. Messages above that were addressed to P are P's, not yours. The message after this one says what this line is for.` / `</lacus-branch-line>` |
+| 名册 | `P`，`branch:line` | Append | `<lacus-branch-lines branch="main">` / `Lines you opened that are still open. Each is you, working in parallel from the point you opened it; it can read your work after that point, and you can read its.` / `- C1: <目的的第一行，最多 120 个字符>` / … / ``They message you when they find something, need you, or end. Use the branch tool to message or read them, and the `wait` tool to wait for them; end the wait when your lines have nothing left to tell you.`` / `</lacus-branch-lines>` |
+| 名册，没有未结束的线 | `P`，`branch:line` 退役 | Append | `<lacus-branch-lines branch="main">` / `All lines you opened have ended.` / `</lacus-branch-lines>` |
+| 父线块 | `C`，`branch:parent` | Append | `<lacus-branch-parent branch="P" head="H" after="A">` / `Line P has new activity: it was at H when this was written, and you have read it to A. Read what is new with the branch tool (action read, branch "P"); with no after, the read continues from A. Read it when what P did changes what you do, and before your final message; do not page through all of P's work.` / `</lacus-branch-parent>` |
+| 父线块，嵌套线开启时 | `C`，开启输入，身份块之后，`branch:parent` | Queue | `<lacus-branch-parent branch="P" head="H" after="H">` / `Line P has no new activity since you were cut from it at H. Parent blocks above this point were written for P and are not yours.` / `</lacus-branch-parent>` |
+| 消息 | 接收方，无 key | `append` 或 `steer` | `<lacus-branch-message from="C" to="P">` / `<content>` / `</lacus-branch-message>` |
+| 最终消息 | `P`，无 key | Steer | `<lacus-branch-message from="C" to="P" final="true">` / `<content>` / 空行 / `Line C ends with this message.` / `</lacus-branch-message>` |
+| 空闲通知 | `P`，无 key | Steer | `<lacus-branch-idle branch="C" status="completed\|failed\|cancelled">` / `Line C's turn ended (<status>) without a message to you, and C is waiting. Read it if you need its state; message it with mode "steer" to give it more work, or leave it.` / `</lacus-branch-idle>` |
+| 结束通知 | `P`，无 key，与名册在同一条输入里；工具线除自己的 `end` 之外的任何结束 | Steer | `<lacus-branch-ended branch="C">` / `Line C was ended from outside its own line, by the user or a host operation. It no longer receives messages; read it if you need what it did.` / `</lacus-branch-ended>` |
 | 工具描述 | 每条线 | — | `Work with the other lines of this session. A line is you: it starts from your history at the point it is opened, then works in parallel on its own line. It is not a helper with its own memory, and it owes you no result; you and it keep each other informed by reading each other's work and messaging what the other must act on. On main you coordinate: answer a line's steer and act on what it asks for; leave a line's part to that line instead of redoing it; read a line's work instead of waiting for a report.` / `- create (main only): open a line to work on prompt in parallel. Open one line per part that can go on at the same time as the rest — separate files, a separate question, or a second approach — instead of doing those parts one after another yourself; not for a single quick edit, nor when your next step needs its result. Write prompt as a brief to yourself: the purpose, what you already know that it needs, which files or area are its own, and when it should tell you or end. Returns the line's id.` / `- message: send content to a line you opened, or to the line that opened you. Send a decision, a blocker, or a conflict, not a progress report the receiver can read. Mode "append" (default) reaches the receiver at its next step without interrupting it and does not wake an idle line. Use "steer" when the receiver must act now or is idle.` / `- read: show a page of the activity of the line you were cut from, or of a line you opened, also after it ended. With no after, a read continues after your last read of that line: from your cut for the line you were cut from, and from its first event for a line you opened. Pass after to read from another point. Do not page through a whole line.` / `- end: on a line opened with create, end your own line. content is your final message to the line that opened you: what you found, did, changed and left undone. It is your last action.` / `A line reads the line it was cut from; main reads the lines it opened. Messages pass only between main and the lines it opened.` |
 
-这些文本取代代码里现有的委派措辞：`first_input` 里的 `dim-branch-task` 块（"That branch delegated this task to you"）和工具描述（"works on prompt as a task you delegate"）。各段文本的类别见 [§12.4](#124-文本及其类别)。
+这些文本取代代码里现有的委派措辞：`first_input` 里的 `lacus-branch-task` 块（"That branch delegated this task to you"）和工具描述（"works on prompt as a task you delegate"）。各段文本的类别见 [§12.4](#124-文本及其类别)。
 
 ### 12.2 交给提示词层的事项（#429）
 
@@ -435,18 +435,18 @@ WorkspaceTools 不变。
 
 **协议。**
 
-- **标记名与属性。** `dim-branch-line` 带 `branch`、`parent` 和 `source`，key 为 `branch:line`；`dim-branch-lines` 带 `branch`；`dim-branch-parent` 带 `branch`、`head` 和 `after`，key 为 `branch:parent`；`dim-branch-message` 带 `from`、`to`，最终消息再带 `final`；`dim-branch-idle` 带 `branch` 和 `status`（`completed`、`failed` 或 `cancelled`）；`dim-branch-ended` 带 `branch`。模式用的是 InputQueue 的：身份是 Queue，名册和父线块是 Append，通知和最终消息是 Steer。
+- **标记名与属性。** `lacus-branch-line` 带 `branch`、`parent` 和 `source`，key 为 `branch:line`；`lacus-branch-lines` 带 `branch`；`lacus-branch-parent` 带 `branch`、`head` 和 `after`，key 为 `branch:parent`；`lacus-branch-message` 带 `from`、`to`，最终消息再带 `final`；`lacus-branch-idle` 带 `branch` 和 `status`（`completed`、`failed` 或 `cancelled`）；`lacus-branch-ended` 带 `branch`。模式用的是 InputQueue 的：身份是 Queue，名册和父线块是 Append，通知和最终消息是 Steer。
 - **身份块的事实句。** 工具线里，"You are line C of this session" 到 "are P's, not yours."，以及标签 "Your purpose, as P wrote it:"；host 线里，整句。标签后的 purpose 是创建者自己的话，按内容承载。
 - **名册的事实句。** "Lines you opened that are still open. Each is you …" 与 "All lines you opened have ended."；列出的每一条带线的 id 和目的的第一行。
 - **父线块的事实句。** "Line P has new activity: it was at H when this was written, and you have read it to A."、"Read what is new with the branch tool (action read, branch \"P\")" 中的动作与字段名，以及规则 "with no after, the read continues from A."。
 - **通知的事实句。** "Line C's turn ended (<status>) without a message to you, and C is waiting." 与 "Line C was ended from outside its own line, by the user or a host operation. It no longer receives messages"。
 - **branch 工具的动作与模式。** 动作 `create`、`message`、`read`、`end` 及各自做什么；`mode` 为 `append` 或 `steer` 及它对接收方的作用；每个动作接收的字段，`action` 必填且不接受别的字段；`read` 的目标规则及其游标规则（"With no after, a read continues after your last read of that line"）；以及陈述保证的句子："Returns the line's id"、"Pass after to read from another point"、"It is your last action"、"A line reads the line it was cut from; main reads the lines it opened. Messages pass only between main and the lines it opened."。
 - **结果与拒绝。** `Line created: C`、`Sent to C.`、页 `{items, nextCursor, done}`、`Line C is ending; your final message was sent to P.` 与 `Line C ends with this message.`；拒绝码 `branch_not_main`、`branch_not_kin`、`branch_not_tool_line`、`branch_ended`、`branch_cannot_end` 及各自的文本；`after A is past line T's head H; a read starts at or below H`，即读取在 `after` 超过目标头部时返回的错误结果，不带代码；以及 `Invalid branch arguments: …`。
-- **指南条目。** 每个条目标明它的标记是什么、承载谁的话或哪些事实，以及它是状态或信息、绝不是请求。`<dim-branch-line>` 的条目说明后出现的同名块会取代它，它归 TimelineTree——每段身份块都由它写——所以在任何执行配置下都在位。`<dim-branch-lines>`、`<dim-branch-idle>` 和 `<dim-branch-ended>` 的条目归 BranchLine，名册和两条通知都由它写；`<dim-branch-message>` 的条目与它们一起注册，因为 BranchLine 恰好在写消息的 BranchTool 所在之处加载。`<dim-branch-parent>` 的条目与它一起归 TimelineTree，按 `session` 作用域注册，和 Goal 的一样（[Goal §A.5.1](plugins/Goal.md#a51-协议与策略)），因为一条线的 System 必须等于它父线的 System（§7.3）：它在 `main` 上同样在位，尽管 `main` 从不收到这个块。名册条目和消息条目在每条线上都在。
+- **指南条目。** 每个条目标明它的标记是什么、承载谁的话或哪些事实，以及它是状态或信息、绝不是请求。`<lacus-branch-line>` 的条目说明后出现的同名块会取代它，它归 TimelineTree——每段身份块都由它写——所以在任何执行配置下都在位。`<lacus-branch-lines>`、`<lacus-branch-idle>` 和 `<lacus-branch-ended>` 的条目归 BranchLine，名册和两条通知都由它写；`<lacus-branch-message>` 的条目与它们一起注册，因为 BranchLine 恰好在写消息的 BranchTool 所在之处加载。`<lacus-branch-parent>` 的条目与它一起归 TimelineTree，按 `session` 作用域注册，和 Goal 的一样（[Goal §A.5.1](plugins/Goal.md#a51-协议与策略)），因为一条线的 System 必须等于它父线的 System（§7.3）：它在 `main` 上同样在位，尽管 `main` 从不收到这个块。名册条目和消息条目在每条线上都在。
 
 **策略。**
 
-- **`main` 的协调文字。** `branch` 工具描述的指引：说明一条线是什么、以及对 `main` 而言协调意味着什么的开头段、`create` 关于何时开线与 brief 带什么的规则、`message` 关于选模式和发决定而不是进度报告的规则，以及 `read` 关于读线上的工作而不是等报告的规则。[`BranchToolConfig.description`](../../../crates/dim-agent-capabilities/src/timeline_tree.rs) 只替换这段描述，不替换别的。它覆盖 [§12.2](#122-交给提示词层的事项429) 的第一项：`main` 怎样给一条线写说明、分配它的文件或区域（`create` 规则）；回应 steer（"answer a line's steer and act on what it asks for"）；不重做线上的工作（"leave a line's part to that line instead of redoing it"）。名册的收尾句 "They message you when they find something, need you, or end. Use the branch tool to message or read them, and the `wait` tool to wait for them; end the wait when your lines have nothing left to tell you." 也是 `main` 的协调文字，其中 "end the wait when your lines have nothing left to tell you" 覆盖结束 `main` 自己的等待；[`BranchToolConfig.roster_closing`](../../../crates/dim-agent-capabilities/src/timeline_tree.rs) 只替换这句，不替换别的。
+- **`main` 的协调文字。** `branch` 工具描述的指引：说明一条线是什么、以及对 `main` 而言协调意味着什么的开头段、`create` 关于何时开线与 brief 带什么的规则、`message` 关于选模式和发决定而不是进度报告的规则，以及 `read` 关于读线上的工作而不是等报告的规则。[`BranchToolConfig.description`](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) 只替换这段描述，不替换别的。它覆盖 [§12.2](#122-交给提示词层的事项429) 的第一项：`main` 怎样给一条线写说明、分配它的文件或区域（`create` 规则）；回应 steer（"answer a line's steer and act on what it asks for"）；不重做线上的工作（"leave a line's part to that line instead of redoing it"）。名册的收尾句 "They message you when they find something, need you, or end. Use the branch tool to message or read them, and the `wait` tool to wait for them; end the wait when your lines have nothing left to tell you." 也是 `main` 的协调文字，其中 "end the wait when your lines have nothing left to tell you" 覆盖结束 `main` 自己的等待；[`BranchToolConfig.roster_closing`](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) 只替换这句，不替换别的。
 - **线的工作规则。** "How you work with P:" 的五条要点——目的、读取与消息（含 "Do not send P a progress report it can read" 和 "do not page through P's whole stream"）、工作区、用户和结束（含 "Read P once more before you end if the parent block says P has moved"）——除了点明机制的从句："You cannot open lines"、动作名与模式名，以及 "the file was modified after it was last read"（`edit` 与 `write` 报告的那次失败）是协议，见上。它还没有工厂配置成员，在第一次为它评估候选的改动里获得成员。
 - **父线块的指引。** "Read it when what P did changes what you do, and before your final message; do not page through all of P's work."。它还没有工厂配置成员，在第一次为它评估候选的改动里获得成员。块的其余部分是协议，见上。
 - **通知的指引。** "Read it if you need its state; message it with mode \"steer\" to give it more work, or leave it." 与 "read it if you need what it did."。它还没有工厂配置成员，在第一次为它评估候选的改动里获得成员。
@@ -487,7 +487,7 @@ WorkspaceTools 不变。
 │                                                                 │
 │ ╭─────────────────────────────────────────────────────────────╮ │
 │ │ › ask anything…                                             │ │
-│ ╰───────────── ~/repo/dim (main) ────────────────────────────╯ │
+│ ╰───────────── ~/repo/lacus (main) ────────────────────────────╯ │
 └─────────────────────────────────────────────────────────────────┘
 
 ┌ lines ──────────────────────────────────────────────────────────┐
@@ -511,7 +511,7 @@ WorkspaceTools 不变。
 | BranchTool | 按动作区分的工具，加上新的 BranchLine 分支部件。`read` 既能读调用方被切出来的那条线，在 `main` 上也能读它开的工具线，共用一条游标规则 | 工具的各个动作，以及一条线对自己相关各线的视图 |
 | Session 门面 | `Session::end_branch(id, source)`。已结束线的头部由 `Session::sequence` 给出；其历史在固定的头部经 `TreeCommands.page` 读取 | §17 |
 | App Server | `session.branch_end`（v3，host 来源，带生成的 `operation_id`；`session_execution` 打开、且连接的入口不是裸入口或守护进程 profile 未受保护时，`hello.features` 把它和其他会话方法一起列出）。对已结束的线，`session.history` 立即返回，截到它存储的头部。`ProductEvent::new` 在 v3 里带上两种事件，v1、v2 里不带 | 一个入口和一条读取路径，没有业务逻辑 |
-| dim-agent-types | 在 `EventKind` 和 v1 排除列表里加入 `branch/end` 和 `branch/ended`，并在契约测试中登记。冻结样本不变 | 两种核心事实（§16） |
+| lacus-agent-types | 在 `EventKind` 和 v1 排除列表里加入 `branch/end` 和 `branch/ended`，并在契约测试中登记。冻结样本不变 | 两种核心事实（§16） |
 | Goal（Pursuit 修订） | 从线的来源识别它的评审者，并结束它（[Pursuit §13](plugins/Pursuit.md#13-结束评审者随-427)） | 评审者的协议归 Goal |
 | 分支 TypeScript 绑定 | 重新生成 `npm/branch-services.d.ts`：TreeCommands 新增 `end` 和 `page`，`TimelineInfo` 新增 `source`。[绑定表](../../design/branch-typescript.md)中 `treeCommands` 一行列出 `end` | TreeCommands 是导出的服务 |
 | CLI TUI | §14 | 用户跟随线、与线对话、结束线 |
@@ -540,7 +540,7 @@ BranchLine 的服务只由同一插件里的工具读取。轮次结束信号是
 
 ## 17. 向机制所有者提出的需求
 
-**R1. 一条线的持久结束**（所有者：dim 运行时，即 TimelineTree 与 Session 门面；随本设计在 #427 下实现）。
+**R1. 一条线的持久结束**（所有者：Lacus 运行时，即 TimelineTree 与 Session 门面；随本设计在 #427 下实现）。
 
 - **被挡住的功能与规则。**
   - 一条线无法单独结束。`Branch::close()` 存在，但没有任何入口调用它，关闭也不留记录，所以恢复时这条线又被打开。
@@ -616,7 +616,7 @@ BranchLine 的服务只由同一插件里的工具读取。轮次结束信号是
 12. 父线块：空闲的线被告知父线动了而不会被开启一轮，块在它下一轮的第一个请求里、先于开启那一轮的输入；运行中的线在下一次模型请求时拿到它，且只拿一次；被持有的块不会被覆盖；被消费的块之后，新的头部带来新的块；已经读到头部的线不会被通知；只为开启这条线的那一轮不算活动，而之后的工具调用或操作者输入算；没有移动的重载不写任何东西，有到期块的重载写一个；结束中的线和 `main` 都拿不到；对这条线的一次压缩之后块会重放；嵌套线的开启输入带着名字它自己父线、切点为头部的那个块，而从 `main` 切出来的线拿不到。
 13. 父线块在评审者线上不改变任何 Goal 决定：它是一条 Append 输入，第一个块不是 goal 标记，key 也不是 goal key，所以折叠的 `driving`、`lastOperator`、计数和结论都不变（`goal.test.mjs`）。
 
-Goal 流程，放在 `crates/dim-goal/tests` 的流程测试中（§7.4）：
+Goal 流程，放在 `crates/lacus-goal/tests` 的流程测试中（§7.4）：
 
 11. 用 `session.branch_create` 开出的线，开启输入带身份块，表现与 `main` 完全相同：在这条线上 `set`、它的续跑，以及之后一次重置计数的操作者输入。
 12. 在新的开启输入下创建的 Pursuit 评审者能被识别，它的结论会被应用。工作线的计数不变。

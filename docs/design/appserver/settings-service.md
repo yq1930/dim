@@ -286,7 +286,7 @@ Permission does).
 
 ### 4.5 Rust binding
 
-In `dim-app-server::settings` (S8a types, changed only where noted):
+In `lacus-app-server::settings` (S8a types, changed only where noted):
 
 ```rust
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -482,7 +482,7 @@ F2 left open whether to fold its methods into `settings.read/update`. They stay:
 | ADR 002 D5 (language-neutral) | §4.1–§4.4 are the contract; §4.5 is the Rust binding |
 
 Requirements raised to mechanism owners: none. TypeScript parts listen on the rutis bus (§10
-question 2); that is no new requirement on dim runtime or rutis.
+question 2); that is no new requirement on Lacus runtime or rutis.
 
 ## 10. Open questions
 
@@ -503,7 +503,7 @@ question 2); that is no new requirement on dim runtime or rutis.
 
 ## 11. Acceptance (flow tests)
 
-App Server flow tests (`crates/dim-app-server/tests/settings_flow.rs` and a TypeScript row loaded
+App Server flow tests (`crates/lacus-app-server/tests/settings_flow.rs` and a TypeScript row loaded
 through C4's path):
 
 1. A TypeScript test package registers source `example` (user file, project file, schema with a

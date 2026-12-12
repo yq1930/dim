@@ -252,7 +252,7 @@ Settings 在内存中保存已登记的来源（声明已编译），各自保�
 
 ### 4.5 Rust 绑定
 
-在 `dim-app-server::settings` 中（S8a 的类型，只在注明处改动）：
+在 `lacus-app-server::settings` 中（S8a 的类型，只在注明处改动）：
 
 ```rust
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -437,7 +437,7 @@ F2 留待决定是否把它的方法并入 `settings.read/update`。决定保留
 | ADR 002 D4（配置） | 业务配置位于所有者的具名来源，使用时读取，带通知变更，不重载 |
 | ADR 002 D5（语言中立） | §4.1–§4.4 是契约；§4.5 是 Rust 绑定 |
 
-向机制所有者提出的需求：无。TypeScript 部分在 rutis 总线上监听（§10 第 2 条）；这不是对 dim 运行时
+向机制所有者提出的需求：无。TypeScript 部分在 rutis 总线上监听（§10 第 2 条）；这不是对 Lacus 运行时
 或 rutis 的新需求。
 
 ## 10. 待决问题
@@ -456,7 +456,7 @@ F2 留待决定是否把它的方法并入 `settings.read/update`。决定保留
 
 ## 11. 验收（流程测试）
 
-App Server 流程测试（`crates/dim-app-server/tests/settings_flow.rs`，以及经 C4 路径加载的
+App Server 流程测试（`crates/lacus-app-server/tests/settings_flow.rs`，以及经 C4 路径加载的
 TypeScript 行）：
 
 1. 一个 TypeScript 测试包登记来源 `example`（用户文件、项目文件、带 `default` 的 schema、一个

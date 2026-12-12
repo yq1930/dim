@@ -23,7 +23,7 @@ export const part = definePlugin({
   inject: ['guideEntries', 'sessionMethods'],
   async apply(ctx, config: Config = {}) {
     const entries = ctx.use<GuideEntries>('guideEntries')
-    const marker = config.marker ?? 'dim-guide-fixture'
+    const marker = config.marker ?? 'lacus-guide-fixture'
     const text = config.text ?? `<${marker}>: a fixture marker the runtime writes.`
     const attempt = async (scope: Scope, entry: GuideEntry): Promise<Attempt> => {
       try {

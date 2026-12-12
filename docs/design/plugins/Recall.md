@@ -85,7 +85,7 @@ fact published while the read runs is outside the selection, never returned and 
 told out of order, and the page's offset keeps counting from the same place.
 Everything is computed from that one head, so a call never mixes two heads. An
 ancestor is still read to its cut. The pattern is the one `wait` already uses
-([wait.rs](../../../crates/dim-agent-capabilities/src/wait.rs)): a Session tool that
+([wait.rs](../../../crates/lacus-agent-capabilities/src/wait.rs)): a Session tool that
 resolves the calling branch from `ToolExecutionContext.branch_id` through
 `TreeCommands`. Recall does not apply compaction: it walks the whole pinned history the
 pages reach.
@@ -141,7 +141,7 @@ decisions and the shape of the conversation.
 
 The origins are the first event of each output and each call, not their completion, because an
 interruption or failure can end either before it completes. This is the fold `project_history`
-already applies ([history.rs](../../../crates/dim-agent-capabilities/src/history.rs)):
+already applies ([history.rs](../../../crates/lacus-agent-capabilities/src/history.rs)):
 
 - A reply collects its `step/text` deltas; a later `step/model-content` replaces them with the final
   content. `step/model-output-end` ends it as completed, failed or cancelled. Thinking is dropped. A
@@ -194,10 +194,10 @@ marker block they carry:
 
 | Marker | Line |
 | --- | --- |
-| `<dim-branch-message from="L" to="P">` | `line L: <text>`, or `line L (while you were working): <text>` when the line read it after its turn's first model step |
+| `<lacus-branch-message from="L" to="P">` | `line L: <text>`, or `line L (while you were working): <text>` when the line read it after its turn's first model step |
 | the same marker with `final="true"` | `line L's final message: <text>` |
-| `<dim-branch-idle branch="L" status="…">` | `line L's turn ended (<status>) without a message to you` |
-| `<dim-branch-ended branch="L">` | `line L was ended from outside` |
+| `<lacus-branch-idle branch="L" status="…">` | `line L's turn ended (<status>) without a message to you` |
+| `<lacus-branch-ended branch="L">` | `line L was ended from outside` |
 
 The timing words come from the input's position, not from its mode: an input consumed before its
 turn's first model step was read by a line that was not working, so a message that wakes an idle
@@ -211,8 +211,8 @@ opened with and the roster itself are behind `open`.
 
 Recall reads blocks generically, by the opening tag and attributes of their text and by the
 `key` and `retire` fields of `InputBlock::Raw`; it knows no producer, so a new kind of block needs
-no change to it. For example, an input with one Prompt rule reads `dim-rule source=AGENTS.md
-scope=branch op=replace (current): …` and a Goal continuation reads `dim-goal kind=continuation
+no change to it. For example, an input with one Prompt rule reads `lacus-rule source=AGENTS.md
+scope=branch op=replace (current): …` and a Goal continuation reads `lacus-goal kind=continuation
 count=2 limit=20 …: …`, from the text those producers already write. Opening an input shows its
 user content in full, then each block's full text in order, each with `(current version in your
 context)` or `(ended)` where it applies, paged by characters like any thing.
@@ -426,7 +426,7 @@ Earlier: before=a7730e5f-91c4-4d2b-b6e8-3f0a7c2d5e19. Open one: open=<id>.
 14:03 9b1e4d70-2c8f-4e15-a3b7-8d6f0e1c9a52 user: Use the staging bucket, never prod. Name files YYYY-MM-DD-report.csv, e.g. 2026-10-01-report.csv.
 14:03 51c0aa3e-7d29-4b8c-9e04-1f6a3c8b2d71 you: I'll check the API limits first.
 14:04 3f9a2c1b-6e4d-4f80-b2a9-0c7e5d1f8b36 you called web_fetch url=https://example.com/api/limits → ok: "Rate limits: 600 requests per minute per key…"
-14:10 8d2f6b04-3a1e-4c97-8b5d-e2f0a6c4d913 dim-rule source=AGENTS.md scope=branch op=replace (current): Use pnpm, not npm.
+14:10 8d2f6b04-3a1e-4c97-8b5d-e2f0a6c4d913 lacus-rule source=AGENTS.md scope=branch op=replace (current): Use pnpm, not npm.
 14:12 c0e95a71-8b3f-4d26-a1c8-5e9d7f0b3a64 you called shell command="aws s3 cp report.csv s3://prod-reports/…" → denied by the user
 14:20 77ab3e19-4f0c-4e8a-9d2b-6c1e8a5f7b30 the user interrupted the turn
 End of turn. Open one: open=<id>.
@@ -500,13 +500,13 @@ configured. Rejected:
 ## 10. Security and permission
 
 - **Risk `session`.** Allowed under the read-only and workspace-write presets without asking
-  ([permission.rs](../../../crates/dim-agent-capabilities/src/permission.rs)), as for `wait`. It
+  ([permission.rs](../../../crates/lacus-agent-capabilities/src/permission.rs)), as for `wait`. It
   returns what already entered this branch's model context and the few experience events of §3.2;
   it touches no file, process or network.
 - **Trust boundary: the model configured on the branch now.** A result goes to the provider and
   model configured at the time of the call, which need not be the one that first received the
   content; a branch can adopt another model (`session.agent.update`;
-  [configuration.rs](../../../crates/dim-app-server/src/agents/configuration.rs)). This is the
+  [configuration.rs](../../../crates/lacus-app-server/src/agents/configuration.rs)). This is the
   boundary the branch already has: after a switch, the next request sends the new provider the
   whole projected context. Recall extends it to events no longer in context, one bounded call at a
   time. A user who must keep earlier content from another provider starts a new Session for it.
@@ -527,7 +527,7 @@ configured. Rejected:
 | Principles §4 rule 7 (public events and services) | It uses `TreeCommands`, the Branch facade and public events and their join ids. It reads no plugin's internal state. |
 | Principles §4 rule 8 (infrastructure unchanged) | Timeline, Dispatcher, the envelope, assembly, the facades and the projection types are unchanged. |
 | Principles §4 rule 9 (only facts later decisions use) | No new event. |
-| Principles §1 (Capability and App Server boundary) | A Session Capability in `dim-agent-capabilities`, installed by `defaults::install_local_execution` beside `wait`, so the App Server's product and `--models` profiles both have it. |
+| Principles §1 (Capability and App Server boundary) | A Session Capability in `lacus-agent-capabilities`, installed by `defaults::install_local_execution` beside `wait`, so the App Server's product and `--models` profiles both have it. |
 | ADR 002 D1 (scope follows state) | Session: it offers a tool and holds no state; the data belongs to the branch and is read per call. |
 | ADR 002 D2 (no wiring modules) | One registered tool. |
 | ADR 002 D3 (dependencies) | Core only. If it is absent, only the tool is absent (C3 omission rule). |
@@ -579,8 +579,8 @@ Considered and not needed:
 
 ## 14. Acceptance (flow tests)
 
-Flow tests in `crates/dim-agent-capabilities/tests` with a test strategy, plus one App Server test
-in `crates/dim-app-server/tests` that finds `recall` in the tool table of both the product and the
+Flow tests in `crates/lacus-agent-capabilities/tests` with a test strategy, plus one App Server test
+in `crates/lacus-app-server/tests` that finds `recall` in the tool table of both the product and the
 `--models` profile:
 
 1. **Turn index.** A call with no arguments lists turns latest first with time, id, first user
@@ -668,7 +668,7 @@ Nothing is left open.
 ## Appendix A. Rust binding
 
 ```rust
-// dim-agent-capabilities/src/recall.rs (new)
+// lacus-agent-capabilities/src/recall.rs (new)
 pub const RECALL_TOOL: &str = "recall";
 pub fn feature() -> Feature {
     Feature::new("Recall").session("Recall", |names| Ok(Box::new(RecallPlugin::new(names)?)))
@@ -687,6 +687,6 @@ impl DynPlugin for RecallPlugin {
 struct RecallTool(Arc<TreeCommands>);
 impl ToolHandler for RecallTool { /* §3–§6 */ }
 
-// dim-agent-capabilities/src/defaults.rs, install_local_execution, beside wait::install
+// lacus-agent-capabilities/src/defaults.rs, install_local_execution, beside wait::install
 crate::recall::install(builder);   // builder.require_feature(recall::feature())
 ```

@@ -10,17 +10,17 @@ PromptSources 提供 Session 的具名提示词来源和 Session 的提示词注
 
 | 来源 | 投递 | 顺序 | 作者 | 分类 |
 | --- | --- | --- | --- | --- |
-| `dim/base` | System | 0 | PromptSources | 策略 |
-| `dim/session` | System | 50 | 宿主或 profile | 内容 |
-| `dim/instructions/project` | Context（`<dim-rule>`） | 100 | 项目 | 内容 |
-| `dim/instructions/user` | Context（`<dim-rule>`） | 110 | 用户 | 内容 |
-| `dim/environment/context` | State（`<dim-state>`） | 200 | PromptSources | 事实，另有两段指引（§1.2） |
-| `dim/environment/date` | State（`<dim-state>`） | 210 | PromptSources | 事实 |
-| `dim/language` | State（`<dim-state>`） | 220 | PromptSources | 事实（已设计，§3） |
+| `lacus/base` | System | 0 | PromptSources | 策略 |
+| `lacus/session` | System | 50 | 宿主或 profile | 内容 |
+| `lacus/instructions/project` | Context（`<lacus-rule>`） | 100 | 项目 | 内容 |
+| `lacus/instructions/user` | Context（`<lacus-rule>`） | 110 | 用户 | 内容 |
+| `lacus/environment/context` | State（`<lacus-state>`） | 200 | PromptSources | 事实，另有两段指引（§1.2） |
+| `lacus/environment/date` | State（`<lacus-state>`） | 210 | PromptSources | 事实 |
+| `lacus/language` | State（`<lacus-state>`） | 220 | PromptSources | 事实（已设计，§3） |
 
 ### 1.1 策略
 
-`dim/base` 是策略：身份那句话和各项规则——安全、语气、客观、工程、git、工作方法、结束回合，以及链接约定。它是关于怎样工作的指引；无论它说什么，运行时都一样。
+`lacus/base` 是策略：身份那句话和各项规则——安全、语气、客观、工程、git、工作方法、结束回合，以及链接约定。它是关于怎样工作的指引；无论它说什么，运行时都一样。
 
 shell 指引也是策略。它是环境来源为操作者的 shell 携带的那句话（`Use POSIX shell syntax. …`，或 PowerShell、cmd、Git Bash 等版本），以及在 Windows 上的文件编码指引：怎样引用、怎样调用带空格的路径、向 read 工具请求哪种旧编码。它没有一句陈述运行时事实。
 
@@ -34,7 +34,7 @@ shell 指引也是策略。它是环境来源为操作者的 shell 携带的那�
 
 ### 1.3 内容
 
-`dim/session` 是宿主或 profile 的 system prompt：承载，从不编辑。用户和项目的 `AGENTS.md` 是指令正文：按文件读取，用上下文块的转义规则转义，使它的文字无法伪造标记，然后原样承载——项目的那份加一行标明路径以及它适用于该目录及其子目录的抬头，用户的那份加一行标明它是 `~/AGENTS.md` 的抬头。项目正文依次是工作目录最近的 `AGENTS.md`，以及每个附加目录最近的 `AGENTS.md`，各带自己的抬头；已经承载过的文件和用户自己的 `AGENTS.md` 不再重复承载。两者都不被概括、改写或裁剪，只去掉首尾空白。文件缺失或不可读时不产生条目，而不是产生一个空条目。
+`lacus/session` 是宿主或 profile 的 system prompt：承载，从不编辑。用户和项目的 `AGENTS.md` 是指令正文：按文件读取，用上下文块的转义规则转义，使它的文字无法伪造标记，然后原样承载——项目的那份加一行标明路径以及它适用于该目录及其子目录的抬头，用户的那份加一行标明它是 `~/AGENTS.md` 的抬头。项目正文依次是工作目录最近的 `AGENTS.md`，以及每个附加目录最近的 `AGENTS.md`，各带自己的抬头；已经承载过的文件和用户自己的 `AGENTS.md` 不再重复承载。两者都不被概括、改写或裁剪，只去掉首尾空白。文件缺失或不可读时不产生条目，而不是产生一个空条目。
 
 ## 2. 策略在出厂配置
 
@@ -42,7 +42,7 @@ shell 指引也是策略。它是环境来源为操作者的 shell 携带的那�
 
 | 成员 | 替换 |
 | --- | --- |
-| `base` | `dim/base` 的身份与规则 |
+| `base` | `lacus/base` 的身份与规则 |
 | `shell_guidance` | 环境来源携带的 shell 指引，按 shell 版本 |
 | `file_encoding_guidance` | 环境来源携带的文件编码指引 |
 
@@ -52,10 +52,10 @@ shell 指引也是策略。它是环境来源为操作者的 shell 携带的那�
 
 这个来源指明模型对操作者书写所用的语言（[面向模型的提示词 §7](../model-prompts.md#7-语言)）。它解决操作者的环境语言与其消息语言不一致的情形——往中文会话里粘贴英文日志或代码——把回答语言变成明确的选择，而不是从上一条消息推断。
 
-**块。** 来源 `dim/language`，投递 State，顺序 220，排在环境与日期之后。正文是一句话，语言用英文名：
+**块。** 来源 `lacus/language`，投递 State，顺序 220，排在环境与日期之后。正文是一句话，语言用英文名：
 
 ```text
-<dim-state source="dim/language">The operator set this session's reply language to Simplified Chinese.</dim-state>
+<lacus-state source="lacus/language">The operator set this session's reply language to Simplified Chinese.</lacus-state>
 ```
 
 正文陈述这项设置本身，不要求任何事：状态块总是被读成情况而不是指令，它指明的是模型对操作者书写所用的语言（[面向模型的提示词 §7](../model-prompts.md#7-语言)）。语言名就是操作者所选的那些——English、简体中文、繁體中文、日本語、한국어、Bahasa Indonesia、Deutsch、Français、Español、Português (Brasil)、Português (Portugal)。这句话的措辞是策略：在来源被构建时按当前文字判定（[面向模型的提示词 §8](../model-prompts.md#8-一次改动怎样判定)），本文不构建它。
@@ -99,7 +99,7 @@ shell 指引也是策略。它是环境来源为操作者的 shell 携带的那�
 /// 出厂配置里来源的策略文字。产品一个都不设置，因此生效的是内建文字。
 #[derive(Clone, Default)]
 pub struct PromptSourcesConfig {
-    /// 取代内建身份与规则的 `dim/base`。
+    /// 取代内建身份与规则的 `lacus/base`。
     pub base: Option<Arc<str>>,
     /// 环境来源携带的 shell 指引，按版本。
     pub shell_guidance: Option<Arc<dyn Fn(ShellEdition) -> String + Send + Sync>>,
@@ -119,4 +119,4 @@ impl PromptSourcesPlugin {
 }
 ```
 
-语言来源的绑定是来源加载器里多出来的一个分支：名字 `dim/language`、投递 `State`、顺序 220，有操作者设置时给出正文，没有时不产生条目。
+语言来源的绑定是来源加载器里多出来的一个分支：名字 `lacus/language`、投递 `State`、顺序 220，有操作者设置时给出正文，没有时不产生条目。

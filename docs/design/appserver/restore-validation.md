@@ -2,7 +2,7 @@
 
 Status: Draft for review (#601).
 Scope: the restore validation pass of the native Session store
-([`SqliteTimelineStore`](../../../crates/dim-app-server/src/storage/timeline.rs)) and the process
+([`SqliteTimelineStore`](../../../crates/lacus-app-server/src/storage/timeline.rs)) and the process
 memory that decides whether to run it. It changes no event, service, capability, protocol,
 configuration or storage format.
 Related: the storage and IO audit #588; the restore read
@@ -51,11 +51,11 @@ process wrote nothing but its own atomic batches in between.
 ### 2.1 The restore and its validation pass
 
 A restore starts at `Agent::restore_session`
-([agent.rs:120](../../../crates/dim-agent-runtime/src/agent.rs#L120)): it reads and parses the Session
+([agent.rs:120](../../../crates/lacus-agent-runtime/src/agent.rs#L120)): it reads and parses the Session
 config, then `Agent::create` receives `SessionStart::Restore` and calls `store.branches(id)`
-([agent.rs:174](../../../crates/dim-agent-runtime/src/agent.rs#L174)) before it builds anything. For
+([agent.rs:174](../../../crates/lacus-agent-runtime/src/agent.rs#L174)) before it builds anything. For
 the native store that is `validate_session`
-([timeline.rs:3329](../../../crates/dim-app-server/src/storage/timeline.rs#L3329)):
+([timeline.rs:3329](../../../crates/lacus-app-server/src/storage/timeline.rs#L3329)):
 
 ```text
 store.branches(id)  — one connection hold: the directory
@@ -88,16 +88,16 @@ Who calls `branches`:
 | --- | --- | --- |
 | `Agent::restore_session` (attach, `sessions` call, Collaboration, Scheduler) | unloaded stored Session | full |
 | `Agent::create_prepared_session` (fork) | new Session copied from a source | full (its own rows) |
-| Timeline export | any Session, read-only store, one shot | full, always ([export.rs:82](../../../crates/dim-app-server/src/storage/export.rs#L82)) |
+| Timeline export | any Session, read-only store, one shot | full, always ([export.rs:82](../../../crates/lacus-app-server/src/storage/export.rs#L82)) |
 
 `TimelineStore::branches` itself has no documented validation contract
-([timeline_store.rs:138](../../../crates/dim-agent-runtime/src/timeline_store.rs#L138)); the full pass
+([timeline_store.rs:138](../../../crates/lacus-agent-runtime/src/timeline_store.rs#L138)); the full pass
 is the SQLite implementation's boundary check, and the in-memory store computes the directory from its
 own map.
 
 Idle unload is what makes the repetition common: Agents closes a Session after 60 s without a lease
 ([idle-unload.md §2, §6.1](idle-unload.md#61-the-pass)), and the next `acquire`
-([agents.rs:758](../../../crates/dim-app-server/src/agents.rs#L758)) restores it, validates it, opens
+([agents.rs:758](../../../crates/lacus-app-server/src/agents.rs#L758)) restores it, validates it, opens
 every branch and appends `branch/resume`. A Collaboration member asked again later, a Desktop thread
 reopened after a minute, or a `sessions` call after the grace pays this every time.
 
@@ -107,15 +107,15 @@ The argument for reuse rests on the store's writer and on the database lease:
 
 | Fact | Where |
 | --- | --- |
-| One process owns the database for writing: `SqliteStorage::open` takes a file lease, and a second open fails with "another process owns the SQLite database" | [sqlite.rs:446](../../../crates/dim-app-server/src/storage/sqlite.rs#L446) |
-| The export opens read-only without a lease and only reads | [sqlite.rs:591](../../../crates/dim-app-server/src/storage/sqlite.rs#L591) |
-| Appends go through the store's one writer thread, which commits each round in one SQLite transaction and only then publishes; a failed round is rolled back or fails the Session | [timeline.rs:227](../../../crates/dim-app-server/src/storage/timeline.rs#L227), [timeline.rs:446](../../../crates/dim-app-server/src/storage/timeline.rs#L446), [timeline-storage §3](../../architecture/rust-agent/timeline-storage.md#3-写入与发布), [§6](../../architecture/rust-agent/timeline-storage.md#6-故障) |
-| A Session id has at most one live load per store, and callers serialize closing and restoring it | [timeline_store.rs:108](../../../crates/dim-agent-runtime/src/timeline_store.rs#L108) |
-| `create_session` writes the Session row and the `main` directory in one transaction; `branch/create` writes the event and the child directory in the same batch | [timeline.rs:1932](../../../crates/dim-app-server/src/storage/timeline.rs#L1932), [timeline.rs:2784](../../../crates/dim-app-server/src/storage/timeline.rs#L2784), [timeline.rs:2193](../../../crates/dim-app-server/src/storage/timeline.rs#L2193) |
-| `rollback_session` sends the delete; `rollback_creation` removes every row of a newly created Session, and `session.delete` uses it | [timeline.rs:2808](../../../crates/dim-app-server/src/storage/timeline.rs#L2808), [timeline.rs:900](../../../crates/dim-app-server/src/storage/timeline.rs#L900), [timeline.rs:1682](../../../crates/dim-app-server/src/storage/timeline.rs#L1682) |
-| `release_session` drains the Session's prior appends and clears its failure state without deleting history | [timeline.rs:2832](../../../crates/dim-app-server/src/storage/timeline.rs#L2832) |
+| One process owns the database for writing: `SqliteStorage::open` takes a file lease, and a second open fails with "another process owns the SQLite database" | [sqlite.rs:446](../../../crates/lacus-app-server/src/storage/sqlite.rs#L446) |
+| The export opens read-only without a lease and only reads | [sqlite.rs:591](../../../crates/lacus-app-server/src/storage/sqlite.rs#L591) |
+| Appends go through the store's one writer thread, which commits each round in one SQLite transaction and only then publishes; a failed round is rolled back or fails the Session | [timeline.rs:227](../../../crates/lacus-app-server/src/storage/timeline.rs#L227), [timeline.rs:446](../../../crates/lacus-app-server/src/storage/timeline.rs#L446), [timeline-storage §3](../../architecture/rust-agent/timeline-storage.md#3-写入与发布), [§6](../../architecture/rust-agent/timeline-storage.md#6-故障) |
+| A Session id has at most one live load per store, and callers serialize closing and restoring it | [timeline_store.rs:108](../../../crates/lacus-agent-runtime/src/timeline_store.rs#L108) |
+| `create_session` writes the Session row and the `main` directory in one transaction; `branch/create` writes the event and the child directory in the same batch | [timeline.rs:1932](../../../crates/lacus-app-server/src/storage/timeline.rs#L1932), [timeline.rs:2784](../../../crates/lacus-app-server/src/storage/timeline.rs#L2784), [timeline.rs:2193](../../../crates/lacus-app-server/src/storage/timeline.rs#L2193) |
+| `rollback_session` sends the delete; `rollback_creation` removes every row of a newly created Session, and `session.delete` uses it | [timeline.rs:2808](../../../crates/lacus-app-server/src/storage/timeline.rs#L2808), [timeline.rs:900](../../../crates/lacus-app-server/src/storage/timeline.rs#L900), [timeline.rs:1682](../../../crates/lacus-app-server/src/storage/timeline.rs#L1682) |
+| `release_session` drains the Session's prior appends and clears its failure state without deleting history | [timeline.rs:2832](../../../crates/lacus-app-server/src/storage/timeline.rs#L2832) |
 | `save_snapshot` writes `timeline_snapshots` outside the writer, but restore validation does not read snapshot state; `latest_snapshot` checks its anchor when it is read | [native-storage-format.md §可丢弃恢复快照](native-storage-format.md#可丢弃恢复快照) |
-| `agent_sessions.config` is written only with the Session (create, fork copy); no runtime call updates it | [timeline.rs:1932](../../../crates/dim-app-server/src/storage/timeline.rs#L1932), [timeline.rs:1702](../../../crates/dim-app-server/src/storage/timeline.rs#L1702) |
+| `agent_sessions.config` is written only with the Session (create, fork copy); no runtime call updates it | [timeline.rs:1932](../../../crates/lacus-app-server/src/storage/timeline.rs#L1932), [timeline.rs:1702](../../../crates/lacus-app-server/src/storage/timeline.rs#L1702) |
 
 So, within one store generation, every mutation of a Session's Timeline is a transaction this process
 wrote, or a whole-Session create/rollback/delete. The directory is a complete summary of those
@@ -269,11 +269,11 @@ so a downgrade or an older binary sees the database exactly as today.
 
 | Module or content | Change | Reason |
 | --- | --- | --- |
-| `dim-app-server` `storage/timeline.rs` | `ValidatedDirectory`; `read_directory`; the map on `SqliteTimelineStore`; `branches` compares then reuses or validates; `validate_session` takes the directory and returns the branches; release refreshes, create/rollback remove | Validation is storage's own work |
-| `dim-agent-runtime` `timeline_store.rs` | One doc sentence on `branches` allowing reuse | The port's callers must know the pass may have run earlier in the same store |
-| `dim-app-server` `examples/restore_cost.rs` | Split the first restore of each Session from the re-acquisitions in the reported numbers | The measurement of §12; nothing is asserted |
-| `dim-app-server` `tests/storage_flow.rs` | One flow for reuse and the head-change miss | The behaviour of §12 |
-| `dim-agent-runtime`, capabilities, plugins, protocol, schema, fixtures, configuration, dependencies | None | §7 |
+| `lacus-app-server` `storage/timeline.rs` | `ValidatedDirectory`; `read_directory`; the map on `SqliteTimelineStore`; `branches` compares then reuses or validates; `validate_session` takes the directory and returns the branches; release refreshes, create/rollback remove | Validation is storage's own work |
+| `lacus-agent-runtime` `timeline_store.rs` | One doc sentence on `branches` allowing reuse | The port's callers must know the pass may have run earlier in the same store |
+| `lacus-app-server` `examples/restore_cost.rs` | Split the first restore of each Session from the re-acquisitions in the reported numbers | The measurement of §12; nothing is asserted |
+| `lacus-app-server` `tests/storage_flow.rs` | One flow for reuse and the head-change miss | The behaviour of §12 |
+| `lacus-agent-runtime`, capabilities, plugins, protocol, schema, fixtures, configuration, dependencies | None | §7 |
 
 ## 9. Rule check
 
@@ -340,7 +340,7 @@ The applicable rules:
 1. **Reuse and miss.** In `tests/storage_flow.rs`, on a disposable database: create a Session, append
    events, call `branches` (full pass), then `release_session`; damage an event row in a way only the
    event pass checks (a batch boundary in the body, as the existing
-   [`recovery_rejects_corrupt_records_and_preserves_them`](../../../crates/dim-app-server/tests/storage_flow.rs#L2413)
+   [`recovery_rejects_corrupt_records_and_preserves_them`](../../../crates/lacus-app-server/tests/storage_flow.rs#L2413)
    does, or the event-id index); `branches` returns the same branches and heads — the pass did not
    run. Then append a valid event through the store (the head changes) and `branches` fails with the
    existing validation error — the pass ran.

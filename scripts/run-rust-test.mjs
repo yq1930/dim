@@ -7,8 +7,8 @@ import {dirname} from 'node:path';
 const [artifacts,target,...args]=process.argv.slice(2);
 assert(artifacts&&target,'Usage: node scripts/run-rust-test.mjs ARTIFACTS TARGET|--workspace [TEST_ARGUMENTS...]');
 const workspace=target==='--workspace';
-const timeout=Number(process.env.DIM_TEST_TIMEOUT_MS??600_000);
-assert(Number.isSafeInteger(timeout)&&timeout>0,'DIM_TEST_TIMEOUT_MS must be a positive integer');
+const timeout=Number(process.env.LACUS_TEST_TIMEOUT_MS??600_000);
+assert(Number.isSafeInteger(timeout)&&timeout>0,'LACUS_TEST_TIMEOUT_MS must be a positive integer');
 const matches=readFileSync(artifacts,'utf8').split('\n').filter(Boolean).map(line=>JSON.parse(line))
   .filter(record=>record.reason==='compiler-artifact'&&record.profile.test&&record.executable&&(workspace||record.target.name===target));
 if(workspace) assert(matches.length,'Expected compiled workspace test targets');

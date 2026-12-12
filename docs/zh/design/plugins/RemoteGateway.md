@@ -42,7 +42,7 @@ RemoteGateway 只认证升级请求，并在连接上记录设备；此后的每
 | `TransportPlugin`（变更） | 进程 | 现有；不依赖 RemoteGateway 的任何内容 | 现有 `ListenAddresses`；新增 `entryHost` |
 | `ConnectionPlugin` / `RpcPlugin`（变更） | 进程 | 现有 | `ConnectionEntry {name, deviceId}`；Rpc 从不向带 `deviceId` 的连接提供管理方法 |
 
-此处定义的契约：设备记录与令牌、配对与轮换 HTTP 端点、`remote.*` 方法、`remote-devices.json` 格式。依赖的契约：Transport 的 `entryHost` 服务及其调用内的 `authenticate` 与 `handle` 请求（拟议的 Transport 变更，[语言中立](../../adr/002-plugin-scope.md)形式见 A.1，Rust 绑定见附录 G；依赖是单向的，RemoteGateway 依赖 Transport）、Connection 的入口记录、[方法](../contracts/session-boundary.md)契约（注册到 `managementMethods` 的命名空间，从不提供给已配对设备）、`pluginFiles`（扩展）（[App Server README](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)）、PluginManager 对插件本身的开启和关闭（[PluginManager](PluginManager.md)，[ADR 007](../../adr/007-plugin-configuration.md)），以及对业务来源 `remote` 的 Settings 类型化操作，用于入口是否打开和监听设置，其 schema 由 RemoteGateway 声明（ADR 002 D4）。RemoteGateway 不了解任何 Session 方法的含义，也不了解任何其他插件。
+此处定义的契约：设备记录与令牌、配对与轮换 HTTP 端点、`remote.*` 方法、`remote-devices.json` 格式。依赖的契约：Transport 的 `entryHost` 服务及其调用内的 `authenticate` 与 `handle` 请求（拟议的 Transport 变更，[语言中立](../../adr/002-plugin-scope.md)形式见 A.1，Rust 绑定见附录 G；依赖是单向的，RemoteGateway 依赖 Transport）、Connection 的入口记录、[方法](../contracts/session-boundary.md)契约（注册到 `managementMethods` 的命名空间，从不提供给已配对设备）、`pluginFiles`（扩展）（[App Server README](../../../../crates/lacus-app-server/README.md#trusted-plugin-storage)）、PluginManager 对插件本身的开启和关闭（[PluginManager](PluginManager.md)，[ADR 007](../../adr/007-plugin-configuration.md)），以及对业务来源 `remote` 的 Settings 类型化操作，用于入口是否打开和监听设置，其 schema 由 RemoteGateway 声明（ADR 002 D4）。RemoteGateway 不了解任何 Session 方法的含义，也不了解任何其他插件。
 
 ## 2. 数据与状态
 
@@ -71,7 +71,7 @@ flowchart TB
   classDef new fill:#d3f9d8,stroke:#2b8a3e,color:#000
 ```
 
-两个开关，分别归属。RemoteGateway 插件是否开启是结构性插件配置，由 PluginManager 保存：它决定 Dim 是否有远程功能，默认开启。入口是否打开是 RemoteGateway 的业务配置：它的 Settings 来源 `remote` 中的字段 `open`，默认 `false`，仅用户可改（所有者代表工具的写入不能改它），与 `bind`、`tls` 和 `plaintext` 并列（[ADR 002 D4](../../adr/002-plugin-scope.md)）。RemoteGateway 启动时读取该来源并跟随它的变更：`open` 变为 true 时打开入口，变为 false 时关闭入口，入口打开期间监听设置变更时重新绑定监听器（关闭并重新打开入口）；这些都不重载插件（A16）。入口关闭期间插件继续运行，因此 `remote.*`（设备、吊销、状态）仍然可用。关闭插件会随它的行关闭入口并移除 `remote.*`；没有插件依赖 RemoteGateway，因此不会重载任何其他插件。设备记录是位于 `pluginFiles`（扩展）中的宿主本地安全材料（原子替换、锁、格式版本、仅所有者可访问的文件）；文件损坏或不可读时失败即拒绝。邀约和活动连接位于内存中，重载或重启时丢失。Timeline 只保存 Session 所有者为远程调用写入的事实，不含设备归属（A2）。
+两个开关，分别归属。RemoteGateway 插件是否开启是结构性插件配置，由 PluginManager 保存：它决定 Lacus 是否有远程功能，默认开启。入口是否打开是 RemoteGateway 的业务配置：它的 Settings 来源 `remote` 中的字段 `open`，默认 `false`，仅用户可改（所有者代表工具的写入不能改它），与 `bind`、`tls` 和 `plaintext` 并列（[ADR 002 D4](../../adr/002-plugin-scope.md)）。RemoteGateway 启动时读取该来源并跟随它的变更：`open` 变为 true 时打开入口，变为 false 时关闭入口，入口打开期间监听设置变更时重新绑定监听器（关闭并重新打开入口）；这些都不重载插件（A16）。入口关闭期间插件继续运行，因此 `remote.*`（设备、吊销、状态）仍然可用。关闭插件会随它的行关闭入口并移除 `remote.*`；没有插件依赖 RemoteGateway，因此不会重载任何其他插件。设备记录是位于 `pluginFiles`（扩展）中的宿主本地安全材料（原子替换、锁、格式版本、仅所有者可访问的文件）；文件损坏或不可读时失败即拒绝。邀约和活动连接位于内存中，重载或重启时丢失。Timeline 只保存 Session 所有者为远程调用写入的事实，不含设备归属（A2）。
 
 ## 3. 流程
 
@@ -181,7 +181,7 @@ sequenceDiagram
 | `GET /ws` | WebSocket | 面向已配对设备的 App Server 协议 v3：全部 Session 方法 |
 | `remote.status/pair/devices/revoke/rotate_token` | 管理方法 | 入口与设备的本地管理；入口通过 Settings 来源 `remote` 中仅用户可改的字段 `open` 打开和关闭 |
 | `entryHost`（调用内的 `authenticate`、`handle`）、`ConnectionEntry` | Transport/Connection 变更（进程服务、数据记录） | 经认证的入口；设备连接从不获得管理方法 |
-| CLI | `/remote`、`/web`、`dimcode remote`、`dimcode web` | 用户入口 |
+| CLI | `/remote`、`/web`、`lacus remote`、`lacus web` | 用户入口 |
 
 详见：[附录 A](#附录-a-接口细节)。
 
@@ -215,7 +215,7 @@ sequenceDiagram
 
 ### 9.1 提供方在调用内向调用方发请求
 
-已撤回：rutis 是外部依赖，不向它提需求。认证与处理由 RemoteGateway 和 Transport 用 dim 侧的服务解决。
+已撤回：rutis 是外部依赖，不向它提需求。认证与处理由 RemoteGateway 和 Transport 用 Lacus 侧的服务解决。
 
 | 项 | 内容 |
 | --- | --- |
@@ -272,7 +272,7 @@ sequenceDiagram
 | 身份 | `ConnectionEntry.deviceId` 用于诊断与吊销；不授予超出入口方法集的任何权限 |
 | 反向请求 | 无：客户端发请求，服务端发通知（#5） |
 
-兼容性（来源：[protocol.rs](../../../../crates/dim-app-server/src/protocol.rs) 中的 `LOCAL_EXECUTION_METHODS`、`Call::is_management`；[connection.rs](../../../../crates/dim-app-server/src/connection.rs) 中的 `validate_call`）：
+兼容性（来源：[protocol.rs](../../../../crates/lacus-app-server/src/protocol.rs) 中的 `LOCAL_EXECUTION_METHODS`、`Call::is_management`；[connection.rs](../../../../crates/lacus-app-server/src/connection.rs) 中的 `validate_call`）：
 
 | 客户端 | 之前 | 之后 |
 | --- | --- | --- |
@@ -290,7 +290,7 @@ sequenceDiagram
 | `remote.revoke` | `{deviceId}` | 记录删除且连接关闭后返回 `{}` | Report |
 | `remote.rotate_token` | `{deviceId?}`（缺省：全部） | 标记持久化且连接关闭后返回 `{}` | Report |
 
-RemoteGateway 没有启动或停止方法。入口由业务来源 `remote` 中仅用户可改的字段 `open` 打开和关闭。RemoteGateway 在激活后于自己的任务中打开入口，从不在 `apply` 中打开：打开失败（绑定失败、TLS 文件不可读）记录在 `remote.status.error` 中，入口保持关闭，插件继续运行。插件本身用 PluginManager 的 `plugin.enable` / `plugin.disable` 开启和关闭（[PluginManager A.1](PluginManager.md#a1-方法managementmethods命名空间-plugin)）；插件关闭期间 `remote.*` 不注册。`open` 和监听设置 `bind`、`tls`、`plaintext` 经 Settings 类型化操作写入业务来源 `remote`，遵循 RemoteGateway 声明的 schema（该 schema 拒绝没有 `tls` 或 `plaintext: true` 的非 loopback `bind`）。CLI `/remote` 和 `dimcode remote start` 写入设置并带上 `open: true`，然后读取 `remote.status`；`dimcode remote stop` 写入 `open: false`。入口运行期间业务来源变更时，RemoteGateway 重新绑定监听器：以新设置关闭并重新打开入口（连接脱离），而不重载插件（A16）。
+RemoteGateway 没有启动或停止方法。入口由业务来源 `remote` 中仅用户可改的字段 `open` 打开和关闭。RemoteGateway 在激活后于自己的任务中打开入口，从不在 `apply` 中打开：打开失败（绑定失败、TLS 文件不可读）记录在 `remote.status.error` 中，入口保持关闭，插件继续运行。插件本身用 PluginManager 的 `plugin.enable` / `plugin.disable` 开启和关闭（[PluginManager A.1](PluginManager.md#a1-方法managementmethods命名空间-plugin)）；插件关闭期间 `remote.*` 不注册。`open` 和监听设置 `bind`、`tls`、`plaintext` 经 Settings 类型化操作写入业务来源 `remote`，遵循 RemoteGateway 声明的 schema（该 schema 拒绝没有 `tls` 或 `plaintext: true` 的非 loopback `bind`）。CLI `/remote` 和 `lacus remote start` 写入设置并带上 `open: true`，然后读取 `remote.status`；`lacus remote stop` 写入 `open: false`。入口运行期间业务来源变更时，RemoteGateway 重新绑定监听器：以新设置关闭并重新打开入口（连接脱离），而不重载插件（A16）。
 
 ### A.5 Capability 机制
 

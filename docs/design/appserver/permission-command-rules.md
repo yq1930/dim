@@ -66,7 +66,7 @@ Settings or assembly mechanism. The policy is owned by the
  +---------------------------------------------------------------+
 ```
 
-Dependencies point to the core: Permission (core, dim-agent-capabilities) depends only on the
+Dependencies point to the core: Permission (core, lacus-agent-capabilities) depends only on the
 Session port `CommandRulesHost` that the capabilities crate defines. App Server implements the
 port over its Settings source; capabilities never names App Server or Settings. No dependency is
 optional: every profile that installs Permission binds exactly one rules host (§4.2).
@@ -136,7 +136,7 @@ was cancelled is reported as cancellation.
 
 ### 4.2 Rust binding
 
-In `dim-agent-types::permission`, next to `PermissionPolicy` (one type, used by the port and by the
+In `lacus-agent-types::permission`, next to `PermissionPolicy` (one type, used by the port and by the
 App Server document):
 
 ```rust
@@ -148,7 +148,7 @@ pub struct CommandRule { pub command: String,
                          pub decision: CommandRuleDecision }
 ```
 
-In `dim-agent-capabilities::permission`:
+In `lacus-agent-capabilities::permission`:
 
 ```rust
 pub trait ReadCommandRules: Send + Sync + 'static {
@@ -174,7 +174,7 @@ Bindings per profile (exactly one each):
 | --- | --- |
 | `defaults::install`, `install_with_prompt`, `install_with_process_model` (mock App Server profile and test hosts) | `install_profile` binds the fixed empty host `NoCommandRules` with `session_value`, next to the `EmptyPromptHost` it already binds. Existing tests are unchanged |
 | `install_with_prompt_capability`, `install_local_execution`, `install_minimal_execution` | Bind nothing, like `PromptHost`: the host that installs them binds the port. Capability-only hosts (integration tests, the `xtask` local graph) bind `CommandRulesHost(Arc::new(NoCommandRules))` |
-| App Server product profile (`install_local_execution` in `main.rs`, its tests and the `xtask` App Server graph) | The profile calls `permission_rules::install(&mut builder)`, which adds the feature `CommandRules` and requires its Session part `CommandRules` (`require_feature`, Deps `Keyed<SettingsService>`); it provides `CommandRulesHost` reading `SettingsService::read::<PermissionSettings>(User)` on each call. `serve` registers the process part `PermissionRulesPlugin` (`register_part`, Deps `Keyed<SettingsService>` and `Keyed<ManagementMethods>`, owner row `permission`) with local execution, next to `mcp` and `skills`; it provides the management methods. Both live in `dim-app-server/src/permission_rules.rs` with the `PermissionSettings` document type (`NAMESPACE = "permission"`, `USER_FILE = "permission.json"`, no `PROJECT_FILE`) |
+| App Server product profile (`install_local_execution` in `main.rs`, its tests and the `xtask` App Server graph) | The profile calls `permission_rules::install(&mut builder)`, which adds the feature `CommandRules` and requires its Session part `CommandRules` (`require_feature`, Deps `Keyed<SettingsService>`); it provides `CommandRulesHost` reading `SettingsService::read::<PermissionSettings>(User)` on each call. `serve` registers the process part `PermissionRulesPlugin` (`register_part`, Deps `Keyed<SettingsService>` and `Keyed<ManagementMethods>`, owner row `permission`) with local execution, next to `mcp` and `skills`; it provides the management methods. Both live in `lacus-app-server/src/permission_rules.rs` with the `PermissionSettings` document type (`NAMESPACE = "permission"`, `USER_FILE = "permission.json"`, no `PROJECT_FILE`) |
 
 ## 5. Flows
 
@@ -361,7 +361,7 @@ or a workspace, wildcard or regular-expression patterns, and an `ask` decision w
 
 | Legacy kind | Decision and user-visible effect | Where it lives |
 | --- | --- | --- |
-| Project-file or per-workspace scope | Rejected. Rules are one user-scope list for every workspace. The Permissions page has no scope selector, and a `.dimcode/permission.json` in the workspace is not read | §3.1, §7; [ADR 003](../../adr/003-approval-scope.md) D3 |
+| Project-file or per-workspace scope | Rejected. Rules are one user-scope list for every workspace. The Permissions page has no scope selector, and a `.lacus/permission.json` in the workspace is not read | §3.1, §7; [ADR 003](../../adr/003-approval-scope.md) D3 |
 | Wildcard, glob or regular-expression pattern | Rejected. `command` is compared word by word as written, `*` included; only `exact` and `prefix` exist. No pattern syntax, preview or parser | §3.1, §5.1 |
 | `ask` decision, with `defaultAction` | Rejected. A rule is `allow` or `deny`, and an unmatched command follows the Session preset. Asking is the preset's decision alone ([ADR 018](../../adr/018-permission-is-the-preset.md)); there is no `toolApproval` field, and an allow rule answers only the question the preset already asks | §5.2; [Permission policy contract](../../architecture/rust-agent/plugins/Permission.md#policy-contract) |
 
@@ -405,7 +405,7 @@ changes an accepted decision.
 
 ## 11. Acceptance (flow tests)
 
-Permission flow (`crates/dim-agent-capabilities/tests/permission_flow.rs`, a test host whose rules
+Permission flow (`crates/lacus-agent-capabilities/tests/permission_flow.rs`, a test host whose rules
 the test changes between calls):
 
 1. Workspace-write, rule `allow cargo test (prefix)`: `exec` with `cargo test -p x` runs with no
@@ -419,14 +419,14 @@ the test changes between calls):
    `approval/cancelled` carrying the rule's reason, and the tool did not run.
 6. A read failure denies the command call; a non-command tool in the same turn is unaffected.
 
-App Server flow (`crates/dim-app-server/tests/`):
+App Server flow (`crates/lacus-app-server/tests/`):
 
 7. `permission.set_rules` writes a rule; the next `exec` in an already open Session follows it.
    A stale revision returns `permission_rules_conflict`; a rule with `;` is rejected; a
-   `.dimcode/permission.json` in the workspace has no effect.
+   `.lacus/permission.json` in the workspace has no effect.
 
-Implemented by `crates/dim-agent-capabilities/tests/permission_flow.rs` (1-6) and
-`crates/dim-app-server/tests/transport_flow/permission_rules.rs` (7).
+Implemented by `crates/lacus-agent-capabilities/tests/permission_flow.rs` (1-6) and
+`crates/lacus-app-server/tests/transport_flow/permission_rules.rs` (7).
 
 ## 12. Implementation notes
 

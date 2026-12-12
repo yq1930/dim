@@ -19,7 +19,7 @@ capabilities and existing branches. `AgentProfile.tools` is not applied.
 | Provider, process | Validate advertised effort/tier support and produce typed model configuration. |
 | Agents, Session entry | Serve profile adoption through `sessionMethods`; no adopted state or background reconciler. |
 | Prompt, branch | Order configuration commands, supersede work, atomically publish facts and rebuild state. |
-| PromptSources, Session | Construct the existing `dim/session` System entry from the selected text. |
+| PromptSources, Session | Construct the existing `lacus/session` System entry from the selected text. |
 | CLI | Parse commands, list choices and render replies; no preference authority or shadow configuration. |
 
 The Session entry extends Agents' public entry surface. Its factory captures only
@@ -32,7 +32,7 @@ from its `apply`, and reads the addressed branch's public Prompt service per
 call. The Session's method table owns admission, tasks and cleanup of the
 registration; unload reports interruption and releases the waiter without
 revoking committed Prompt commands. The entry stores no adopted configuration. Its implementation is
-[Agents' configuration entry](../../crates/dim-app-server/src/agents/configuration.rs).
+[Agents' configuration entry](../../crates/lacus-app-server/src/agents/configuration.rs).
 
 ## Existing mechanisms
 
@@ -286,7 +286,7 @@ session.agent.update {sessionId, branchId, agentId}
 
 It uses existing `sessionMethods` admission/cancellation and supports `main` only.
 Agents resolves a currently available profile by exact ID. Its `systemPrompt`
-replaces the `dim/session` entry. An absent profile model preserves the adopted
+replaces the `lacus/session` entry. An absent profile model preserves the adopted
 model and preferences. A specified model adopts the resolved target's defaults,
 including when it names the current model. Names/descriptions remain UI data.
 No tool list, permission or Session ownership record is written.

@@ -1,0 +1,18 @@
+[package]
+name = "lacus-auto-review"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The auto permission preset's review of asked tool calls, as a rutis plugin"
+
+[dependencies]
+lacus-agent-capabilities.workspace = true
+lacus-agent-runtime.workspace = true
+lacus-agent-types.workspace = true
+lacus-app-server.workspace = true
+rutis.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true

@@ -1,7 +1,7 @@
 # Prompt
 
-Owner: [prompt.rs](../../../../crates/dim-agent-capabilities/src/prompt.rs) and
-[prompt_state.rs](../../../../crates/dim-agent-capabilities/src/prompt_state.rs).
+Owner: [prompt.rs](../../../../crates/lacus-agent-capabilities/src/prompt.rs) and
+[prompt_state.rs](../../../../crates/lacus-agent-capabilities/src/prompt_state.rs).
 Loads and adopts prompt/model/tool configuration in timeline order, exposes
 ConfigureControl and projects adopted prompt and configuration state.
 `Branch::get<PromptSnapshot>()` reads the last adopted `context/configured` without
@@ -61,10 +61,10 @@ owners, rule check and complete-candidate concurrency limit.
 
 ## PromptGuide
 
-Owner: [prompt_guide.rs](../../../../crates/dim-agent-capabilities/src/prompt_guide.rs).
+Owner: [prompt_guide.rs](../../../../crates/lacus-agent-capabilities/src/prompt_guide.rs).
 Holds the Session's input-guide entries, the frame and the composition over
 them, and registers the two entries of the markers Prompt itself writes,
-`dim-state` and `dim-rule`, from its own `apply`
+`lacus-state` and `lacus-rule`, from its own `apply`
 ([Prompt design §2 and §3](../../../design/plugins/Prompt.md#2-the-entry-route)).
 Each other writer registers its own entries; the composition orders what is in
 force for a branch by `order` and first marker, so neither load order nor
@@ -127,7 +127,7 @@ through the request Loop assembles, never through a request of their own.
 `a_composition_that_moved_and_returned_while_its_branch_opens_is_adopted`,
 `an_entry_that_returns_during_the_open_adoption_is_adopted`,
 `each_branch_keeps_its_own_entries`, `the_frame_states_the_compaction_handle`;
-[reload.rs](../../../../crates/dim-app-server/tests/transport_flow/reload.rs):
+[reload.rs](../../../../crates/lacus-app-server/tests/transport_flow/reload.rs):
 `an_entry_leaves_with_its_contributor`.
 
 <!-- generated:plugin PromptGuide — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->

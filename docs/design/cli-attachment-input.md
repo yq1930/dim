@@ -10,7 +10,7 @@ The [Attachments client contract](plugins/Attachments.md#a3-cli-contract) and
 [feature list](../feature-list.md#input-references-and-attachments) define the required sources:
 clipboard images/files, `@` file selection, pasted/dropped paths, multiline and large text,
 mixed attachments, marker removal and headless images. All enter through existing public RPC.
-The [native CLI contract](../../crates/dim-cli/README.md) describes the executable. The current
+The [native CLI contract](../../crates/lacus-cli/README.md) describes the executable. The current
 editor holds ordered text, paste, file-reference and image items.
 
 ## Ownership and entry points
@@ -244,7 +244,7 @@ tmux or screen the probe is answered by the multiplexer and the native path stay
 lists the clipboard's types, which the terminal answers without asking, then requests one: an
 image (PNG, JPEG, WebP or GIF, in that order) before text; other image types, such as TIFF, are skipped so
 text listed beside them is still inserted. File lists are not read this way, as their paths name the terminal's machine. The terminal may ask the user to allow the
-read; the request carries the name `dim` and a password fixed for the process, so a terminal that
+read; the request carries the name `lacus` and a password fixed for the process, so a terminal that
 remembers the answer asks once per run. A denial, an error status, an empty choice or no answer
 within 60 seconds shows the error and keeps the draft; replies to an earlier, abandoned read are
 ignored by their request id, and a reply that stops mid-sequence for 5 seconds is dropped so keys
@@ -348,7 +348,7 @@ Connection loss can also leave a put or submission outcome unknown and uses that
 behavior. No automatic retry, lookup-based recovery or persistent local recovery store is added.
 Only a proven pre-commit rejection is safely resubmittable. For v3 `session.submit`,
 `error.data.appError` is one of the seven
-[guaranteed pre-commit rejections](../../crates/dim-app-server/README.md#session-submission-errors):
+[guaranteed pre-commit rejections](../../crates/lacus-app-server/README.md#session-submission-errors):
 `invalid_params`, `session_invalid_input`, `session_closed`, `session_build_failed`,
 `service_reloading`, `unknown_method` or `input_blocked`.
 They retain their ordinary error diagnostics; every other error, including `submission_unknown`
@@ -363,7 +363,7 @@ RPC contracts; headless slash commands remain literal model text.
 
 ## Headless images
 
-`dimcode exec [resume SESSION_ID] [--image PATH ...] [-p TEXT] [--json]` accepts repeated image
+`lacus exec [resume SESSION_ID] [--image PATH ...] [-p TEXT] [--json]` accepts repeated image
 arguments and image-only requests. When text is supplied through `-p` or redirected stdin, its
 text part comes first, followed by images in argument order. Relative image paths use the
 invoking process's cwd. Apply the same scaling rule and encoded-frame limit before submission;
@@ -380,9 +380,9 @@ Headless execution does not inspect the clipboard or infer images/file reference
 Its notification output and approval/stop semantics remain the existing exec contract.
 
 ```text
-$ dimcode exec --image before.png --image after.png -p 'Explain the change'
-$ dimcode exec resume <session-id> --image screenshot.png --json > run.jsonl
-$ printf '%s\n' 'Describe the screenshot' | dimcode exec --image screenshot.png
+$ lacus exec --image before.png --image after.png -p 'Explain the change'
+$ lacus exec resume <session-id> --image screenshot.png --json > run.jsonl
+$ printf '%s\n' 'Describe the screenshot' | lacus exec --image screenshot.png
 ```
 
 ## Impact and verification

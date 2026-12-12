@@ -30,14 +30,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -45,7 +45,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -60,25 +60,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -86,13 +86,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -107,14 +107,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -122,7 +122,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -137,14 +137,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -152,7 +152,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -167,14 +167,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -182,7 +182,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -197,14 +197,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -212,7 +212,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -227,14 +227,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -242,7 +242,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -257,14 +257,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -272,7 +272,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -287,14 +287,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -302,7 +302,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -317,14 +317,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -332,7 +332,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -347,14 +347,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -362,7 +362,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -377,14 +377,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -392,7 +392,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -407,14 +407,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -422,7 +422,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -437,14 +437,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -452,7 +452,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -467,14 +467,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -482,7 +482,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -497,14 +497,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -512,7 +512,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -527,14 +527,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -542,7 +542,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -557,14 +557,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -572,7 +572,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -587,14 +587,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -602,7 +602,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -617,14 +617,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -632,7 +632,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -647,14 +647,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -662,7 +662,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -677,14 +677,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -692,7 +692,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -707,14 +707,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -722,7 +722,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -737,14 +737,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -752,7 +752,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -767,25 +767,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -793,13 +793,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -824,36 +824,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "scope": null,
             "provider": 47,
             "generation": 1
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "provider": 3,
             "generation": 1
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "provider": 6,
             "generation": 1
@@ -861,13 +861,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "provider": 47,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "provider": 3,
             "declared": true,
             "external": true
@@ -882,27 +882,27 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::collaboration::Collaboration",
+            "service": "lacus_app_server::collaboration::Collaboration",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
@@ -914,31 +914,31 @@
         ],
         "resolved": [
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "provider": 44,
             "generation": 1
           },
           {
-            "service": "dim_app_server::collaboration::Collaboration",
+            "service": "lacus_app_server::collaboration::Collaboration",
             "scope": null,
             "provider": 45,
             "generation": 1
           },
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "scope": null,
             "provider": 47,
             "generation": 1
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "provider": 3,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -952,25 +952,25 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "provider": 44,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::connection::ConnectionHub",
+            "service": "lacus_app_server::connection::ConnectionHub",
             "provider": 47,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "provider": 3,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -991,36 +991,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::ui_host::UiHost",
+            "service": "lacus_app_server::ui_host::UiHost",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "scope": null,
             "provider": 3,
             "generation": 1
           },
           {
-            "service": "dim_app_server::ui_host::UiHost",
+            "service": "lacus_app_server::ui_host::UiHost",
             "scope": null,
             "provider": 46,
             "generation": 1
@@ -1028,19 +1028,19 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::control::ServerControl",
+            "service": "lacus_app_server::control::ServerControl",
             "provider": 3,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::ui_host::UiHost",
+            "service": "lacus_app_server::ui_host::UiHost",
             "provider": 46,
             "declared": true,
             "external": true
@@ -1065,47 +1065,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::collaboration::CollaborationDirectory",
+            "service": "lacus_app_server::collaboration::CollaborationDirectory",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "provider": 44,
             "generation": 1
           },
           {
-            "service": "dim_app_server::collaboration::CollaborationDirectory",
+            "service": "lacus_app_server::collaboration::CollaborationDirectory",
             "scope": null,
             "provider": 43,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1113,25 +1113,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "provider": 44,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::collaboration::CollaborationDirectory",
+            "service": "lacus_app_server::collaboration::CollaborationDirectory",
             "provider": 43,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1146,27 +1146,27 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::agents::AgentDirectory",
+            "service": "lacus_app_server::agents::AgentDirectory",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::storage::timeline::SessionStore",
+            "service": "lacus_app_server::storage::timeline::SessionStore",
             "scope": null,
             "status": "Ready"
           },
@@ -1178,31 +1178,31 @@
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::agents::AgentDirectory",
+            "service": "lacus_app_server::agents::AgentDirectory",
             "scope": null,
             "provider": 42,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "provider": 6,
             "generation": 1
           },
           {
-            "service": "dim_app_server::storage::timeline::SessionStore",
+            "service": "lacus_app_server::storage::timeline::SessionStore",
             "scope": null,
             "provider": 7,
             "generation": 1
@@ -1216,31 +1216,31 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::agents::AgentDirectory",
+            "service": "lacus_app_server::agents::AgentDirectory",
             "provider": 42,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "provider": 6,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::storage::timeline::SessionStore",
+            "service": "lacus_app_server::storage::timeline::SessionStore",
             "provider": 7,
             "declared": true,
             "external": true
@@ -1281,12 +1281,12 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
@@ -1298,13 +1298,13 @@
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -1318,13 +1318,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -1345,36 +1345,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1382,19 +1382,19 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1409,25 +1409,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1435,13 +1435,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1456,25 +1456,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1482,13 +1482,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1503,36 +1503,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1540,19 +1540,19 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1567,25 +1567,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1593,13 +1593,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1614,47 +1614,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "provider": 29,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1662,25 +1662,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "provider": 29,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1695,25 +1695,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "provider": 29,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -1721,13 +1721,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "provider": 29,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -1742,14 +1742,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -1757,7 +1757,7 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -1772,25 +1772,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1798,13 +1798,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1819,25 +1819,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "provider": 29,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -1845,13 +1845,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "provider": 29,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -1866,25 +1866,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "scope": null,
             "provider": 29,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -1892,13 +1892,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host_platform::HostPlatform",
+            "service": "lacus_agent_capabilities::host_platform::HostPlatform",
             "provider": 29,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -1913,25 +1913,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
+            "service": "lacus_agent_capabilities::execution_settings::ExecutionSettingsHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
+            "service": "lacus_agent_capabilities::execution_settings::ExecutionSettingsHost",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
@@ -1939,13 +1939,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
+            "service": "lacus_agent_capabilities::execution_settings::ExecutionSettingsHost",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
@@ -1960,14 +1960,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -1975,7 +1975,7 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -1990,25 +1990,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2016,13 +2016,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2037,25 +2037,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2063,13 +2063,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2084,69 +2084,69 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::mcp::publication::Publication",
+            "service": "lacus_app_server::mcp::publication::Publication",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "scope": null,
             "provider": 1,
             "generation": 0
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::mcp::publication::Publication",
+            "service": "lacus_app_server::mcp::publication::Publication",
             "scope": null,
             "provider": 24,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2154,37 +2154,37 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "provider": 1,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::mcp::publication::Publication",
+            "service": "lacus_app_server::mcp::publication::Publication",
             "provider": 24,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2199,25 +2199,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "scope": null,
             "provider": 1,
             "generation": 0
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2225,13 +2225,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host::CredentialVariablesHost",
+            "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
             "provider": 1,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2246,14 +2246,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2261,7 +2261,7 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2276,25 +2276,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2302,13 +2302,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2323,74 +2323,74 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
-            "scope": null,
-            "status": "Ready"
-          },
-          {
-            "service": "dim_app_server::methods::ManagementMethods",
-            "scope": null,
-            "status": "Ready"
-          },
-          {
-            "service": "dim_app_server::settings::SettingsService",
-            "scope": null,
-            "status": "Ready"
-          },
-          {
             "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
+            "scope": null,
+            "status": "Ready"
+          },
+          {
+            "service": "lacus_agent_runtime::parts::PartRegistry",
+            "scope": null,
+            "status": "Ready"
+          },
+          {
+            "service": "lacus_app_server::methods::ManagementMethods",
+            "scope": null,
+            "status": "Ready"
+          },
+          {
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
+            "scope": null,
+            "provider": 42,
+            "generation": 1
+          },
+          {
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
-            "generation": 1
-          },
-          {
-            "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
-            "scope": null,
-            "provider": 42,
             "generation": 1
           }
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
+            "provider": 42,
+            "declared": true,
+            "external": true
+          },
+          {
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
-            "declared": true,
-            "external": true
-          },
-          {
-            "service": "dyn rutis_bridge::session::services::HostDispatch#sessions",
-            "provider": 42,
             "declared": true,
             "external": true
           }
@@ -2404,36 +2404,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2441,19 +2441,19 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2468,14 +2468,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
@@ -2483,7 +2483,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
@@ -2498,25 +2498,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "scope": null,
             "provider": 50,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2524,13 +2524,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::parts::PartRegistry",
+            "service": "lacus_agent_runtime::parts::PartRegistry",
             "provider": 50,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2545,25 +2545,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2571,13 +2571,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2592,25 +2592,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "provider": 6,
             "generation": 1
@@ -2618,13 +2618,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "provider": 6,
             "declared": true,
             "external": true
@@ -2639,47 +2639,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host::ModelSelectionHost",
+            "service": "lacus_agent_capabilities::host::ModelSelectionHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::SelectableModelsHost",
+            "service": "lacus_agent_capabilities::host::SelectableModelsHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host::ModelSelectionHost",
+            "service": "lacus_agent_capabilities::host::ModelSelectionHost",
             "scope": null,
             "provider": 14,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::SelectableModelsHost",
+            "service": "lacus_agent_capabilities::host::SelectableModelsHost",
             "scope": null,
             "provider": 14,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "scope": null,
             "provider": 16,
             "generation": 1
@@ -2687,25 +2687,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host::ModelSelectionHost",
+            "service": "lacus_agent_capabilities::host::ModelSelectionHost",
             "provider": 14,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::SelectableModelsHost",
+            "service": "lacus_agent_capabilities::host::SelectableModelsHost",
             "provider": 14,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::settings::SettingsService",
+            "service": "lacus_app_server::settings::SettingsService",
             "provider": 16,
             "declared": true,
             "external": true
@@ -2720,80 +2720,80 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
+            "service": "lacus_agent_capabilities::host::ModelHost",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::codex_oauth::OpenAICodexOAuthService",
+            "service": "lacus_app_server::codex_oauth::OpenAICodexOAuthService",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::grok_oauth::GrokOAuthService",
+            "service": "lacus_app_server::grok_oauth::GrokOAuthService",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
+            "service": "lacus_agent_capabilities::host::ModelHost",
             "scope": null,
             "provider": 5,
             "generation": 1
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "scope": null,
             "provider": 44,
             "generation": 1
           },
           {
-            "service": "dim_app_server::codex_oauth::OpenAICodexOAuthService",
+            "service": "lacus_app_server::codex_oauth::OpenAICodexOAuthService",
             "scope": null,
             "provider": 12,
             "generation": 1
           },
           {
-            "service": "dim_app_server::grok_oauth::GrokOAuthService",
+            "service": "lacus_app_server::grok_oauth::GrokOAuthService",
             "scope": null,
             "provider": 13,
             "generation": 1
           },
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "scope": null,
             "provider": 9,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "provider": 6,
             "generation": 1
@@ -2801,43 +2801,43 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
+            "service": "lacus_agent_capabilities::host::ModelHost",
             "provider": 5,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::agents::AgentIndex",
+            "service": "lacus_app_server::agents::AgentIndex",
             "provider": 44,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::codex_oauth::OpenAICodexOAuthService",
+            "service": "lacus_app_server::codex_oauth::OpenAICodexOAuthService",
             "provider": 12,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::grok_oauth::GrokOAuthService",
+            "service": "lacus_app_server::grok_oauth::GrokOAuthService",
             "provider": 13,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "provider": 9,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "provider": 6,
             "declared": true,
             "external": true
@@ -2852,25 +2852,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -2878,13 +2878,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -2899,25 +2899,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -2925,13 +2925,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -2946,25 +2946,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "scope": null,
             "provider": 9,
             "generation": 1
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "scope": null,
             "provider": 8,
             "generation": 1
@@ -2972,13 +2972,13 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::managed_provider::ManagedProviders",
+            "service": "lacus_app_server::managed_provider::ManagedProviders",
             "provider": 9,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_app_server::methods::ManagementMethods",
+            "service": "lacus_app_server::methods::ManagementMethods",
             "provider": 8,
             "declared": true,
             "external": true
@@ -2993,14 +2993,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "scope": null,
             "provider": 4,
             "generation": 1
@@ -3008,7 +3008,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::file_storage::FileStorage",
+            "service": "lacus_agent_capabilities::file_storage::FileStorage",
             "provider": 4,
             "declared": true,
             "external": true
@@ -3043,14 +3043,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "scope": null,
             "provider": 6,
             "generation": 1
@@ -3058,7 +3058,7 @@
         ],
         "reads": [
           {
-            "service": "dim_app_server::storage::sqlite::SqliteStorage",
+            "service": "lacus_app_server::storage::sqlite::SqliteStorage",
             "provider": 6,
             "declared": true,
             "external": true
@@ -3107,234 +3107,6 @@
       }
     ],
     "bindings": [
-      {
-        "service": "dim_agent_capabilities::environment_clients::SessionClientsHost",
-        "provider": 47,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::execution_settings::ExecutionSettingsHost",
-        "provider": 27,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::file_access::WorktreeAssociations",
-        "provider": 7,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::file_storage::FileStorage",
-        "provider": 4,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::AuxiliaryModelHost",
-        "provider": 14,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::CredentialVariablesHost",
-        "provider": 1,
-        "generation": 0,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::ModelHost",
-        "provider": 5,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::ModelSelectionHost",
-        "provider": 14,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::ProviderConnectionResolver",
-        "provider": 14,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::SelectableModelsHost",
-        "provider": 14,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::SessionFilesHost",
-        "provider": 7,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host_platform::HostPlatform",
-        "provider": 29,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::prompt_suggestion::PromptSuggestionSettingsHost",
-        "provider": 28,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::skills::catalog::SkillsCatalog",
-        "provider": 35,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::parts::PartRegistry",
-        "provider": 50,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::agents::AgentDirectory",
-        "provider": 42,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::agents::AgentIndex",
-        "provider": 44,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::agents::sessions::SessionPermissions",
-        "provider": 42,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::codex_oauth::OpenAICodexOAuthService",
-        "provider": 12,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::collaboration::Collaboration",
-        "provider": 45,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::collaboration::CollaborationDirectory",
-        "provider": 43,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::connection::ConnectionHub",
-        "provider": 47,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::control::ServerControl",
-        "provider": 3,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::grok_oauth::GrokOAuthService",
-        "provider": 13,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::hooks_settings::HooksService",
-        "provider": 37,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::managed_provider::ManagedProviders",
-        "provider": 9,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::mcp::McpService",
-        "provider": 25,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::mcp::auth::McpAuth",
-        "provider": 25,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::mcp::publication::Publication",
-        "provider": 24,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::methods::ManagementMethods",
-        "provider": 8,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::plugin_files::PluginFileTransactions",
-        "provider": 10,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::provider::ProviderService",
-        "provider": 14,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::settings::SettingsService",
-        "provider": 16,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::settings::workflow_files::WorkflowFiles",
-        "provider": 16,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::storage::sqlite::SqliteStorage",
-        "provider": 6,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::storage::timeline::SessionStore",
-        "provider": 7,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::transport::ListenAddresses",
-        "provider": 49,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_app_server::ui_host::UiHost",
-        "provider": 46,
-        "generation": 1,
-        "removing": false
-      },
       {
         "service": "dyn rutis_bridge::catalog::PluginCatalog#rutis-bridge/catalog",
         "provider": 2,
@@ -3404,6 +3176,234 @@
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#workflowFiles",
         "provider": 16,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::environment_clients::SessionClientsHost",
+        "provider": 47,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::execution_settings::ExecutionSettingsHost",
+        "provider": 27,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::file_access::WorktreeAssociations",
+        "provider": 7,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::file_storage::FileStorage",
+        "provider": 4,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::AuxiliaryModelHost",
+        "provider": 14,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::CredentialVariablesHost",
+        "provider": 1,
+        "generation": 0,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::ModelHost",
+        "provider": 5,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::ModelSelectionHost",
+        "provider": 14,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::ProviderConnectionResolver",
+        "provider": 14,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::SelectableModelsHost",
+        "provider": 14,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::SessionFilesHost",
+        "provider": 7,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host_platform::HostPlatform",
+        "provider": 29,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::prompt_suggestion::PromptSuggestionSettingsHost",
+        "provider": 28,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::skills::catalog::SkillsCatalog",
+        "provider": 35,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::parts::PartRegistry",
+        "provider": 50,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::agents::AgentDirectory",
+        "provider": 42,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::agents::AgentIndex",
+        "provider": 44,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::agents::sessions::SessionPermissions",
+        "provider": 42,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::codex_oauth::OpenAICodexOAuthService",
+        "provider": 12,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::collaboration::Collaboration",
+        "provider": 45,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::collaboration::CollaborationDirectory",
+        "provider": 43,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::connection::ConnectionHub",
+        "provider": 47,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::control::ServerControl",
+        "provider": 3,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::grok_oauth::GrokOAuthService",
+        "provider": 13,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::hooks_settings::HooksService",
+        "provider": 37,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::managed_provider::ManagedProviders",
+        "provider": 9,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::mcp::McpService",
+        "provider": 25,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::mcp::auth::McpAuth",
+        "provider": 25,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::mcp::publication::Publication",
+        "provider": 24,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::methods::ManagementMethods",
+        "provider": 8,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::plugin_files::PluginFileTransactions",
+        "provider": 10,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::provider::ProviderService",
+        "provider": 14,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::settings::SettingsService",
+        "provider": 16,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::settings::workflow_files::WorkflowFiles",
+        "provider": 16,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::storage::sqlite::SqliteStorage",
+        "provider": 6,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::storage::timeline::SessionStore",
+        "provider": 7,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::transport::ListenAddresses",
+        "provider": 49,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_app_server::ui_host::UiHost",
+        "provider": 46,
         "generation": 1,
         "removing": false
       },

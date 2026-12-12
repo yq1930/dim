@@ -77,7 +77,7 @@ or Session-wide route cache. All resources register cleanup before use and start
 | Member Approval's end operation | End an original request nobody answered, with the reason the member's call reports (§5); a stale identity answers `Unknown` |
 | Branch Timeline and Dispatcher | Consume delegation, submitted-input and decision-tool facts in order |
 | Session/branch input and input withdrawal | Deliver final request content and retire unapplied requests |
-| ToolRegistry, PromptRegistry guide entries and Session method registry | Publish decision tools, the producer-owned `dim-agent-approval` input guide and the detail query below |
+| ToolRegistry, PromptRegistry guide entries and Session method registry | Publish decision tools, the producer-owned `lacus-agent-approval` input guide and the detail query below |
 | Session and branch lifecycle | Bound route admission, observation tasks and cleanup |
 
 Branch subscriptions are installed before the branch's committed events are replayed, and live
@@ -115,7 +115,7 @@ is no authorization. Members, teammates, another leader and a fork cannot answer
 
 Collaboration submits one `input/message` through the leader branch input entry, with
 `submission_id = "collaboration-approval:<approvalId>"` and Steer mode. Its first raw block is
-an escaped `dim-agent-approval` element whose body is the JSON `{approvalId, descriptor}`.
+an escaped `lacus-agent-approval` element whose body is the JSON `{approvalId, descriptor}`.
 When its decision tools are mounted, the producer contributes its marker guide under
 [model-facing prompts](model-prompts.md#6-the-input-guide). A mount list excluding either decision
 tool disables the route and its guide; `interactive` never selects assembly or the prompt prefix.
@@ -148,7 +148,7 @@ that reply; it does not re-read the leader afterwards.
 Original termination, assignment cancellation and destination closure settle through the leader's
 own facts; the member runs no wait on the leader. For a delivered request the terminal
 `input/message` uses `submission_id = "collaboration-approval-ended:<approvalId>"`, Append mode,
-and a raw `dim-agent-approval-ended` element containing the same `{approvalId, descriptor}`.
+and a raw `lacus-agent-approval-ended` element containing the same `{approvalId, descriptor}`.
 One member-owned task submits the request before its terminal input, even if the member's ask
 ends during request submission. If request submission fails, it sends no terminal input.
 The owning leader consumes this committed terminal input to retire its route. Terminal inputs
@@ -277,7 +277,7 @@ cannot reopen it. It uses the [existing notice contract](appserver/session-notic
 | Leader detaches / client disconnects | Detach is not Session close. Pending requests remain answerable on another attached client; attach replays leader pending Approval requests and clients query details again |
 | Leader closes while detached member work continues | Existing detached-work contract remains. Pending asks are denied; a member branch with no live assignment denies later asks instead of forwarding to a dead leader |
 | Leader cannot decide (`interactive: false` or decision tools not mounted) | Before ending the ask, send an ordinary leader message to the original member branch explaining the specific cause; create no driving leader approval input |
-| Headless `dimcode exec` needs leader approval | Existing client denies it, stops/settles and exits 3; cancellation settles the member ask. No unattended allow fallback |
+| Headless `lacus exec` needs leader approval | Existing client denies it, stops/settles and exits 3; cancellation settles the member ask. No unattended allow fallback |
 
 A definitively failed input submission denies the original ask; an uncertain reply is looked up
 by submission identity before retry or settlement. If denial cannot be delivered because a service

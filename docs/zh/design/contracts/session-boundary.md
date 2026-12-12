@@ -109,7 +109,7 @@ sequenceDiagram
 
 连接的入口记录是唯一的检查。获得管理方法即授予宿主管理员权限。
 
-每个提供管理方法的进程部件都依赖 `managementMethods`，并在自己的 `apply` 中注册它的命名空间（[methods.rs](../../../../crates/dim-app-server/src/methods.rs)）。方法表在注册时检查命名空间（A.1 保留名），并拒绝已被注册的命名空间；被拒绝的注册使发起注册的部件失败。一个名称属于作为其前缀或与其相等的最长命名空间。已撤回的命名空间仍持有它的名称：方法表记住注册它的行，父命名空间从不应答这些名称。Rpc 依赖方法表而不依赖任何提供方，每次调用时读取它（[connection.rs](../../../../crates/dim-app-server/src/connection.rs)）。命名空间已撤回的名称，按注册它的行的状态作答，用 `loader.get(row)` 读取：未运行且未失败的行（尚未启动、Pending、Loading，或新旧两代之间）返回可重试的 `service_reloading`；修复或重启之前无法再运行的行（Failed、Unresolved、Stopped，或 Disposed：已移除且不能重启）返回不可重试的 `service_unavailable`；已禁用或不存在的行，或处于 Active 但没有重新注册该命名空间的行，返回 `unknown_method`。从没有命名空间持有过的名称返回 `unknown_method`，因此仍处于 Pending、或在注册前就已失败的提供方，其名称都是 `unknown_method`。Rpc、已打开的连接和其他命名空间都不受影响。提供方卸载前已受理的调用属于该提供方，由它按方法的 `interruption` 回复（A.1）：`report` 调用以 `operation_interrupted` 结束，`drain` 调用回复自己的结果，提供方的卸载等待它受理的每个调用。
+每个提供管理方法的进程部件都依赖 `managementMethods`，并在自己的 `apply` 中注册它的命名空间（[methods.rs](../../../../crates/lacus-app-server/src/methods.rs)）。方法表在注册时检查命名空间（A.1 保留名），并拒绝已被注册的命名空间；被拒绝的注册使发起注册的部件失败。一个名称属于作为其前缀或与其相等的最长命名空间。已撤回的命名空间仍持有它的名称：方法表记住注册它的行，父命名空间从不应答这些名称。Rpc 依赖方法表而不依赖任何提供方，每次调用时读取它（[connection.rs](../../../../crates/lacus-app-server/src/connection.rs)）。命名空间已撤回的名称，按注册它的行的状态作答，用 `loader.get(row)` 读取：未运行且未失败的行（尚未启动、Pending、Loading，或新旧两代之间）返回可重试的 `service_reloading`；修复或重启之前无法再运行的行（Failed、Unresolved、Stopped，或 Disposed：已移除且不能重启）返回不可重试的 `service_unavailable`；已禁用或不存在的行，或处于 Active 但没有重新注册该命名空间的行，返回 `unknown_method`。从没有命名空间持有过的名称返回 `unknown_method`，因此仍处于 Pending、或在注册前就已失败的提供方，其名称都是 `unknown_method`。Rpc、已打开的连接和其他命名空间都不受影响。提供方卸载前已受理的调用属于该提供方，由它按方法的 `interruption` 回复（A.1）：`report` 调用以 `operation_interrupted` 结束，`drain` 调用回复自己的结果，提供方的卸载等待它受理的每个调用。
 
 ## 4. 时序与冲突
 
@@ -237,12 +237,12 @@ sequenceDiagram
 | 命名空间 | `<segment>(.<segment>)*`，段为 `[a-z][a-z0-9_]*`，最多 128 字节，由注册它的部件拥有；命名空间本身可以是一个方法（`session.rename`）。不符合该语法的命名空间在注册时被拒绝，被调用的名称不符合该语法时不做任何查找，直接为 `unknown_method` |
 | 注册 | 部件在自己的 `apply` 中把命名空间连同其声明（至少一个方法，每个方法唯一且位于命名空间内）和它的 `call` 注册到其作用域的方法表。Rust 部件传入自己的 ctx；其他语言由桥把注册绑定到调用方行，`call` 是该行的函数，经桥回调。注册属于该部件，在它卸载时撤回。在同一张表中再次注册同一命名空间会失败（`<ns> is registered already`）。方法表在注册时检查命名空间与声明（见下文保留名）；被拒绝的注册使发起注册的部件失败 |
 | 所有权 | 名称属于该表中作为其前缀或与其相等的最长已注册命名空间。已撤回的命名空间仍持有它的名称：方法表记住注册它的行，调用按该行的状态作答（§3.2；见下文 Session 级调用）。该表从没有命名空间持有过的名称没有所有者 |
-| 保留名 | 在命名空间注册时检查。精确内建名是 `is_builtin_method` 接受的名称（[protocol.rs](../../../../crates/dim-app-server/src/protocol.rs)）。管理方法：命名空间须符合语法，不能位于保留根（`hello`、`daemon`、`agent`、`approval`、`session`）之内，任何前缀都不能等于精确内建名，声明的方法也不能等于精确内建名（"Invalid management namespace"、"Invalid management contribution"）；精确内建名不会落在管理命名空间之内，因为每个精确内建名都位于某个保留根之下。Session：App Server 提供进程值 `ReservedMethods`，每个 Session 的方法表都用它检查；不符合语法、位于根 `hello`、`daemon`、`agent` 或 `approval` 之内，或者与精确内建名相等、包含它或位于它之内的命名空间被拒绝（"invalid Session namespace <ns>"）。例如 `session.mcp` 是精确内建名，因此 `session.mcp`、`session.mcp.extra` 以及包含它的单独 `session` 根都被拒绝。Session 命名空间可以位于 `session` 之下（`session.goal`、`session.input`）。`session.input` 不保留：InputQueue 把它注册到 `sessionMethods`，因此 Rpc 不点名任何所属服务 |
+| 保留名 | 在命名空间注册时检查。精确内建名是 `is_builtin_method` 接受的名称（[protocol.rs](../../../../crates/lacus-app-server/src/protocol.rs)）。管理方法：命名空间须符合语法，不能位于保留根（`hello`、`daemon`、`agent`、`approval`、`session`）之内，任何前缀都不能等于精确内建名，声明的方法也不能等于精确内建名（"Invalid management namespace"、"Invalid management contribution"）；精确内建名不会落在管理命名空间之内，因为每个精确内建名都位于某个保留根之下。Session：App Server 提供进程值 `ReservedMethods`，每个 Session 的方法表都用它检查；不符合语法、位于根 `hello`、`daemon`、`agent` 或 `approval` 之内，或者与精确内建名相等、包含它或位于它之内的命名空间被拒绝（"invalid Session namespace <ns>"）。例如 `session.mcp` 是精确内建名，因此 `session.mcp`、`session.mcp.extra` 以及包含它的单独 `session` 根都被拒绝。Session 命名空间可以位于 `session` 之下（`session.goal`、`session.input`）。`session.input` 不保留：InputQueue 把它注册到 `sessionMethods`，因此 Rpc 不点名任何所属服务 |
 | 优先级与路由 | 内建方法；否则，管理命名空间（已注册或已撤回）持有的名称交给管理方法（§3.2）；否则，对协议 v3+，符合语法且 params 对象带 `sessionId` 字段的名称是 Session 方法候选（见下文 Session 级调用）；否则交给管理方法，没有命名空间持有的名称为 `unknown_method`。共用一个线上名称空间。params 中没有 `sessionId` 的名称从不是 Session 方法候选：没有 Session，Rpc 就不知道它的命名空间，因此只有 Session 命名空间持有的名称在没有 `sessionId` 时为 `unknown_method` |
 | 命名空间冲突 | 没有装配检查，由路由优先级决定。与某个管理命名空间相等、包含它或位于它之内的 Session 命名空间照常注册，但管理命名空间持有的名称路由到管理方法，从不到达该 Session |
 | Session 级调用 | Rpc 从候选的原始 params 读取 `sessionId`；不是非空字符串时结果为 `-32602`（空字符串为 `invalid_params`，"sessionId must not be empty"）。Rpc 对其授权，并通过 `index.acquire` 获取该 Session，未装载的 Session 会被恢复（不同于 `approval.respond`：对未装载的 Session 它返回 `session_closed`）；非空但不对应任何 Session 的 id 为 `session_closed`。然后 Rpc 在该 Session 的 `sessionMethods` 中读取该名称的所有者：已注册的命名空间 → 其提供方；已撤回的命名空间 → 读取注册它的行在本 Session 中的副本状态（§9.4），按管理方法的对照表作答（§3.2）：该副本尚未启动、处于 Pending、Loading 或新旧两代之间时返回 `service_reloading`，处于 Failed、Unresolved、Disposed 或 Stopped 时返回 `service_unavailable`，副本处于 Active（该行的子插件正在重载）或没有副本（部件处于新旧两代之间）时返回 `service_reloading`；本 Session 从没有命名空间持有过的名称 → `unknown_method`。Rpc 一直持有该 Session 的使用权，直到调用的操作结算。`sessionId` 与 `branchId` 留在 `params` 中；Rpc 读取 `sessionId` 只为授权和解析。提供方通过该分支的服务到达某个分支。管理命名空间持有的名称，或 params 中没有 `sessionId` 的名称，从不恢复 Session |
 | 调用归属 | Session 级提供方这一代拥有它受理的调用，与管理方法提供方相同：由它回复，它的卸载按 `interruption` 中断这些调用并等待它们（见上文取消与中断） |
-| 共享类型 | `MethodDecl`、`Interruption`、`Handler`、`Progress`、`RpcError` 与 `MethodTable`，连同两张方法表共用的调用受理逻辑，位于 dim-agent-capabilities 的 `methods` 模块，因为那里的 Session Capability 不能依赖 dim-app-server。它们与 Session 方法表 `SessionMethods` 放在一起（附录 F），如同 `ToolContribution` 与同样接收 `CancellationToken` 的 `ToolHandler` 和 ToolRegistry 放在一起。不放在 dim-agent-types：它只允许依赖 serde 与 serde_json（`xtask check`；[架构](../../../architecture/README.md)：不依赖 Tokio 或 rutis），而 `Handler` 接收 tokio-util 的 `CancellationToken` 并返回 rutis 的 `BoxFuture`；并且 `RpcError` 放在那里时，`From<AgentError> for RpcError` 只能在 dim-agent-runtime 中实现（孤儿规则）。放在 dim-agent-capabilities 时，这个转换与 `RpcError` 放在一起，Rpc 与 Session 提供方仍可对运行时错误使用 `?` |
+| 共享类型 | `MethodDecl`、`Interruption`、`Handler`、`Progress`、`RpcError` 与 `MethodTable`，连同两张方法表共用的调用受理逻辑，位于 lacus-agent-capabilities 的 `methods` 模块，因为那里的 Session Capability 不能依赖 lacus-app-server。它们与 Session 方法表 `SessionMethods` 放在一起（附录 F），如同 `ToolContribution` 与同样接收 `CancellationToken` 的 `ToolHandler` 和 ToolRegistry 放在一起。不放在 lacus-agent-types：它只允许依赖 serde 与 serde_json（`xtask check`；[架构](../../../architecture/README.md)：不依赖 Tokio 或 rutis），而 `Handler` 接收 tokio-util 的 `CancellationToken` 并返回 rutis 的 `BoxFuture`；并且 `RpcError` 放在那里时，`From<AgentError> for RpcError` 只能在 lacus-agent-runtime 中实现（孤儿规则）。放在 lacus-agent-capabilities 时，这个转换与 `RpcError` 放在一起，Rpc 与 Session 提供方仍可对运行时错误使用 `?` |
 | 不分发 | 该表从没有命名空间持有过该名称、注册其已撤回命名空间的行已禁用或不存在（对管理方法，还包括处于 Active 但没有重新注册的行）、提供方未声明该名称、只有 Session 命名空间持有的名称在 params 中没有 `sessionId`、在带 `deviceId` 的连接、未导出的链接或裸 WebSocket 上调用管理方法，或 v1/v2 → `-32601 unknown_method`。Session 正在重载，或已撤回命名空间的注册行（对 Session 命名空间，是该行在该 Session 中的副本）尚未启动、处于 Pending、Loading 或新旧两代之间，或已撤回 Session 命名空间的副本处于 Active 或不存在 → `-32000 service_reloading`（可重试）。已撤回命名空间的注册行或其在该 Session 中的副本处于 Failed、Unresolved、Disposed 或 Stopped → `-32000 service_unavailable`（不可重试）。不对应任何 Session 的 Session id → `session_closed`。已开始的 `report` 调用被中断 → `operation_interrupted` |
 | `hello.features`（v3） | 内建方法；连接获得管理方法时（本地 v3），再加上调用时已注册的管理命名空间的方法，每个方法只列在拥有它的命名空间下。Session 级方法不在这里列出，由 `session.methods` 按 Session 列出 |
 | `session.methods` | 公开接口，Rpc 内建方法，与它列出的方法一样仅限协议 v3：`session.methods {sessionId}` → `{ "methods": [ { "name": "string", "mutating": true } ] }`，即该 Session 中此刻已注册的命名空间所声明的方法，但不含管理命名空间持有的名字：这些名字即使调用中带有 Session 也会路由到管理。它与其他 Session 级内建方法一样授权和解析（未装载的 Session 会被恢复），每个方法只列在拥有它的命名空间下并按名称排序，并增加一个精确内建名。在提供 Session 操作的连接上，v3 的 `hello.features` 列出它 |
@@ -330,7 +330,7 @@ reply ----------> 回复与通知额度 ----------------+
 
 ### A.4 迁移与兼容性
 
-来源（#14 之前）：[protocol.rs](../../../../crates/dim-app-server/src/protocol.rs) 中的 `MANAGEMENT_METHODS`、`MCP_METHODS` 与 `Call::is_management`，已由 #14 移除；该文件中的 `LOCAL_EXECUTION_METHODS` 与 [connection.rs](../../../../crates/dim-app-server/src/connection.rs) 中的 `validate_call` 仍在。
+来源（#14 之前）：[protocol.rs](../../../../crates/lacus-app-server/src/protocol.rs) 中的 `MANAGEMENT_METHODS`、`MCP_METHODS` 与 `Call::is_management`，已由 #14 移除；该文件中的 `LOCAL_EXECUTION_METHODS` 与 [connection.rs](../../../../crates/lacus-app-server/src/connection.rs) 中的 `validate_call` 仍在。
 
 | 方法 | 去向 | 提供方（命名空间） |
 | --- | --- | --- |
@@ -407,7 +407,7 @@ ToolBinding 沿既有 Prompt / BranchOpening 流程完成匹配与必要的采�
 { "content": [ { "type": "text", "text": "..." } | { "type": "image", "...": "..." } ],
   "structuredContent?": {}, "isError": false,
   "effects?": [
-    { "kind": "fileWritten", "path": "/work/dim/src/lib.rs" },
+    { "kind": "fileWritten", "path": "/work/lacus/src/lib.rs" },
     { "kind": "commandRun", "command": "cargo test", "exitCode": 0 },
     { "kind": "commandRun", "command": "npm run dev" } ] }
 ```
@@ -427,7 +427,7 @@ ToolBinding 沿既有 Prompt / BranchOpening 流程完成匹配与必要的采�
 
 **谁可以声明。** 任何工具：宿主工具、部件用 Rust 注册的工具，或其他语言部件经桥注册的工具；桥随 `ToolResult` 的其余部分一起解码 `effects`，遇到未知类型即拒绝。MCP 工具的结果在自己的协议里没有这个字段，所以 MCP 工具在其映射提供该字段之前不声明任何效果。
 
-**格式决定：原生存储升级到 v21，不新增协议版本。** `effects` 是 `ToolResult` 的可选字段，而 `ToolResult` 的 serde 形式拒绝未知字段（[tool.rs](../../../../crates/dim-agent-types/src/tool.rs)）。存储那一步归存储合同：升级到 v21、只动标记，因为 v20 的 daemon 解不了带该字段的结果，同一步也覆盖已完成 `context/compaction` 的 `digest_entries`（[#527 v21 格式决定](../../../design/appserver/native-storage-format.md#527-v21-格式决定)）。本合同不加第二步。协议侧独立于存储版本：
+**格式决定：原生存储升级到 v21，不新增协议版本。** `effects` 是 `ToolResult` 的可选字段，而 `ToolResult` 的 serde 形式拒绝未知字段（[tool.rs](../../../../crates/lacus-agent-types/src/tool.rs)）。存储那一步归存储合同：升级到 v21、只动标记，因为 v20 的 daemon 解不了带该字段的结果，同一步也覆盖已完成 `context/compaction` 的 `digest_entries`（[#527 v21 格式决定](../../../design/appserver/native-storage-format.md#527-v21-格式决定)）。本合同不加第二步。协议侧独立于存储版本：
 
 | 连接 | 收到什么 |
 | --- | --- |
@@ -490,7 +490,7 @@ ToolBinding 沿既有 Prompt / BranchOpening 流程完成匹配与必要的采�
 | A1 | Session 级命名空间可以使用 `session` 以外的根（`attachment`、`shell`） | 现有线上名称 | 全部移到 `session.` 之下 |
 | A2 | Session 的部件把命名空间注册到同一个 Session 服务 `sessionMethods`，Rpc 经 Session 门面读取它 | ToolRegistry 对工具采用的注册方式（A.5）；`Session::session_service` | 每个命名空间是一个带 key 的 Session 服务，装配记录每个 Session 的命名空间 |
 | A3 | Session 级方法按 Session 列出，而不在 `hello.features` 中 | 它们因 Session 而异 | 一个全局列表加上按 Session 的可用性 |
-| A4 | Rpc 在每次调用时读取 `managementMethods` 表来分发管理方法 | 已实现（[methods.rs](../../../../crates/dim-app-server/src/methods.rs) 中的 `management_provider`）；Rpc 依赖这张表，而它不依赖任何东西 | Rpc 依赖每一个提供方，一个未激活的提供方就会挡住全部 RPC |
+| A4 | Rpc 在每次调用时读取 `managementMethods` 表来分发管理方法 | 已实现（[methods.rs](../../../../crates/lacus-app-server/src/methods.rs) 中的 `management_provider`）；Rpc 依赖这张表，而它不依赖任何东西 | Rpc 依赖每一个提供方，一个未激活的提供方就会挡住全部 RPC |
 
 ## 附录 F. Rust 绑定
 
@@ -504,7 +504,7 @@ ToolBinding 沿既有 Prompt / BranchOpening 流程完成匹配与必要的采�
 | `callChannel` | `progress`：处理函数的 `Progress` 参数，每次调用一个 | — | Rpc 为每个已受理调用提供一个通向发起调用连接的 sink | `progress` 已实现（C1）；`notify`、`closed`、`takeFinalReply` 未实现 |
 
 ```rust
-// crates/dim-agent-capabilities/src/methods.rs（C1），两个服务共用
+// crates/lacus-agent-capabilities/src/methods.rs（C1），两个服务共用
 pub type Handler = Arc<
     dyn Fn(String, Value, CancellationToken, Progress)
         -> BoxFuture<'static, Result<Value, RpcError>> + Send + Sync,
@@ -539,14 +539,14 @@ impl MethodTable { // 已注册的命名空间，以及已撤回的命名空间�
 }
 pub struct SessionMethods(pub Arc<MethodTable>); // Deref<Target = MethodTable>
 pub struct ReservedMethods(pub Check);           // 进程值：Session 方法表的检查
-// crates/dim-app-server/src/methods.rs
+// crates/lacus-app-server/src/methods.rs
 pub struct ManagementMethods(pub Arc<MethodTable>); // Deref<Target = MethodTable>
 ```
 
-`MethodProvider::new` 拒绝无效的声明（A.1 的语法；至少一个方法，每个方法唯一且位于命名空间内），并把提供方绑定到注册它的部件的这一代：这一代被取消时（这是卸载的第一步，早于它的任何 effect），提供方停止受理，并中断已受理的 `Report` 调用；它的卸载 effect 等待每个已受理调用，因此两张方法表不会分叉。其他语言的行在其 apply 返回的 effect 里卸载插件，这个 effect 先于 apply 期间注册的 effect 运行，所以它已受理的调用在插件仍在运行时就收到结束信号。`MethodTable::register` 先运行方法表的 `Check`，再构造提供方，并代表拥有 `ctx` 的部件注册该命名空间；已被注册的命名空间会失败。该部件卸载时，方法表把它的行与命名空间一起记下，之后的调用按该行作答（`Owner::Left`）。`ManagementMethods` 的检查是 A.1 保留名中的管理规则；Session 方法表的检查是 App Server 的 `ReservedMethods`，装配登记了这个名字时方法表依赖它；宿主不登记它时不保留任何名字，只检查语法。处理函数接收方法名、原始 params、在任一卸载时触发的取消令牌（A.1），以及该调用的 `Progress`。`RpcError`（连同它的 `From<AgentError>`）位于同一模块（A.1 共享类型）；`ManagementMethods`、保留名检查与 Rpc 的查找（`management_provider`、`session_provider`）留在 dim-app-server。
+`MethodProvider::new` 拒绝无效的声明（A.1 的语法；至少一个方法，每个方法唯一且位于命名空间内），并把提供方绑定到注册它的部件的这一代：这一代被取消时（这是卸载的第一步，早于它的任何 effect），提供方停止受理，并中断已受理的 `Report` 调用；它的卸载 effect 等待每个已受理调用，因此两张方法表不会分叉。其他语言的行在其 apply 返回的 effect 里卸载插件，这个 effect 先于 apply 期间注册的 effect 运行，所以它已受理的调用在插件仍在运行时就收到结束信号。`MethodTable::register` 先运行方法表的 `Check`，再构造提供方，并代表拥有 `ctx` 的部件注册该命名空间；已被注册的命名空间会失败。该部件卸载时，方法表把它的行与命名空间一起记下，之后的调用按该行作答（`Owner::Left`）。`ManagementMethods` 的检查是 A.1 保留名中的管理规则；Session 方法表的检查是 App Server 的 `ReservedMethods`，装配登记了这个名字时方法表依赖它；宿主不登记它时不保留任何名字，只检查语法。处理函数接收方法名、原始 params、在任一卸载时触发的取消令牌（A.1），以及该调用的 `Progress`。`RpcError`（连同它的 `From<AgentError>`）位于同一模块（A.1 共享类型）；`ManagementMethods`、保留名检查与 Rpc 的查找（`management_provider`、`session_provider`）留在 lacus-app-server。
 
 `Progress` 按调用绑定 A.2 的 `progress`，而不是通过 `callChannel` 进程服务：Rpc 给每个已受理调用一个 sink，把 `management.progress {id, method, data}` 写到发起调用的连接；受理逻辑只在方法声明了 `progress` 时把它交给处理函数，并在交出回复之前关闭它。sink 在连接上按进度自己的额度排队，所以进度不会占用回复和持久通知的空间。管理方法走同一路径；目前没有管理方法声明 `progress`。
 
 外来 `register`（`ForeignMethods`，两张方法表共用）一次性解码声明，要求上列必填字段。它以 `{callId, method, params}`、取消 Promise 及逐次调用的进度回调调用 `call`，并解码 `{kind:"value", value}` 或 `{code, message}` 错误，其中 `code` 即 `appError`；省略的 `value`（包括 JSON 序列化时省略的 JavaScript `undefined`）成为 JSON `null`。方法也可以重新抛出它收到的服务错误。不支持的声明/回复字段及损坏数据在此边界失败。尚未实现：`callChannel` 的连接通知/最终回复交接、`origin`、`notifications` 与 `reply` 声明字段。
 
-`ToolContribution` 与 `ToolHandler` 是 `dim-agent-capabilities/src/tool_registry.rs` 中的原生类型。`ToolRegistry::register(ctx, ToolContribution)` 代表拥有 `ctx` 的部件注册，直到该部件卸载；它拒绝不满足 `[A-Za-z0-9_-]{1,64}` 的名称、宿主工具名和已被注册的名称。其他语言经 ToolRegistry 的分发器访问 `toolRegistry`：`register(declaration, execute)` 把声明解码为 `ToolDefinition` 一次，要求 `risk` 非空，并代表调用方行（桥的 `caller_row`）注册一个经桥回调 `execute` 的 `ToolHandler`。该处理器持有调用方行的代次令牌：行开始卸载后，经保留的处理器发起的调用不会发出，在途调用以错误结束，错误提示它可能已经生效，不会改绑到新的代次；外部所有者仍负责结算其 JavaScript 工作。每次执行派生自己的子取消令牌，单个工具正常完成不会取消同批其他工具。
+`ToolContribution` 与 `ToolHandler` 是 `lacus-agent-capabilities/src/tool_registry.rs` 中的原生类型。`ToolRegistry::register(ctx, ToolContribution)` 代表拥有 `ctx` 的部件注册，直到该部件卸载；它拒绝不满足 `[A-Za-z0-9_-]{1,64}` 的名称、宿主工具名和已被注册的名称。其他语言经 ToolRegistry 的分发器访问 `toolRegistry`：`register(declaration, execute)` 把声明解码为 `ToolDefinition` 一次，要求 `risk` 非空，并代表调用方行（桥的 `caller_row`）注册一个经桥回调 `execute` 的 `ToolHandler`。该处理器持有调用方行的代次令牌：行开始卸载后，经保留的处理器发起的调用不会发出，在途调用以错误结束，错误提示它可能已经生效，不会改绑到新的代次；外部所有者仍负责结算其 JavaScript 工作。每次执行派生自己的子取消令牌，单个工具正常完成不会取消同批其他工具。

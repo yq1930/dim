@@ -2,7 +2,7 @@
 //! process services on a host root, a scripted model and a gated tool.
 #![allow(dead_code)]
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     defaults,
     environment_clients::{SessionClientsHost, SessionClientsSource},
     execution_settings::{ExecutionSettings, ExecutionSettingsHost, ExecutionSettingsSource},
@@ -18,10 +18,10 @@ use dim_agent_capabilities::{
     skills::{self, MemorySkillSettings, SkillsCatalog, SkillsCatalogPlugin},
     timeline_tree::TreeCommands,
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::{
     collections::VecDeque,
@@ -43,7 +43,7 @@ impl Dirs {
     pub fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let root = std::env::temp_dir().join(format!(
-            "dim-local-{}-{}",
+            "lacus-local-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::SeqCst)
         ));
@@ -182,7 +182,7 @@ pub struct Gate {
 pub struct GateTools(pub Arc<Gate>);
 impl ToolDriver for GateTools {
     fn definitions(&self) -> Vec<ToolDefinition> {
-        let mut gate = dim_agent_capabilities::tool_registry::definition(
+        let mut gate = lacus_agent_capabilities::tool_registry::definition(
             "gate",
             "Wait until the test releases it.",
             serde_json::json!({"type":"object"}),
@@ -435,10 +435,10 @@ impl DynPlugin for EnvironmentPartsPlugin {
         Box::pin(async move {
             let parts = ctx.require_at(&self.parts)?;
             if self.clients {
-                dim_agent_capabilities::environment_clients::register_parts(ctx, &parts)?;
+                lacus_agent_capabilities::environment_clients::register_parts(ctx, &parts)?;
             }
             if self.execution {
-                dim_agent_capabilities::execution_settings::prompt::register_parts(ctx, &parts)?;
+                lacus_agent_capabilities::execution_settings::prompt::register_parts(ctx, &parts)?;
             }
             Ok(Effect::Done)
         })
@@ -469,7 +469,7 @@ pub async fn env(dirs: &Dirs, options: Options) -> Env {
         .require_feature(
             Feature::new("PrepareModelHost").session("PrepareModelHost", |names| {
                 Ok(Box::new(
-                    dim_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
+                    lacus_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
                 ))
             }),
         );
@@ -604,17 +604,17 @@ pub async fn inputs(session: &Session) -> Vec<InputMessageData> {
         .collect()
 }
 
-/// The `dim-state` value an input delivers for `source`, unescaped;
+/// The `lacus-state` value an input delivers for `source`, unescaped;
 /// `Some(None)` clears it.
 pub fn state_value(input: &InputMessageData, source: &str) -> Option<Option<String>> {
-    let open = format!("<dim-state source=\"{source}\"");
+    let open = format!("<lacus-state source=\"{source}\"");
     input.blocks.iter().find_map(|block| {
         let InputBlock::Raw { text, retire, .. } = block;
         let rest = text.strip_prefix(&open)?;
         if *retire {
             return Some(None);
         }
-        let body = rest.strip_prefix('>')?.strip_suffix("</dim-state>")?;
+        let body = rest.strip_prefix('>')?.strip_suffix("</lacus-state>")?;
         Some(Some(
             body.replace("&lt;", "<")
                 .replace("&gt;", ">")
@@ -852,10 +852,10 @@ impl TimelineStore for HoldingStore {
     fn query<'a>(
         &'a self,
         key: &'a TimelineKey,
-        query: &'a dim_agent_runtime::TimelineQuery,
+        query: &'a lacus_agent_runtime::TimelineQuery,
         from: u64,
         through: u64,
-    ) -> BoxFuture<'a, Result<dim_agent_runtime::TimelineQueryPage>> {
+    ) -> BoxFuture<'a, Result<lacus_agent_runtime::TimelineQueryPage>> {
         let hold = self.held(&key.branch_id);
         self.reads
             .lock()

@@ -16,8 +16,8 @@ tool's history read, and the replay a part registers when a branch opens, which 
 from its first event to the published head and shares one decode while the branch is opening.
 
 The event envelope and its data are a frozen compatibility contract;
-`crates/dim-agent-types/tests/fixtures/` is the baseline every compatible store must decode, and
-`crates/dim-agent-types/tests/wire_contract.rs` pins that wire shape. The persisted layout is a
+`crates/lacus-agent-types/tests/fixtures/` is the baseline every compatible store must decode, and
+`crates/lacus-agent-types/tests/wire_contract.rs` pins that wire shape. The persisted layout is a
 different contract: it has its own format version, schema, indexes and migration, and it is a
 contract between stores, not an interface for a capability.
 

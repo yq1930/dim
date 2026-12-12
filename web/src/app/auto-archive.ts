@@ -16,7 +16,7 @@ import { useToastStore } from "../stores/toast"
  * After a merge, a worktree the workspace made is removed too; Git refuses
  * one with untracked files, and the branch stays.
  */
-const SEEN_KEY = "dim-web.autoArchive.v1"
+const SEEN_KEY = "lacus-web.autoArchive.v1"
 const FIRST_ROUND_MS = 30_000
 const ROUND_MS = 5 * 60_000
 /** A directory whose branch has no pull request is asked again after this. */

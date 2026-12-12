@@ -1,6 +1,6 @@
 /**
  * Which extra answers a tool approval offers, following the TUI's
- * `crates/dim-cli/src/permission.rs` (`always_command`) and `ui/prompts.rs`
+ * `crates/lacus-cli/src/permission.rs` (`always_command`) and `ui/prompts.rs`
  * (`grant_for`). The App Server enforces every rule and grant; these checks
  * only decide what the prompt shows.
  */

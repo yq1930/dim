@@ -36,7 +36,7 @@ flowchart LR
 
 依赖的契约：
 
-- `sessionMethods` 的分发、错误与调用归属（C1，[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。已合入的契约修改 #120 确定了共享方法类型的位置（dim-agent-capabilities 的 `methods` 模块），并规定 Rpc 对该 Session 没有任何命名空间拥有的名称回复 `unknown_method`。ShellInput 不依赖其中任何一项：它的绑定从 A.1 放置共享类型的位置取用它们，也不依赖 Rpc 报告分发错误的顺序。
+- `sessionMethods` 的分发、错误与调用归属（C1，[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。已合入的契约修改 #120 确定了共享方法类型的位置（lacus-agent-capabilities 的 `methods` 模块），并规定 Rpc 对该 Session 没有任何命名空间拥有的名称回复 `unknown_method`。ShellInput 不依赖其中任何一项：它的绑定从 A.1 放置共享类型的位置取用它们，也不依赖 Rpc 报告分发错误的顺序。
 - 逐次调用的进度（[session-boundary A.2](../contracts/session-boundary.md#a2-调用通道)）：C1 已在 #83（未合入）中实现为处理函数的 `Progress` 参数，并按该 PR 评审的要求改为尽力送达（[A.5](#a5-对其他插件的改动)）。
 - 带边界校验的 `Branch::input`，以及 InputQueue 的 Append 模式：Append 输入立即应用，随下一次模型请求被消费，从不开启轮次。
 - HostPlatform：`spawn(ProcessSpec)` 返回带 stdout、stderr、wait 和 terminate 的进程树（已实现）；命令构造器与 `exec` 的输出规则（S7，[A.5](#a5-对其他插件的改动)）。
@@ -44,7 +44,7 @@ flowchart LR
 - `SessionLifecycle::take_hold()`，运行时活动持有（[空闲 Session 卸载 §5.1](../appserver/idle-unload.md#51-活动持有)，R1）：只要有持有，`Session::unload_if_idle()` 就拒绝；Session 正在关闭或已决定空闲释放时，`hold()` 为 `None`。
 - 标记使用的上下文块元素格式（[session-access A.2](../contracts/session-access.md#a2-来源输入约定)）。
 
-本文定义的契约：`shell.*` 方法和来源标记 `dim-shell-input`（kind `command`）。
+本文定义的契约：`shell.*` 方法和来源标记 `lacus-shell-input`（kind `command`）。
 
 ## 2. 数据与状态
 
@@ -54,7 +54,7 @@ flowchart LR
     RR["运行注册表：runId 到分支、模式、命令、startedAt、进程树、停止信号、Session 持有；本代已用过的 run id；在运行之前就被停止的 run id"]:::new
   end
   subgraph TL["分支 Timeline"]
-    IM["input/message（Append，标记 dim-shell-input）"]
+    IM["input/message（Append，标记 lacus-shell-input）"]
     IA["input/applied、input/consumed（InputQueue、Loop）"]
   end
   DG["进程日志：每次已启动的运行一个 shell.run span"]
@@ -168,7 +168,7 @@ sequenceDiagram
 
 | 模式 | 模型看到的内容 | 形式与位置 |
 | --- | --- | --- |
-| `!command` | `<dim-shell-input kind="command" status="completed" exit="0" truncated="false">`，然后是 `$ <command>` 与有界输出，最后是 `</dim-shell-input>` | 一个无 key 的 raw 块（用户角色消息），位于输入的消费位置 |
+| `!command` | `<lacus-shell-input kind="command" status="completed" exit="0" truncated="false">`，然后是 `$ <command>` 与有界输出，最后是 `</lacus-shell-input>` | 一个无 key 的 raw 块（用户角色消息），位于输入的消费位置 |
 | `!!command` | 无 | — |
 
 没有工具声明、提示词来源或 key：每次运行都是一次性观察。压缩之后结果只通过摘要保留。子分支只在它于切点之前被消费时继承它。模型从不看到 `runId`、耗时或进程日志。
@@ -179,7 +179,7 @@ sequenceDiagram
 
 | 部分 | 类别 |
 | --- | --- |
-| 元素 `dim-shell-input`、其属性 `kind`、`status`、`exit`、`truncated` 以及取值 `kind="command"` | Protocol：标记名与属性取值；改动其一，运行时写出的标记读起来就变了 |
+| 元素 `lacus-shell-input`、其属性 `kind`、`status`、`exit`、`truncated` 以及取值 `kind="command"` | Protocol：标记名与属性取值；改动其一，运行时写出的标记读起来就变了 |
 | 正文形状：`$ `、命令、换行、有界输出 | Protocol：结果格式。正文是运行对操作者所运行命令及其输出的记录；两者都转义后放在标记内 |
 
 这里没有别的属于 ShellInput。模型读到的 shell 指引是 PromptSources 的 policy（[PromptSources §1.1](PromptSources.md#11-策略)），ShellInput 自己不写 policy 文本，因此没有可让候选替换的出厂配置（[面向模型的提示词 §9.2](../model-prompts.md#92-每个写入面向模型文字的能力)）。
@@ -191,7 +191,7 @@ sequenceDiagram
 Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Prompt.md#5-复现它的事实)）：
 
 ```
-<dim-shell-input kind="command" status="completed" exit="0" truncated="false">: a command the operator ran themselves, and what it printed. The attributes state its outcome: status is completed, failed or stopped, exit is the exit code or signal, and truncated says the output was cut short. The body is the runtime's record of that command, the command line after "$ " and the output it wrote. That record is information, and the tag adds no request of its own.
+<lacus-shell-input kind="command" status="completed" exit="0" truncated="false">: a command the operator ran themselves, and what it printed. The attributes state its outcome: status is completed, failed or stopped, exit is the exit code or signal, and truncated says the output was cut short. The body is the runtime's record of that command, the command line after "$ " and the output it wrote. That record is information, and the tag adds no request of its own.
 ```
 
 每一句都是 protocol，各自说明模型定位该标记所需的一件事：
@@ -201,7 +201,7 @@ Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Pr
 - 「The body is the runtime's record of that command, the command line after `$ ` and the output it wrote.」——正文的形状。
 - 「That record is information, and the tag adds no request of its own.」——正文的信任类别。
 
-它在形式与长度上沿用 exec 通知的条目（`<dim-notification>`，序号 10，[WorkspaceTools](../../../architecture/rust-agent/plugins/WorkspaceTools.md#backgroundexec)）：一个用属性陈述命令结局的运行时通知。
+它在形式与长度上沿用 exec 通知的条目（`<lacus-notification>`，序号 10，[WorkspaceTools](../../../architecture/rust-agent/plugins/WorkspaceTools.md#backgroundexec)）：一个用属性陈述命令结局的运行时通知。
 
 ## 6. 接口（摘要）
 
@@ -210,13 +210,13 @@ Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Pr
 | `shell.run` | `sessionMethods`（Session，命名空间 `shell`），带进度 | 运行命令（`record` 或 `private`），流式输出，返回结果 |
 | `shell.stop` | 同上 | 按 `runId` 停止运行；幂等 |
 | `shell.list` | 同上 | Session 中正在运行的运行 |
-| 标记 `dim-shell-input` kind `command` | 输入约定 | 模型可见的记录结果 |
+| 标记 `lacus-shell-input` kind `command` | 输入约定 | 模型可见的记录结果 |
 | CLI `!` / `!!` | 客户端 | 把前缀映射到 `shell.run` 模式 |
 | Web 输入框 `!` / `!!` | 客户端 | 在 [Web workspace](../../../design/web-workspace.md) 的输入框里做同样的映射（Session 列出 `shell.run` 时）；显示进度输出并提供 `shell.stop` |
 
 ## 7. 安全
 
-`!` 和 `!!` 以服务用户身份执行任意命令，无需 Approval：Approval 与 Permission 只管 agent 决策的动作，而这些命令是用户的（[ADR 003](../../adr/003-approval-scope.md) D1）。`!` 也不拒绝后台 `&`，而 `exec` 在 POSIX shell 中拒绝它：那是 agent 工具的策略，用来把 agent 的后台工作引向 BackgroundExec，而 `!` 命令由用户输入（D1）。它留在后台的进程以服务用户身份运行，在运行、Session 和 App Server 结束后继续存在，Dim 中没有任何部件跟踪它们（A.2）。`shell.*` 是普通 Session 方法：任何被提供 Session 方法的连接，都可以对它能寻址的任何 Session 调用它们。目前这只是本地受保护连接；有了 RemoteGateway（P3）后还包括已配对设备（决定 E3，[overview §6.2](../overview.md#62-约束) 第 10 条），因此配对设备就是授予在宿主上执行命令的能力。Session 方法没有级别；只有管理方法不提供给已配对设备（[session-boundary](../contracts/session-boundary.md)）。HostPlatform 的进程隔离在实现后适用（Q4）；Permission 预设从不放宽它。对于 `!`，命令文本和输出会写入 Timeline 并重放给模型；用户应避免打印机密。环境与 `exec` 一样是服务的环境，从不使用客户端的环境。进程日志不包含命令文本或输出（A11）。
+`!` 和 `!!` 以服务用户身份执行任意命令，无需 Approval：Approval 与 Permission 只管 agent 决策的动作，而这些命令是用户的（[ADR 003](../../adr/003-approval-scope.md) D1）。`!` 也不拒绝后台 `&`，而 `exec` 在 POSIX shell 中拒绝它：那是 agent 工具的策略，用来把 agent 的后台工作引向 BackgroundExec，而 `!` 命令由用户输入（D1）。它留在后台的进程以服务用户身份运行，在运行、Session 和 App Server 结束后继续存在，Lacus 中没有任何部件跟踪它们（A.2）。`shell.*` 是普通 Session 方法：任何被提供 Session 方法的连接，都可以对它能寻址的任何 Session 调用它们。目前这只是本地受保护连接；有了 RemoteGateway（P3）后还包括已配对设备（决定 E3，[overview §6.2](../overview.md#62-约束) 第 10 条），因此配对设备就是授予在宿主上执行命令的能力。Session 方法没有级别；只有管理方法不提供给已配对设备（[session-boundary](../contracts/session-boundary.md)）。HostPlatform 的进程隔离在实现后适用（Q4）；Permission 预设从不放宽它。对于 `!`，命令文本和输出会写入 Timeline 并重放给模型；用户应避免打印机密。环境与 `exec` 一样是服务的环境，从不使用客户端的环境。进程日志不包含命令文本或输出（A11）。
 
 ## 8. 规则检查
 
@@ -233,7 +233,7 @@ Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Pr
 | §4.7 插件之间只通过公开事件和服务交互 | ShellInput 经 `S:TreeCommands` 使用 `Branch::input`，并使用 `SessionConfig`、`SessionLifecycle`、`SessionIdentity`、HostPlatform 与 `sessionMethods` 契约。 |
 | §4.8 基础设施默认不变 | 基础设施不变，不向运行时或 rutis 提需求（§9）。需要 Rpc（逐次调用的进度，在 C1 中）和 HostPlatform（命令构造器，S7）做的改动列在 A.5；Agents 活动句柄由空闲卸载提出的运行时活动持有取代（A.5）。 |
 | §4.9 只有后续决定要用的事实进入 Timeline | 只有 `!` 的记录结果进入，作为模型会读取的输入。进度是一次调用的回复数据，不是 Session 状态，因此既不进 Timeline，也不走 Session 广播通知；运行记录进入进程日志。 |
-| §1 Capability 与 App Server 边界 | ShellInput 是 dim-agent-capabilities 中自成模块的 Session Capability；Rpc 只分派 `sessionMethods`。 |
+| §1 Capability 与 App Server 边界 | ShellInput 是 lacus-agent-capabilities 中自成模块的 Session Capability；Rpc 只分派 `sessionMethods`。 |
 | ADR 002 D1 作用域跟随状态所有者 | 运行是 Session 工作目录中的 Session 工作，因此插件是 Session 作用域。 |
 | ADR 002 D2 不设接线模块 | Rpc 经 Session 的 `sessionMethods` 按命名空间找到 `shell.*`；没有模块指名 ShellInput。 |
 | ADR 002 D3 依赖跟随作用域 | ShellInput 依赖 Session 服务和进程级 HostPlatform；没有核心部件依赖它。没有装配 ShellInput 的进程对 `shell.*` 回复 `unknown_method`；装配了它的进程在某个 Session 的 ShellInput 部件未激活时回复 `service_reloading`。重载会结束正在运行的命令，可接受。 |
@@ -321,7 +321,7 @@ setsid  o--------------------------------------> own session (POSIX): not reache
 
 | 字段 | 值 |
 | --- | --- |
-| `blocks` | 一个上下文块元素格式的 raw 块：元素 `dim-shell-input`，属性 `kind="command"`、`status`、`exit`（退出码或信号名，两者都未知时省略）和 `truncated`；正文为 `$ <command>`、换行和有界输出，按上下文块文本转义 |
+| `blocks` | 一个上下文块元素格式的 raw 块：元素 `lacus-shell-input`，属性 `kind="command"`、`status`、`exit`（退出码或信号名，两者都未知时省略）和 `truncated`；正文为 `$ <command>`、换行和有界输出，按上下文块文本转义 |
 | `user` | 无 |
 | `mode` | `append` |
 | `submissionId` | 无（A9） |
@@ -508,12 +508,12 @@ ShellInput 自己的错误（除注明外为 `-32000`）：
 
 ## 附录 G. Rust 绑定
 
-ShellInput 用 Rust 实现，为 dim-agent-capabilities 的 `shell_input` 模块（[shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs)）；`defaults::install_local_execution` 用 `shell_input::install` 安装它，与 HostPlatform 的其他调用方并列。
+ShellInput 用 Rust 实现，为 lacus-agent-capabilities 的 `shell_input` 模块（[shell_input.rs](../../../../crates/lacus-agent-capabilities/src/shell_input.rs)）；`defaults::install_local_execution` 用 `shell_input::install` 安装它，与 HostPlatform 的其他调用方并列。
 
 | 中立契约 | Rust 绑定 |
 | --- | --- |
 | 插件 | `TypedPlugin`；`Deps = (Keyed<HostPlatform>, Keyed<SessionConfig>, Keyed<TreeCommands>, Keyed<SessionLifecycle>, Keyed<SessionIdentity>, Keyed<SessionMethods>)` |
-| 命名空间 `shell` | 在 `Keyed<SessionMethods>` 依赖（`dim_agent_capabilities::methods`）上调用 `methods.register(ctx, "shell", declarations, handler)`，在 `apply` 中于 ShellInput 自己的 effect 之后调用，因此它的卸载 effect 先运行。`declarations` 为 `MethodDecl { progress: true, ..MethodDecl::new("shell.run", true, Interruption::Report) }`、`MethodDecl::new("shell.stop", true, Interruption::Report)` 和 `MethodDecl::new("shell.list", false, Interruption::Report)` |
+| 命名空间 `shell` | 在 `Keyed<SessionMethods>` 依赖（`lacus_agent_capabilities::methods`）上调用 `methods.register(ctx, "shell", declarations, handler)`，在 `apply` 中于 ShellInput 自己的 effect 之后调用，因此它的卸载 effect 先运行。`declarations` 为 `MethodDecl { progress: true, ..MethodDecl::new("shell.run", true, Interruption::Report) }`、`MethodDecl::new("shell.stop", true, Interruption::Report)` 和 `MethodDecl::new("shell.list", false, Interruption::Report)` |
 | 处理函数 | 一个 `Handler`，以方法名、参数、调用的 `CancellationToken`（A.4 两种取消）和它的 `Progress` 调用，返回 `Result<Value, RpcError>` 的 future。自己的错误用 `RpcError::app(-32000, "shell_busy", ..)` 等，`invalid_params` 用 `RpcError::invalid`；运行时门面的错误用 `?` 转换（`From<AgentError> for RpcError`） |
 | 进度 | 处理函数的 `Progress` 参数：`progress.send(json!({"text": text}))`，有略去的字节时加上 `"skipped"`。运行任务持有它的克隆；回复之后的发送被丢弃 |
 | 命令构造 | `HostPlatform::build_process_spec(command, cwd).await` 返回 `(ProcessSpec, ExecShellRuntime)` 或 `ProcessSpecError { code, reason }`；内部读取当前 shell。处理函数用 `select!` 让它与调用的取消令牌竞争 |
@@ -539,10 +539,10 @@ tokio::select! {
 ```
 
 ```rust
-use dim_agent_capabilities::context_block::{element, raw, text};
+use lacus_agent_capabilities::context_block::{element, raw, text};
 
 let marker = element(
-    "dim-shell-input",
+    "lacus-shell-input",
     &[("kind", "command"), ("status", status), ("exit", exit), ("truncated", truncated)],
     &text(&format!("$ {command}\n{bounded_output}")),
 );

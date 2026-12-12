@@ -59,7 +59,7 @@
  +---------------------------------------------------------------+
 ```
 
-依赖指向核心：Permission（核心，dim-agent-capabilities）只依赖 capabilities crate 自己定义的
+依赖指向核心：Permission（核心，lacus-agent-capabilities）只依赖 capabilities crate 自己定义的
 Session 端口 `CommandRulesHost`。App Server 用自己的 Settings 来源实现该端口；capabilities 不点名
 App Server 或 Settings。没有可选依赖：每个装载 Permission 的配置都恰好绑定一个规则宿主（§4.2）。
 
@@ -124,7 +124,7 @@ App Server 或 Settings。没有可选依赖：每个装载 Permission 的配置
 
 ### 4.2 Rust 绑定
 
-在 `dim-agent-types::permission` 中，紧挨 `PermissionPolicy`（一个类型，端口和 App Server 文档共用）：
+在 `lacus-agent-types::permission` 中，紧挨 `PermissionPolicy`（一个类型，端口和 App Server 文档共用）：
 
 ```rust
 #[serde(rename_all = "camelCase")] pub enum CommandMatch { Exact, Prefix }
@@ -135,7 +135,7 @@ pub struct CommandRule { pub command: String,
                          pub decision: CommandRuleDecision }
 ```
 
-在 `dim-agent-capabilities::permission` 中：
+在 `lacus-agent-capabilities::permission` 中：
 
 ```rust
 pub trait ReadCommandRules: Send + Sync + 'static {
@@ -160,7 +160,7 @@ impl Permission {
 | --- | --- |
 | `defaults::install`、`install_with_prompt`、`install_with_process_model`（App Server mock 配置与测试宿主） | `install_profile` 用 `session_value` 绑定固定的空宿主 `NoCommandRules`，与它已绑定的 `EmptyPromptHost` 并列。现有测试不变 |
 | `install_with_prompt_capability`、`install_local_execution`、`install_minimal_execution` | 与 `PromptHost` 一样不绑定：由安装它们的宿主绑定端口。只用 capabilities 的宿主（集成测试、`xtask` 本地图）绑定 `CommandRulesHost(Arc::new(NoCommandRules))` |
-| App Server 产品配置（`main.rs` 中的 `install_local_execution`、其测试与 `xtask` App Server 图） | 配置调用 `permission_rules::install(&mut builder)`，加入功能 `CommandRules` 并要求它的 Session 部分 `CommandRules`（`require_feature`，Deps `Keyed<SettingsService>`），它提供的 `CommandRulesHost` 每次调用都读取 `SettingsService::read::<PermissionSettings>(User)`。`serve` 在本地执行时注册进程部分 `PermissionRulesPlugin`（`register_part`，Deps `Keyed<SettingsService>` 与 `Keyed<ManagementMethods>`，所有者行 `permission`），与 `mcp`、`skills` 并列，由它提供管理方法。两者与文档类型 `PermissionSettings`（`NAMESPACE = "permission"`、`USER_FILE = "permission.json"`、无 `PROJECT_FILE`）同在 `dim-app-server/src/permission_rules.rs` |
+| App Server 产品配置（`main.rs` 中的 `install_local_execution`、其测试与 `xtask` App Server 图） | 配置调用 `permission_rules::install(&mut builder)`，加入功能 `CommandRules` 并要求它的 Session 部分 `CommandRules`（`require_feature`，Deps `Keyed<SettingsService>`），它提供的 `CommandRulesHost` 每次调用都读取 `SettingsService::read::<PermissionSettings>(User)`。`serve` 在本地执行时注册进程部分 `PermissionRulesPlugin`（`register_part`，Deps `Keyed<SettingsService>` 与 `Keyed<ManagementMethods>`，所有者行 `permission`），与 `mcp`、`skills` 并列，由它提供管理方法。两者与文档类型 `PermissionSettings`（`NAMESPACE = "permission"`、`USER_FILE = "permission.json"`、无 `PROJECT_FILE`）同在 `lacus-app-server/src/permission_rules.rs` |
 
 ## 5. 流程
 
@@ -332,7 +332,7 @@ allow 规则不能解除预设拒绝或文件检查，deny 规则在所有预设
 
 | 遗留类型 | 决定与用户可见效果 | 归属 |
 | --- | --- | --- |
-| 项目文件或按工作区作用域 | 拒绝。规则是适用于每个工作区的一份用户作用域列表。Permissions 页面没有作用域选择器，工作区里的 `.dimcode/permission.json` 不被读取 | §3.1、§7；[ADR 003](../../../adr/003-approval-scope.md) D3 |
+| 项目文件或按工作区作用域 | 拒绝。规则是适用于每个工作区的一份用户作用域列表。Permissions 页面没有作用域选择器，工作区里的 `.lacus/permission.json` 不被读取 | §3.1、§7；[ADR 003](../../../adr/003-approval-scope.md) D3 |
 | 通配、glob 或正则模式 | 拒绝。`command` 按写入的词逐个比较，`*` 也照原样；只有 `exact` 与 `prefix`。没有模式语法、预览或解析器 | §3.1、§5.1 |
 | `ask` 决定及 `defaultAction` | 拒绝。规则只有 `allow` 或 `deny`，未命中的命令遵循 Session 预设。询问只由预设决定（[ADR 018](../../../adr/018-permission-is-the-preset.md)），没有 `toolApproval` 字段，命中的 allow 规则只回答预设本来就会提出的问题 | §5.2；[Permission 策略合同](../../../architecture/rust-agent/plugins/Permission.md#policy-contract) |
 
@@ -365,7 +365,7 @@ ADR。
 
 ## 11. 验收（流程测试）
 
-Permission 流程（`crates/dim-agent-capabilities/tests/permission_flow.rs`，测试宿主的规则由测试在两次
+Permission 流程（`crates/lacus-agent-capabilities/tests/permission_flow.rs`，测试宿主的规则由测试在两次
 调用之间修改）：
 
 1. workspace-write，规则 `allow cargo test (prefix)`：`exec` 执行 `cargo test -p x` 时不产生
@@ -377,13 +377,13 @@ Permission 流程（`crates/dim-agent-capabilities/tests/permission_flow.rs`，�
 5. 复核：审批挂起期间加入 deny 规则；允许回复以携带该规则理由的 `approval/cancelled` 结束，工具没有执行。
 6. 读取失败时命令调用被拒绝；同一轮中的非命令工具不受影响。
 
-App Server 流程（`crates/dim-app-server/tests/`）：
+App Server 流程（`crates/lacus-app-server/tests/`）：
 
 7. `permission.set_rules` 写入一条规则；已打开的 Session 中下一次 `exec` 遵循它。修订号过期返回
-   `permission_rules_conflict`；含 `;` 的规则被拒绝；工作区里的 `.dimcode/permission.json` 不起作用。
+   `permission_rules_conflict`；含 `;` 的规则被拒绝；工作区里的 `.lacus/permission.json` 不起作用。
 
-由 `crates/dim-agent-capabilities/tests/permission_flow.rs`（1–6）与
-`crates/dim-app-server/tests/transport_flow/permission_rules.rs`（7）实现。
+由 `crates/lacus-agent-capabilities/tests/permission_flow.rs`（1–6）与
+`crates/lacus-app-server/tests/transport_flow/permission_rules.rs`（7）实现。
 
 ## 12. 实现说明
 

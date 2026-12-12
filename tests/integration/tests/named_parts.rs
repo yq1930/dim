@@ -1,7 +1,7 @@
 //! Rust parts that depend on names only (plugin contract P2): no layer type,
 //! no scope, no group in the part. Where the row is placed decides.
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::{
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::{
     AgentBuilder, AgentConfig, Feature, Modules, Names, SessionConfig, SessionIdentity, Timeline,
     TimelineIdentity, names, register_part,
 };
@@ -177,7 +177,7 @@ struct GreeterPart {
 impl GreeterPart {
     fn new(names: &Names<'_>) -> rutis::Result<Self> {
         Ok(Self {
-            instance: names.instance(dim_agent_runtime::SESSION_GROUP)?,
+            instance: names.instance(lacus_agent_runtime::SESSION_GROUP)?,
             identity: names.key()?,
         })
     }
@@ -281,8 +281,8 @@ impl DynPlugin for ProcessPart {
 
 fn builder() -> AgentBuilder {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     builder
 }
 
@@ -336,7 +336,7 @@ async fn a_part_without_layer_types_mounts_in_every_group() {
     );
     let loader = plugin.handle();
     let view = root.plugin(plugin);
-    dim_agent_runtime::wait_active(
+    lacus_agent_runtime::wait_active(
         &root,
         std::slice::from_ref(&view),
         Duration::from_secs(5),
@@ -370,7 +370,7 @@ async fn a_part_provides_by_name_and_each_instance_sees_its_own_copy() {
     let mut builder = builder();
     names::register::<Greeting>(
         builder.catalog_mut(),
-        Some(dim_agent_runtime::SESSION_GROUP),
+        Some(lacus_agent_runtime::SESSION_GROUP),
     );
     let greeted = log.clone();
     builder.require_feature(
@@ -405,7 +405,7 @@ async fn a_rust_part_reads_a_crossing_name_at_its_catalog_key() {
     let mut builder = builder();
     builder
         .catalog_mut()
-        .register_shared_instance("greeter", dim_agent_runtime::SESSION_GROUP);
+        .register_shared_instance("greeter", lacus_agent_runtime::SESSION_GROUP);
     let read = log.clone();
     builder.require_feature(
         Feature::new("test.greeter")
@@ -456,7 +456,7 @@ async fn a_misplaced_part_fails_where_it_is_mounted_naming_the_group() {
         .err()
         .expect("a Session part reading branch names fails");
     assert!(
-        matches!(error, dim_agent_runtime::AgentError::Build(_)),
+        matches!(error, lacus_agent_runtime::AgentError::Build(_)),
         "{error:?}"
     );
     assert!(

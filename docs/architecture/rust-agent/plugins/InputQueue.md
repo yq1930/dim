@@ -4,11 +4,11 @@ The InputQueue plugin registers InputMethods in every Session and InputQueue in 
 
 ## InputMethods
 
-Owner: [input_queue.rs](../../../../crates/dim-agent-capabilities/src/input_queue.rs).
+Owner: [input_queue.rs](../../../../crates/lacus-agent-capabilities/src/input_queue.rs).
 Registers the namespace `session.input` with the Session's `sessionMethods`:
 `session.input.withdraw` and `session.input.edit` for every branch of its
 Session, served through that branch's InputQueue. It also provides the Session table `submitChecks`
-([`SubmitChecks`](../../../../crates/dim-agent-capabilities/src/input_queue.rs)):
+([`SubmitChecks`](../../../../crates/lacus-agent-capabilities/src/input_queue.rs)):
 Session parts register submit checks with it from their own `apply` and the
 registration is withdrawn when that part unloads. A `session.input.withdraw`
 with `steer` calls each check registered now, in name order, before its batch;
@@ -42,11 +42,11 @@ them. While the part reloads, the withdrawn namespace answers
 `an_interrupted_call_stops_a_running_check`,
 `a_second_check_under_a_name_fails_until_its_part_unloads`,
 `an_unloaded_part_withdraws_its_checks`);
-[session_methods.rs](../../../../crates/dim-app-server/tests/transport_flow/session_methods.rs)
+[session_methods.rs](../../../../crates/lacus-app-server/tests/transport_flow/session_methods.rs)
 covers `session.input.withdraw` through Rpc;
-[hooks_flow.rs](../../../../crates/dim-agent-capabilities/tests/hooks_flow.rs)
+[hooks_flow.rs](../../../../crates/lacus-agent-capabilities/tests/hooks_flow.rs)
 covers a check blocking a steer (`a_blocked_steer_writes_nothing_and_the_old_input_still_applies`);
-[submit_checks.rs](../../../../crates/dim-app-server/tests/transport_flow/submit_checks.rs)
+[submit_checks.rs](../../../../crates/lacus-app-server/tests/transport_flow/submit_checks.rs)
 covers the table and the Rpc entries.
 
 <!-- generated:plugin InputMethods — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->
@@ -60,7 +60,7 @@ covers the table and the Rpc entries.
 
 ## InputQueue
 
-Owner: [input_queue.rs](../../../../crates/dim-agent-capabilities/src/input_queue.rs).
+Owner: [input_queue.rs](../../../../crates/lacus-agent-capabilities/src/input_queue.rs).
 Decides when queued, append and steer inputs become applicable and publishes the
 observable input queue.
 
@@ -86,15 +86,15 @@ InputQueue decides in Timeline order and returns `notHeld` once the original
 has been handed over or removed. On acceptance, it reserves the replacement ID
 at the original queue position, then commits the replacement `input/message`
 and original `input/deleted` together. The replacement's
-`dim:queue-position=<sequence>` event tag carries the original queue position
+`lacus:queue-position=<sequence>` event tag carries the original queue position
 for display and survives subsequent edits. The private `input-queue/edit`
 command fixes the replacement ID so replay can complete a pending edit once.
 
 ### Tests
 
-[host_flows.rs](../../../../crates/dim-agent-capabilities/tests/host_flows.rs):
+[host_flows.rs](../../../../crates/lacus-agent-capabilities/tests/host_flows.rs):
 `steer_and_append_enter_the_current_turn_at_tool_result_while_queue_waits`;
-[context_flow.rs](../../../../crates/dim-agent-capabilities/tests/context_flow.rs):
+[context_flow.rs](../../../../crates/lacus-agent-capabilities/tests/context_flow.rs):
 `restoring_pending_inputs_runs_each_queued_input_in_its_own_turn`.
 
 <!-- generated:plugin InputQueue — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->

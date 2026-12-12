@@ -1,6 +1,6 @@
 # SessionMethods
 
-Owner: [methods.rs](../../../../crates/dim-agent-capabilities/src/methods.rs).
+Owner: [methods.rs](../../../../crates/lacus-agent-capabilities/src/methods.rs).
 Keeps the Session's method table, `sessionMethods`: the method namespaces the
 Session's parts register with it, which Rpc reads on each call to dispatch a
 Session method through the Session. Contract:
@@ -38,11 +38,11 @@ management namespace holds.
 
 ## Tests
 
-[session_methods.rs](../../../../crates/dim-app-server/tests/transport_flow/session_methods.rs)
+[session_methods.rs](../../../../crates/lacus-app-server/tests/transport_flow/session_methods.rs)
 registers namespaces from test parts and covers the reserved-name refusals, a
 namespace inside a management namespace, dispatch through the Session, a
 provider reload answering `service_reloading`, and `session.methods`;
-[session_typescript.rs](../../../../crates/dim-app-server/tests/transport_flow/session_typescript.rs)
+[session_typescript.rs](../../../../crates/lacus-app-server/tests/transport_flow/session_typescript.rs)
 registers from TypeScript rows, including a namespace registered already.
 
 <!-- generated:plugin SessionMethods — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->

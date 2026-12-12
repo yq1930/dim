@@ -22,7 +22,7 @@ Use the package's delivered [management contract](plugins/Workflow.md#a3-managem
 | Existing interface | Use |
 | --- | --- |
 | `hello.features` | Discover the actual `workflow.status` and `workflow.stop` methods |
-| Existing `workflow` tool results and `dim-workflow kind="report"` inputs | Discover exact run IDs from the displayed Session's existing branch histories and notices |
+| Existing `workflow` tool results and `lacus-workflow kind="report"` inputs | Discover exact run IDs from the displayed Session's existing branch histories and notices |
 | `workflow.status {run_id}` | Read one known run, including its association, state, stages and logs |
 | `workflow.status {}` | Explicit panel-open discovery of retained runs, including management-started runs addressed to this Session |
 | `workflow.stop {run_id}` | Ask Workflow to settle its run; the reply contains the resulting stored run |
@@ -57,7 +57,7 @@ and stop results can supply the owner's stored run. UI code may use the existing
 `structuredContent` for these fields; the model-visible ID remains in `content`.
 Match a tool result to its call by branch, model request and call id. Another
 branch or request may reuse the call id without settling that association.
-The existing report input carries `run` and `status` in its `dim-workflow`
+The existing report input carries `run` and `status` in its `lacus-workflow`
 marker. Decode these producer-defined fields at the wire boundary, not by
 searching free-form result prose. Tool errors, list results and stage-input
 markers do not invent a run ID or an associated run.
@@ -311,7 +311,7 @@ no new test harness, backend hook or mock call-order suite is needed.
 
 The CLI implements this contract in its existing Session worker
 (`session_host/workflow.rs`), task projection and panel. Public PTY flows in
-`crates/dimcode/tests/cli_flow/tasks.rs` drive a mock App Server that advertises
+`crates/lacus/tests/cli_flow/tasks.rs` drive a mock App Server that advertises
 `workflow.status` and `workflow.stop`:
 
 - A restored terminal report starts no read; a live tool result's structured

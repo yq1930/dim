@@ -1,6 +1,6 @@
 //! `graph` assembles the App Server product profile through `serve` and
 //! records its process plugins in `generated/app-server/`.
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     adapters::DefaultPrepareModelPlugin,
     context_model::ProductContextModel,
     defaults,
@@ -10,9 +10,9 @@ use dim_agent_capabilities::{
     summary_strategy::ProductSummaryStrategyConfig,
     workspace_tools::WorkspaceToolsConfig,
 };
-use dim_agent_runtime::{AgentBuilder, AgentConfig, Feature};
-use dim_agent_types::ModelSelection;
-use dim_app_server::{
+use lacus_agent_runtime::{AgentBuilder, AgentConfig, Feature};
+use lacus_agent_types::ModelSelection;
+use lacus_app_server::{
     RunningServer, ServerConfig, serve, session_typescript::SessionTypeScriptConfig,
 };
 use rutis::host::diagnostics::RuntimeDiagnostics;
@@ -51,7 +51,7 @@ pub struct Overrides {
 }
 
 /// What one run adds to the product assembly: the overrides above, the model
-/// configuration file `dim-app-server --model-config` serves, and the local
+/// configuration file `lacus-app-server --model-config` serves, and the local
 /// endpoint a client connects to. The product path leaves every field empty.
 #[derive(Clone, Default)]
 pub struct RunSettings {
@@ -71,25 +71,25 @@ pub struct RunSettings {
 impl RunSettings {
     /// The native store the served profile keeps under `home`: `home/rust`
     /// holds it in the product layout, and a model configuration's profile
-    /// (`dim-app-server --model-config`) keeps it in `home` itself.
+    /// (`lacus-app-server --model-config`) keeps it in `home` itself.
     pub fn database(&self, home: &Path) -> PathBuf {
         if self.model_config.is_some() {
-            home.join("dimcode.sqlite")
+            home.join("lacus.sqlite")
         } else {
-            home.join("rust").join("dimcode.sqlite")
+            home.join("rust").join("lacus.sqlite")
         }
     }
 }
 
 /// A scratch directory for one profile, removed by the caller.
 pub fn scratch(label: &str) -> Result<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("dim-xtask-{label}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lacus-xtask-{label}-{}", std::process::id()));
     std::fs::create_dir_all(&dir)?;
     Ok(dir.canonicalize()?)
 }
 
 /// Serves the product profile in `dir` with the Agent assembly
-/// `dim-app-server --product-home` installs (`cli.rs`), after `observe` adds
+/// `lacus-app-server --product-home` installs (`cli.rs`), after `observe` adds
 /// what the caller observes it with.
 pub async fn serve_product(
     dir: &Path,
@@ -106,7 +106,7 @@ pub async fn serve_product(
 }
 
 /// [`serve_product`] on an existing product home: its native store stays at
-/// `home/rust`, the layout `dimcode` starts the daemon with. `run` selects the
+/// `home/rust`, the layout `lacus` starts the daemon with. `run` selects the
 /// model profile and the overrides a run adds; the product path passes
 /// [`RunSettings::default`].
 pub async fn serve_home(
@@ -130,18 +130,18 @@ pub async fn serve_home(
         ..Default::default()
     };
     config.session_defaults.cwd = cwd.to_string_lossy().into_owned();
-    dim_app_server::cli::product_session_defaults(&mut config.session_defaults);
+    lacus_app_server::cli::product_session_defaults(&mut config.session_defaults);
     if let Some(defaults) = &run.defaults {
         let defaults = std::fs::canonicalize(defaults)
             .map_err(|error| format!("default plugins {}: {error}", defaults.display()))?;
         let node = run
             .node
             .clone()
-            .ok_or("the default plugins need DIM_TEST_NODE")?;
+            .ok_or("the default plugins need LACUS_TEST_NODE")?;
         let js_runtime = run
             .js_runtime
             .clone()
-            .ok_or("the default plugins need DIM_TEST_JS_RUNTIME")?;
+            .ok_or("the default plugins need LACUS_TEST_JS_RUNTIME")?;
         config.plugin_defaults = Some(defaults.clone());
         // A model configuration's profile has no product home; its plugins
         // still need a files root for their data directories.
@@ -161,23 +161,23 @@ pub async fn serve_home(
         ..Default::default()
     };
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_session_title::install(&mut builder);
+    lacus_session_title::install(&mut builder);
     defaults::install_local_execution(
         &mut builder,
         ModelProviderPlugin::process,
         WorkspaceToolsConfig { output_root },
-        dim_agent_capabilities::timeline_tree::BranchToolConfig {
+        lacus_agent_capabilities::timeline_tree::BranchToolConfig {
             description: run.overrides.branch_description.clone(),
             roster_closing: run.overrides.roster_closing.clone(),
         },
     );
-    dim_app_server::permission_rules::install(&mut builder);
+    lacus_app_server::permission_rules::install(&mut builder);
     builder
         .session_value(Arc::new(HistoryRenderer::default()))
         .session_value(Arc::new(PrepareContextHost(Arc::new(IdentityContext))));
     match run.model_config {
         Some(path) => {
-            let (models, profile) = dim_app_server::cli::model_profile(&path)?;
+            let (models, profile) = lacus_app_server::cli::model_profile(&path)?;
             config.daemon_profile = profile;
             config.model_catalog = Some(models.clone());
             config.session_defaults.model = ModelSelection {
@@ -188,7 +188,7 @@ pub async fn serve_home(
                 metadata: None,
             };
             defaults::install_compaction(&mut builder, models.clone(), summary);
-            dim_agent_aimux::install(&mut builder);
+            lacus_agent_aimux::install(&mut builder);
         }
         None => {
             defaults::install_compaction(&mut builder, Arc::new(ProductContextModel), summary);
@@ -199,17 +199,17 @@ pub async fn serve_home(
             );
         }
     }
-    dim_agent_capabilities::prompt_suggestion::install(&mut builder);
-    dim_app_server::collaboration::install(&mut builder);
-    dim_agent_questions::install(&mut builder);
-    let mut texts = dim_goal::GoalTexts::default();
+    lacus_agent_capabilities::prompt_suggestion::install(&mut builder);
+    lacus_app_server::collaboration::install(&mut builder);
+    lacus_agent_questions::install(&mut builder);
+    let mut texts = lacus_goal::GoalTexts::default();
     if let Some(objective) = &run.overrides.goal_objective {
         texts.objective = objective.to_string();
     }
     if let Some(continuation) = &run.overrides.goal_continuation {
         texts.continuation = continuation.to_string();
     }
-    dim_goal::install_with(&mut builder, texts);
+    lacus_goal::install_with(&mut builder, texts);
     observe(&mut builder);
     Ok(serve(builder, config).await?)
 }

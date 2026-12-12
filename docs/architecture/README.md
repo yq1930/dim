@@ -3,9 +3,9 @@
 ```text
 Terminal / Lacus.app
           |
-     Rust dimcode
+     Rust lacus
           | authenticated local NDJSON RPC
-  Rust dim-app-server
+  Rust lacus-app-server
      |            |
   Agent v4     Provider host
      |            |-- API-key/native model connections
@@ -15,9 +15,9 @@ Terminal / Lacus.app
   Storage
 ```
 
-`dim-agent-types` owns serialized data. `dim-agent-runtime` owns instance construction, timeline ordering and close coordination. Capabilities own their work, cancellation and state. Model and tool adapters provide typed ports; transport and product configuration belong to the App Server. The CLI is a client, not another agent execution engine.
+`lacus-agent-types` owns serialized data. `lacus-agent-runtime` owns instance construction, timeline ordering and close coordination. Capabilities own their work, cancellation and state. Model and tool adapters provide typed ports; transport and product configuration belong to the App Server. The CLI is a client, not another agent execution engine.
 
-Parts are rutis 0.19.3 plugins; a part that depends on services by name is a `host::DynPlugin` that keeps their keys ([How Dim uses rutis, appendix A](../design/rutis-usage.md#appendix-a-rust-binding)). Dependencies are declared once; the catalog keys each name for the instances a copy runs in. A managed provider is an optional Rust process plugin that an account build's own executable installs; without it, managed-provider requests fail explicitly while API-key providers remain available.
+Parts are rutis 0.19.3 plugins; a part that depends on services by name is a `host::DynPlugin` that keeps their keys ([How Lacus uses rutis, appendix A](../design/rutis-usage.md#appendix-a-rust-binding)). Dependencies are declared once; the catalog keys each name for the instances a copy runs in. A managed provider is an optional Rust process plugin that an account build's own executable installs; without it, managed-provider requests fail explicitly while API-key providers remain available.
 
 Plugin and part factories are pure and preserve plugin names and dependency keys. Configuration that must survive reload belongs to the captured plugin configuration; each `apply` acquires fresh I/O resources and registers their cleanup. FileStorage clones share the append-only authorized-root identities, while directory handles, operations and leases belong to one service generation. Rebuilding from the initial root list would let a later project reuse an earlier project's index.
 
@@ -25,7 +25,7 @@ The WorkspaceTools plugin holds one file-write coordinator for every Session it 
 
 Hosts register process modules before awaiting `AgentBuilder::install`. Scoped module names are allocated against rutis `Builtins` with `#n` suffixes on collision; the assembly only keeps reserved identities, not a second module registry. Hosts also pass identities absent from `Builtins` to `install`: external module names and row IDs (the rows of TypeScript plugins, for example). Extension group IDs are public instance selectors and cannot be silently renamed: collisions are rejected before loading.
 
-Loader readiness, reconcile and process activation share the opening’s inactivity policy: each row's first activation in that process subtree renews the interval. Dependencies are `Keyed<T>`, `KeyedGate<T>`, `Option<Keyed<T>>` and `When<D>`; contributions register with their owner ([How Dim uses rutis](../design/rutis-usage.md#appendix-a-rust-binding)).
+Loader readiness, reconcile and process activation share the opening’s inactivity policy: each row's first activation in that process subtree renews the interval. Dependencies are `Keyed<T>`, `KeyedGate<T>`, `Option<Keyed<T>>` and `When<D>`; contributions register with their owner ([How Lacus uses rutis](../design/rutis-usage.md#appendix-a-rust-binding)).
 
 Session and child-branch assembly observe progress within their own opening; another scope cannot renew their interval. Opening dispatch advancement and receipt completion renew the same inactivity interval after assembly. A storage read has its own cancellation budget. Opening handlers register `BranchOpening` receipts and return without awaiting host I/O on the Dispatcher. Each capability owns and joins its work; the tree waits for the receipts and their committed dispatch fence before publishing readiness or the first child input. Closing signals initial prompt loading before dispatch drains. Deadlines request cancellation, not abandonment: a non-cooperative host still has to settle before cleanup completes.
 
@@ -47,13 +47,13 @@ Thinking without native continuation data stays visible, in the reply and in the
 
 | Crate | Contents | Dependency limits |
 | --- | --- | --- |
-| `dim-agent-types` | Events, messages, model requests, tool results, identities | No Tokio, rutis, HTTP or capabilities |
-| `dim-agent-runtime` | Agent/Session, Timeline, Dispatcher, TimelineContext, the `Branch` facade, the service catalog, the part registry and control ports | Does not reference default capabilities or the App Server |
-| `dim-agent-capabilities` | Default capabilities and their host ports | Does not depend on the App Server |
-| `dim-agent-aimux` | Model configuration, model table, rutis plugin, request and stream mapping | aimux types stay inside the crate; no App Server |
-| `dim-app-server` | RPC, connections, Session registry, approval host, transport, daemon | Composes runtime and capabilities; does not reference the CLI |
-| `dim-cli` | Terminal client and local RPC transport (library) | Depends on `dim-agent-types`, `rutis` and `rutis-bridge` (the UI leaf and its rutis session with the daemon); not an execution engine |
-| `dimcode` | The shipped executable: runs the CLI, or the App Server command line as `dimcode app-server`, which the CLI starts as its daemon | Composition only: depends on `dim-cli` and `dim-app-server`; nothing depends on it |
+| `lacus-agent-types` | Events, messages, model requests, tool results, identities | No Tokio, rutis, HTTP or capabilities |
+| `lacus-agent-runtime` | Agent/Session, Timeline, Dispatcher, TimelineContext, the `Branch` facade, the service catalog, the part registry and control ports | Does not reference default capabilities or the App Server |
+| `lacus-agent-capabilities` | Default capabilities and their host ports | Does not depend on the App Server |
+| `lacus-agent-aimux` | Model configuration, model table, rutis plugin, request and stream mapping | aimux types stay inside the crate; no App Server |
+| `lacus-app-server` | RPC, connections, Session registry, approval host, transport, daemon | Composes runtime and capabilities; does not reference the CLI |
+| `lacus-cli` | Terminal client and local RPC transport (library) | Depends on `lacus-agent-types`, `rutis` and `rutis-bridge` (the UI leaf and its rutis session with the daemon); not an execution engine |
+| `lacus` | The shipped executable: runs the CLI, or the App Server command line as `lacus app-server`, which the CLI starts as its daemon | Composition only: depends on `lacus-cli` and `lacus-app-server`; nothing depends on it |
 | `xtask` | Graph generation, boundary checks, measurement | Development only |
 
 The runtime defines control interfaces and factory contracts; host ports for models, tools and context are defined by the owning capability crate. External capability crates depend on the runtime, never the reverse.
@@ -88,8 +88,8 @@ Detailed contracts live under [`rust-agent/`](rust-agent/) and are written in Ch
 | Document | Topic |
 | --- | --- |
 | [principles](rust-agent/principles.md) | Design rules: bounded, orthogonal capabilities and ownership |
-| [plugin contract](../design/plugin-contract.md) (English) | Dim's architecture as it applies to plugins: instance tree, placement, Dim's services and bus events, facts and their consumption, Capability ([ADR 006](../adr/006-plugin-contract.md)) |
-| [How Dim uses rutis](../design/rutis-usage.md) (English) | Parts as loader rows, services by name, the catalog, crossing languages, the rutis lifecycle and bus, bindings |
+| [plugin contract](../design/plugin-contract.md) (English) | Lacus's architecture as it applies to plugins: instance tree, placement, Lacus's services and bus events, facts and their consumption, Capability ([ADR 006](../adr/006-plugin-contract.md)) |
+| [How Lacus uses rutis](../design/rutis-usage.md) (English) | Parts as loader rows, services by name, the catalog, crossing languages, the rutis lifecycle and bus, bindings |
 | [time-bus](rust-agent/time-bus.md) | Event and state-machine axioms (draft) |
 | [single-tree](rust-agent/single-tree.md) | rutis tree assembly, keys, visibility, startup, close and reload |
 | [lifecycle](rust-agent/lifecycle.md) | Scopes, cancellation, settlement and resource cleanup |

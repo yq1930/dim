@@ -1,0 +1,41 @@
+[package]
+name = "lacus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The single lacus executable: the CLI, with the App Server as its `app-server` subcommand"
+
+[[bin]]
+name = "lacus"
+path = "src/main.rs"
+
+[features]
+# Compile the Web workspace into the executable (lacus-app-server's feature).
+embedded-web = ["lacus-app-server/embedded-web"]
+
+[dependencies]
+lacus-cli = { path = "../lacus-cli" }
+lacus-app-server.workspace = true
+lacus-session-title.workspace = true
+lacus-goal.workspace = true
+lacus-auto-review.workspace = true
+lacus-account = { path = "../lacus-account" }
+lacus-agent-scheduler = { path = "../lacus-agent-scheduler" }
+lacus-agent-runtime.workspace = true
+
+[dev-dependencies]
+lacus-agent-capabilities.workspace = true
+agent-client-protocol-schema = { version = "=1.12.0", default-features = false }
+base64 = "0.22.1"
+sha2 = "0.10.9"
+lacus-agent-types.workspace = true
+url = "2"
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+serde_json.workspace = true
+uuid.workspace = true
+libc = "0.2"
+rutis.workspace = true
+rutis-bridge.workspace = true
+tokio.workspace = true
+rusqlite = "0.40.2"

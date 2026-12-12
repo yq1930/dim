@@ -4,7 +4,7 @@ set -euo pipefail
 repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 inherited_names=()
 inherited_values=()
-for setting in LACUS_ACCOUNT_URL DIMCODE_HOME DIMCODE_MODEL_CONFIG DIMCODE_PROVIDER DIMCODE_MODEL DIMCODE_WEB_ASSETS DIMCODE_DEFAULT_PLUGINS; do
+for setting in LACUS_ACCOUNT_URL LACUS_HOME LACUS_MODEL_CONFIG LACUS_DEV_PROVIDER LACUS_DEV_MODEL LACUS_WEB_ASSETS LACUS_DEFAULT_PLUGINS; do
   if declare -p "$setting" >/dev/null 2>&1; then
     inherited_names+=("$setting")
     inherited_values+=("${!setting}")
@@ -47,14 +47,14 @@ if [[ "$action" == check ]]; then
   (
     cd -- "$repository"
     cargo fmt --all -- --check
-    cargo clippy --locked -p dim-cli -p dim-app-server -p lacus-account -p dimcode --all-targets -- -D warnings
+    cargo clippy --locked -p lacus-cli -p lacus-app-server -p lacus-account -p lacus --all-targets -- -D warnings
   ) >&2
   exit 0
 fi
 
 caller_args=("$@")
-model_config=${DIMCODE_MODEL_CONFIG:-}
-product_home=${DIMCODE_HOME:-}
+model_config=${LACUS_MODEL_CONFIG:-}
+product_home=${LACUS_HOME:-}
 explicit_model_config=false
 explicit_selection=false
 chat=true
@@ -96,14 +96,14 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 if [[ -z "$product_home" ]]; then
-  [[ -n "${HOME:-}" ]] || { echo 'Set DIMCODE_HOME when HOME is absent.' >&2; exit 1; }
+  [[ -n "${HOME:-}" ]] || { echo 'Set LACUS_HOME when HOME is absent.' >&2; exit 1; }
   scope=$(printf '%s' "$repository" | git hash-object --stdin)
-  product_home="$HOME/.dimcode-dev/${scope:0:10}"
+  product_home="$HOME/.lacus-dev/${scope:0:10}"
 fi
 
-binary="$repository/target/debug/dimcode"
+binary="$repository/target/debug/lacus"
 if [[ "$action" == stop ]]; then
-  [[ ${#caller_args[@]} == 0 ]] || { echo 'Use DIMCODE_HOME to select the home for stop.' >&2; exit 1; }
+  [[ ${#caller_args[@]} == 0 ]] || { echo 'Use LACUS_HOME to select the home for stop.' >&2; exit 1; }
   if [[ ! -x "$binary" ]]; then
     if [[ ! -e "$product_home/rust" ]]; then
       echo 'Daemon is not running.' >&2
@@ -120,26 +120,26 @@ if [[ "$native_help" == false && -n "$model_config" && "$explicit_model_config" 
   options+=(--model-config "$model_config")
 fi
 if [[ "$chat" == true && "$resumed" == false && "$explicit_selection" == false ]]; then
-  if [[ -n "${DIMCODE_PROVIDER:-}" || -n "${DIMCODE_MODEL:-}" ]]; then
-    [[ -n "${DIMCODE_PROVIDER:-}" && -n "${DIMCODE_MODEL:-}" ]] || {
-      echo 'Set DIMCODE_PROVIDER and DIMCODE_MODEL together.' >&2
+  if [[ -n "${LACUS_DEV_PROVIDER:-}" || -n "${LACUS_DEV_MODEL:-}" ]]; then
+    [[ -n "${LACUS_DEV_PROVIDER:-}" && -n "${LACUS_DEV_MODEL:-}" ]] || {
+      echo 'Set LACUS_DEV_PROVIDER and LACUS_DEV_MODEL together.' >&2
       exit 1
     }
-    options+=(--provider "$DIMCODE_PROVIDER" --model "$DIMCODE_MODEL")
+    options+=(--provider "$LACUS_DEV_PROVIDER" --model "$LACUS_DEV_MODEL")
   fi
 fi
 
-(cd -- "$repository" && cargo build --locked -p dimcode) >&2
+(cd -- "$repository" && cargo build --locked -p lacus) >&2
 # The run path can start the daemon; only --help/--version and
 # `daemon stop` cannot, and they stage nothing.
-if [[ "$native_help" == false && -z "${DIMCODE_DEFAULT_PLUGINS:-}" ]]; then
+if [[ "$native_help" == false && -z "${LACUS_DEFAULT_PLUGINS:-}" ]]; then
   if [[ "${caller_args[0]:-}" == daemon && "${caller_args[1]:-}" == stop ]]; then
     :
   elif ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
     echo 'Node or npm is missing; running without the default plugins.' >&2
   elif node "$repository/scripts/stage-plugins.mjs" "$repository/staging/dev-plugins" --update >&2; then
-    DIMCODE_DEFAULT_PLUGINS="$repository/staging/dev-plugins/default-plugins.json"
-    export DIMCODE_DEFAULT_PLUGINS
+    LACUS_DEFAULT_PLUGINS="$repository/staging/dev-plugins/default-plugins.json"
+    export LACUS_DEFAULT_PLUGINS
   else
     echo 'The default plugins were not staged; running without them.' >&2
   fi

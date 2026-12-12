@@ -2,9 +2,9 @@
 
 Status: the supported first-delivery subset is implemented in PR #441, unreleased; evidence and limits are in the [acceptance record](../acp-gateway-acceptance.md). Requirement: #436. Scope: the client host process, outside the App Server daemon. Language: Rust. The [implementation contract](../acp-gateway-implementation.md) defines the method matrix, wiring, connection state machines and unsupported features. [中文](../../zh/design/plugins/AcpGateway.md)
 
-`AcpGateway` is a reusable rutis plugin that serves Dim as an ACP agent. It owns the ACP connection and its independent public-RPC connection to the existing App Server. `dimcode acp` is its first host and stdio entry; another host can mount the same implementation or launch that command. The gateway has no TUI dependency. Desktop continues to use the same daemon and persisted Sessions; it needs no separate ACP protocol implementation.
+`AcpGateway` is a reusable rutis plugin that serves Lacus as an ACP agent. It owns the ACP connection and its independent public-RPC connection to the existing App Server. `lacus acp` is its first host and stdio entry; another host can mount the same implementation or launch that command. The gateway has no TUI dependency. Desktop continues to use the same daemon and persisted Sessions; it needs no separate ACP protocol implementation.
 
-Agent core, RPC dispatch, built-in Session protocol, Timeline and persistence formats are unchanged. The MCP business module registers the separate [TemporaryMcp](TemporaryMcp.md) Session part for disposable client servers; configured MCP management is unchanged. A protocol feature that existing public methods and facts cannot express is explicitly unsupported. It is not implemented by a second business state machine in the gateway. Dim calling another ACP agent remains [ExternalAgent](ExternalAgent.md), a separate direction and lifecycle.
+Agent core, RPC dispatch, built-in Session protocol, Timeline and persistence formats are unchanged. The MCP business module registers the separate [TemporaryMcp](TemporaryMcp.md) Session part for disposable client servers; configured MCP management is unchanged. A protocol feature that existing public methods and facts cannot express is explicitly unsupported. It is not implemented by a second business state machine in the gateway. Lacus calling another ACP agent remains [ExternalAgent](ExternalAgent.md), a separate direction and lifecycle.
 
 ## 1. Structure and ownership
 
@@ -37,7 +37,7 @@ Session / InputQueue / Loop / Approval / Questions / Attachments / ...
 
 The Gateway itself has one client part and no native Session or branch part. It is not a Capability: it does not own a state machine on a branch Timeline. Its connection resources and in-flight operations make it a real plugin, rather than a row whose only purpose is wiring other plugins.
 
-The gateway implementation is `crates/dim-acp`. The public RPC engine, product-event boundary, question contract and loopback callback I/O live in `crates/dim-client`, shared with the CLI. The extraction and host boundary are [plan §3](../acp-gateway-implementation.md#3-模块宿主与接线). No `AcpHost`, new daemon endpoint, exported rutis link or private `RpcService` dependency is assumed.
+The gateway implementation is `crates/lacus-acp`. The public RPC engine, product-event boundary, question contract and loopback callback I/O live in `crates/lacus-client`, shared with the CLI. The extraction and host boundary are [plan §3](../acp-gateway-implementation.md#3-模块宿主与接线). No `AcpHost`, new daemon endpoint, exported rutis link or private `RpcService` dependency is assumed.
 
 ## 2. Protocol boundary
 
@@ -59,7 +59,7 @@ Provider management already belongs to the daemon's ProviderPlugin, with public 
 
 Gateway memory contains only connection negotiation and generation, mapped Session ids, operation slots, ACP/native request correlation, submission/input/turn ids, fixed-history cursors, streamed Unicode offsets, local permission/question waiters and derived task/run presentation links. Task/run projections rebuild from committed native history; the gateway does not decide their business state. It has no persistent store. Native ids remain identities; runtime handles do not become durable ids.
 
-[Plan §6](../acp-gateway-implementation.md#6-生命周期与连接管理) defines the complete lifecycle, including close-once disposal, task drain, queue limits, startup admission, reconnect timing, generation fencing and multi-client behavior. The host supplies owned ACP I/O and connection configuration. Cleanup is registered before I/O begins. A client tree has no Dim Session/branch publication stage; mounting, RPC hello and ACP initialize gate its own work.
+[Plan §6](../acp-gateway-implementation.md#6-生命周期与连接管理) defines the complete lifecycle, including close-once disposal, task drain, queue limits, startup admission, reconnect timing, generation fencing and multi-client behavior. The host supplies owned ACP I/O and connection configuration. Cleanup is registered before I/O begins. A client tree has no Lacus Session/branch publication stage; mounting, RPC hello and ACP initialize gate its own work.
 
 - ACP EOF, signal, output failure and plugin unload stop gateway admission, release local waiters and detach/close its RPC connection. They do not stop or close Sessions or the shared daemon.
 - Explicit ACP `session/close` is a business close through native `session.close`, including its effects on other clients; it is not a synonym for disconnect or detach.
@@ -88,11 +88,11 @@ The gateway's own cancel must end the prompt with ACP `cancelled` even if cancel
 
 Native approval requests from every branch become ACP permission requests. Answers use `approval.respond`; current native policy and first-answer ordering remain authoritative. Resolved/cancelled notices retire local waiters. Always options are not offered.
 
-For clients advertising form elicitation, pending `ask_user` calls become `elicitation/create`, answered through existing `session.question.respond`. Pending questions are derived from tool-call/result facts, not a new server read API. Unknown or unsupported client elicitation does not remove the native tool; the pending question remains answerable by another Dim client, and the gateway shows that state. MCP-server elicitation and ACP URL elicitation are separate, unsupported surfaces.
+For clients advertising form elicitation, pending `ask_user` calls become `elicitation/create`, answered through existing `session.question.respond`. Pending questions are derived from tool-call/result facts, not a new server read API. Unknown or unsupported client elicitation does not remove the native tool; the pending question remains answerable by another Lacus client, and the gateway shows that state. MCP-server elicitation and ACP URL elicitation are separate, unsupported surfaces.
 
 ### 4.4 Submission uncertainty
 
-A submission id is a lookup key, not a native exactly-once guarantee. The [native rejection contract](../../../crates/dim-app-server/README.md#session-submission-errors) decides whether a failure proves that nothing was committed. After uncertain failure, accepted lookup/history reconnects the existing prompt; an unknown lookup does not prove the old call cannot still commit. No automatic resend or fresh identity is introduced. Other mutations have the same no-blind-replay rule unless their owner explicitly provides a stronger contract.
+A submission id is a lookup key, not a native exactly-once guarantee. The [native rejection contract](../../../crates/lacus-app-server/README.md#session-submission-errors) decides whether a failure proves that nothing was committed. After uncertain failure, accepted lookup/history reconnects the existing prompt; an unknown lookup does not prove the old call cannot still commit. No automatic resend or fresh identity is introduced. Other mutations have the same no-blind-replay rule unless their owner explicitly provides a stronger contract.
 
 ## 5. Security and context
 
@@ -132,9 +132,9 @@ None for the first delivery. It does not reserve future mechanism changes as hid
 
 ### A.1 CLI entry
 
-`dimcode acp [--agent ID]` uses the existing explicit home/cwd/server/model-profile options. It mounts the gateway in a client rutis tree, without Tui, UiLeaf or a daemon-side ACP part. It does not run a terminal update prompt or read stdin as a one-shot chat prompt. Stdout contains protocol only. The separate `--auth-setup METHOD_ID` helper uses the existing interactive login flow.
+`lacus acp [--agent ID]` uses the existing explicit home/cwd/server/model-profile options. It mounts the gateway in a client rutis tree, without Tui, UiLeaf or a daemon-side ACP part. It does not run a terminal update prompt or read stdin as a one-shot chat prompt. Stdout contains protocol only. The separate `--auth-setup METHOD_ID` helper uses the existing interactive login flow.
 
-Zed's existing `dim acp` invocation and legacy environment configuration follow [plan §3.2](../acp-gateway-implementation.md#32-插件输入和装配顺序).
+Zed's existing `lacus acp` invocation and legacy environment configuration follow [plan §3.2](../acp-gateway-implementation.md#32-插件输入和装配顺序).
 
 ### A.2 ACP methods
 
@@ -146,7 +146,7 @@ Content mappings are in plan §4.3; event projections are in §7. The existing C
 
 ### A.4 Acceptance
 
-[Plan §10](../acp-gateway-implementation.md#10-交付单元和验收顺序) defines public-flow checks and isolated client commands. The [acceptance record](../acp-gateway-acceptance.md) contains actual results: acpx basic chat and public native MCP-tool flows pass. Lody GUI MCP-tool verification is blocked by the current login screen and remains unverified. Client MCP configurations use disposable native Session bindings. Desktop UI, Dim consuming external ACP agents, resource nodes and full Lody parity are outside this delivery.
+[Plan §10](../acp-gateway-implementation.md#10-交付单元和验收顺序) defines public-flow checks and isolated client commands. The [acceptance record](../acp-gateway-acceptance.md) contains actual results: acpx basic chat and public native MCP-tool flows pass. Lody GUI MCP-tool verification is blocked by the current login screen and remains unverified. Client MCP configurations use disposable native Session bindings. Desktop UI, Lacus consuming external ACP agents, resource nodes and full Lody parity are outside this delivery.
 
 ### A.5 Client labels
 

@@ -8,8 +8,8 @@ thresholds are measured rather than asserted (§18). Phase 2 of
 cache shared across the pages of a read, merged as #213; phase 3 is a
 separate runtime proposal (§15). Owner lane: Agents/storage (yyhhyyyyyy). Reviewers: zerob13, eric8810. Scope: inside
 the native `TimelineStore` implementation (`SqliteTimelineStore`,
-[timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs) and
-[codec.rs](../../../crates/dim-app-server/src/storage/codec.rs)) and the [storage format](native-storage-format.md),
+[timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs) and
+[codec.rs](../../../crates/lacus-app-server/src/storage/codec.rs)) and the [storage format](native-storage-format.md),
 which this design moves to v17. This revision replaces the first draft's deltas between request rows with message lists
 in the content table (§16 D1, §17).
 
@@ -105,8 +105,8 @@ Each row names a convention, where it is written, and the mechanism by which v17
 | Request content is stored by content hash in the Session's content table, each content once, and the event body keeps only content addresses ("请求内容" row) | [timeline-storage §2](../../architecture/rust-agent/timeline-storage.md#2-存储编码) | Messages become list nodes in `timeline_content`, addressed by v16's `SHA-256(kind NUL body)` rule and stored once per Session; the event row keeps the last node's address, the length, and the `tools` and `system` addresses. The unit of sharing changes from a message to a message after a given prefix; §19 rewords that row with the implementation |
 | One decoded-content cache per read call or validation pass, at most 64 MiB, released at the end ("读取" row) | [timeline-storage §2](../../architecture/rust-agent/timeline-storage.md#2-存储编码) | Node loads go through that cache. Beyond it a read keeps one rebuilt request and its node addresses (§7.1) |
 | The request stays in the events: `model/call` carries the final request handed to the model | [ADR 005 D1](../../adr/005-observability.md#d1-two-observation-layers) (the Timeline holds "final model requests (`model/call`)") | The request is neither derived nor loaded lazily |
-| ContextPolicy reads the latest exact request | [context_policy.rs](../../../crates/dim-agent-capabilities/src/context_policy.rs) `ContextPolicy::estimate` compares provider, model, capability snapshot, tools, system, config and metadata with the previous `model/call`, and requires `messages.starts_with` its messages | Decoded requests equal the written ones (§18 acceptance 1) |
-| Event types and the frozen fixtures `crates/dim-agent-types/tests/fixtures/events.json` and `events.ts` with the `*_contract.rs` tests | [principles §6](../../architecture/rust-agent/principles.md#6-验证), AGENTS.md rule 6 | Untouched |
+| ContextPolicy reads the latest exact request | [context_policy.rs](../../../crates/lacus-agent-capabilities/src/context_policy.rs) `ContextPolicy::estimate` compares provider, model, capability snapshot, tools, system, config and metadata with the previous `model/call`, and requires `messages.starts_with` its messages | Decoded requests equal the written ones (§18 acceptance 1) |
+| Event types and the frozen fixtures `crates/lacus-agent-types/tests/fixtures/events.json` and `events.ts` with the `*_contract.rs` tests | [principles §6](../../architecture/rust-agent/principles.md#6-验证), AGENTS.md rule 6 | Untouched |
 | The Timeline (sequence, atomic batches, commit and publish, before), the Dispatcher (hot window only), the `TimelineStore` trait and its read semantics, and capabilities rebuilding from `local(..=S)` | [timeline-storage §1, §3, §4](../../architecture/rust-agent/timeline-storage.md), [time bus](../../architecture/rust-agent/time-bus.md), [single tree](../../architecture/rust-agent/single-tree.md) | No code outside the store changes. Every read returns the same events, in the same order and batches, with the same errors for intact data; only storage errors for damaged request content have new messages (§8) |
 | A checkpoint read "does not scan request bodies before the snapshot recovery position" ("不扫描快照恢复位置之前的请求正文") | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描), bounded reads table | A request row is rebuilt from its own references and the content rows they reach, never from another event row, so the read's event rows start at `resume` as today. The content it loads is the messages of the requests it returns, which v16 loads through the same rows' references (§10, acceptance 3a) |
 | Reads go in segments and release the read connection after each; no hold decodes unbounded history ("每段结束释放读连接 … 不在锁内解码无限历史") | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) | Event rows are read in today's segments (256 sequences, 64 rows in validation). A list walk releases the read connection after at most 256 node loads and continues from the next address; the read call keeps the partial walk between holds, as #213 keeps its cache (§7.2, acceptance 3a) |
@@ -130,7 +130,7 @@ compactions:
   the history renderer places each at the end. A `context/prepare` request is the rendered history at its `through`.
 - **Preparation may only append.** ContextPreparation rejects a prepared request that does not start with the rendered
   history ("Context preparation must preserve the timeline history prefix; additional messages may be appended",
-  [context_preparation.rs](../../../crates/dim-agent-capabilities/src/context_preparation.rs)). A `model/call` request
+  [context_preparation.rs](../../../crates/lacus-agent-capabilities/src/context_preparation.rs)). A `model/call` request
   therefore extends its `context/prepare` unless ContextPolicy compacted in between.
 - **ContextPolicy already relies on it.** Its provider baseline applies only while `request.messages` starts with the
   messages of the previous `model/call`.
@@ -147,7 +147,7 @@ database. At every `append` it compares each request with the previous request o
 what a `Weak` memo would see. It also builds the exact v17 nodes and references. Release build, Apple M4. Profiles:
 
 - **plain** and **tools**: `defaults::mock_hosts` and `defaults::install` with the turns of
-  [`restore_cost`](../../../crates/dim-app-server/examples/restore_cost.rs); no compaction.
+  [`restore_cost`](../../../crates/lacus-app-server/examples/restore_cost.rs); no compaction.
 - **product window**: the product window facts (`ProductContextModel`) and summary strategy
   (`ProductSummaryStrategyPlugin`), `IdentityContext`, `HistoryRenderer::default()`, `MockTools`, and a capability
   snapshot with a 32,000-token window and 2,000 output tokens. The model driver echoes like `EchoModel` and answers the
@@ -423,7 +423,7 @@ validation pass checks branches in id order, so a branch's first request walks u
 branch checked before it. After its in-order pass it reads the preparation boundary row of each completed compaction
 again; #213's cache holds those nodes unless it was cleared in between. A writer memo miss does the same walk, before
 its write transaction (§6.1). `read_page` checks its two caller-supplied boundaries with separate reads, as v16 does
-([timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs) `read_page`), so a page call rebuilds at most
+([timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs) `read_page`), so a page call rebuilds at most
 three requests this way: its boundary rows when they are request rows, and its first request.
 
 ### 7.3 Read path
@@ -581,7 +581,7 @@ started exactly one new list (§4.2).
 
 The snapshot anchored at 42 records `resume` 30, the event of the first retained history entry. `resume` lies at or
 before the compaction's `through` ([timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#压缩检查点),
-`projection_checkpoint` in [history.rs](../../../crates/dim-agent-capabilities/src/history.rs)), so the request rows
+`projection_checkpoint` in [history.rs](../../../crates/lacus-agent-capabilities/src/history.rs)), so the request rows
 between 30 and 42 were written before any snapshot chose it, and their lists reach back to `u1`.
 
 A checkpoint read starts at 30 as today. Its first request row there is rebuilt by walking that row's own list: content
@@ -620,7 +620,7 @@ full format decision moves there with the implementation.
 
 The upgrade is one-way, as S5a and S5b decided: a v16 daemon refuses an upgraded store with the existing "unsupported
 SQLite schema … preserved" error. The daemon writes `Upgraded native store <path> from format v16 to v17; earlier
-dimcode versions cannot open it.` to stderr once, after the upgrade commits. In `sqlite.rs` this is one entry,
+lacus versions cannot open it.` to stderr once, after the upgrade commits. In `sqlite.rs` this is one entry,
 `(16, &[])`, in `UPGRADES`, and `FORMAT = 17`.
 
 No backfill: converting v16 rows would read and rewrite business rows, which an upgrade must not do, and #213 already
@@ -704,7 +704,7 @@ store and zero new public content.
 
 | Module or content | Change | Reason |
 | --- | --- | --- |
-| `dim-app-server` storage (`codec.rs`, `timeline.rs`, `sqlite.rs`) | Encoding and decoding of lists, the writer memo, list walks in bounded connection holds, the fork's node closure, `FORMAT = 17` and one upgrade step | The format is storage's own concern (timeline-storage §2) |
+| `lacus-app-server` storage (`codec.rs`, `timeline.rs`, `sqlite.rs`) | Encoding and decoding of lists, the writer memo, list walks in bounded connection holds, the fork's node closure, `FORMAT = 17` and one upgrade step | The format is storage's own concern (timeline-storage §2) |
 | `TimelineStore` trait, Timeline, Dispatcher, event types, fixtures, capabilities, protocols | None | §3 |
 | Public content added | None | The persisted JSON is internal to the store and versioned by its marker; no event, service, method, wire field or configuration |
 
@@ -832,7 +832,7 @@ New:
 8. **Determinism.** The same history, including a child branch, a compaction and request drafts, written once with
    the writer memo and once with it disabled (a `testing` hook), and once with a restart in the middle, gives identical
    `timeline_events` and `timeline_content` rows byte for byte.
-9. **Frozen contracts.** `crates/dim-agent-types/tests/fixtures/` and the `*_contract.rs` tests are unchanged by the
+9. **Frozen contracts.** `crates/lacus-agent-types/tests/fixtures/` and the `*_contract.rs` tests are unchanged by the
    diff and pass.
 10. **Upgrade.** An empty store is created at v17. A disposable v16 store upgrades in place to the exact v17 schema with
     every row unchanged byte for byte and reports it once; v15 and v13 stores reach v17 in one transaction; wrong

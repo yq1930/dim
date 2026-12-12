@@ -2,7 +2,7 @@
 
 状态：草案，2026-10-27 已与维护者对齐。需求：[插件管理](../../../design/plugin-management.md)（#432）。Issue：#3、#384。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程：安装按宿主进行）。语言：Rust。里程碑：§0 中标出的部分属于 M1。
 
-PluginManager 保存一个宿主的插件配置：装了哪些插件，它们从哪里来，每个名字使用哪个插件，哪些名字被关闭。它把这份配置保存在自己的文件 `plugins.json` 中，格式是 Dim 自己的格式。它不保存运行时状态，只在内存中记下它自己拒绝的内容（§3.7）。插件是否已加载、正在运行或已失败，是 rutis 的状态，从 rutis-loader 读取。一个所有者持有什么内容（skill、MCP 服务器、hook），是该所有者的状态。PluginManager 通过向所有者下达命令来执行配置变更：插件代码交给 rutis-loader，内容交给 SkillsCatalog、Mcp 和 Hooks。每个所有者自己做决定，自己保存状态。
+PluginManager 保存一个宿主的插件配置：装了哪些插件，它们从哪里来，每个名字使用哪个插件，哪些名字被关闭。它把这份配置保存在自己的文件 `plugins.json` 中，格式是 Lacus 自己的格式。它不保存运行时状态，只在内存中记下它自己拒绝的内容（§3.7）。插件是否已加载、正在运行或已失败，是 rutis 的状态，从 rutis-loader 读取。一个所有者持有什么内容（skill、MCP 服务器、hook），是该所有者的状态。PluginManager 通过向所有者下达命令来执行配置变更：插件代码交给 rutis-loader，内容交给 SkillsCatalog、Mcp 和 Hooks。每个所有者自己做决定，自己保存状态。
 
 一个插件是一个带有清单的目录。它可以带代码（TypeScript 或 Python 写的 rutis 插件），可以带内容（skill、MCP 配置、hook），也可以两者都带。插件按**名字**识别。可以安装多个同名插件，但同一时间只使用其中一个。打开另一个，就会替换正在使用的那个。内置插件就是这样被替换的。
 
@@ -13,7 +13,7 @@ PluginManager 保存一个宿主的插件配置：装了哪些插件，它们从
 | `plugins.json`、默认配置文件、启动层（§2、§3.1） | 是 | |
 | 从本地路径或 Git 安装、更新、移除、列出（§3.2–§3.6） | 是 | marketplace |
 | 插件代码：创建、打开/关闭、替换、重新加载 loader 行（§3） | 是，TypeScript 和 Python，前提是运行时已经提供（§2.5） | |
-| `plugin.*` 管理方法和 `dimcode plugin` 命令（§6、A.1） | 是 | 变更的客户端通知 |
+| `plugin.*` 管理方法和 `lacus plugin` 命令（§6、A.1） | 是 | 变更的客户端通知 |
 | 通过 Session 部件提供的 agent 工具（§6） | 是 | |
 | 默认 CLI 加载内置 SessionTitle、Scheduler、Goal 和 Web 以及配置的默认插件（plugin-authoring、project-init） | 是 | |
 | 每个插件在运行时自己登记 Settings 来源（§9 R1） | 是，内置插件和 TypeScript 插件一起 | |
@@ -53,7 +53,7 @@ flowchart LR
 
 ### 2.1 插件目录及其清单
 
-一个插件是一个根目录下有 `dim-plugin.json` 的目录。清单中出现的键说明插件带有哪些种类。
+一个插件是一个根目录下有 `lacus-plugin.json` 的目录。清单中出现的键说明插件带有哪些种类。
 
 ```json
 {
@@ -88,7 +88,7 @@ flowchart LR
 
 插件的业务配置（它的 Settings 来源）不在清单中：插件的代码在启动时向 Settings 登记自己的来源（§9 R1）。现在 TypeScript 行中的 `settings` 成员将被去掉。
 
-仓库自己的 TypeScript 插件（`runtime/plugins/*`）用 `dim-plugin.json` 代替它们的行文件（`web.json`、`process.json`、`settings.json`）。SessionTitle 是内置插件，不是 TypeScript 包。
+仓库自己的 TypeScript 插件（`runtime/plugins/*`）用 `lacus-plugin.json` 代替它们的行文件（`web.json`、`process.json`、`settings.json`）。SessionTitle 是内置插件，不是 TypeScript 包。
 
 ### 2.2 `plugins.json`
 
@@ -138,7 +138,7 @@ flowchart LR
 
 ### 2.3 默认配置文件
 
-随 Dim 发布，只读，用 `--defaults PATH` 交给 App Server（默认 CLI 传入其发布包中的文件；`./dev` 把这个文件和它列出的插件复制到检出目录中被忽略的 `staging/dev-plugins`，并传入该副本，使插件解析运行时唯一的一份 `@deepseek-ai/cordis`）。
+随 Lacus 发布，只读，用 `--defaults PATH` 交给 App Server（默认 CLI 传入其发布包中的文件；`./dev` 把这个文件和它列出的插件复制到检出目录中被忽略的 `staging/dev-plugins`，并传入该副本，使插件解析运行时唯一的一份 `@deepseek-ai/cordis`）。
 
 ```json
 {
@@ -247,12 +247,12 @@ Git 插件使用 `plugin.update {id, ref?}`：像 §3.2 那样获取新 commit�
 
 ## 5. 上下文映射
 
-PluginManager 除 `plugin` 工具外不向模型上下文加入任何自己的文本。插件的工具和提示来源通过它们自己的登记到达模型（[ADR 006 D4](../../adr/006-plugin-contract.md)）。该工具的文本按[面向模型的提示词 §4](../model-prompts.md#4-协议与策略)归类。声明的 schema 是 protocol，“Manage Dim plugins.” 也是 protocol，因为它陈述工具的触及范围；它携带的单行命令表（连同命令名与每个命令的参数文法）同样是 protocol，因为工具按原样解析它们。“Run `help <command>` for a command's details.” 是 policy 指引，其中 `help <command>` 是 protocol，因为它点明要调用的命令；这句话还没有工厂配置成员，在第一次为它评估候选的改动里获得成员。usage 文本中的 `Usage:` 行是 protocol，usage 行之后的句子以及 `help` 中说明命令做什么、不碰什么的句子是 policy。格式错误的命令，其错误结果携带命令表或该命令的 usage；被拒绝的调用，其错误携带错误码（A.2）——两者都是 protocol。完成的调用结果说明变更了什么、状态是什么，以及适用时的 `restartRequired`；这也是 protocol，因为模型据此决定下一步。
+PluginManager 除 `plugin` 工具外不向模型上下文加入任何自己的文本。插件的工具和提示来源通过它们自己的登记到达模型（[ADR 006 D4](../../adr/006-plugin-contract.md)）。该工具的文本按[面向模型的提示词 §4](../model-prompts.md#4-协议与策略)归类。声明的 schema 是 protocol，“Manage Lacus plugins.” 也是 protocol，因为它陈述工具的触及范围；它携带的单行命令表（连同命令名与每个命令的参数文法）同样是 protocol，因为工具按原样解析它们。“Run `help <command>` for a command's details.” 是 policy 指引，其中 `help <command>` 是 protocol，因为它点明要调用的命令；这句话还没有工厂配置成员，在第一次为它评估候选的改动里获得成员。usage 文本中的 `Usage:` 行是 protocol，usage 行之后的句子以及 `help` 中说明命令做什么、不碰什么的句子是 policy。格式错误的命令，其错误结果携带命令表或该命令的 usage；被拒绝的调用，其错误携带错误码（A.2）——两者都是 protocol。完成的调用结果说明变更了什么、状态是什么，以及适用时的 `restartRequired`；这也是 protocol，因为模型据此决定下一步。
 
 ## 6. 接口（摘要）
 
 - 管理方法，命名空间 `plugin`（A.1）：`list`、`install`、`enable`、`disable`、`reload`、`update`、`remove`。
-- CLI：`dimcode plugin list | install <path|git-url> [--ref R] [--id ID] [--no-enable] | enable <name> [--use ID|builtin|default] | disable <name> | reload <name> | update <id> | remove <id>`。
+- CLI：`lacus plugin list | install <path|git-url> [--ref R] [--id ID] [--no-enable] | enable <name> [--use ID|builtin|default] | disable <name> | reload <name> | update <id> | remove <id>`。
 - 来自 `PluginTools` 的 agent 工具：一个工具 `plugin`，只有一个字符串参数 `command`，写法与 CLI 参数相同：空白分隔单词，单引号或双引号把内容合成一个单词（含空格的路径要加引号），反斜杠是普通字符，所以 Windows 路径照原样写：
 
   | 命令 | 作用 |
@@ -318,8 +318,8 @@ PluginManager 不是 Capability：它没有 Timeline 状态，不写 Timeline �
 | 项 | 内容 |
 | --- | --- |
 | 阻塞点 | 所有者只读取用户来源和项目来源；没有办法把插件的内容交给它们。 |
-| 已考虑的现有机制 | 由所有者读取一个 `pluginContents` 服务（所有者会去查找插件；已否决）；把内容作为 loader 行（Dim 的产品状态放进 rutis；已否决）。 |
-| 通用能力 | 一个进程操作 `register({plugin, dir, document})`，用于添加或替换 `plugin`（插件 id，§3.7）的内容，以及 `withdraw({plugin})`，再加上读取所有者为 `plugin` 拒绝了什么。所有者把登记的内容作为自己的状态保存，在自己的存储中持久化，并在自己重新加载后恢复它。Mcp 用 `plugin` 作为服务器 id 的前缀（`<plugin>:<server>`）；Hooks 把来源命名为 `plugin:<plugin>`，并给命令设置 `DIM_PLUGIN_ROOT = dir`；SkillsCatalog 读取 `dir` 下的 Skill。 |
+| 已考虑的现有机制 | 由所有者读取一个 `pluginContents` 服务（所有者会去查找插件；已否决）；把内容作为 loader 行（Lacus 的产品状态放进 rutis；已否决）。 |
+| 通用能力 | 一个进程操作 `register({plugin, dir, document})`，用于添加或替换 `plugin`（插件 id，§3.7）的内容，以及 `withdraw({plugin})`，再加上读取所有者为 `plugin` 拒绝了什么。所有者把登记的内容作为自己的状态保存，在自己的存储中持久化，并在自己重新加载后恢复它。Mcp 用 `plugin` 作为服务器 id 的前缀（`<plugin>:<server>`）；Hooks 把来源命名为 `plugin:<plugin>`，并给命令设置 `LACUS_PLUGIN_ROOT = dir`；SkillsCatalog 读取 `dir` 下的 Skill。 |
 | 对 sequence、批次、中断、重新加载的影响 | 与每个所有者现有的来源相同：一次变更是一次数据更新，由所有者用自己的方式通告。 |
 | 所有者与 issue | SkillsCatalog、Mcp、Hooks（[Hooks](Hooks.md)）。 |
 
@@ -381,18 +381,18 @@ PluginManager 不是 Capability：它没有 Timeline 状态，不写 Timeline �
 
 ## 附录 C. 验收（M1）
 
-1. 使用隔离的 home，`dimcode` 启动时已加载 plugin-authoring。`dimcode plugin list` 显示它和包括 SessionTitle、Scheduler、Goal、Web 的内置插件。Workflow 仅在显式安装和启用后出现。
-2. `dimcode plugin install ./my-tool`（一个登记一个工具的 TypeScript 插件）使该工具在新的轮次中对模型可见，不需要重启。
-3. 编辑 `index.ts` 并运行 `dimcode plugin reload my-tool`，会改变该工具在已打开 Session 中的行为。
+1. 使用隔离的 home，`lacus` 启动时已加载 plugin-authoring。`lacus plugin list` 显示它和包括 SessionTitle、Scheduler、Goal、Web 的内置插件。Workflow 仅在显式安装和启用后出现。
+2. `lacus plugin install ./my-tool`（一个登记一个工具的 TypeScript 插件）使该工具在新的轮次中对模型可见，不需要重启。
+3. 编辑 `index.ts` 并运行 `lacus plugin reload my-tool`，会改变该工具在已打开 Session 中的行为。
 4. agent 通过 `plugin` 工具完成步骤 2–3，每次调用都由 Permission 决定；`plugin config goal set maxContinuations 5` 不用重启就改变 goal 的设置。
-5. `dimcode plugin disable web` 移除 web 的工具；`enable web` 把它们恢复；该状态在重启后保留。
+5. `lacus plugin disable web` 移除 web 的工具；`enable web` 把它们恢复；该状态在重启后保留。
 6. 安装一个与内置插件同名的插件并启用它，会替换该内置插件；`enable <name> --use builtin` 切换回去。
 7. `disable PluginManager` 被拒绝，错误为 `plugin_locked`。
 8. 使用 `file://` URL 的 Git 安装被拒绝；失败的克隆不会在 `<home>/plugins` 下留下任何东西；id 为 `../x` 的安装以 `invalid_id` 被拒绝，什么都不创建。
-9. `dimcode plugin install <git-url>` 安装一个测试用仓库并打开其插件；仓库有第二个提交后，`dimcode plugin update <id>` 加载新提交并删除旧目录。
+9. `lacus plugin install <git-url>` 安装一个测试用仓库并打开其插件；仓库有第二个提交后，`lacus plugin update <id>` 加载新提交并删除旧目录。
 10. 默认插件的 Settings 来源在它启动时出现，在它被关闭时消失。
 11. 从本地路径安装的 Python 插件能登记它的工具，reload 后入口模块的修改生效（Python 运行时由 #476 提供）。
-12. 在新 Session 中 agent 能列出 `plugin-authoring` Skill；让它编写一个带 echo 工具的插件并安装，它不读 Dim 的源码就能完成。
+12. 在新 Session 中 agent 能列出 `plugin-authoring` Skill；让它编写一个带 echo 工具的插件并安装，它不读 Lacus 的源码就能完成。
 
 ## 附录 D. 待对齐问题
 

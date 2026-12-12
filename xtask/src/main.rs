@@ -10,7 +10,7 @@ mod summary_eval;
 mod types;
 #[global_allocator]
 static ALLOCATOR: allocation::MeasuredAllocator = allocation::MeasuredAllocator;
-use dim_agent_runtime::{testing::MinimalHost, *};
+use lacus_agent_runtime::{testing::MinimalHost, *};
 use rutis::host::CtxHost;
 use rutis::host::diagnostics::RuntimeDiagnostics;
 use serde_json::{Value, json};
@@ -71,16 +71,18 @@ async fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
-async fn agent() -> dim_agent_runtime::Result<MinimalHost> {
+async fn agent() -> lacus_agent_runtime::Result<MinimalHost> {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     MinimalHost::start(&builder).await
 }
-async fn agent_with_store(store: Arc<dyn TimelineStore>) -> dim_agent_runtime::Result<MinimalHost> {
+async fn agent_with_store(
+    store: Arc<dyn TimelineStore>,
+) -> lacus_agent_runtime::Result<MinimalHost> {
     let mut builder = AgentBuilder::new(AgentConfig::default());
-    dim_agent_capabilities::defaults::mock_hosts(&mut builder);
-    dim_agent_capabilities::defaults::install(&mut builder);
+    lacus_agent_capabilities::defaults::mock_hosts(&mut builder);
+    lacus_agent_capabilities::defaults::install(&mut builder);
     builder.timeline_store(store);
     MinimalHost::start(&builder).await
 }
@@ -135,10 +137,10 @@ async fn configured_agent()
         return Err("unexpected argument".into());
     }
     let (agent, config, native) = if let Some(path) = &model_config {
-        use dim_agent_aimux::{
+        use lacus_agent_aimux::{
             AimuxModels, AimuxPlugin, ConfiguredModelsPlugin, config::ModelConfigFile,
         };
-        use dim_agent_capabilities::{adapters::MockTools, history::HistoryRenderer, host::*};
+        use lacus_agent_capabilities::{adapters::MockTools, history::HistoryRenderer, host::*};
         use std::sync::Arc;
         let models = Arc::new(AimuxModels::from_config(ModelConfigFile::load(
             std::path::Path::new(path),
@@ -148,23 +150,23 @@ async fn configured_agent()
             model: model.clone(),
             ..Default::default()
         });
-        dim_agent_capabilities::defaults::install_with_process_model(&mut builder);
-        dim_agent_capabilities::defaults::install_compaction(
+        lacus_agent_capabilities::defaults::install_with_process_model(&mut builder);
+        lacus_agent_capabilities::defaults::install_compaction(
             &mut builder,
             models.clone(),
-            dim_agent_capabilities::summary_strategy::ProductSummaryStrategyConfig::default(),
+            lacus_agent_capabilities::summary_strategy::ProductSummaryStrategyConfig::default(),
         );
         builder
             .session_value(Arc::new(HistoryRenderer::default()))
             .session_value(Arc::new(PrepareContextHost(Arc::new(IdentityContext))))
             .session_value(Arc::new(ToolHost(Arc::new(MockTools))));
-        dim_agent_aimux::install(&mut builder);
+        lacus_agent_aimux::install(&mut builder);
         builder.plugin(|_| Ok(Box::new(AimuxPlugin)));
         builder.plugin(move |_| Ok(Box::new(ConfiguredModelsPlugin(models.clone()))));
         (
             MinimalHost::start(&builder).await?,
             SessionConfig {
-                model: dim_agent_types::ModelSelection {
+                model: lacus_agent_types::ModelSelection {
                     provider_id: model.provider_id,
                     model_id: model.model_id,
                     capability_snapshot: None,
@@ -281,7 +283,7 @@ async fn graph() -> std::result::Result<(), Box<dyn std::error::Error>> {
     )?;
     std::fs::write(out.join("services.mmd"), &mermaid)?;
     let command = if native {
-        "cargo run -p xtask -- graph --model-config crates/dim-agent-aimux/examples/offline.json"
+        "cargo run -p xtask -- graph --model-config crates/lacus-agent-aimux/examples/offline.json"
     } else {
         "cargo run -p xtask -- graph"
     };
@@ -298,7 +300,7 @@ async fn graph() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 0,
                 BranchOptions {
                     prompt: "diagram".into(),
-                    source: dim_agent_types::BranchSource::Host {
+                    source: lacus_agent_types::BranchSource::Host {
                         operation_id: "diagram".into(),
                     },
                 },
@@ -333,18 +335,18 @@ fn boundaries(write: bool) -> std::result::Result<(), Box<dyn std::error::Error>
         let name = p["name"].as_str().unwrap();
         for d in p["dependencies"].as_array().unwrap() {
             let dep = d["name"].as_str().unwrap();
-            if name == "dim-agent-types" && !modules::TYPES_VALUE_DEPENDENCIES.contains(&dep) {
+            if name == "lacus-agent-types" && !modules::TYPES_VALUE_DEPENDENCIES.contains(&dep) {
                 return Err("types must not depend on runtime/capabilities".into());
             }
-            if name == "dim-agent-runtime"
-                && (dep == "dim-agent-capabilities" || dep == "dim-app-server")
+            if name == "lacus-agent-runtime"
+                && (dep == "lacus-agent-capabilities" || dep == "lacus-app-server")
             {
                 return Err("runtime must not depend on capabilities/server".into());
             }
-            if name == "dim-agent-capabilities" && dep == "dim-app-server" {
+            if name == "lacus-agent-capabilities" && dep == "lacus-app-server" {
                 return Err("capabilities must not depend on server".into());
             }
-            if dep.starts_with("dim-") || dep == "rutis" {
+            if dep.starts_with("lacus-") || dep == "rutis" {
                 edges.push(json!({"from":name,"to":dep}));
                 graph += &format!(
                     "  {}[\"{name}\"] --> {}[\"{dep}\"]\n",
@@ -423,7 +425,7 @@ async fn measure() -> std::result::Result<(), Box<dyn std::error::Error>> {
                         0,
                         BranchOptions {
                             prompt: "warmup".into(),
-                            source: dim_agent_types::BranchSource::Host {
+                            source: lacus_agent_types::BranchSource::Host {
                                 operation_id: format!("measure-{index}"),
                             },
                         },
@@ -443,7 +445,7 @@ async fn measure() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 session
                     .submit(
                         "measurement".into(),
-                        dim_agent_types::InputMode::Queue,
+                        lacus_agent_types::InputMode::Queue,
                         &branch,
                     )
                     .await?;
@@ -471,7 +473,7 @@ async fn measure() -> std::result::Result<(), Box<dyn std::error::Error>> {
     {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
-    let report = json!({"modelHost": if native { "aimux" } else { "mock" }, "debugAssertions":cfg!(debug_assertions),"runtimeWorkers":2,"taskBaseline":before,"cleanupSettleMs":settling.elapsed().as_secs_f64()*1000.,"tasksAfterAgentClose":tokio::runtime::Handle::current().metrics().num_alive_tasks(),"allocationBytesAfterAgentClose":allocation::live(),"peakRustAllocationBytes":allocation::peak(),"runs":runs,"concurrentMockTurns":concurrent,"agentEventBytes":std::mem::size_of::<dim_agent_types::AgentEvent>(),"modelRequestBytes":std::mem::size_of::<dim_agent_types::ModelRequest>()});
+    let report = json!({"modelHost": if native { "aimux" } else { "mock" }, "debugAssertions":cfg!(debug_assertions),"runtimeWorkers":2,"taskBaseline":before,"cleanupSettleMs":settling.elapsed().as_secs_f64()*1000.,"tasksAfterAgentClose":tokio::runtime::Handle::current().metrics().num_alive_tasks(),"allocationBytesAfterAgentClose":allocation::live(),"peakRustAllocationBytes":allocation::peak(),"runs":runs,"concurrentMockTurns":concurrent,"agentEventBytes":std::mem::size_of::<lacus_agent_types::AgentEvent>(),"modelRequestBytes":std::mem::size_of::<lacus_agent_types::ModelRequest>()});
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
@@ -484,11 +486,12 @@ async fn context_replay() -> std::result::Result<(), Box<dyn std::error::Error>>
     let chunk = "x".repeat(CHARS_PER_TURN);
     let baseline = allocation::live();
     let rss_baseline = rss_kb();
-    let directory = std::env::temp_dir().join(format!("dim-context-replay-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("lacus-context-replay-{}", std::process::id()));
     std::fs::create_dir_all(&directory)?;
     let database = directory.join("timeline.sqlite");
-    let db = dim_app_server::storage::SqliteStorage::open(database.clone())?;
-    let store = dim_app_server::storage::SqliteTimelineStore::new(db.clone());
+    let db = lacus_app_server::storage::SqliteStorage::open(database.clone())?;
+    let store = lacus_app_server::storage::SqliteTimelineStore::new(db.clone());
     let store_handle = store.clone();
     let agent = agent_with_store(store).await?;
     let live_agent = allocation::live();
@@ -502,7 +505,7 @@ async fn context_replay() -> std::result::Result<(), Box<dyn std::error::Error>>
         session
             .submit(
                 format!("Turn {turn}: {chunk}"),
-                dim_agent_types::InputMode::Queue,
+                lacus_agent_types::InputMode::Queue,
                 "main",
             )
             .await?;
@@ -585,15 +588,15 @@ async fn context_breakdown() -> std::result::Result<(), Box<dyn std::error::Erro
         _ => return Err("context-breakdown needs DB and SESSION".into()),
     };
     let (directory, database) = disposable_database(&database)?;
-    let db = dim_app_server::storage::SqliteStorage::open(database)?;
-    let store = dim_app_server::storage::SqliteTimelineStore::new(db.clone());
+    let db = lacus_app_server::storage::SqliteStorage::open(database)?;
+    let store = lacus_app_server::storage::SqliteTimelineStore::new(db.clone());
     let agent = agent_with_store(store).await?;
     let session = agent.restore_session(session_id.clone()).await?;
     let through = session.sequence("main")?;
     let mut phases = Vec::new();
     let read_start = allocation::live();
     let context =
-        dim_agent_capabilities::history::read_context_in(&session, "main", through).await?;
+        lacus_agent_capabilities::history::read_context_in(&session, "main", through).await?;
     phases.push(json!({
         "phase": "read",
         "live": allocation::live(),
@@ -602,7 +605,7 @@ async fn context_breakdown() -> std::result::Result<(), Box<dyn std::error::Erro
         "rssKb": rss_kb(),
     }));
     let project_start = allocation::live();
-    let history = dim_agent_capabilities::history::project_context_history(&context)?;
+    let history = lacus_agent_capabilities::history::project_context_history(&context)?;
     phases.push(json!({
         "phase": "project",
         "live": allocation::live(),
@@ -630,7 +633,7 @@ async fn context_breakdown() -> std::result::Result<(), Box<dyn std::error::Erro
         })
         .sum();
     let messages_start = allocation::live();
-    let messages = dim_agent_capabilities::history::context_messages(&context, &history);
+    let messages = lacus_agent_capabilities::history::context_messages(&context, &history);
     phases.push(json!({
         "phase": "messages",
         "live": allocation::live(),
@@ -639,8 +642,8 @@ async fn context_breakdown() -> std::result::Result<(), Box<dyn std::error::Erro
         "rssKb": rss_kb(),
     }));
     let request_start = allocation::live();
-    let request =
-        dim_agent_capabilities::host::ModelSettings::new("mock", "deterministic").request(messages);
+    let request = lacus_agent_capabilities::host::ModelSettings::new("mock", "deterministic")
+        .request(messages);
     let request_messages = request.messages.len();
     phases.push(json!({
         "phase": "request",
@@ -663,7 +666,7 @@ async fn context_breakdown() -> std::result::Result<(), Box<dyn std::error::Erro
         "through": through,
         "historyEntries": history_entries,
         "baselineEntries": baseline_entries,
-        "baselineSlotsBytes": baseline_entries * std::mem::size_of::<dim_agent_types::ContextBaselineEntry>(),
+        "baselineSlotsBytes": baseline_entries * std::mem::size_of::<lacus_agent_types::ContextBaselineEntry>(),
         "entryMessageBytes": entry_message_bytes,
         "baselineMessageBytes": baseline_message_bytes,
         "phases": phases,
@@ -694,8 +697,8 @@ async fn restore_replay() -> std::result::Result<(), Box<dyn std::error::Error>>
     let baseline = allocation::live();
     let rss_baseline = rss_kb();
     let (directory, database) = disposable_database(&database)?;
-    let db = dim_app_server::storage::SqliteStorage::open(database)?;
-    let store = dim_app_server::storage::SqliteTimelineStore::new(db.clone());
+    let db = lacus_app_server::storage::SqliteStorage::open(database)?;
+    let store = lacus_app_server::storage::SqliteTimelineStore::new(db.clone());
     let agent = agent_with_store(store).await?;
     let live_agent = allocation::live();
     let rss_agent = rss_kb();
@@ -711,7 +714,7 @@ async fn restore_replay() -> std::result::Result<(), Box<dyn std::error::Error>>
     session
         .submit(
             "measure restored context".into(),
-            dim_agent_types::InputMode::Queue,
+            lacus_agent_types::InputMode::Queue,
             "main",
         )
         .await?;
@@ -784,7 +787,7 @@ async fn restore_replay() -> std::result::Result<(), Box<dyn std::error::Error>>
 fn disposable_database(
     database: &std::path::Path,
 ) -> std::result::Result<(PathBuf, PathBuf), Box<dyn std::error::Error>> {
-    let directory = std::env::temp_dir().join(format!("dim-replay-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("lacus-replay-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory)?;
     let copy = directory.join("timeline.sqlite");

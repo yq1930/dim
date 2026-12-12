@@ -1,4 +1,4 @@
-/** Named services implemented by Dim's App Server. No runtime code is exported. */
+/** Named services implemented by Lacus's App Server. No runtime code is exported. */
 export type FileError = 'closed' | 'exists' | 'invalid_data' | 'invalid_path' | 'internal' | 'io';
 export type FileResult<T> = { ok: true; value: T } | { ok: false; error: FileError };
 
@@ -64,7 +64,7 @@ export interface SessionMetadata {
 export interface ModelId { providerId: string; modelId: string }
 export interface AuxiliaryRequest {
   system?: string | null;
-  /** Serialized dim-agent-types Message values, validated by Provider. */
+  /** Serialized lacus-agent-types Message values, validated by Provider. */
   messages: JsonObject[];
   maxOutputTokens?: number | null;
   /** The Session the call serves; the request carries it as the Session's own requests do. */
@@ -147,7 +147,7 @@ export type BranchEvent = Omit<AgentEvent, 'sequence' | 'data'> & {
   sequence: number | bigint;
   data: Record<string, unknown>;
 };
-/** The services Dim's Rust types serve to other languages, by name:
+/** The services Lacus's Rust types serve to other languages, by name:
  * `ctx.use<Services['name']>('name')`. */
 export type {
   AgentErrorThrown, BranchLifecycle, Dispatcher, PartRegistry, PartScope, Services, SessionIdentity, SessionLifecycle,

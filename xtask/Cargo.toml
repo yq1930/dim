@@ -8,16 +8,16 @@ publish = false
 eval-tests = []
 [dependencies]
 rusqlite = { version = "0.40.2", features = ["backup"] }
-dim-agent-runtime = { workspace = true, features = ["testing"] }
-dim-agent-capabilities.workspace = true
-dim-agent-aimux.workspace = true
-dim-agent-attachments.workspace = true
-dim-agent-questions.workspace = true
-dim-app-server.workspace = true
-dim-session-title.workspace = true
-dim-goal.workspace = true
-dim-agent-types.workspace = true
-dim-client.workspace = true
+lacus-agent-runtime = { workspace = true, features = ["testing"] }
+lacus-agent-capabilities.workspace = true
+lacus-agent-aimux.workspace = true
+lacus-agent-attachments.workspace = true
+lacus-agent-questions.workspace = true
+lacus-app-server.workspace = true
+lacus-session-title.workspace = true
+lacus-goal.workspace = true
+lacus-agent-types.workspace = true
+lacus-client.workspace = true
 rutis.workspace = true
 rutis-bridge.workspace = true
 rutis-types = "0.19.3"

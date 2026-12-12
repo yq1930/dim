@@ -50,47 +50,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "provider": 30,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -98,25 +98,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "provider": 30,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -131,58 +131,58 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::approval::Approval@main",
+            "service": "lacus_agent_capabilities::approval::Approval@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::approval::Approval@main",
+            "service": "lacus_agent_capabilities::approval::Approval@main",
             "scope": null,
             "provider": 36,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "scope": null,
             "provider": 45,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -190,31 +190,31 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::approval::Approval@main",
+            "service": "lacus_agent_capabilities::approval::Approval@main",
             "provider": 36,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "provider": 45,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -229,69 +229,69 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::prompt::Prompt@main",
+            "service": "lacus_agent_capabilities::prompt::Prompt@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::prompt::Prompt@main",
+            "service": "lacus_agent_capabilities::prompt::Prompt@main",
             "scope": null,
             "provider": 43,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "scope": null,
             "provider": 31,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -299,37 +299,37 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::prompt::Prompt@main",
+            "service": "lacus_agent_capabilities::prompt::Prompt@main",
             "provider": 43,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "provider": 31,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -344,25 +344,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -370,13 +370,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -391,113 +391,113 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ConfigurationPublisher@main",
+            "service": "lacus_agent_capabilities::context_preparation::ConfigurationPublisher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::PromptHost@session",
+            "service": "lacus_agent_capabilities::host::PromptHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::prompt::InitialPromptConfiguration@session",
+            "service": "lacus_agent_capabilities::prompt::InitialPromptConfiguration@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::lifecycle::FaultReporter@session",
+            "service": "lacus_agent_runtime::lifecycle::FaultReporter@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ConfigurationPublisher@main",
+            "service": "lacus_agent_capabilities::context_preparation::ConfigurationPublisher@main",
             "scope": null,
             "provider": 38,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::PromptHost@session",
+            "service": "lacus_agent_capabilities::host::PromptHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::prompt::InitialPromptConfiguration@session",
+            "service": "lacus_agent_capabilities::prompt::InitialPromptConfiguration@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::lifecycle::FaultReporter@session",
+            "service": "lacus_agent_runtime::lifecycle::FaultReporter@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -505,61 +505,61 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ConfigurationPublisher@main",
+            "service": "lacus_agent_capabilities::context_preparation::ConfigurationPublisher@main",
             "provider": 38,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::PromptHost@session",
+            "service": "lacus_agent_capabilities::host::PromptHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::prompt::InitialPromptConfiguration@session",
+            "service": "lacus_agent_capabilities::prompt::InitialPromptConfiguration@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::lifecycle::FaultReporter@session",
+            "service": "lacus_agent_runtime::lifecycle::FaultReporter@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
+            "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -574,58 +574,58 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::permission::CommandRulesHost@session",
+            "service": "lacus_agent_capabilities::permission::CommandRulesHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::permission::CommandRulesHost@session",
+            "service": "lacus_agent_capabilities::permission::CommandRulesHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -633,31 +633,31 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::permission::CommandRulesHost@session",
+            "service": "lacus_agent_capabilities::permission::CommandRulesHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -672,58 +672,58 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ContextPreparation@main",
+            "service": "lacus_agent_capabilities::context_preparation::ContextPreparation@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
-            "scope": "rutis-loader/shared/dim-agent-values/1@16",
+            "service": "lacus_agent_capabilities::host::ModelHost",
+            "scope": "rutis-loader/shared/lacus-agent-values/1@16",
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ContextPreparation@main",
+            "service": "lacus_agent_capabilities::context_preparation::ContextPreparation@main",
             "scope": null,
             "provider": 38,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
-            "scope": "rutis-loader/shared/dim-agent-values/1@16",
+            "service": "lacus_agent_capabilities::host::ModelHost",
+            "scope": "rutis-loader/shared/lacus-agent-values/1@16",
             "provider": 18,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -731,31 +731,31 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::context_preparation::ContextPreparation@main",
+            "service": "lacus_agent_capabilities::context_preparation::ContextPreparation@main",
             "provider": 38,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::ModelHost",
+            "service": "lacus_agent_capabilities::host::ModelHost",
             "provider": 18,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -770,102 +770,102 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareModelHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareModelHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareModelHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareModelHost@session",
             "scope": null,
             "provider": 26,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "scope": null,
             "provider": 45,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -873,55 +873,55 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareModelHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareModelHost@session",
             "provider": 26,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
+            "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
             "provider": 45,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -936,25 +936,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -962,13 +962,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -983,102 +983,102 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareContextHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareContextHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareContextHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareContextHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -1086,55 +1086,55 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::history::HistoryRenderer@session",
+            "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
+            "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::ContextModelHost@session",
+            "service": "lacus_agent_capabilities::host::ContextModelHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::host::PrepareContextHost@session",
+            "service": "lacus_agent_capabilities::host::PrepareContextHost@session",
             "provider": 21,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -1149,69 +1149,69 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "provider": 30,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -1219,37 +1219,37 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "provider": 30,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::config::BranchLifecycle@main",
+            "service": "lacus_agent_runtime::config::BranchLifecycle@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::TimelineIdentity@main",
+            "service": "lacus_agent_runtime::config::TimelineIdentity@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -1264,36 +1264,36 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::permission::Permission@main",
+            "service": "lacus_agent_capabilities::permission::Permission@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::permission::Permission@main",
+            "service": "lacus_agent_capabilities::permission::Permission@main",
             "scope": null,
             "provider": 42,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "scope": null,
             "provider": 33,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "scope": null,
             "provider": 33,
             "generation": 1
@@ -1301,19 +1301,19 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::permission::Permission@main",
+            "service": "lacus_agent_capabilities::permission::Permission@main",
             "provider": 42,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
+            "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
             "provider": 33,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::core::timeline::Timeline@main",
+            "service": "lacus_agent_runtime::core::timeline::Timeline@main",
             "provider": 33,
             "declared": true,
             "external": false
@@ -1323,139 +1323,13 @@
     ],
     "bindings": [
       {
-        "service": "dim_agent_capabilities::agent_loop::AgentLoop@main",
-        "provider": 40,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::approval::Approval@main",
-        "provider": 36,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::context_preparation::ConfigurationPublisher@main",
-        "provider": 38,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::context_preparation::ContextPreparation@main",
-        "provider": 38,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::input_queue::InputQueue@main",
-        "provider": 39,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::model_provider::ModelProvider@main",
-        "provider": 41,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::permission::Permission@main",
-        "provider": 42,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::prompt::Prompt@main",
+        "service": "dyn lacus_agent_runtime::contracts::ConfigureControl@main",
         "provider": 43,
         "generation": 1,
         "removing": false
       },
       {
-        "service": "dim_agent_capabilities::timeline_tree::BranchLine@main",
-        "provider": 37,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::tool_binding::ToolBinding@main",
-        "provider": 45,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::tool_executor::ToolExecutor@main",
-        "provider": 46,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::BranchLifecycle@main",
-        "provider": 33,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::TimelineIdentity@main",
-        "provider": 33,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::core::dispatcher::Dispatcher@main",
-        "provider": 33,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::core::timeline::Timeline@main",
-        "provider": 33,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::state::StateCell<dim_agent_capabilities::permission::PermissionState>@main",
-        "provider": 42,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::state::StateCell<dim_agent_capabilities::prompt_state::PromptSnapshot>@main",
-        "provider": 43,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::state::StateCell<dim_agent_runtime::contracts::InputSnapshot>@main",
-        "provider": 39,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::state::StateCell<dim_agent_runtime::contracts::LoopSnapshot>@main",
-        "provider": 40,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::state::StateCell<dim_agent_runtime::contracts::ModelProgress>@main",
-        "provider": 41,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::timeline_context::BranchOpening@main",
-        "provider": 33,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dyn dim_agent_runtime::contracts::ConfigureControl@main",
-        "provider": 43,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dyn dim_agent_runtime::contracts::LoopState@main",
+        "service": "dyn lacus_agent_runtime::contracts::LoopState@main",
         "provider": 40,
         "generation": 1,
         "removing": false
@@ -1480,6 +1354,132 @@
       },
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#timelineIdentity@main",
+        "provider": 33,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::agent_loop::AgentLoop@main",
+        "provider": 40,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::approval::Approval@main",
+        "provider": 36,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::context_preparation::ConfigurationPublisher@main",
+        "provider": 38,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::context_preparation::ContextPreparation@main",
+        "provider": 38,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::input_queue::InputQueue@main",
+        "provider": 39,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::model_provider::ModelProvider@main",
+        "provider": 41,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::permission::Permission@main",
+        "provider": 42,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::prompt::Prompt@main",
+        "provider": 43,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::timeline_tree::BranchLine@main",
+        "provider": 37,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::tool_binding::ToolBinding@main",
+        "provider": 45,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::tool_executor::ToolExecutor@main",
+        "provider": 46,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::BranchLifecycle@main",
+        "provider": 33,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::TimelineIdentity@main",
+        "provider": 33,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::core::dispatcher::Dispatcher@main",
+        "provider": 33,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::core::timeline::Timeline@main",
+        "provider": 33,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::state::StateCell<lacus_agent_capabilities::permission::PermissionState>@main",
+        "provider": 42,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::state::StateCell<lacus_agent_capabilities::prompt_state::PromptSnapshot>@main",
+        "provider": 43,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::state::StateCell<lacus_agent_runtime::contracts::InputSnapshot>@main",
+        "provider": 39,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::state::StateCell<lacus_agent_runtime::contracts::LoopSnapshot>@main",
+        "provider": 40,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::state::StateCell<lacus_agent_runtime::contracts::ModelProgress>@main",
+        "provider": 41,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::timeline_context::BranchOpening@main",
         "provider": 33,
         "generation": 1,
         "removing": false
@@ -1537,47 +1537,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::host::ToolHost@session",
+            "service": "lacus_agent_capabilities::host::ToolHost@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionLifecycle@session",
+            "service": "lacus_agent_runtime::config::SessionLifecycle@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::host::ToolHost@session",
+            "service": "lacus_agent_capabilities::host::ToolHost@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionLifecycle@session",
+            "service": "lacus_agent_runtime::config::SessionLifecycle@session",
             "scope": null,
             "provider": 21,
             "generation": 1
@@ -1585,25 +1585,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::host::ToolHost@session",
+            "service": "lacus_agent_capabilities::host::ToolHost@session",
             "provider": 21,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "provider": 21,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "provider": 21,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::SessionLifecycle@session",
+            "service": "lacus_agent_runtime::config::SessionLifecycle@session",
             "provider": 21,
             "declared": true,
             "external": false
@@ -1618,47 +1618,47 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "dyn lacus_agent_runtime::timeline_store::TimelineStore@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::assembly::TimelineFactory@session",
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::assembly::TimelineFactory@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dyn dim_agent_runtime::timeline_store::TimelineStore@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "dyn lacus_agent_runtime::timeline_store::TimelineStore@session",
+            "scope": null,
+            "provider": 21,
+            "generation": 1
+          },
+          {
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "scope": null,
             "provider": 27,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::assembly::TimelineFactory@session",
+            "service": "lacus_agent_runtime::assembly::TimelineFactory@session",
             "scope": null,
             "provider": 21,
             "generation": 1
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
-            "scope": null,
-            "provider": 21,
-            "generation": 1
-          },
-          {
-            "service": "dyn dim_agent_runtime::timeline_store::TimelineStore@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "provider": 21,
             "generation": 1
@@ -1666,25 +1666,25 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
+            "service": "dyn lacus_agent_runtime::timeline_store::TimelineStore@session",
+            "provider": 21,
+            "declared": true,
+            "external": false
+          },
+          {
+            "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
             "provider": 27,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_runtime::assembly::TimelineFactory@session",
+            "service": "lacus_agent_runtime::assembly::TimelineFactory@session",
             "provider": 21,
             "declared": true,
             "external": false
           },
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
-            "provider": 21,
-            "declared": true,
-            "external": false
-          },
-          {
-            "service": "dyn dim_agent_runtime::timeline_store::TimelineStore@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "provider": 21,
             "declared": true,
             "external": false
@@ -1709,14 +1709,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "scope": null,
             "provider": 21,
             "generation": 1
@@ -1724,7 +1724,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::config::SessionIdentity@session",
+            "service": "lacus_agent_runtime::config::SessionIdentity@session",
             "provider": 21,
             "declared": true,
             "external": false
@@ -1749,14 +1749,14 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "scope": null,
             "provider": 21,
             "generation": 1
@@ -1764,7 +1764,7 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_runtime::config::SessionConfig@session",
+            "service": "lacus_agent_runtime::config::SessionConfig@session",
             "provider": 21,
             "declared": true,
             "external": false
@@ -1779,25 +1779,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::methods::SessionMethods@session",
+            "service": "lacus_agent_capabilities::methods::SessionMethods@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::methods::SessionMethods@session",
+            "service": "lacus_agent_capabilities::methods::SessionMethods@session",
             "scope": null,
             "provider": 29,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "provider": 30,
             "generation": 1
@@ -1805,13 +1805,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::methods::SessionMethods@session",
+            "service": "lacus_agent_capabilities::methods::SessionMethods@session",
             "provider": 29,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "provider": 30,
             "declared": true,
             "external": true
@@ -1826,25 +1826,25 @@
         "generation": 1,
         "injects": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "status": "Ready"
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "scope": null,
             "status": "Ready"
           }
         ],
         "resolved": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "scope": null,
             "provider": 30,
             "generation": 1
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "scope": null,
             "provider": 31,
             "generation": 1
@@ -1852,13 +1852,13 @@
         ],
         "reads": [
           {
-            "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
+            "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
             "provider": 30,
             "declared": true,
             "external": true
           },
           {
-            "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
+            "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
             "provider": 31,
             "declared": true,
             "external": true
@@ -1868,151 +1868,13 @@
     ],
     "bindings": [
       {
-        "service": "dim_agent_capabilities::history::HistoryRenderer@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::CompactionStrategyHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::ContextModelHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::PrepareContextHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::PrepareModelHost@session",
-        "provider": 26,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::PromptHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::host::ToolHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::input_queue::SubmitChecks@session",
-        "provider": 25,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::methods::SessionMethods@session",
-        "provider": 29,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::permission::CommandRulesHost@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::prompt::InitialPromptConfiguration@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::prompt_guide::GuideEntries@session",
-        "provider": 27,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::timeline_tree::TimelineTree@session",
+        "service": "dyn lacus_agent_runtime::contracts::TimelineTreeControl@session",
         "provider": 30,
         "generation": 1,
         "removing": false
       },
       {
-        "service": "dim_agent_capabilities::timeline_tree::TreeCommands@session",
-        "provider": 30,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::tool_registry::ToolRegistry@session",
-        "provider": 31,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_capabilities::tool_registry::ToolSourcesView@session",
-        "provider": 31,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::assembly::TimelineFactory@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::AgentConfig@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::SessionConfig@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::SessionIdentity@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::config::SessionLifecycle@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::lifecycle::FaultReporter@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dim_agent_runtime::scope::SessionLoader@session",
-        "provider": 21,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dyn dim_agent_runtime::contracts::TimelineTreeControl@session",
-        "provider": 30,
-        "generation": 1,
-        "removing": false
-      },
-      {
-        "service": "dyn dim_agent_runtime::timeline_store::TimelineStore@session",
+        "service": "dyn lacus_agent_runtime::timeline_store::TimelineStore@session",
         "provider": 21,
         "generation": 1,
         "removing": false
@@ -2056,6 +1918,144 @@
       {
         "service": "dyn rutis_bridge::session::services::HostDispatch#treeCommands@session",
         "provider": 30,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::history::HistoryRenderer@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::CompactionStrategyHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::ContextModelHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::PrepareContextHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::PrepareModelHost@session",
+        "provider": 26,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::PromptHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::host::ToolHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::input_queue::SubmitChecks@session",
+        "provider": 25,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::methods::SessionMethods@session",
+        "provider": 29,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::permission::CommandRulesHost@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::prompt::InitialPromptConfiguration@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::prompt_guide::GuideEntries@session",
+        "provider": 27,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::timeline_tree::TimelineTree@session",
+        "provider": 30,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::timeline_tree::TreeCommands@session",
+        "provider": 30,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::tool_registry::ToolRegistry@session",
+        "provider": 31,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_capabilities::tool_registry::ToolSourcesView@session",
+        "provider": 31,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::assembly::TimelineFactory@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::AgentConfig@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::SessionConfig@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::SessionIdentity@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::config::SessionLifecycle@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::lifecycle::FaultReporter@session",
+        "provider": 21,
+        "generation": 1,
+        "removing": false
+      },
+      {
+        "service": "lacus_agent_runtime::scope::SessionLoader@session",
+        "provider": 21,
         "generation": 1,
         "removing": false
       }

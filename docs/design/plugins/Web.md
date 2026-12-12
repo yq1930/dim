@@ -1,6 +1,6 @@
 # Web
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Overall design: [overview](../overview.md) (Web). Phase: P2. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Overall design: [overview](../overview.md) (Web). Phase: P2. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
 
 Web is a Session plugin that gives the model `web_search` and `web_fetch`, two tools it registers with the Session's `toolRegistry` ([tool contributions](../../architecture/rust-agent/tool-contributions.md); [session-boundary A.5](../contracts/session-boundary.md#a5-tool-contribution), [ADR 002 D5](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral)). Search goes to a configured built-in search adapter; fetch downloads one public page and returns bounded text. Web holds no state shared across Sessions, writes no Timeline event (every call and result is already a tool call fact) and reads its business configuration from its Settings source `web` at use time, so editing it never reloads anything ([ADR 002 D4](../../adr/002-plugin-scope.md#d4-structural-configuration-and-business-configuration-are-separate)).
 
@@ -20,7 +20,7 @@ flowchart LR
     Exec["ToolBinding, ToolExecutor, Approval, Permission"]
   end
   Web -->|"read source web at use"| Settings
-  Web -->|"default / dim-oauth search"| Managed
+  Web -->|"default / account search"| Managed
   Web -->|"registers its tools"| ToolRegistry
   Exec --> ToolRegistry
   Exec -->|"execute(ToolCall), cancel request"| Web
@@ -32,9 +32,9 @@ flowchart LR
 | `web` | Process, when a home exists | `settings`, `partRegistry` | Registers the `web` Settings source and the Session part `Web` |
 | `Web` | Session | `settings`, `toolRegistry`, `managedProviders` | Registers `web_search` and `web_fetch`; owns the Session fetch cache; provides no name |
 
-**Contracts depended on:** the implemented [C4 tool binding](../session-typescript.md), [named Settings/source declarations](../appserver/settings-service.md), [managed provider contract](../../../crates/dim-app-server/README.md#managed-provider-contract), and Permission's existing `network` risk. #150 supplies tools, #166/#175 supply Settings, and #177 supplies Settings events. Web consumes no Session broadcast and does not wait for #168. **Contracts defined here:** the two tools, result formats and the `web` document.
+**Contracts depended on:** the implemented [C4 tool binding](../session-typescript.md), [named Settings/source declarations](../appserver/settings-service.md), [managed provider contract](../../../crates/lacus-app-server/README.md#managed-provider-contract), and Permission's existing `network` risk. #150 supplies tools, #166/#175 supply Settings, and #177 supplies Settings events. Web consumes no Session broadcast and does not wait for #168. **Contracts defined here:** the two tools, result formats and the `web` document.
 
-Web is a built-in process row in the App Server. That row registers the `web` Settings source and the Session part; it adds no Web-specific registry or host port. When `searchService` is absent (default) or `{"kind": "dim-oauth"}`, `web_search` delegates the authenticated relay query to `managedProviders` so OAuth tokens stay inside the Rust managed provider; when `searchService` names an explicit adapter such as `brave`, Web queries that adapter directly. Calls read Settings at use time, so the existing events require no additional subscription or cache-invalidation protocol. Non-fatal configuration diagnostics use existing `ToolResult.structuredContent`.
+Web is a built-in process row in the App Server. That row registers the `web` Settings source and the Session part; it adds no Web-specific registry or host port. When `searchService` is absent (default) or `{"kind": "account"}`, `web_search` delegates the authenticated relay query to `managedProviders` so OAuth tokens stay inside the Rust managed provider; when `searchService` names an explicit adapter such as `brave`, Web queries that adapter directly. Calls read Settings at use time, so the existing events require no additional subscription or cache-invalidation protocol. Non-fatal configuration diagnostics use existing `ToolResult.structuredContent`.
 
 The search API key is `searchService.apiKey`, a user-only field in Web's Settings source ([settings-service §1.2](../appserver/settings-service.md#12-decision-secrets-belong-to-their-owner)). On Unix, the file-backed profile writes the user document with mode 0600. The native profile stores it as `user/web` in SQLite; its boundary is the product home, created with mode 0700 for a new directory on Unix (Windows inherits the parent DACL). Existing home permissions are preserved, and the database has no separate 0600 guarantee. `userOnly` restricts writes, not local reads: the field is written through the client method `settings.update`, never by Web, and local clients can read it through `settings.read`; remote and paired clients cannot. Web reads it with the document at each call, never keeps it, and never places it in definitions, results, `structuredContent`, diagnostics, errors or logs.
 
@@ -102,7 +102,7 @@ sequenceDiagram
   participant Q as Search service
   X->>W: execute(ToolCall: query, filters)
   W->>S: read searchService
-  alt absent (default) or dim-oauth
+  alt absent (default) or account
     W->>M: webSearch(query, count)
     alt signed in and available
       M->>Q: authenticated POST /web-search
@@ -122,7 +122,7 @@ sequenceDiagram
   end
 ```
 
-While a Session's Web part is Active, `web_search` is always declared; by default (when `searchService` is absent or `{"kind": "dim-oauth"}`) it asks the managed provider for account-backed search via `managedProviders`, and fails with `search_unavailable` until a usable account or configured service is available (A3). The Lacus account does not provide a search backend. Configure a supported search adapter in Settings. Changes take effect at the next call.
+While a Session's Web part is Active, `web_search` is always declared; by default (when `searchService` is absent or `{"kind": "account"}`) it asks the managed provider for account-backed search via `managedProviders`, and fails with `search_unavailable` until a usable account or configured service is available (A3). The Lacus account does not provide a search backend. Configure a supported search adapter in Settings. Changes take effect at the next call.
 
 ## 4. Timing and conflicts
 
@@ -217,7 +217,7 @@ The source schema the row registers, with `userOnly` paths `/searchService` and 
 }
 ```
 
-Execution follows the tool handler with the call's cancellation token. Every call reads the user-scoped `web` source. A read failure, or a stored document that does not deserialize into the web document, fails the call with `settings_unavailable` and opens no connection. Web does not substitute defaults for that document. When an API-key adapter is configured, the key is `searchService.apiKey`. When `searchService` is absent or `{"kind":"dim-oauth"}`, `web_search` calls `managedProviders` and does not read OAuth tokens.
+Execution follows the tool handler with the call's cancellation token. Every call reads the user-scoped `web` source. A read failure, or a stored document that does not deserialize into the web document, fails the call with `settings_unavailable` and opens no connection. Web does not substitute defaults for that document. When an API-key adapter is configured, the key is `searchService.apiKey`. When `searchService` is absent or `{"kind":"account"}`, `web_search` calls `managedProviders` and does not read OAuth tokens.
 
 Settings treats `format: "uri"` as an annotation. Web parses `searchService.endpoint` and `proxy` when constructing an HTTP request, rather than revalidating the Settings document. An unparsable endpoint fails `web_search` with `search_unavailable`. An unparsable proxy fails `web_search` with `search_unavailable` or `web_fetch` with `connect_failed`. No connection is attempted, no direct-connection fallback is used, and diagnostics omit configuration values.
 
@@ -317,7 +317,7 @@ The title is independently limited to 500 Unicode scalar values in both result f
 
 | Item | Rule |
 | --- | --- |
-| Method and headers | `GET` only; `User-Agent: dim-web/<version>`; `Accept` preferring HTML and text; no cookies, credentials or referrer (A8) |
+| Method and headers | `GET` only; `User-Agent: lacus-web/<version>`; `Accept` preferring HTML and text; no cookies, credentials or referrer (A8) |
 | Limits | Connect 10 s; whole call 30 s; at most 5 MiB decoded body, then the connection is closed and `download_limited` set (A5) |
 | Status | 2xx converted; 3xx redirect rules; 4xx/5xx error `http_status` with code and reason phrase, no body |
 | Redirects | Up to 5 hops, each revalidated. A redirect to a different host (lowercased, leading `www.` removed) is not followed: non-error notice `Redirected to <url>; call web_fetch with that URL to follow it.` (A10) |
@@ -345,7 +345,7 @@ Fake-IP DNS answers remain subject to this policy. Synthetic benchmark addresses
 
 | Field | Type | Default |
 | --- | --- | --- |
-| `searchService` | `{ kind: "brave" \| "deepseek" \| "tavily" \| "dim-oauth", endpoint?: string, apiKey?: string }` or absent; user-only. Each adapter but `dim-oauth` requires `apiKey`; `endpoint` replaces its default URL | absent (uses `dim-oauth` via `managedProviders` when signed in; otherwise `web_search` returns `search_unavailable`) |
+| `searchService` | `{ kind: "brave" \| "deepseek" \| "tavily" \| "account", endpoint?: string, apiKey?: string }` or absent; user-only. Each adapter but `account` requires `apiKey`; `endpoint` replaces its default URL | absent (uses `account` via `managedProviders` when signed in; otherwise `web_search` returns `search_unavailable`) |
 | `allowPrivateHosts` | string[] | `[]` |
 | `proxy` | string (URL) | absent |
 
@@ -451,7 +451,7 @@ Flow tests through public interfaces: tool calls in a test Session, a local HTTP
 | Configuration diagnostics | Non-fatal configuration diagnostics for UI/persistence use ToolResult.structuredContent; model-actionable information still belongs in content, with no new channel |
 | HTML to text | A scanner, not a browser. A `<` followed later by `>` starts a tag, including a bare `<` in prose. Script, style and navigation are removed by regular expressions before that scan. |
 | Content encoding | `gzip`, `deflate` and `identity` are decoded. `br` and any other encoding fail as `connect_failed`. An incomplete gzip, zlib-wrapped deflate or raw deflate stream fails with `connect_failed`, unless the download limit was already reached, in which case the capped body is returned with `download_limited`. Raw deflate is the fallback for servers that omit the zlib wrapper. |
-| User-Agent | `dim-web/` plus the `dim-app-server` package version |
+| User-Agent | `lacus-web/` plus the `lacus-app-server` package version |
 
 ## Appendix G. Rust binding
 

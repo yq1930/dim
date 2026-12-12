@@ -37,7 +37,7 @@ So the Rust host (this workspace), `@arcships/rutis-runtime` in `runtime/`, ever
 plugin package that bundles the SDK, and every linked node move together. A
 Rust-only bump leaves every TypeScript row unable to connect.
 
-Not in scope: `rutis-host` (dim does not run it), Go/Swift/Kotlin runtimes,
+Not in scope: `rutis-host` (Lacus does not run it), Go/Swift/Kotlin runtimes,
 dylib plugins, node links, Cordis mounts (`cordis` feature is not enabled in
 this workspace).
 
@@ -70,7 +70,7 @@ this workspace).
 - Plugin API 3 (adds `parallel`, `serial`, `waterfall`, `bail`, `filter`).
   Runtimes still load API 2 plugins.
 
-### 2.2 0.13: Rust kernel API that dim calls today
+### 2.2 0.13: Rust kernel API that Lacus calls today
 
 | 0.12.1 | 0.15.0 |
 | --- | --- |
@@ -95,7 +95,7 @@ this workspace).
 `TypeKey` keeps `instance`, `with_instance`, `keyed_dynamic`; only event keys lose
 instance identity.
 
-### 2.3 0.13: `rutis-bridge` / `rutis-loader` that dim calls today
+### 2.3 0.13: `rutis-bridge` / `rutis-loader` that Lacus calls today
 
 | 0.12.1 | 0.15.0 |
 | --- | --- |
@@ -103,10 +103,10 @@ instance identity.
 | `Process::emit(name, args)` (waited for all listeners) | removed: dispatch on `ctx.events()`; `parallel` is the waiting equivalent, `EventKey::<rutis_bridge::events::Args>::dynamic(name)` |
 | `Mount.emits`, `Mount.events` (`EventSink`) | removed. `Mount` gains `ctx: Option<rutis::Ctx>` (bus and scope; without it the runtime's events stay in its process) and `runtime: Option<String>` |
 | `Process::load_row(key, entry, config, isolate, inject)` | one more last parameter `scope: &[rutis::Scope]` (`&[]` at the root, `&ctx.scope()` in an instance) |
-| node `EventsPlugin`, `NodeEvent`, `Features { outbound, inbound }` | `Features { export, import }`; not used by dim |
+| node `EventsPlugin`, `NodeEvent`, `Features { outbound, inbound }` | `Features { export, import }`; not used by Lacus |
 
-dim never builds `Mount` itself: `NodeRuntime` forwards `rutis::Plugin::apply`
-with the session ctx (`crates/dim-app-server/src/lib.rs:1044`), so 0.15 sets
+Lacus never builds `Mount` itself: `NodeRuntime` forwards `rutis::Plugin::apply`
+with the session ctx (`crates/lacus-app-server/src/lib.rs:1044`), so 0.15 sets
 `Mount::ctx` to the session ctx automatically. Rows loaded later need the
 explicit `scope` argument.
 
@@ -118,34 +118,34 @@ Relevant:
 - `session::Dispatch` and `peer::Handler` gained defaulted methods.
 - Error `code` of one-field `build.rs` export errors is now the type name.
 - `Tap::answered`, `events.expected.json` keys: only relevant to runtime and
-  testing-tool authors; dim uses neither.
+  testing-tool authors; Lacus uses neither.
 - `#[rutis::service]`, `rutis::CallError`, `TypeKey::type_name`,
   `Loader::waiting_for`, `Provider::Marked`, `rutis-host types`: an alternative
-  to the `build.rs` `Exports` list. dim's `Exports` list keeps working, so this
+  to the `build.rs` `Exports` list. Lacus's `Exports` list keeps working, so this
   is an option, not a requirement (§5 D7).
 
 Not relevant: Swift/Kotlin app hosting, `runtimes.swift`, Go `restart`, dylib
 marking, `rutis-host check`.
 
-### 2.5 Behaviour changes that touch dim's correctness
+### 2.5 Behaviour changes that touch Lacus's correctness
 
-- **Scope filtering** is the one change dim must design around (§4).
-- `emit` still does not wait (0.12 behaved the same), so dim's `emit` sites keep
+- **Scope filtering** is the one change Lacus must design around (§4).
+- `emit` still does not wait (0.12 behaved the same), so Lacus's `emit` sites keep
   their meaning. The returned error is only a refusal; a listener's failure is
   reported where it runs (`rutis: listener of <name> in row <row> failed: …`),
-  never to the emitter, so dim's `tracing::warn!(%error, "… was not announced")`
+  never to the emitter, so Lacus's `tracing::warn!(%error, "… was not announced")`
   lines keep covering refusals only.
 - `parallel` failures arrive as `CordisError::ListenersFailed { name, errors }`,
-  which `AgentError::aggregate` (`crates/dim-agent-runtime/src/error.rs:37`)
-  does not flatten (it flattens `Aggregate`). dim has two `parallel` sites; the
+  which `AgentError::aggregate` (`crates/lacus-agent-runtime/src/error.rs:37`)
+  does not flatten (it flattens `Aggregate`). Lacus has two `parallel` sites; the
   flattening case is added so diagnostics stay one line per cause.
-- Unloading now waits for running listener calls. dim handlers await storage and
+- Unloading now waits for running listener calls. Lacus handlers await storage and
   services, so a slow handler can extend branch close by up to
   `RUTIS_SHUTDOWN_TIMEOUT` (10 s) before it is cancelled. The dispatcher's
   listener (`SubscriptionListener`) should observe the registering ctx's
   cancellation so close keeps its current latency (§5 D6).
 
-## 3. dim's current usage
+## 3. Lacus's current usage
 
 Counts from this workspace (`crates`, `tests`, `xtask`): 10 `Event`
 implementations, 23 `Listener` / `PatternListener` implementations across 16
@@ -157,20 +157,20 @@ and 1 `.emits(..)` builder call.
 
 | Event | Name | Payload | serde today |
 | --- | --- | --- | --- |
-| `SessionBroadcastEvent` (`crates/dim-agent-capabilities/src/session_broadcast.rs:13`) | `session.broadcast`, plus dynamic `session/{id}` | `Arc<AgentEvent>`, `Arc<SessionNotice>`, `Fence`, `Closed` | no derive on the enum; `SessionNotice` is `Serialize` only |
-| `Committed` (`crates/dim-agent-runtime/src/core/dispatcher.rs:17`) | `timeline.committed` | `Arc<AgentEvent>` | no derive |
-| `BeforeCommit` (`crates/dim-agent-runtime/src/core/timeline.rs:25`) | `timeline.before` | `EventDraft` + `Mutex<Vec<TraceStep>>` | no derive; `steps` is not serde |
-| `SettingsChanged` (`crates/dim-agent-capabilities/src/settings.rs:19`) | dynamic `settings/{source}` | `source`, scope, revision | yes |
-| `CatalogChanged` (`crates/dim-agent-capabilities/src/skills/catalog.rs:29`) | `skills.catalog_changed` | `u64` version | no derive |
+| `SessionBroadcastEvent` (`crates/lacus-agent-capabilities/src/session_broadcast.rs:13`) | `session.broadcast`, plus dynamic `session/{id}` | `Arc<AgentEvent>`, `Arc<SessionNotice>`, `Fence`, `Closed` | no derive on the enum; `SessionNotice` is `Serialize` only |
+| `Committed` (`crates/lacus-agent-runtime/src/core/dispatcher.rs:17`) | `timeline.committed` | `Arc<AgentEvent>` | no derive |
+| `BeforeCommit` (`crates/lacus-agent-runtime/src/core/timeline.rs:25`) | `timeline.before` | `EventDraft` + `Mutex<Vec<TraceStep>>` | no derive; `steps` is not serde |
+| `SettingsChanged` (`crates/lacus-agent-capabilities/src/settings.rs:19`) | dynamic `settings/{source}` | `source`, scope, revision | yes |
+| `CatalogChanged` (`crates/lacus-agent-capabilities/src/skills/catalog.rs:29`) | `skills.catalog_changed` | `u64` version | no derive |
 | `ToolsChanged`, `ToolProviderChanged` (`tool_registry.rs:28`, `:35`) | `tools.changed`, `tools.provider_changed` | unit | no derive |
-| `ProjectAuthorized` (`crates/dim-app-server/src/settings.rs:74`) | `settings.project_authorized` | `root`, `cwd` | yes |
-| `SessionRestored` (`crates/dim-app-server/src/agents.rs:80`) | `agent/session-restored` | `agent_id`, **`Session` handle** | no derive; handle is not serde |
+| `ProjectAuthorized` (`crates/lacus-app-server/src/settings.rs:74`) | `settings.project_authorized` | `root`, `cwd` | yes |
+| `SessionRestored` (`crates/lacus-app-server/src/agents.rs:80`) | `agent/session-restored` | `agent_id`, **`Session` handle** | no derive; handle is not serde |
 | `UnloadedSessionDeleted` (`agents.rs:93`) | `agent/unloaded-session-deleted` | two ids | no derive |
 
 `SessionRestored` cannot satisfy the 0.13 bounds: `Session` is a runtime handle.
 `BeforeCommit` carries the local trace steps, which must stay local.
 
-### 3.2 Where dim removes instance keys
+### 3.2 Where Lacus removes instance keys
 
 | Site | Current | After |
 | --- | --- | --- |
@@ -224,7 +224,7 @@ process root                 scope []                     hears: everything
             └── branch rows  [agent, session, branch]    hears: branch only
 ```
 
-dim used instance-keyed events as a two-way channel inside one instance subtree
+Lacus used instance-keyed events as a two-way channel inside one instance subtree
 (0.12 delivery did not care about direction). Under 0.13 the same key gives
 unidirectional delivery, so the flows have to be re-expressed.
 
@@ -260,9 +260,9 @@ authoring guide, so the authoring types and the SDK version must move together.
 ### D2 — Scopes replace event instance keys
 
 Event keys lose instance identity; isolation comes from the instance chain the
-loader marks (`Ctx::mark_scope` for every created group instance). No dim code
+loader marks (`Ctx::mark_scope` for every created group instance). No Lacus code
 calls `mark_scope`; `Loader::create_instance` already produces the instances the
-assembly uses (`crates/dim-agent-runtime/src/assembly.rs:543`, `:549`). Remove
+assembly uses (`crates/lacus-agent-runtime/src/assembly.rs:543`, `:549`). Remove
 `EventKey::of().instance(..)` everywhere (§3.2) and delete the `instance` fields
 that only fed keys (`Timeline`, `Dispatcher`) once nothing else reads them.
 
@@ -271,7 +271,7 @@ that only fed keys (`Timeline`, `Dispatcher`) once nothing else reads them.
 Settings and project authorization need no change: their emitters and every
 listener are process rows at the root scope (`SettingsPlugin`, `NodeRows` and
 `McpPlugin` are registered in the process loader's `builtins`,
-`crates/dim-app-server/src/lib.rs:478`), so delivery is equal-scope and stays as
+`crates/lacus-app-server/src/lib.rs:478`), so delivery is equal-scope and stays as
 it is. What breaks are the two flows where the consumer sits below the emitter
 and already holds the owner's service:
 
@@ -324,11 +324,11 @@ service contract).
 The relays (`forward_session_events`, `forward_settings_events`) and the runtime
 are process rows, so their context is the process root; `NodeRuntime` applies the
 runtime with that context and 0.15 therefore sets `Mount::ctx` to it
-(`crates/dim-app-server/src/lib.rs:478`). A dispatch with the root context
+(`crates/lacus-app-server/src/lib.rs:478`). A dispatch with the root context
 reaches no row, because rows live in Session and branch scopes (verified against
 0.15.0: a root `emit` reaches only root listeners). The relay must dispatch with
 a context inside the agent instance, which the app server already holds as
-`AgentHost.ctx` (`crates/dim-app-server/src/agents.rs:76`) and reaches from
+`AgentHost.ctx` (`crates/lacus-app-server/src/agents.rs:76`) and reaches from
 `AgentIndex`:
 
 ```rust
@@ -362,7 +362,7 @@ branch (no branch row listens to host events today).
   `waterfall_sync`, in process.
 - `SessionRestored` carries `agent_id` and `session_id`; the listener resolves
   the `Session` through `AgentIndex`, where the handle already lives
-  (`crates/dim-app-server/src/collaboration.rs:522`). A handle in an event is a
+  (`crates/lacus-app-server/src/collaboration.rs:522`). A handle in an event is a
   contract violation on 0.13.
 
 ### D6 — Listener migration is mechanical, with one cancellation change
@@ -392,7 +392,7 @@ contract; adopt it only in a separate change, after the upgrade is green.
 
 ### D8 — No event renames
 
-Names are now global, so they are the contract. dim's names are already unique
+Names are now global, so they are the contract. Lacus's names are already unique
 and outside `rutis/*` and `internal/*`; keep them and document that new names
 must not collide with framework names. `tools.changed` and
 `skills.catalog_changed` disappear with D3 rather than being renamed.
@@ -429,9 +429,9 @@ Full sequence at the workspace root (CI order):
    `tsc -p runtime/plugins/*/tsconfig.json` type checks;
    `git diff --exit-code -- npm/branch-services.d.ts` confirms the generated
    declarations (and therefore the `Exports` generator) did not move.
-7. Node-backed Rust flows: the `node_` tests of `dim-app-server` with
-   `DIM_TEST_NODE`, `DIM_TEST_JS_RUNTIME` and `DIM_TEST_RUTIS_SDK` set, plus
-   `cargo test -p dimcode --test cli_flow -- --ignored`.
+7. Node-backed Rust flows: the `node_` tests of `lacus-app-server` with
+   `LACUS_TEST_NODE`, `LACUS_TEST_JS_RUNTIME` and `LACUS_TEST_RUTIS_SDK` set, plus
+   `cargo test -p lacus --test cli_flow -- --ignored`.
 
 Flow checks that the suite must cover for this change (existing tests, extended
 only where the contract moved):
@@ -457,7 +457,7 @@ and a root listener hears events from every scope below it. The flow checks abov
 and the CI sequence remain the merge gate.
 
 The managed provider plugin (private, packaged against rutis 0.10 API 2, checked
-at `crates/dim-app-server/src/lib.rs:542`) runs inside the upgraded Node runtime.
+at `crates/lacus-app-server/src/lib.rs:542`) runs inside the upgraded Node runtime.
 API 2 plugins are still loadable by a 0.13+ runtime, but its `emit` timing and
 its bundled SDK must be re-verified against the 0.15 host before release; the
 `rutisVersion` guard stays as it is unless the plugin is rebuilt.
@@ -510,7 +510,7 @@ Rollback: revert the upgrade change and the four pins; no persisted format moves
 - **Ordering impact**: none on the Timeline, storage or assembly. The wake stays
   coalescing and post-publication: the row already defers its first update until
   `SessionLifecycle::activated()`.
-- **Owner and issue**: `dim-agent-capabilities`, `SkillsCatalog`:
+- **Owner and issue**: `lacus-agent-capabilities`, `SkillsCatalog`:
   #362. Until it lands, P1 keeps the
   event.
 
@@ -539,7 +539,7 @@ rule means for a change that moves the event mechanism.
 | §4.1 Capability and `Deps` | No new Capability. Because `ToolBinding` and the Skills session row already declare `ToolRegistry` / `SkillsCatalog` in `Deps`, D3 needs no new dependency declaration. |
 | §4.2 Events for critical effects | Unchanged for what stays on the bus. Two events are removed (D3) because their only consumer was downward; no new event is introduced, and no coordination moves into a direct call on a handle a Capability does not own. |
 | §4.4 State ownership | D3 keeps the state with its owner (the registry's source state, the catalog's version) and has the dependent read it; no state is copied, cached or rebuilt from an event. |
-| §4.6 Frozen fixtures | `crates/dim-agent-types/tests/fixtures/` is not touched: event kinds, kinds' keys and stored formats do not move. |
+| §4.6 Frozen fixtures | `crates/lacus-agent-types/tests/fixtures/` is not touched: event kinds, kinds' keys and stored formats do not move. |
 | §4.7 Reuse existing mechanisms | `Dispatcher`, `StateCell`-style state, and the existing `watch` channels; no new port or host trait. |
 | ADR 002 D1–D5 | D1/D2: no wiring module, no direct cross-plugin calls; D4 dispatches on the existing bus from an existing context. D5: only named services carry state; no new binding. |
 | Requirements raised to mechanism owners | One: R1 (§10), the `SkillsCatalog` version watch, with problem, alternatives, contract (D3.2), ordering impact and owner. It blocks P1. The per-Session dispatch alternative is a follow-up (§11), not a prerequisite, because dispatch from an existing agent context is available today. |

@@ -1,6 +1,6 @@
 # Lsp
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session). Reference: the deepseek-harness LSP seam (`docs/subsystems/lsp.md`, `packages/lsp/{lsp,lsp-stdio,tool-lsp}`).
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session). Reference: the deepseek-harness LSP seam (`docs/subsystems/lsp.md`, `packages/lsp/{lsp,lsp-stdio,tool-lsp}`).
 
 Lsp is a Session plugin that gives the model one read-only tool, `lsp`, with four semantic queries: `goToDefinition`, `findReferences`, `goToImplementation` and `hover`. It registers the tool with the Session's `toolRegistry` ([tool contributions](../../architecture/rust-agent/tool-contributions.md); [session-boundary A.5](../contracts/session-boundary.md#a5-tool-contribution)). A language server answers each call. Lsp starts the server for the Session's workspace at the first call that needs it, keeps it while its part is loaded, and stops it when the part unloads: when the Session closes or is unloaded while idle. Servers come from the user's Settings source `lsp` and from four built-in commands looked up on `PATH`. Lsp writes no Timeline event, since every call and result is already a tool call fact. It reads its configuration at use time, so editing it never reloads anything ([ADR 002 D4](../../adr/002-plugin-scope.md#d4-structural-configuration-and-business-configuration-are-separate)).
 

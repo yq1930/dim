@@ -1,20 +1,20 @@
-# Dim 如何使用 rutis
+# Lacus 如何使用 rutis
 
 [English](../../design/rutis-usage.md)
 
 状态：已接受，见 [ADR 006](../adr/006-plugin-contract.md)（D2–D4）。各节说明契约。
 
-插件机制归 rutis。本文说明 Dim 怎样使用它：部件如何装载，如何按名字提供和查找服务，服务如何跨语言，
+插件机制归 rutis。本文说明 Lacus 怎样使用它：部件如何装载，如何按名字提供和查找服务，服务如何跨语言，
 以及 rutis 的生命周期和事件总线提供什么。它适用于每个部件，不论用哪种语言编写；附录是 Rust 与
 TypeScript 的绑定。
 
-本文不讲 Dim 的架构。实例的含义、Timeline 事实、所有权、Capability、发布与关闭，见[插件契约](plugin-contract.md)，
+本文不讲 Lacus 的架构。实例的含义、Timeline 事实、所有权、Capability、发布与关闭，见[插件契约](plugin-contract.md)，
 它建立在[时间总线](../../architecture/rust-agent/time-bus.md)与[设计规则](../../architecture/rust-agent/principles.md)之上。
 本文的规则不决定任何业务问题，插件契约的规则也不依赖任何 rutis API。
 
-## 1. Dim 从 rutis 取用什么
+## 1. Lacus 从 rutis 取用什么
 
-以下各项 Dim 直接使用，不做包装（[ADR 006 D2](../adr/006-plugin-contract.md#d2-rutis-拥有插件机制dim-在其上定义自己的领域)）：
+以下各项 Lacus 直接使用，不做包装（[ADR 006 D2](../adr/006-plugin-contract.md#d2-rutis-拥有插件机制lacus-在其上定义自己的领域)）：
 
 - 插件生命周期：apply、effect、卸载、取消、期限；
 - 依赖门控、Pending 与重载传播；
@@ -25,14 +25,14 @@ TypeScript 的绑定。
 本地运行时是宿主的一个连接行：它的插件用 rutis-bridge 的公开部件启动运行时进程，并在其上挂载 session
 （附录 A.4）。这是 rutis 为宿主自己的连接写明的形式，不是包装。
 
-Dim 不增加插件 trait、面向作者的作用域类型、解析器、manifest、role 字段、第二套服务目录、第二条总线，
+Lacus 不增加插件 trait、面向作者的作用域类型、解析器、manifest、role 字段、第二套服务目录、第二条总线，
 也不增加按语言的中继或适配器。
 
 ## 2. 插件是一行；实例挂载它的部件
 
 一个插件是一个 rutis 插件，恰好作为进程里的一行 loader 配置装载。它的 Session 部件和分支部件不是行：由插件登记，
 由每个实例挂载（[ADR 006 D3](../adr/006-plugin-contract.md#d3-插件是一行每个实例挂载为它登记的部件)）。部件应放在
-哪个作用域，由 Dim 决定（[插件契约 §3](plugin-contract.md#3-位置)）。
+哪个作用域，由 Lacus 决定（[插件契约 §3](plugin-contract.md#3-位置)）。
 
 | 行字段 | 含义 |
 | --- | --- |
@@ -48,7 +48,7 @@ Dim 不增加插件 trait、面向作者的作用域类型、解析器、manifes
 
 **插件在哪里运行。** 一个宿主只有一个 loader，它的 Agent 就建在这个 loader 里（`AgentBuilder::build(loader, anchor)`）。
 App Server 把插件作为它 loader 里的进程行放置，并以进程名字 `partRegistry` 把登记处交给它们。测试、示例和 `xtask`
-也是宿主，和 App Server 一样：最小宿主（`dim_agent_runtime::testing::MinimalHost`）用同样的方式装配一个根和它的
+也是宿主，和 App Server 一样：最小宿主（`lacus_agent_runtime::testing::MinimalHost`）用同样的方式装配一个根和它的
 loader，把加到 Agent builder 上的插件（`AgentBuilder::plugin`）放成进程行。每个最小宿主有自己的登记处，所以同一个
 builder 在两个宿主里建出的两个 Agent 不会挂上彼此的部件。
 
@@ -132,7 +132,7 @@ builder 在两个宿主里建出的两个 Agent 不会挂上彼此的部件。
 每个名称只声明一次。跨语言的服务在其 Rust 类型上用 `#[rutis::service]` 声明名称。仅限 Rust 的服务，
 或由外来部件提供的名称，注册在宿主的 loader 服务目录中。
 `xtask graph` 从真实装配写出权威的表，即[生成的服务目录](../../architecture/rust-agent/generated/catalog.md)，
-表过期时 `xtask check` 失败（R4）。Dim 定义的每个名称的用途见[插件契约 §4](plugin-contract.md#4-dim-的服务)。
+表过期时 `xtask check` 失败（R4）。Lacus 定义的每个名称的用途见[插件契约 §4](plugin-contract.md#4-lacus-的服务)。
 
 *现状：*所有跨语言的服务都标记了 `#[rutis::service]`，包括 Session 和分支级的服务；rutis 0.17 移除了
 构建脚本中的服务清单（`Exports::service_in`），也就是原来的另一种形式。标记过的类型在某个实例中提供时，
@@ -156,7 +156,7 @@ loader 为每个副本解析每个名字，各运行时落实结果。部件代�
 - **私有名字。** 部件用自己行上的 `isolate` 把一个服务留给自己或一组部件，运行时行和 Rust 行都一样。目录不共享
   这样的名字。其他语言的 Session 部件或分支部件是定义副本，没有自己的行，因此不带 `isolate`：它的名字就是所在实例的。
 - **运行时行。** TypeScript 或 Python 插件的行经它所在运行时的 session（`session-node` 或 `py`，附录 A.4）解析。
-  session 不在时，该行等它；session 结束时，它的行重新等待。Dim 不在运行时行上写 `isolate`。
+  session 不在时，该行等它；session 结束时，它的行重新等待。Lacus 不在运行时行上写 `isolate`。
 - **session 导出。** 每个 rutis session 都把非平台插件提供的每个进程级共享名字导出给远端，并宣告每个监听名。
   语言运行时和 UI leaf 都同样能拿到这些名字；它们是受信任的本地代码（AGENTS 第 11 条）。
 - **Rust 的 key。** 用 Rust 类型登记的名字位于该类型的 key；跨语言的名字位于它的分发器的 key（`host_key`）。
@@ -178,7 +178,7 @@ loader 为每个副本解析每个名字，各运行时落实结果。部件代�
 | 卸载 | — | 按相反顺序运行清理，把部件的监听器从总线移除，取消其正在运行的调用，并最多等待到 rutis 的期限 |
 
 一个代次是部件从 `apply` 到卸载的一次装载。某个依赖被替换时，rutis 沿声明的依赖卸载并重新装载其下游。
-Dim 在此之上增加发布与关闭两个阶段（[插件契约 §7](plugin-contract.md#7-部件的生命周期)）。
+Lacus 在此之上增加发布与关闭两个阶段（[插件契约 §7](plugin-contract.md#7-部件的生命周期)）。
 
 ## 5. 事件总线
 
@@ -195,14 +195,14 @@ Dim 在此之上增加发布与关闭两个阶段（[插件契约 §7](plugin-co
   因此调用方从不拼接名称。或者所有者改为提供 watch 或服务方法。
 - **保留前缀：**`rutis/*`（rutis 的框架事件：只可监听）和 `internal/*`（各运行时自有）。
 
-Dim 的部件如何消费总线事件，以及 Dim 定义了哪些公开总线事件，见[插件契约 §5.3](plugin-contract.md#53-总线事件)。
+Lacus 的部件如何消费总线事件，以及 Lacus 定义了哪些公开总线事件，见[插件契约 §5.3](plugin-contract.md#53-总线事件)。
 
-*现状：*Dim 已在 rutis 0.19.3 上，本节成立。总线跨越每个 rutis session：两端各自宣告自己的监听名，事件到达任一端
+*现状：*Lacus 已在 rutis 0.19.3 上，本节成立。总线跨越每个 rutis session：两端各自宣告自己的监听名，事件到达任一端
 该名称的监听器，语言运行时的每次 emit 都经过宿主。
 
 ## 6. 向机制所有者提出的需求
 
-这些需求关于 Dim 如何使用 rutis。它们遵循[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)，
+这些需求关于 Lacus 如何使用 rutis。它们遵循[原则 §4 第 8 条](../../architecture/rust-agent/principles.md)，
 所属阶段见[插件契约的迁移](plugin-contract.md#10-迁移)。R1–R3 在[插件契约](plugin-contract.md#9-向机制所有者提出的需求)中。
 
 ### R4. 服务目录自动生成，自动标出 Capability
@@ -257,7 +257,7 @@ Dim 的部件如何消费总线事件，以及 Dim 定义了哪些公开总线�
     App Server 对外来行 `provides` 的翻译都去掉。ExternalAgent 设计中的 `collaborationMembers:<kind>` 在实现时
     也同样向 Collaboration 登记。
 - **影响：**对 Timeline 没有影响。工具采样保持 ToolBinding 现有的逐 turn 规则。
-- **所有者：**Dim 运行时（ToolRegistry、PromptRegistry）和 App Server（Rpc），#382。
+- **所有者：**Lacus 运行时（ToolRegistry、PromptRegistry）和 App Server（Rpc），#382。
   已实现：工具、工具来源和提示词来源向 ToolRegistry 和 PromptRegistry 登记，方法命名空间向 Rpc 每次调用时读取的两张
   方法表登记，即 Session 服务 `sessionMethods` 和进程服务 `managementMethods`。每张表在命名空间登记时检查它，并记住
   已撤下命名空间的行，因此调用按该行的状态作答（[方法合同 A.1](contracts/session-boundary.md#a1-方法贡献)）。
@@ -284,7 +284,7 @@ P3 删除了旧形式（#375）；此表列出每个旧形式的替代。
 
 | 旧形式 | 替代 |
 | --- | --- |
-| `impl Capability for P { fn keys(&self) }` | 没有 Dim trait。部件是 rutis `Plugin`；依赖名字时是 `host::DynPlugin` |
+| `impl Capability for P { fn keys(&self) }` | 没有 Lacus trait。部件是 rutis `Plugin`；依赖名字时是 `host::DynPlugin` |
 | 传给工厂的 `SessionScope`、`BranchScope` | 工厂需要实例时用 `Names::instance(group)`；标识来自 `sessionIdentity` 或 `timelineIdentity` |
 | `InSession<T>`、`InBranch<T>` | 部件保存的 key `names.key::<T>()`，列在 `injects` 中并用 `require_at` 读取：对 `T` 的名字的依赖，key 用这个副本实例链中该名字所属组的实例限定（§3.5） |
 | `SessionGate<T>`、`BranchGate<T>` | 该名字的 key 列在 `injects` 中，但不读取 |
@@ -294,7 +294,7 @@ P3 删除了旧形式（#375）；此表列出每个旧形式的替代。
 | `SessionService`、`BranchService` 标记 | 注册在服务目录中的组（`names::register`） |
 | `AgentBuilder::session_plugin`/`timeline_plugin` | 功能向部件登记处登记自己的部件（`Feature` 用 `AgentBuilder::feature` 添加，自己写的插件用 `AgentBuilder::plugin` 添加；profile 用 `require_feature`）；App Server 的进程行用 `register_part` |
 | `AgentBuilder::session_tool`、`session_methods`、`session_prompt_source`、`session_tool_source`、`host_tools`（已删除） | 所有者的 `register`，由提供贡献的部件调用：`toolRegistry`、`promptRegistry`、`sessionMethods`、`managementMethods`（R6） |
-| `build.rs` `Exports::service_in(..)` | 类型上的 `#[rutis::service]`，包括 Session 和分支级服务（§3.4）；源码无法修改的类型包进 Dim 自己的、带标记的类型。`Exports` 只生成 TypeScript 声明，由 `xtask types` 调用 |
+| `build.rs` `Exports::service_in(..)` | 类型上的 `#[rutis::service]`，包括 Session 和分支级服务（§3.4）；源码无法修改的类型包进 Lacus 自己的、带标记的类型。`Exports` 只生成 TypeScript 声明，由 `xtask types` 调用 |
 | `PublicService` | 不变（门面规则） |
 
 ### A.2 绑定
@@ -302,7 +302,7 @@ P3 删除了旧形式（#375）；此表列出每个旧形式的替代。
 没有名字依赖的 Rust 部件就是普通的 rutis `Plugin`（`type Deps` 按类型）。依赖名字的部件是 rutis
 `host::DynPlugin`，也就是 rutis 给出的按 key 依赖的写法：部件保存这个副本的 key（由工厂从 `Names` 取得），
 在 `injects` 中列出，在 `apply` 中用 `require_at` 读取（只在存在时才用的依赖用 `get_at`，不列出）。
-Dim 不另加 trait 或适配层。列出的 key 在严格读取时发现提供者已消失，会返回它自己的错误，rutis 把部件退回
+Lacus 不另加 trait 或适配层。列出的 key 在严格读取时发现提供者已消失，会返回它自己的错误，rutis 把部件退回
 Pending（A.3）。绑定在 Rust 中落实 §3.5：
 
 - 按 `#[rutis::service]` 的规则给类型命名：`Timeline` 是 `timeline`，`dyn LoopState` 是 `loopState`
@@ -393,29 +393,29 @@ Agent（`AgentBuilder::build`），宿主以 `partRegistry` 把它提供给自�
 
 ### A.4 运行时与 session
 
-App Server 的根提供 `rutis_bridge::LocalId("dim-daemon")`，它与每个 session 握手时都用这个 id。它不挂载
-`Session::service()`，因为那个服务的名字 `sessions` 是 Dim 的 `AgentDirectory`。
+App Server 的根提供 `rutis_bridge::LocalId("lacus-daemon")`，它与每个 session 握手时都用这个 id。它不挂载
+`Session::service()`，因为那个服务的名字 `sessions` 是 Lacus 的 `AgentDirectory`。
 
 每个本地运行时是一个进程级连接行，Node 是 `session-node`，Python 是 `py`。它的插件 `RuntimeConnection`
-（`dim-app-server/src/session_typescript.rs`）：
+（`lacus-app-server/src/session_typescript.rs`）：
 
 - 注入一个携带启动命令的仅限 Rust 的进程服务（`nodeRuntime`、`pythonRuntime`），所以命令提供之后该行才启动。
   配置了运行时路径时由 App Server 在启动时提供；否则由 RuntimeManager 在取得运行时之后提供
   （[RuntimeManager](plugins/RuntimeManager.md)）；再次提供会重启该行；
 - 用 `rutis_bridge::runtime::Launcher`（`--id <row>`）启动进程，记在自己的 `pipe::Processes` 中，等它的问候
   （`pipe::greeted`），再挂载 `Session::new(channel)`。卸载时杀掉尚未结束的进程并等它结束。标准错误逐行写到 `tracing`；
-- 用 Dim 自己的值 `RuntimeStatus`（`starting`、`ready`，或带原因的 `down`）在 `RuntimeStatus::key(row)` 记录运行时的
+- 用 Lacus 自己的值 `RuntimeStatus`（`starting`、`ready`，或带原因的 `down`）在 `RuntimeStatus::key(row)` 记录运行时的
   状态。运行时启动失败或进程结束时，该行仍是 Active，状态因此仍可读取；运行时的各行重新等待。
 
 一个 `rutis_loader::runtime::SessionResolver::npm(catalog, "session-node")` 放在解析链末尾，解析两个运行时的行：
 `py:<module>` 在 `py` 的 session 上，其他外来名字在 `session-node` 上，由 Node 运行时解析 npm 名称。它在 loader
-挂载之前接到 loader 上（`attach`），loader 运行后跟随每个运行时行（`follow_row`）。Dim 的 `SnapshotResolver`
+挂载之前接到 loader 上（`attach`），loader 运行后跟随每个运行时行（`follow_row`）。Lacus 的 `SnapshotResolver`
 包住它，只做 rutis 不做的事：按 `provides` 快照检查每一行，并把各自的包交给使用 `workflowFiles` 的行。配置了运行时
 路径时，准入等待每个运行时的行（`SessionRows::key(row)`）；RuntimeManager 取得的运行时是可选的，所以启动从不等下载。
 `plugin.reload` 就是 `Loader::reload(row)`；没有解析器缓存。
 
 rutis-loader 的 `LoaderPlugin` 还提供带标记的服务 `rutis/loader`。注入它的外来行可以 `reload` 一行、读取 `status`；
-`create` 和 `remove` 会被拒绝，因为 Dim 不配置可编辑的层，所以 PluginManager 仍是行的唯一写入者。
+`create` 和 `remove` 会被拒绝，因为 Lacus 不配置可编辑的层，所以 PluginManager 仍是行的唯一写入者。
 
 ## 附录 B. TypeScript 与 Python 绑定
 
@@ -497,4 +497,4 @@ export default definePlugin({
 不读取历史的部件用 `listen` 注册，它只投递实时事实；需要重建的部件用 `consume`。
 
 仓库的 fixture 展示了两种语言的同一形式：`runtime/fixtures/branch-part.ts`、
-`runtime/fixtures/python/python_branch_part.py` 与 `crates/dim-goal/src/branch.rs` 都这样消费分支。
+`runtime/fixtures/python/python_branch_part.py` 与 `crates/lacus-goal/src/branch.rs` 都这样消费分支。

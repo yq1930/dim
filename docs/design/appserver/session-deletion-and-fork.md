@@ -7,7 +7,7 @@ design, [Session files](session-files.md), with #127 (Collaboration).
 Overview: [Appendix B.2](../overview.md#b2-app-server-process-plugins), the Rpc, Agents and SessionStore rows. Scope:
 [ADR 002](../../adr/002-plugin-scope.md) process scope, inside the existing Agents and SessionStore plugins, with two
 Rpc built-ins.
-Consumers: clients through `session.delete` and `session.fork`, and the CLI's `dimcode session` commands (F6,
+Consumers: clients through `session.delete` and `session.fork`, and the CLI's `lacus session` commands (F6,
 #77).
 
 ## 1. Summary
@@ -75,7 +75,7 @@ are Rust methods over the native store, not services: only Agents calls them.
 
 | Item | Rule |
 | --- | --- |
-| `requireInactive` | Optional, default `false`. With `true`, a Session in use is refused `session_active` and nothing is removed (§3.2 step 1). Without it the delete closes and removes the Session as before, which `dimcode session delete ID` and direct clients rely on |
+| `requireInactive` | Optional, default `false`. With `true`, a Session in use is refused `session_active` and nothing is removed (§3.2 step 1). Without it the delete closes and removes the Session as before, which `lacus session delete ID` and direct clients rely on |
 | Kind | Rpc built-in, next to `session.create` and `session.close`. It is not a `sessionMethods` entry, because a Session cannot unload itself through one of its own parts. It is not a management method either: it acts on one Session, and Rpc's Session checks apply |
 | Protocol | v3. v1 and v2 get `unknown_method` ("Method requires protocol v3"). `hello.features` lists it under the conditions that list `session.create`. The protocol version stays 3: clients discover new built-ins through `hello.features`, as they discover `session.summaries` |
 | Callers | Every connection that may call `session.close`, under the same profile rules: in a protected profile, local transports only. Paired devices (P3) are decided in RemoteGateway's compatibility table together with the other Session built-ins |
@@ -129,7 +129,7 @@ are Rust methods over the native store, not services: only Agents calls them.
 3. **Command output.** SessionStore removes the Session's output directories before any row changes
    (ADR 013 D4): its own `<database directory>/command-output/<S>/`, and the directory of every
    path it has a row for, so inherited `command-output/<parent>/` and
-   `.dim/exec/<parent>/<branch>/` directories a fork copied are covered. A directory is removed
+   `.lacus/exec/<parent>/<branch>/` directories a fork copied are covered. A directory is removed
    only if no row of another Session in this database names a path under it. SessionStore
    serializes this removal with step 4's row deletion across Sessions with its ownership lock:
    two concurrent deletes could otherwise both see the other's rows, both keep the shared
@@ -138,7 +138,7 @@ are Rust methods over the native store, not services: only Agents calls them.
    delete consistent, so the row a running command registered before writing its file is copied
    and F owns the file the command creates. `command-output`
    directories go through the FileStorage of S's resource node, looked up per call as in S5a;
-   HostPlatform removes the `.dim/exec` directories it owns. HostPlatform does not read ownership
+   HostPlatform removes the `.lacus/exec` directories it owns. HostPlatform does not read ownership
    rows. An absent directory counts as removed. Each removal must be durable before step 4 (§4).
    A failure ends the delete before any row changes (§3.5). SessionStore removes its own
    `command-output/<S>/` only while its database has rows of S: `command-output/` is shared by
@@ -176,7 +176,7 @@ are Rust methods over the native store, not services: only Agents calls them.
 | Exec output, offloaded `read` results and persistent shell logs | `<database directory>/command-output/<S>/` and every directory named by S's output rows | Step 3. A directory another Session in this database still names is kept |
 | Loaded instance, leases, subscriptions, in-flight uses | Process memory | Step 2 |
 | Protocol version, admission slot, unavailable-Session entry | Agents, in memory | Step 6 |
-| Collaboration relations that name S, the member Sessions S leads and the Agents S owns | Durable: `agent_sessions.leader_session_id` and `agents.owner_session_id` ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)); Collaboration's relations are rebuilt from them | Agents deletes a leader with its Team: each member's own delete, in which SessionStore removes that Session's rows, then the Agent records Agents owns, then S. Collaboration drops a relation when it observes a member's close ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) `session_ended`) or the delete of an unloaded member, and rebuilds the rest when it loads ([idle unload §7](idle-unload.md#7-races-and-interactions)) |
+| Collaboration relations that name S, the member Sessions S leads and the Agents S owns | Durable: `agent_sessions.leader_session_id` and `agents.owner_session_id` ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)); Collaboration's relations are rebuilt from them | Agents deletes a leader with its Team: each member's own delete, in which SessionStore removes that Session's rows, then the Agent records Agents owns, then S. Collaboration drops a relation when it observes a member's close ([collaboration.rs](../../../crates/lacus-app-server/src/collaboration.rs) `session_ended`) or the delete of an unloaded member, and rebuilds the rest when it loads ([idle unload §7](idle-unload.md#7-races-and-interactions)) |
 
 A delete does not remove:
 
@@ -246,7 +246,7 @@ means no committed delete ever leaves one behind. A directory another Session in
 opposite order because their rows record them and the sweep can find them. FileStorage removal was not synced
 (S6): after a power loss a removed directory could reappear while the later
 commit, made with `synchronous=FULL`, stays. `remove` now syncs the parent before it returns (§14), which closes that
-gap; HostPlatform syncs the parent of a removed `.dim/exec` directory the same way.
+gap; HostPlatform syncs the parent of a removed `.lacus/exec` directory the same way.
 
 **Only an id with rows here.** For the same reason a delete removes the directory only while its own database has
 rows of the id. Two daemons on `a.sqlite` and `b.sqlite` in one directory share `command-output/`; a
@@ -308,7 +308,7 @@ A fork is not idempotent: a retry after an uncertain reply can create a second f
 ### 6.2 The cut
 
 The cut is on `main` and follows `session.branch_create`'s rule
-([tree.rs](../../../crates/dim-app-server/src/connection/tree.rs) `create_branch`): `at` is at most the published
+([tree.rs](../../../crates/lacus-app-server/src/connection/tree.rs) `create_branch`): `at` is at most the published
 `main` head and ends an atomic batch, and `history::validate_context_boundary` accepts the context at `at` (no tool
 proposal without its result, no unfinished model output). Agents acquires the source to check it, restoring it if
 needed, as `session.branch_create` does. Rows at or before `at` never change, so appends during the fork do not
@@ -317,10 +317,10 @@ affect the copy.
 `at` must also be a **rest point** of `main`: no turn is open, every Queue or Steer input is consumed, and every
 background task has ended, with its wake input, if it posts one, at or before `at` and consumed. A reload starts work
 from the last two today: Loop starts a turn for an applied Queue or Steer input it has not consumed
-([agent_loop.rs](../../../crates/dim-agent-capabilities/src/agent_loop.rs) `rebuild`), InputQueue applies a Queue
-input held behind a turn when that turn ends ([input_queue.rs](../../../crates/dim-agent-capabilities/src/input_queue.rs)),
+([agent_loop.rs](../../../crates/lacus-agent-capabilities/src/agent_loop.rs) `rebuild`), InputQueue applies a Queue
+input held behind a turn when that turn ends ([input_queue.rs](../../../crates/lacus-agent-capabilities/src/input_queue.rs)),
 and BackgroundExec ends a task it finds open as failed and wakes the branch with a Steer input
-([background.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) `rebuild`). In F those turns
+([background.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs) `rebuild`). In F those turns
 would run in the source's `cwd` for work the source already did or is still doing. A turn open at the cut is only failed by the reload,
 not run again; requiring none keeps F from opening with a failed turn the source never had. At a rest point F's reload
 starts nothing. Append inputs may remain: they start no turn and join the next request a client's input starts in F. Agents checks it on `main`'s prefix through `at`,
@@ -373,9 +373,9 @@ fork's conversation would then not be its `main`, which clients, `session.summar
 of a child corresponds to `at`. Copied whole, a child holds what happened after the cut, and its pending work (an
 unstarted first input, a Queue or Steer input, a background task's wake) would start turns in F for work the source
 already ran or is running, in the same `cwd` (§6.5). The store still requires a directory for every `branch/create`
-and checks it when it loads a Session ([timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs)
+and checks it when it loads a Session ([timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs)
 `validate_session`); a directory with head 0 passes. TimelineTree treats a child without its `branch/start` and first
-Queue input as a creation that never started ([timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs)
+Queue input as a creation that never started ([timeline_tree.rs](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs)
 `restore`): at F's first load it writes `branch/create-failed` (`error: "branch creation failed"`) on F's `main` and
 builds nothing, and later loads skip the child because of that fact. A crash between a creation's commit and the
 child's start already takes this path. In F the fact means the branch is not part of F; the branch and its work stay
@@ -406,7 +406,7 @@ grows with `main`'s copied prefix, but no single transaction holds the writer fo
 | Events of child branches, and the branches below them | Not ordered against the cut, and a reload would run their pending work again (§6.3). Their work stays in S |
 | The loaded instance, leases, subscriptions, attached clients, in-flight requests | Runtime state, not stored; F builds its own |
 | An input still being submitted | Not committed, so not a fact |
-| The command output directory | The bytes are not copied; F's `session_output_owners` rows name the same files under `command-output/<S>/` or `.dim/exec/<S>/<branch>/` and keep them readable after S is deleted (ADR 013 D4, §6.6) |
+| The command output directory | The bytes are not copied; F's `session_output_owners` rows name the same files under `command-output/<S>/` or `.lacus/exec/<S>/<branch>/` and keep them readable after S is deleted (ADR 013 D4, §6.6) |
 | Title metadata | SessionTitle A7 |
 | File grants | A grant is a per-Session approval; F is a new Session and does not inherit S's grants ([ADR 012](../../adr/012-session-grants.md) D1). The user answers for F separately |
 | Collaboration relations and temporary Agents | Process memory of the source's team. F leads no member, and S's temporary Agents stay invisible to F |
@@ -425,7 +425,7 @@ an existing ID. Owners resolve F through the Session directory and retain
 resources from its adopted branch state, not its creation configuration.
 
 TimelineTree opens a root branch that already has events with `branch/resume`
-([timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs) `restore`). F's `main` therefore
+([timeline_tree.rs](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) `restore`). F's `main` therefore
 continues with `branch/resume` after the copied facts. Before that, the fork transaction itself writes one fact of its
 own after the copied facts: `session/forked` (empty data) at `at + 1`, so F never exists without it. It says that
 every earlier event of F's `main` was copied. Owners that fold a branch's own history (Goal, A11) start
@@ -473,13 +473,13 @@ events from after the cut. F holds none of them:
 
 | Case | In the source | In F |
 | --- | --- | --- |
-| 1. The child finishes after the cut | Nothing reaches `main`. TimelineTree has no hand-back: the `branch` tool returns `Branch created: <id>` once the child has started, and a child's turns end in its own Timeline. `wait` wakes on background-task notices and steers, not on a child | F's `main` holds the creation and, for a `branch` tool call, that result, both before the cut, then `branch/create-failed`. It is handed no result, waits for nothing and records no other failure. The child's result stays readable in S. The one hand-back Dim has is Collaboration's, from a member Session: the Collaboration row above |
+| 1. The child finishes after the cut | Nothing reaches `main`. TimelineTree has no hand-back: the `branch` tool returns `Branch created: <id>` once the child has started, and a child's turns end in its own Timeline. `wait` wakes on background-task notices and steers, not on a child | F's `main` holds the creation and, for a `branch` tool call, that result, both before the cut, then `branch/create-failed`. It is handed no result, waits for nothing and records no other failure. The child's result stays readable in S. The one hand-back Lacus has is Collaboration's, from a member Session: the Collaboration row above |
 | 2. The child is running when the fork commits | Its turn, model call or tool batch is open | No child event is copied, so nothing is failed, applied, woken or run again in the shared `cwd`. F's `main` gets `branch/create-failed`, not a "delegation failed" input: no such input exists |
 | 3. The child gets input after the cut | `main` cannot send input to a child. A child gets input from clients (`session.submit {branchId}`), from its own capabilities (exec wakes, Collaboration reports) and from TimelineTree's first input | F has none of the child's inputs, so it holds no input F never received |
 
 Rejected: `branch/start` after the copied facts. Prompt reads a root `branch/start` as a new Session and adopts the
 model and system prompt in `SessionConfig`, which would undo model changes the copied facts carry and change the
-prompt prefix ([prompt.rs](../../../crates/dim-agent-capabilities/src/prompt.rs) `open`). Avoiding that would change
+prompt prefix ([prompt.rs](../../../crates/lacus-agent-capabilities/src/prompt.rs) `open`). Avoiding that would change
 TimelineTree, to start a prepared root that has events, and Prompt, to tell a fork's start from a new Session's. A
 crash between F's commit and that start would still leave F with `branch/resume`.
 
@@ -498,7 +498,7 @@ crash between F's commit and that start would still leave F with `branch/resume`
 - **Provenance.** F records no source: no column, and `session/forked` carries no data. Nothing decides with it today, and session access A.3
   adds the Session's origin (`createdBy`) when something does, with its own format decision.
 - **Paths.** Session files and command output are shared through owner rows and stay valid while any owner exists
-  (S5a, ADR 013). F's copied tool results quote `command-output/<S>/…` and `.dim/exec/<S>/<branch>/…`; the output
+  (S5a, ADR 013). F's copied tool results quote `command-output/<S>/…` and `.lacus/exec/<S>/<branch>/…`; the output
   rows the fork copied let F read the current content after S is deleted, and the delete keeps the directories
   while F names a path under them. A command output log may grow after the fork; F reads its current content. A
   point-in-time copy is a separate concern.
@@ -653,12 +653,12 @@ None to rutis. To the event format: the event kind `session/forked` (§13, rule 
 | To | Requirement | Status |
 | --- | --- | --- |
 | FileStorage | `remove` syncs the parent of the removed entry before it reports success, also when the entry was already absent, and returns `Unsynced` when that sync fails. Windows has no directory sync and relies on NTFS metadata journaling, as for `replace`. Needed so a delete's removal is durable before its commit (§4) | Implemented in S5c ([FileStorage](../../architecture/rust-agent/plugins/FileStorage.md#listing-and-removal)) |
-| Loop, InputQueue, BackgroundExec | A read-only rest-point check over a fixed prefix: no open turn, no Queue or Steer input waiting to drive a turn, every background task ended with its wake posted (§6.2). A capability whose reload rule comes to start work from other facts adds them to the check, so a fork keeps starting nothing | Implemented in Agents as a fold over these capabilities' public facts, with no change to them (§16 D1). Their owners keep those facts and extend `RestPoint` in [agents.rs](../../../crates/dim-app-server/src/agents.rs) when a reload rule comes to start work from other facts. Found on the way, for BackgroundExec's owner: its `rebuild` keeps `closing` from an earlier generation's branch close (a `session.close` or a graceful shutdown), so after a restore it does not repost a wake lost in a crash. `RestPoint` scopes that flag to the generation, as the live wake does, so a cut between such an `exec/ended` and its wake is refused |
-| Collaboration | When a branch rebuilds, a delivered request without a result is settled as failed without stopping its member unless the member's relation names this Session as its leader. In general, reload settlement acts only on resources its own Session holds. The rebuild stopped any loaded Session named in the fact ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) `rebuild`), so a fork of a leader would have stopped the source's member | Implemented (#127). Before #127 that reload stopped such a member if it was loaded. Now the member keeps whatever its own reload rules start, the leader has already settled the request as failed, and the member's `agent` messages to a fork of the leader are refused (`TeamMemberNotFound`) because no relation names the fork (#97 review). A restart keeps the Team: relations are rebuilt from the stored leaders ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)). Acceptance 7 |
+| Loop, InputQueue, BackgroundExec | A read-only rest-point check over a fixed prefix: no open turn, no Queue or Steer input waiting to drive a turn, every background task ended with its wake posted (§6.2). A capability whose reload rule comes to start work from other facts adds them to the check, so a fork keeps starting nothing | Implemented in Agents as a fold over these capabilities' public facts, with no change to them (§16 D1). Their owners keep those facts and extend `RestPoint` in [agents.rs](../../../crates/lacus-app-server/src/agents.rs) when a reload rule comes to start work from other facts. Found on the way, for BackgroundExec's owner: its `rebuild` keeps `closing` from an earlier generation's branch close (a `session.close` or a graceful shutdown), so after a restore it does not repost a wake lost in a crash. `RestPoint` scopes that flag to the generation, as the live wake does, so a cut between such an `exec/ended` and its wake is refused |
+| Collaboration | When a branch rebuilds, a delivered request without a result is settled as failed without stopping its member unless the member's relation names this Session as its leader. In general, reload settlement acts only on resources its own Session holds. The rebuild stopped any loaded Session named in the fact ([collaboration.rs](../../../crates/lacus-app-server/src/collaboration.rs) `rebuild`), so a fork of a leader would have stopped the source's member | Implemented (#127). Before #127 that reload stopped such a member if it was loaded. Now the member keeps whatever its own reload rules start, the leader has already settled the request as failed, and the member's `agent` messages to a fork of the leader are refused (`TeamMemberNotFound`) because no relation names the fork (#97 review). A restart keeps the Team: relations are rebuilt from the stored leaders ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)). Acceptance 7 |
 | Goal (P5, #69) | A copied goal must not drive a turn in F or be F's goal. The fork writes `session/forked` after the copied facts in its transaction (§6.5); Goal folds `main` from after that fact and clears a copied live goal once ([Goal](../plugins/Goal.md) A11) | Implemented with Goal's acceptance (#209) |
 | S5b (#60) | Title metadata rows are removed in the delete transaction and not copied by a fork | Implemented in S5b (#96, [title metadata §9](session-title-metadata.md#9-lifecycle)) |
 | #32 | When `submission_id` leaves `input/message`, the fork copies the idempotency records of inputs at or before the cut in its transaction, so `session.input_lookup` on a fork keeps answering for copied inputs | Not needed: #32 keeps the field in `input/message` ([sessions service §6.3](sessions-service.md#where-the-submission-identity-lives)), so the fork copies it with the event |
-| F6 (#77) | `dimcode session delete` and cleanup by age or count with a preview, composed from `session.summaries` and `session.delete` (§5.1) | F6's design |
+| F6 (#77) | `lacus session delete` and cleanup by age or count with a preview, composed from `session.summaries` and `session.delete` (§5.1) | F6's design |
 
 Collaboration's branch unload does not await a member's settlement: it interrupts the member, commits the request's
 failed result and releases the request, because the member's Loop may be reloading in the same cascade. Awaiting the
@@ -700,21 +700,21 @@ stop would deadlock that reload, and delaying release would let a later member i
 
 Tests: 1 and 2 are `delete_closes_a_running_session_and_removes_what_it_stored` and
 `unloaded_and_damaged_sessions_are_deleted_by_id` in
-[deletion.rs](../../../crates/dim-app-server/tests/transport_flow/deletion.rs). 3 to 8 are in
-[fork.rs](../../../crates/dim-app-server/tests/transport_flow/fork.rs):
+[deletion.rs](../../../crates/lacus-app-server/tests/transport_flow/deletion.rs). 3 to 8 are in
+[fork.rs](../../../crates/lacus-app-server/tests/transport_flow/fork.rs):
 `a_fork_copies_main_through_a_rest_point_and_starts_nothing` (3, 4 and the `interactive` of 5),
 `a_fork_waits_for_background_work_and_keeps_preset_and_model` (the child with a background task of 4, the preset and
 model of 5, and the background and batch cuts of 6, with the real BackgroundExec),
 `a_fork_is_refused_unless_the_cut_is_a_rest_point` (6, and the inputs D1 lets rest at a cut: a withdrawn Queue input
 and a Steer input stopped before it was consumed), `a_fork_of_a_leader_does_not_stop_the_source_member` (7) and
 `a_fork_shares_session_files_and_outlives_its_source` (8). `output_ownership_survives_a_fork_and_a_source_delete` in
-[storage_flow.rs](../../../crates/dim-app-server/tests/storage_flow.rs) checks the output rows, the shared directory
+[storage_flow.rs](../../../crates/lacus-app-server/tests/storage_flow.rs) checks the output rows, the shared directory
 after the source's delete and both ownership tables (8, ADR 013).
 `a_fork_copies_main_through_the_cut_with_its_content_and_snapshots` in
-[storage_flow.rs](../../../crates/dim-app-server/tests/storage_flow.rs) checks the content rows and snapshots of 3 at
+[storage_flow.rs](../../../crates/lacus-app-server/tests/storage_flow.rs) checks the content rows and snapshots of 3 at
 the store, including content that only a before trace references. 9 is
 `an_interrupted_delete_converges_on_retry_and_the_next_sweep` in
-[files/tests.rs](../../../crates/dim-app-server/src/storage/files/tests.rs), which stops a delete between its output
+[files/tests.rs](../../../crates/lacus-app-server/src/storage/files/tests.rs), which stops a delete between its output
 removal and its commit, together with the Session without output in `unloaded_and_damaged_sessions_are_deleted_by_id`.
 `a_delete_leaves_another_databases_command_output` in deletion.rs checks §4's shared directory with two daemons, and
 `a_failed_delete_leaves_the_session_closed_until_a_retry` there is 10, and `a_delete_waits_for_a_building_session` is
@@ -764,22 +764,22 @@ The native format decision belongs to [storage v33](native-storage-format.md#911
 
 ## Appendix A. Rust binding
 
-In dim-app-server:
+In lacus-app-server:
 
 ```rust
 impl AgentIndex {
     /// `session.delete`: id check, gate, close if loaded, `SessionStore::delete_session`, forget (§3.2).
-    pub(crate) async fn delete(&self, id: &str) -> dim_agent_runtime::Result<()>;
+    pub(crate) async fn delete(&self, id: &str) -> lacus_agent_runtime::Result<()>;
     /// A prepared creation under the new id's admission gate until it is published (§7, D6).
     pub(crate) async fn admit(
         &self,
         id: &str,
         agent_id: &str,
         version: u32,
-        creation: impl Future<Output = dim_agent_runtime::Result<Session>>,
-    ) -> dim_agent_runtime::Result<Session>;
+        creation: impl Future<Output = lacus_agent_runtime::Result<Session>>,
+    ) -> lacus_agent_runtime::Result<Session>;
     /// `session.fork`: acquire the source, check the cut, prepared creation (§6.5).
-    pub(crate) async fn fork(&self, source: &str, at: u64) -> dim_agent_runtime::Result<Session>;
+    pub(crate) async fn fork(&self, source: &str, at: u64) -> lacus_agent_runtime::Result<Session>;
 }
 /// The rest point of §6.2 over `main`'s prefix (D1), folded a page at a time.
 struct RestPoint;
@@ -813,7 +813,7 @@ pub const COMMAND_OUTPUT_DIRECTORY: &str = "command-output";
 
 `SessionStorePlugin` already takes the database directory's root index (S5a). SessionStore removes `command-output/<id>`
 under that root, the directory the daemon gives WorkspaceTools as its output root
-([main.rs](../../../crates/dim-app-server/src/main.rs)); `COMMAND_OUTPUT_DIRECTORY` is the one definition of its name. The creation rollback
+([main.rs](../../../crates/lacus-app-server/src/main.rs)); `COMMAND_OUTPUT_DIRECTORY` is the one definition of its name. The creation rollback
 path (`TimelineStore::rollback_session`) calls the same row removal as `delete_session`.
 
 ### Worktree association port

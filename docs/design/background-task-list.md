@@ -22,20 +22,20 @@ Use the existing Session attachment and history, not a server task registry:
 | `collaboration/request`, `collaboration/delivered`, `collaboration/result` | Delegation identity, actual member Session and outcome |
 | `session.exec.stop`, `session.stop` | Existing addressed command stop and member current-turn interruption |
 
-The [subscription](../../crates/dim-app-server/src/connection/subscription.rs)
+The [subscription](../../crates/lacus-app-server/src/connection/subscription.rs)
 initializes state watches from `Session::branches()` and follows new branches
 signaled by broadcast events. On restore,
-[TimelineTree](../../crates/dim-agent-capabilities/src/timeline_tree.rs) reads the
+[TimelineTree](../../crates/lacus-agent-capabilities/src/timeline_tree.rs) reads the
 stored branch directory and publishes successfully restored branches; failed or
 unfinished child creations are not published. Thus an existing child can be
 discovered by its state notice without finding its creation in main's local history. A
 reloading branch's state can be delayed until its Loop returns. Clients consume
 these public notices, not the internal branch directory. There is no initial
 enumeration-complete notice or snapshot barrier. The public
-[history handler](../../crates/dim-app-server/src/connection/tree.rs) reads
+[history handler](../../crates/lacus-app-server/src/connection/tree.rs) reads
 the named branch's own records; it does not
 copy ancestor records into that branch's task list. The v3
-[event filter](../../crates/dim-app-server/src/tree_protocol.rs) already exposes
+[event filter](../../crates/lacus-app-server/src/tree_protocol.rs) already exposes
 the branch and task facts above.
 
 ## 2. Discover and fold tasks
@@ -249,14 +249,14 @@ If a member's execution profile supplies background commands, those commands
 are outside this displayed Session's inventory and stop batch and keep running.
 A non-cancelled `exec/ended` wake can start another member turn. A teammate's
 Steer `message` can also start another member turn.
-The built-in [WorkspaceTools](../../crates/dim-agent-capabilities/src/workspace_tools/exec.rs)
-and [ShellSession](../../crates/dim-agent-capabilities/src/shell_session.rs)
+The built-in [WorkspaceTools](../../crates/lacus-agent-capabilities/src/workspace_tools/exec.rs)
+and [ShellSession](../../crates/lacus-agent-capabilities/src/shell_session.rs)
 keep member commands in the foreground, including `runInBackground` requests.
 Interrupting that foreground command follows its existing cancellation path;
 it is not a background command left running by stop-all.
 Stop-all does not interrupt the leader. Unless Collaboration already suppresses
 delivery, each stopped member's `collaboration/result`, including a cancelled
-result, becomes the existing Steer `dim-agent-report` input on its originating
+result, becomes the existing Steer `lacus-agent-report` input on its originating
 leader branch. Existing suppression covers a closing leader branch and a leader
 turn stop that covered the request before delivery. An unsuppressed report can
 start or steer a leader turn that creates new work during or after the batch;

@@ -1,9 +1,9 @@
 mod local_support;
 
-use dim_agent_capabilities::prompt_sources::refresh_update;
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_capabilities::prompt_sources::refresh_update;
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use local_support::*;
 use std::sync::Arc;
 
@@ -49,9 +49,9 @@ async fn delivered(session: &Session, key: &str) -> Vec<String> {
 }
 
 const PROJECT_RULE: &str =
-    "rule:dim/instructions/project:{\"kind\":\"branch\",\"timeline\":\"main\"}";
+    "rule:lacus/instructions/project:{\"kind\":\"branch\",\"timeline\":\"main\"}";
 const ENVIRONMENT: &str =
-    "state:dim/environment/context:{\"kind\":\"branch\",\"timeline\":\"main\"}";
+    "state:lacus/environment/context:{\"kind\":\"branch\",\"timeline\":\"main\"}";
 
 async fn until_delivered(session: &Session, key: &str, count: usize) {
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
@@ -103,15 +103,15 @@ async fn system_is_static_and_instructions_and_environment_arrive_as_inputs() {
     in_order(
         &request_text(&sent[0]),
         &[
-            "<dim-rule source=\"dim/instructions/project\" scope=\"branch\" op=\"set\">\n",
+            "<lacus-rule source=\"lacus/instructions/project\" scope=\"branch\" op=\"set\">\n",
             &format!(
                 "# Project instructions ({}; applies to this directory and below)\nPROJECT-P",
                 dirs.root.join("root/AGENTS.md").display()
             ),
-            "</dim-rule>",
-            "<dim-rule source=\"dim/instructions/user\" scope=\"branch\" op=\"set\">\n",
+            "</lacus-rule>",
+            "<lacus-rule source=\"lacus/instructions/user\" scope=\"branch\" op=\"set\">\n",
             "# User instructions (~/AGENTS.md)\nUSER-U",
-            "<dim-state source=\"dim/environment/context\">\n",
+            "<lacus-state source=\"lacus/environment/context\">\n",
             &format!("<cwd>{}</cwd>", cwd.display()),
             &format!("<home>{}</home>", dirs.home.display()),
             "<shell>/bin/zsh</shell>",
@@ -119,9 +119,9 @@ async fn system_is_static_and_instructions_and_environment_arrive_as_inputs() {
             "<shell_output_encoding>utf8</shell_output_encoding>",
             "<platform>linux</platform>",
             "<timezone>Asia/Shanghai</timezone>",
-            "\n</dim-state>",
-            "<dim-state source=\"dim/environment/date\">2026-09-30</dim-state>",
-            "<dim-state source=\"dim/skills/list\">\n- review: Review a diff\n</dim-state>",
+            "\n</lacus-state>",
+            "<lacus-state source=\"lacus/environment/date\">2026-09-30</lacus-state>",
+            "<lacus-state source=\"lacus/skills/list\">\n- review: Review a diff\n</lacus-state>",
             "hello",
         ],
     );
@@ -158,10 +158,10 @@ async fn user_instructions_appear_once_and_absent_files_produce_no_entry() {
     assert_eq!(
         sources,
         [
-            "dim/base",
-            "dim/environment/context",
-            "dim/environment/date",
-            "dim/skills/instructions"
+            "lacus/base",
+            "lacus/environment/context",
+            "lacus/environment/date",
+            "lacus/skills/instructions"
         ]
     );
     env.agent.close().await.unwrap();
@@ -207,7 +207,7 @@ async fn agents_md_changes_arrive_as_rules_from_the_periodic_check() {
     assert_eq!(
         changes.last().unwrap().changes,
         vec![PromptChange::Revoke {
-            source: "dim/instructions/project".into(),
+            source: "lacus/instructions/project".into(),
             scope: PromptScope::Branch {
                 timeline: "main".into()
             },
@@ -296,7 +296,7 @@ async fn unreadable_project_instructions_keep_the_adopted_version() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("dim/instructions/project: AGENTS.md not readable"),
+        error.contains("lacus/instructions/project: AGENTS.md not readable"),
         "{error}"
     );
     assert!(!error.contains("SECRET-P") && !error.contains(&*dirs.root.to_string_lossy()));
@@ -315,7 +315,7 @@ async fn unreadable_project_instructions_keep_the_adopted_version() {
 }
 
 fn date(input: &InputMessageData) -> Option<Option<String>> {
-    state_value(input, "dim/environment/date")
+    state_value(input, "lacus/environment/date")
 }
 
 /// Every date reminder of `main`, oldest first.
@@ -352,7 +352,7 @@ async fn a_loaded_branch_appends_a_date_reminder_when_the_day_changes() {
     assert_eq!(dates(&session).await, ["2026-09-30"]);
     assert!(
         request_text(&requests(&session).await[0])
-            .contains("<dim-state source=\"dim/environment/date\">2026-09-30</dim-state>")
+            .contains("<lacus-state source=\"lacus/environment/date\">2026-09-30</lacus-state>")
     );
 
     *today.lock().unwrap() = "2026-10-01".into();

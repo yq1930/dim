@@ -1,22 +1,22 @@
-# How Dim uses rutis
+# How Lacus uses rutis
 
 Status: Accepted under [ADR 006](../adr/006-plugin-contract.md) (D2–D4). Each section states the
 contract.
 [中文](../zh/design/rutis-usage.md)
 
-rutis owns the plugin machinery. This document states how Dim uses it: how a part is mounted, how it
+rutis owns the plugin machinery. This document states how Lacus uses it: how a part is mounted, how it
 names and finds services, how a service crosses languages, and what the rutis lifecycle and event bus
 give. It holds for every part, in any language, and its appendices are the Rust and TypeScript
 bindings.
 
-It does not state Dim's architecture. What an instance means, Timeline facts, ownership, Capability,
+It does not state Lacus's architecture. What an instance means, Timeline facts, ownership, Capability,
 publication and closing are in the [plugin contract](plugin-contract.md), on top of the
 [time bus](../architecture/rust-agent/time-bus.md) and the [design rules](../architecture/rust-agent/principles.md).
 A rule here decides no business question, and a rule there does not depend on a rutis API.
 
-## 1. What Dim takes from rutis
+## 1. What Lacus takes from rutis
 
-Dim uses these directly, without wrapping them ([ADR 006 D2](../adr/006-plugin-contract.md#d2-rutis-owns-the-plugin-machinery-dim-defines-its-domain-on-top-of-it)):
+Lacus uses these directly, without wrapping them ([ADR 006 D2](../adr/006-plugin-contract.md#d2-rutis-owns-the-plugin-machinery-lacus-defines-its-domain-on-top-of-it)):
 
 - plugin lifecycle: apply, effects, unload, cancellation, deadlines;
 - dependency gating, Pending and reload propagation;
@@ -29,7 +29,7 @@ A local runtime is a connection row of the host: its plugin starts the runtime's
 rutis-bridge's public parts and mounts the session on it (appendix A.4). This is the form rutis
 documents for a host's own connection, not a wrapper.
 
-Dim adds no plugin trait, author-facing scope type, resolver, manifest, role field, second service
+Lacus adds no plugin trait, author-facing scope type, resolver, manifest, role field, second service
 directory, second bus, or per-language relay or adapter.
 
 ## 2. Plugins are rows; instances mount their parts
@@ -37,7 +37,7 @@ directory, second bus, or per-language relay or adapter.
 A plugin is one rutis plugin, mounted as exactly one loader row in the process. Its Session and branch
 parts are not rows: the plugin registers them, and each instance mounts them
 ([ADR 006 D3](../adr/006-plugin-contract.md#d3-a-plugin-is-one-row-each-instance-mounts-the-parts-registered-for-it)).
-Which scope a part belongs in is Dim's decision ([plugin contract §3](plugin-contract.md#3-placement)).
+Which scope a part belongs in is Lacus's decision ([plugin contract §3](plugin-contract.md#3-placement)).
 
 | Row field | Meaning |
 | --- | --- |
@@ -56,7 +56,7 @@ instance mounts it, so a part that names a group outside its scope fails there.
 **Where plugins run.** A host has one loader, and its Agents are built in it
 (`AgentBuilder::build(loader, anchor)`). The App Server places plugins as process rows of its loader
 and provides the registry to them by the process name `partRegistry`. Tests, examples and `xtask` are
-hosts like the App Server: the minimal host (`dim_agent_runtime::testing::MinimalHost`) assembles one
+hosts like the App Server: the minimal host (`lacus_agent_runtime::testing::MinimalHost`) assembles one
 root and its loader the same way, with the plugins added to the Agent builder (`AgentBuilder::plugin`)
 as process rows. Each minimal host has a registry of its own, so two Agents built from one builder in
 two hosts do not mount each other's parts.
@@ -178,7 +178,7 @@ Each name is declared once. A service that crosses languages declares its name o
 `#[rutis::service]`. A Rust-only service, or a name a foreign part provides, is registered in the
 host's loader catalog. `xtask graph` writes the authoritative table from the real assembly, the
 [generated catalog](../architecture/rust-agent/generated/catalog.md), and `xtask check` fails when it is
-stale (R4). What each name Dim defines is for is in the [plugin contract §4](plugin-contract.md#4-dims-services).
+stale (R4). What each name Lacus defines is for is in the [plugin contract §4](plugin-contract.md#4-lacuss-services).
 
 *Today:* every service that crosses languages is marked `#[rutis::service]`, the Session and branch
 ones included; rutis 0.17 removed the build script's service list (`Exports::service_in`), which
@@ -208,7 +208,7 @@ writes names only.
   carries no `isolate`: its names are its instance's.
 - **Runtime rows.** A TypeScript or Python plugin's row is resolved through its runtime's session
   (`session-node` or `py`, appendix A.4). While that session is not there, the row waits for it, and
-  when the session ends its rows wait again. Dim writes no `isolate` on a runtime row.
+  when the session ends its rows wait again. Lacus writes no `isolate` on a runtime row.
 - **Sessions export.** Every rutis session exports to its far end each process-wide shared name that
   a non-platform plugin provides, and announces every listener name. A language runtime and a UI
   leaf reach these names alike; they are trusted local code (AGENTS rule 11).
@@ -235,7 +235,7 @@ writes names only.
 | Unload | — | Runs cleanup in reverse order, takes the part's listeners off the bus, cancels its running calls and waits up to the rutis deadline |
 
 A generation is one load of a part, from `apply` to unload. When a dependency is replaced, rutis
-unloads and reloads its dependents along their declared dependencies. Dim adds its publication and
+unloads and reloads its dependents along their declared dependencies. Lacus adds its publication and
 closing phases on top ([plugin contract §7](plugin-contract.md#7-lifecycle-of-a-part)).
 
 ## 5. The event bus
@@ -257,16 +257,16 @@ Since rutis 0.15.1 there is one flat bus per root.
 - **Reserved prefixes:** `rutis/*` (rutis's framework events: listen only) and `internal/*` (each
   runtime's own).
 
-How Dim's parts consume bus events and which public bus events Dim defines are in the
+How Lacus's parts consume bus events and which public bus events Lacus defines are in the
 [plugin contract §5.3](plugin-contract.md#53-bus-events).
 
-*Today:* Dim is on rutis 0.19.3, and this section holds. The bus spans every rutis session: each end
+*Today:* Lacus is on rutis 0.19.3, and this section holds. The bus spans every rutis session: each end
 announces its listener names, an event reaches the listeners of its name at either end, and every
 emit of a language runtime goes through the host.
 
 ## 6. Requirements raised to mechanism owners
 
-These requirements concern how Dim uses rutis. They follow
+These requirements concern how Lacus uses rutis. They follow
 [principles §4 rule 8](../architecture/rust-agent/principles.md), and their phases are in the
 [plugin contract migration](plugin-contract.md#10-migration). R1–R3 are in the
 [plugin contract](plugin-contract.md#9-requirements-raised-to-mechanism-owners).
@@ -340,7 +340,7 @@ These requirements concern how Dim uses rutis. They follow
     the sidecar token and the App Server's translation of a foreign row's `provides` go. ExternalAgent's
     designed `collaborationMembers:<kind>` registers with Collaboration the same way when it is built.
 - **Effect:** none on the Timeline. Tool sampling keeps ToolBinding's existing per-turn rule.
-- **Owner:** Dim runtime (ToolRegistry, PromptRegistry) and App Server (Rpc),
+- **Owner:** Lacus runtime (ToolRegistry, PromptRegistry) and App Server (Rpc),
   #382. Implemented: tools, tool sources and prompt
   sources register with ToolRegistry and PromptRegistry, and method namespaces with two method
   tables Rpc reads per call, the Session service `sessionMethods` and the process service
@@ -376,7 +376,7 @@ P3 deleted the old forms (#375); this table maps each to its replacement.
 
 | Old form | Replacement |
 | --- | --- |
-| `impl Capability for P { fn keys(&self) }` | No Dim trait. A part is a rutis `Plugin`, or a `host::DynPlugin` when it depends on names |
+| `impl Capability for P { fn keys(&self) }` | No Lacus trait. A part is a rutis `Plugin`, or a `host::DynPlugin` when it depends on names |
 | `SessionScope`, `BranchScope` passed to factories | `Names::instance(group)` when a factory needs an instance; identity from `sessionIdentity` or `timelineIdentity` |
 | `InSession<T>`, `InBranch<T>` | The key `names.key::<T>()` kept by the part, listed in `injects` and read with `require_at`: a dependency on `T`'s name, keyed by the instance of the name's group in this copy's chain (§3.5) |
 | `SessionGate<T>`, `BranchGate<T>` | The name's key listed in `injects` and not read |
@@ -386,7 +386,7 @@ P3 deleted the old forms (#375); this table maps each to its replacement.
 | `SessionService`, `BranchService` markers | The group registered in the catalog (`names::register`) |
 | `AgentBuilder::session_plugin`/`timeline_plugin` | A feature registers its parts with the part registry (`Feature`, added with `AgentBuilder::feature`, or its own plugin with `AgentBuilder::plugin`; a profile uses `require_feature`); `register_part` for an App Server process row |
 | `AgentBuilder::session_tool`, `session_methods`, `session_prompt_source`, `session_tool_source`, `host_tools` (removed) | The owner's `register`, called by the contributing part: `toolRegistry`, `promptRegistry`, `sessionMethods`, `managementMethods` (R6) |
-| `build.rs` `Exports::service_in(..)` | `#[rutis::service]` on the type, Session and branch services included (§3.4); a type whose source cannot change is wrapped in a marked type of Dim's. `Exports` only writes TypeScript declarations, from `xtask types` |
+| `build.rs` `Exports::service_in(..)` | `#[rutis::service]` on the type, Session and branch services included (§3.4); a type whose source cannot change is wrapped in a marked type of Lacus's. `Exports` only writes TypeScript declarations, from `xtask types` |
 | `PublicService` | Unchanged (a facade rule) |
 
 ### A.2 The binding
@@ -395,7 +395,7 @@ A Rust part with no named dependency is a plain rutis `Plugin` (`type Deps` by t
 depends on names is a rutis `host::DynPlugin`, the form rutis gives for dependencies by key: the part
 keeps the keys of its copy, which its factory takes from `Names`, lists them in `injects`, and reads
 them with `require_at` in `apply` (`get_at` for one read only when present, which is not listed).
-Dim adds no trait or adapter of its own. A strict read of a listed key that finds the provider gone
+Lacus adds no trait or adapter of its own. A strict read of a listed key that finds the provider gone
 returns its own error, and rutis puts the part back to Pending (A.3). The binding carries out §3.5
 for Rust:
 
@@ -507,11 +507,11 @@ Carried from #6:
 
 ### A.4 Runtimes and sessions
 
-The App Server's root provides `rutis_bridge::LocalId("dim-daemon")`, the id it greets every session
-with. It does not mount `Session::service()`, whose name `sessions` is Dim's `AgentDirectory`.
+The App Server's root provides `rutis_bridge::LocalId("lacus-daemon")`, the id it greets every session
+with. It does not mount `Session::service()`, whose name `sessions` is Lacus's `AgentDirectory`.
 
 Each local runtime is a process connection row, `session-node` for Node and `py` for Python. Its
-plugin, `RuntimeConnection` (`dim-app-server/src/session_typescript.rs`):
+plugin, `RuntimeConnection` (`lacus-app-server/src/session_typescript.rs`):
 
 - injects a Rust-only process service carrying its launch command (`nodeRuntime`, `pythonRuntime`),
   so the row starts once the command is provided. The App Server provides it at startup when the
@@ -521,7 +521,7 @@ plugin, `RuntimeConnection` (`dim-app-server/src/session_typescript.rs`):
   `pipe::Processes` of its own, waits for its greeting (`pipe::greeted`) and mounts
   `Session::new(channel)`. Unloading kills a process that has not ended and waits for it. Standard
   error goes to `tracing` line by line;
-- keeps the runtime's state in a value of Dim's own, `RuntimeStatus` (`starting`, `ready`, or `down`
+- keeps the runtime's state in a value of Lacus's own, `RuntimeStatus` (`starting`, `ready`, or `down`
   with a reason), at `RuntimeStatus::key(row)`. The row stays Active when the runtime fails to start
   or its process ends, so the status stays readable; the runtime's rows wait again.
 
@@ -529,14 +529,14 @@ One `rutis_loader::runtime::SessionResolver::npm(catalog, "session-node")`, last
 chain, resolves the rows of both runtimes: `py:<module>` on the `py` session, every other foreign
 name on `session-node`, where the Node runtime resolves npm names. It is attached to the loader
 before the loader mounts (`attach`), and follows each runtime row once the loader runs
-(`follow_row`). Dim's `SnapshotResolver` wraps it only for what rutis does not do: it checks each row
+(`follow_row`). Lacus's `SnapshotResolver` wraps it only for what rutis does not do: it checks each row
 against its `provides` snapshot and hands `workflowFiles` rows their packages. With configured runtime paths,
 admission waits for each runtime's rows (`SessionRows::key(row)`); a runtime RuntimeManager acquires
 is optional, so startup never waits for a download. `plugin.reload` is `Loader::reload(row)`; there
 is no resolver cache.
 
 rutis-loader's `LoaderPlugin` also serves the marked service `rutis/loader`. A foreign row that injects it
-can `reload` a row and read `status`; `create` and `remove` are refused, because Dim configures no
+can `reload` a row and read `status`; `create` and `remove` are refused, because Lacus configures no
 editable layer, so PluginManager stays the only writer of rows.
 
 ## Appendix B: TypeScript and Python binding
@@ -623,5 +623,5 @@ A part that reads nothing registers with `listen`, which delivers live facts onl
 registration for one that rebuilds.
 
 The repository's fixtures show the form in both languages: `runtime/fixtures/branch-part.ts`,
-`runtime/fixtures/python/python_branch_part.py` and `crates/dim-goal/src/branch.rs` consume the
+`runtime/fixtures/python/python_branch_part.py` and `crates/lacus-goal/src/branch.rs` consume the
 branch this way.

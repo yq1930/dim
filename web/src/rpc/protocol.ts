@@ -1,7 +1,7 @@
 /**
  * App Server protocol v3: the methods and notifications the web workspace uses.
  *
- * Hand-written from `crates/dim-app-server/src/protocol.rs` and
+ * Hand-written from `crates/lacus-app-server/src/protocol.rs` and
  * `tree_protocol.rs`. Values of these types come only from the readers in
  * `read.ts`; the rest of the app uses them as they are.
  */
@@ -36,7 +36,7 @@ export type SessionSummary = {
   /** Unix milliseconds of the last main-branch event. */
   updatedAt: number
   archived?: boolean
-  /** The leader of a Collaboration member, which Dim created for its own work. */
+  /** The leader of a Collaboration member, which Lacus created for its own work. */
   parentSessionId?: string
 }
 

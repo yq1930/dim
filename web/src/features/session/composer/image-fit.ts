@@ -1,4 +1,4 @@
-/** The limits `read` holds an image to, in `crates/dim-agent-capabilities/src/images.rs`: every later request of the Session carries the image again. */
+/** The limits `read` holds an image to, in `crates/lacus-agent-capabilities/src/images.rs`: every later request of the Session carries the image again. */
 const MAX_EDGE = 2048
 const MAX_BASE64 = 500_000
 const JPEG_QUALITY = 0.85

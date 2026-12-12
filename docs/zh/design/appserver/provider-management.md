@@ -23,11 +23,11 @@
 | 已存选择 | 对已准入静态记录和显式模型 ID 的一次无副作用投影；数据边界消费方复用 Provider 的路由、描述和可选择性，不再重建目录（§3.7） |
 | 进程 owner | Provider 提供一次读取，列出实际会被服务的模型及其 provider/model ID 与已声明能力；路由 owner 用它代替复制可用性判断（§3.6） |
 
-源码入口：[Provider owner](../../../../crates/dim-app-server/src/provider.rs)、
-[管理方法](../../../../crates/dim-app-server/src/provider/management.rs)、
-[模型类型](../../../../crates/dim-app-server/src/model_catalog.rs)、
-[导入](../../../../crates/dim-app-server/src/provider/legacy.rs)、
-[账号合同与 Usage](../../../../crates/dim-app-server/README.md)、
+源码入口：[Provider owner](../../../../crates/lacus-app-server/src/provider.rs)、
+[管理方法](../../../../crates/lacus-app-server/src/provider/management.rs)、
+[模型类型](../../../../crates/lacus-app-server/src/model_catalog.rs)、
+[导入](../../../../crates/lacus-app-server/src/provider/legacy.rs)、
+[账号合同与 Usage](../../../../crates/lacus-app-server/README.md)、
 [F3](../../../design/model-configuration.md)。媒体执行归 [Modality](../plugins/Modality.md)，
 SessionTitle、子代理等用途的模型选择归各消费 owner。
 
@@ -41,7 +41,7 @@ Provider 拥有进程配置、目录、覆盖、偏好、校验、安全投影�
 | --- | --- |
 | `managementMethods`，process，命名空间 `provider` | 本地 v3 Desktop/CLI 和受信任进程调用者；§3 沿既有命名空间扩展 |
 | Provider 模块边界 `stored_selection`（Rust） | 原生数据边界消费方；§3.7 增加一个基于已准入记录的无副作用函数，不是 RPC、host 端口或管理方法 |
-| Provider host 端口 `SelectableModelsHost`（core `dim-agent-capabilities`），由该配置的模型拥有方提供（Provider，或配置式模型文件） | 按模型能力路由的进程内 owner（Modality）与 `agent` 工具的 `models` 动作；§3.6 增加一次读取，不是管理方法或 RPC 方法 |
+| Provider host 端口 `SelectableModelsHost`（core `lacus-agent-capabilities`），由该配置的模型拥有方提供（Provider，或配置式模型文件） | 按模型能力路由的进程内 owner（Modality）与 `agent` 工具的 `models` 动作；§3.6 增加一次读取，不是管理方法或 RPC 方法 |
 | `account`、`account.codex`、`account.grok` | 复用账号调用，不新增账号方法、事件或 managed host capability |
 | `ProviderConnectionResolver`、`ModelSelectionHost` | Provider 沿现有类型处理目录和路由，不增加 core 端口 |
 | `auxiliaryModel.complete` | S4 由调用者显式选模型的合同不变 |
@@ -147,7 +147,7 @@ bundled catalog（bundled 未定义该 Provider，或 `remoteModels` 已为真�
 只改 `network`（代理或超时）时单独保存、不列举：它改变到达 endpoint 的方式而非其内容，
 若要求列举成功，列举失败时这些设置就无法保存。driver 不能列举时只保存连接。
 模型属于 bundled catalog 的记录在连接改动后仍保留它们，
-之后的 bundled 更新也照常到达；显式替换仍走 `dimcode models PROVIDER --refresh`。写入的
+之后的 bundled 更新也照常到达；显式替换仍走 `lacus models PROVIDER --refresh`。写入的
 列举结果按 `refresh` 的方式置 `remoteModels`；回复的 `modelsListed` 说明属于哪种情况。
 
 | patch 字段 | 操作 | 可写记录 |
@@ -218,7 +218,7 @@ session.create/session.model.update。指定目标不可用就报错，不去掉
 显式传入才生效。其他消费模型不自动继承聊天偏好。
 
 用量复用已交付的 `account.usage {providerId} -> Usage`：原生 account namespace 转发
-一次调用到可选包既有 usage 方法。[Usage DTO](../../../../crates/dim-app-server/README.md)
+一次调用到可选包既有 usage 方法。[Usage DTO](../../../../crates/lacus-app-server/README.md)
 及账号错误不变。不增加静态 Provider 用量配置、探测、CAS、缓存/状态，不增加账号代次复查或
 managed host API。缺失指标保持缺失；明确 unlimited 桶保持 DTO 约定。
 
@@ -229,7 +229,7 @@ unknown_method 仅说明旧 daemon，不作为包能力发现机制。更精细�
 
 ### 3.4 错误、准入与兼容
 
-面向管理的 Provider 操作在 dim-app-server 内返回 Provider 自有错误枚举，
+面向管理的 Provider 操作在 lacus-app-server 内返回 Provider 自有错误枚举，
 provider/management.rs 直接把其变体映射为下列代码。不扩展共享 HostErrorKind，
 也不从通用 host 错误字符串反推业务类型。
 
@@ -268,18 +268,18 @@ Rpc 沿用 service_reloading/service_unavailable 和准入；调用由 owner 追
 
 去掉默认值对工作区外的扩展 crate 是破坏性变更：用 `ModelCapabilities::default()` 或
 `..Default::default()` 构造的值不再编译。替代品是 `ModelCapabilities::with_limits`
-（`crates/dim-agent-types/src/model.rs`）；还需要设置其他字段的值保留结构体字面量，并以该
+（`crates/lacus-agent-types/src/model.rs`）；还需要设置其他字段的值保留结构体字面量，并以该
 构造函数为基础。
 
 线上形状：`provider.catalog` 的 `ProviderModel.capabilities` 与 `provider.management` 的
 `models[].model.capabilities` 把 `contextWindow`、`maxOutputTokens` 作为可选数字，缺键即
-未声明，`missingLimits` 指出缺的项。所有树内客户端都按可选取值：`dim-cli` 以
-`CatalogCapabilities` 解码目录项（`crates/dim-cli/src/configure.rs`、
-`crates/dim-cli/src/session_host.rs`），`dim-acp` 只按 ID、名称和不可用原因列出模型
-（`crates/dim-acp/src/config.rs`），Web 工作区读取同样三个字段（`web/src/rpc/read.ts`），
-`dim-client` 不解码该回复。`PROTOCOL_VERSION` 保持 3：客户端随守护进程一起发布，写入这种
+未声明，`missingLimits` 指出缺的项。所有树内客户端都按可选取值：`lacus-cli` 以
+`CatalogCapabilities` 解码目录项（`crates/lacus-cli/src/configure.rs`、
+`crates/lacus-cli/src/session_host.rs`），`lacus-acp` 只按 ID、名称和不可用原因列出模型
+（`crates/lacus-acp/src/config.rs`），Web 工作区读取同样三个字段（`web/src/rpc/read.ts`），
+`lacus-client` 不解码该回复。`PROTOCOL_VERSION` 保持 3：客户端随守护进程一起发布，写入这种
 目录的构建就是读取它的构建，且 Web 入口拒绝为其他协议版本构建的资源
-（`crates/dim-app-server/src/web_entry.rs`、`web/src/rpc/client.ts`）。此变更之前构建、
+（`crates/lacus-app-server/src/web_entry.rs`、`web/src/rpc/client.ts`）。此变更之前构建、
 要求两个数字都在的协议 v3 客户端无法解码含未声明模型的目录；`hello.features` 不协商该形状。
 
 读取结果说明缺哪几项：`ProviderModel` 与 `ManagementModel` 带 `missingLimits`，若它是第一个
@@ -315,7 +315,7 @@ Session 保留已采用的能力快照。模型变为未声明的 Session 仍可
 即采用新值；在此之前 `/usage` 报告已采用快照，与其他描述修改相同（§6）。
 
 托管账户目录遵循同一规则。宿主只在模型带有 `unavailableReason` 时接受缺失的上限。Lacus 账户本身不提供模型。
-[模型文件配置](../../../../crates/dim-cli/README.md#api-key-configuration)
+[模型文件配置](../../../../crates/lacus-cli/README.md#api-key-configuration)
 不变：它仍在加载时拒绝缺少任一项的条目并指出该条目
 （#517）。
 
@@ -326,14 +326,14 @@ Session 保留已采用的能力快照。模型变为未声明的 Session 仍可
 ### 3.6 供进程 owner 读取的可选模型
 
 按模型能力路由工作的进程 owner 不能自留一份它路由到的模型的可用性规则。下面的端口在每个
-配置里有一个提供方——产品配置是 Provider，配置式模型配置（`dim-agent-aimux`）是它的模型文件
+配置里有一个提供方——产品配置是 Provider，配置式模型配置（`lacus-agent-aimux`）是它的模型文件
 ——各自提供一次无副作用的读取，返回它会服务的模型，以及路由决策需要的标识和已声明能力。本节
 定义端口与 Provider 的规则；配置式配置的规则归它自己的页面。这次读取是进程 host 端口，不是
 管理方法：不在 `provider` 命名空间上，不经 RPC 提供，也不改变 `provider.catalog`。
 
 **为什么是端口而不是 `ProviderService` 上的方法。** 消费方插件在自己的 crate 中，
-`xtask check` 拒绝依赖装配层 `dim-app-server`，因此消费方无法命名 `ProviderService`。
-端口及其数据类型放在 Provider 与消费方都依赖的 `dim-agent-capabilities`；注册为进程名后，
+`xtask check` 拒绝依赖装配层 `lacus-app-server`，因此消费方无法命名 `ProviderService`。
+端口及其数据类型放在 Provider 与消费方都依赖的 `lacus-agent-capabilities`；注册为进程名后，
 消费方可以命名该端口并由 catalog 解析。依赖从扩展指向 core，符合
 [ADR 002 D3](../../adr/002-plugin-scope.md)，实现、目录和规则仍留在各自的提供方。
 
@@ -361,7 +361,7 @@ Provider，由后者重新检查。
 **配置式配置应用的规则。** 它的候选是模型文件里的每个 provider 与模型条目，按 provider、再按
 模型 id 排序。文件要求两个上限，因此每个条目都带这两项；文件不声明其它能力，条目按文本默认
 能力给出。这个配置没有账号、路由、停用或偏好输入，读取也不加这类测试：文件的校验与它的规则
-都归它自己的页面（[aimux](../../../crates/dim-agent-aimux/README.md)）。
+都归它自己的页面（[aimux](../../../crates/lacus-agent-aimux/README.md)）。
 
 这次读取不是 #560 的校验合同。后者的合同在
 §3.7：它接收已准入的持久化静态记录和显式模型 ID，回答该选择能否执行；本次读取没有输入，
@@ -392,7 +392,7 @@ leader 的模型，同样不自留规则（[Collaboration](../plugins/Collaborat
 Dispatcher、before 回调、Session 与分支部件；driver、路由和非 chat 规则。读取不增加状态、
 缓存、通知、crate 或模块。
 
-**Rust 绑定。** 端口定义在 `crates/dim-agent-capabilities/src/host.rs`，`ModelSelectionHost`
+**Rust 绑定。** 端口定义在 `crates/lacus-agent-capabilities/src/host.rs`，`ModelSelectionHost`
 旁。Provider 在 `ProviderPlugin::apply` 中提供该端口，App Server 的 catalog 以 Rust-only 名字
 `selectableModelsHost` 注册它（#4 之前没有跨语言绑定）：
 
@@ -407,7 +407,7 @@ pub struct SelectableModelsHost(pub Arc<dyn SelectableModels>);
 ```
 
 owner 实现是 `ProviderService::selectable_models`，`ProductResolver` 转调它；配置式模型配置
-（`dim-agent-aimux`）用模型文件中的条目提供同一个读取。需要这次读取的消费方在 `Deps` 中声明
+（`lacus-agent-aimux`）用模型文件中的条目提供同一个读取。需要这次读取的消费方在 `Deps` 中声明
 `Keyed<SelectableModelsHost>` 并以它作为加载门槛（Modality）；必须在没有该读取时也能加载的消费方
 在提供时按名读取、不设门槛（Collaboration 的 `models` 动作），并在加载时取得快照，因此提供方
 重载不会重载它。消费方不直接读取 `ProviderService`。非 Rust 消费方在
@@ -465,7 +465,7 @@ owner，且不包含在持久化静态记录中；执行它需要该 owner 的�
 拒绝文本不变，因为选择转换把任何拒绝映射为既有原因，接受的选择写入相同的 provider/model ID。
 回复不包含凭据、header、代理或秘密引用；记录输入就是 Provider 解析器已持有的那一份。
 
-**Rust 绑定。** 唯一绑定是 `dim_app_server::provider` 导出的 Provider 模块函数。没有跨语言
+**Rust 绑定。** 唯一绑定是 `lacus_app_server::provider` 导出的 Provider 模块函数。没有跨语言
 消费方：输入是已准入记录类型，携带凭据引用，因此不作为命名服务暴露。
 
 ```rust
@@ -511,7 +511,7 @@ Desktop / CLI             Local App Server            Provider / account
 编辑。其他客户端修改下次读取可见，不依赖 watch/replay。provider.select 只改 scoped 默认，
 当前 Session 另行显式采用，分别报告结果并提供准确目标。
 
-CLI 同步迁移 crates/dim-cli/src/session_host.rs 的 PROVIDER_METHODS、全部 save 调用者及
+CLI 同步迁移 crates/lacus-cli/src/session_host.rs 的 PROVIDER_METHODS、全部 save 调用者及
 真实 daemon 流程：Add 先 probe 未保存连接再 create，保留 UUID 供丢回复后恢复，不能先保存
 再 refresh 测试；编辑按需 probe 草稿，然后只 update 改动字段，记录自身的模型由该 update
 用新连接列举并保存；Disconnect 原子提交
@@ -523,12 +523,12 @@ credential clear 和 enabled:false，修复只 clear 导致已启用记录缺凭
 /models 对当前选中模型提供 Ctrl+X，按列表读取时的版本 CAS 清除保存的 reasoningEffort
 与 serviceTier；列表保持打开，Enter 另行显式采用默认值。冲突则刷新列表，由用户重试。
 刷新后的列表先于操作结果提示送达选择器，用户看到提示后重试时使用刷新后的目录版本。
-非交互入口为 `dimcode models PROVIDER --clear-preferences MODEL`，先重读版本再同样更新。
+非交互入口为 `lacus models PROVIDER --clear-preferences MODEL`，先重读版本再同样更新。
 两者都不改当前 Session 已采用的模型；发现和采用失败不会自动删除历史偏好。
 `←` 与 `→` 在选中模型上循环其声明的推理强度。Enter 采用该模型；若强度被切换过，
 先把它存成该模型的 `reasoningEffort`，再连同其余已保存偏好一起发送。编辑提供方的模型列表属于
 Models 管理领域（[CLI 命令 § Models 领域](../cli-commands.md#models-领域)）：`/models` 的
-`Edit models` 与 `dimcode models PROVIDER add|edit|set|remove|inspect` 读取
+`Edit models` 与 `lacus models PROVIDER add|edit|set|remove|inspect` 读取
 `provider.management`，并经 `provider.models.*` 写入；上面的选择器动作保持不变。
 
 catalog 条目带 `zdr: true` 的模型在推理强度前显示 `ZDR` 标签，固定子代理模型选择器也一样。
@@ -543,7 +543,7 @@ catalog 条目带 `zdr: true` 的模型在推理强度前显示 `ZDR` 标签，�
 
 未声明的模型不是选择器行。每个至少有一个此类模型的 Provider 在模型行之后保留一行灰色提示：
 统计需要窗口的模型数量并给出声明命令；该 Provider 没有任何可选模型时，这条提示取代空 Provider
-行，而不是与之并列。`dimcode models PROVIDER --set-limits MODEL --context-window N
+行，而不是与之并列。`lacus models PROVIDER --set-limits MODEL --context-window N
 --max-output-tokens N` 通过 `models.edit` 为单个模型声明两项上限；
 `--set-missing-limits --context-window N --max-output-tokens N` 为列表标为 `undeclared`
 的每个模型声明，即缺失上限是唯一障碍的启用模型；被禁用或因其他原因不可用的模型不写入。

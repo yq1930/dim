@@ -1,6 +1,6 @@
 ---
 name: init
-description: Create or update the project's AGENTS.md from what the repository actually contains. Use when asked to initialize a project for Dim, or to write or refresh AGENTS.md.
+description: Create or update the project's AGENTS.md from what the repository actually contains. Use when asked to initialize a project for Lacus, or to write or refresh AGENTS.md.
 ---
 
 # Initialize AGENTS.md

@@ -6,5 +6,5 @@ license.workspace = true
 publish = false
 [dependencies]
 rutis.workspace = true
-dim-agent-runtime.workspace = true
+lacus-agent-runtime.workspace = true
 test-extension-a = { path = "../extension-a" }

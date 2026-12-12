@@ -29,8 +29,8 @@
 - [ADR 013 — Command output ownership](adr/013-command-output-ownership.md)
 - [ADR 014 — File access facts](adr/014-file-access-facts.md)
 - [ADR 015 — Sessions, branches and their content are plugins, not loader instances](adr/015-scopes-are-plugins.md)
-- [Plugin contract](design/plugin-contract.md): Dim's architecture as it applies to plugins: instance tree, placement, Dim's services and bus events, facts and their consumption, Capability（[中文](zh/design/plugin-contract.md)）
-- [How Dim uses rutis](design/rutis-usage.md): parts as loader rows, services by name, the catalog, crossing languages, the rutis lifecycle and bus, and the Rust/TypeScript bindings（[中文](zh/design/rutis-usage.md)）
+- [Plugin contract](design/plugin-contract.md): Lacus's architecture as it applies to plugins: instance tree, placement, Lacus's services and bus events, facts and their consumption, Capability（[中文](zh/design/plugin-contract.md)）
+- [How Lacus uses rutis](design/rutis-usage.md): parts as loader rows, services by name, the catalog, crossing languages, the rutis lifecycle and bus, and the Rust/TypeScript bindings（[中文](zh/design/rutis-usage.md)）
 - [Sessions and branches are plugins, not loader instances](design/thin-instances.md): Session and branch scopes as plain plugins that mark their group on rutis 0.19.3, so creation reads no loader table (#594)
 - [Architecture and ownership](architecture/README.md)
 - [Architecture decisions](adr/README.md)
@@ -48,7 +48,7 @@
 - [Local development and managed provider boundary](architecture/development.md)
 - [内存快速增长与不释放：分析方案](architecture/memory-investigation.md)（中文）：同版本隔离复现、进程内存与存活分配分析
 - [Clients](design/clients.md): which clients exist, what they share, capability coverage per client, gaps and open decisions（[中文](zh/design/clients.md)）
-- [Native CLI contract](../crates/dim-cli/README.md)
+- [Native CLI contract](../crates/lacus-cli/README.md)
 - [CLI commands, conversation export and JSONL execution](design/cli-commands.md)（[中文](zh/design/cli-commands.md)）
 - [CLI attachment input and paste handling](design/cli-attachment-input.md)
 - [Read-only member conversations in the CLI](design/member-conversation.md) (#300, #333, #324, #263)
@@ -59,7 +59,7 @@
 - [CLI background command output](design/background-task-output.md) (#324)
 - [Commands and members in the background-task list](design/background-task-list.md) (#324)
 - [Workflows in the CLI task view](design/workflow-task-view.md) (#264)
-- [App Server and public provider bridge](../crates/dim-app-server/README.md)
+- [App Server and public provider bridge](../crates/lacus-app-server/README.md)
 - [TypeScript plugin authoring and named-service types](typescript-plugin-authoring.md)
 - [Upgrading to rutis 0.19.3](design/rutis-0.19-upgrade.md): host, runtimes, leaf and TypeScript plugins in one step, runtimes as connection rows, the leaf as a session（[中文](zh/design/rutis-0.19-upgrade.md)）
 - [Upgrading to rutis 0.16.0](design/rutis-0.16-upgrade.md)（[中文](zh/design/rutis-0.16-upgrade.md)）
@@ -73,7 +73,7 @@
 - [Compaction trigger point and verbatim retention (research, #128)](design/research/compaction-trigger.md)（[中文](zh/design/research/compaction-trigger.md)）
 - [Summary evaluation: reasoning and target length (research, #170)](design/research/summary-eval.md)（[中文](zh/design/research/summary-eval.md)）
 - [F5 HostPlatform process isolation boundary](design/host-platform-isolation.md)
-- [Model host](../crates/dim-agent-aimux/README.md)
+- [Model host](../crates/lacus-agent-aimux/README.md)
 - [Storage format](design/appserver/native-storage-format.md)
 - [Management methods](design/appserver/management-methods.md)
 - [Provider management for Desktop and CLI](design/appserver/provider-management.md) (#329)（[中文](zh/design/appserver/provider-management.md)）

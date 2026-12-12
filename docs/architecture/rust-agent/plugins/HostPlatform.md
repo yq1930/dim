@@ -1,6 +1,6 @@
 # HostPlatform
 
-Owner: [host_platform.rs](../../../../crates/dim-agent-capabilities/src/host_platform.rs).
+Owner: [host_platform.rs](../../../../crates/lacus-agent-capabilities/src/host_platform.rs).
 Resolves host home/environment and execution shell and supplies process spawning
 and tree-supervision primitives to local tools.
 
@@ -52,7 +52,7 @@ has members. Dropping a `ProcessTree` signals only when the tree was neither
 confirmed terminated nor reaped on its own; otherwise a recycled pid or reused
 group could receive `SIGKILL`.
 
-`exec_root()` is `<home>/.dim/exec`, the persistent shell's own directory.
+`exec_root()` is `<home>/.lacus/exec`, the persistent shell's own directory.
 `remove_exec_directory(path)` removes one directory below it and syncs the
 parent on Unix; it never reads ownership rows. SessionStore calls it during a
 delete after deciding with `session_output_owners` that no Session still needs
@@ -83,7 +83,7 @@ supplies default writes, together with the Session file-facts service's confirme
 ([worktree access R3](../../../design/worktree-access.md#r3-新进程的工作目录与隔离范围)).
 ShellSession looks up that optional service only when starting its shell.
 It also supplies its owned output directory; WorkspaceTools
-supplies none. On macOS, default writes also include a fresh `dim-isolated-<uuid>` directory
+supplies none. On macOS, default writes also include a fresh `lacus-isolated-<uuid>` directory
 (mode 0700) under the service's system temporary directory, which becomes TMPDIR. Preparation
 returns it as a `TemporaryDirectory`; the consumer passes it to `ProcessTree::hold` or
 `PtyProcessTree::hold`, and dropping the tree handle removes it on a blocking worker, so a
@@ -162,14 +162,14 @@ boundary.
 
 ## Tests
 
-[host_platform_flow.rs](../../../../crates/dim-agent-capabilities/tests/host_platform_flow.rs):
+[host_platform_flow.rs](../../../../crates/lacus-agent-capabilities/tests/host_platform_flow.rs):
 `shell_resolution_follows_the_preference_and_never_fails_the_service`,
 `spawn_isolates_the_environment_and_terminate_releases_the_tree`,
 `spawn_with_stdin_delivers_the_bytes_and_closes_the_pipe`,
 `unchanged_shell_preferences_reuse_detection_and_edits_recover`, and
 `sandbox_backend_reports_the_bubblewrap_preparation_uses`.
 The unit test `bubblewrap_binds_file_roots_after_the_directories_that_contain_them` in
-[isolation.rs](../../../../crates/dim-agent-capabilities/src/host_platform/isolation.rs) checks
+[isolation.rs](../../../../crates/lacus-agent-capabilities/src/host_platform/isolation.rs) checks
 that file roots are bound after the directories that contain them;
 `bubblewrap_unshares_the_network_only_when_the_switch_is_off` (Linux) and
 `seatbelt_allows_network_only_when_the_switch_is_on` (macOS) cover the platform's network
@@ -186,7 +186,7 @@ declares exec with the same boundary line.
 first spawn after an edit, adopted environment refresh, retention of a running
 shell and current selection after shell exit. `foreground_echo_returns_output` checks the execute
 declaration's boundary line.
-[execution_settings.rs](../../../../crates/dim-app-server/tests/transport_flow/execution_settings.rs):
+[execution_settings.rs](../../../../crates/lacus-app-server/tests/transport_flow/execution_settings.rs):
 `execution_settings_decide_the_next_process_boundary` writes the switches over the client
 methods, checks the backend report against the platform, covers an unreadable source failing
 preparation, then runs a sandboxed command with Network off and on that cannot write outside the

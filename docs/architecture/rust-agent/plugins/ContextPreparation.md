@@ -1,7 +1,7 @@
 # ContextPreparation
 
-Owner: [context_preparation.rs](../../../../crates/dim-agent-capabilities/src/context_preparation.rs)
-and [context_policy.rs](../../../../crates/dim-agent-capabilities/src/context_policy.rs).
+Owner: [context_preparation.rs](../../../../crates/lacus-agent-capabilities/src/context_preparation.rs)
+and [context_policy.rs](../../../../crates/lacus-agent-capabilities/src/context_policy.rs).
 Prepares a fixed-source model request, enforces context policy and provides the
 atomic ConfigurationPublisher used by Prompt.
 
@@ -57,17 +57,17 @@ builders must independently preserve full-replay semantics; a checksum is not
 proof of semantic correctness or authorization.
 
 The compaction replacement is the policy's, so the part registers the
-`dim-digest` entry of the input guide from its own `apply`, scoped to its
+`lacus-digest` entry of the input guide from its own `apply`, scoped to its
 branch and only while a strategy is bound: without one the policy compacts
 nothing and no digest can be written
 ([Prompt §4](../../../design/plugins/Prompt.md#4-the-built-in-entries-and-their-writers)).
 
 ## Tests
 
-[context_flow.rs](../../../../crates/dim-agent-capabilities/tests/context_flow.rs):
+[context_flow.rs](../../../../crates/lacus-agent-capabilities/tests/context_flow.rs):
 `restoring_each_preparation_handoff_settles_without_replaying_work`,
 `before_modified_request_is_budget_checked_before_native_model_invocation`;
-[checkpoint_projection.rs](../../../../crates/dim-agent-capabilities/tests/context_flow/checkpoint_projection.rs).
+[checkpoint_projection.rs](../../../../crates/lacus-agent-capabilities/tests/context_flow/checkpoint_projection.rs).
 
 <!-- generated:plugin ContextPreparation — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->
 | 项 | 值 |

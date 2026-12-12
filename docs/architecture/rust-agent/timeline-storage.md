@@ -81,7 +81,7 @@
 | `Timeline::segments(through).await` | 祖先链各段与本分支的截点，root first |
 | `Timeline::save_snapshot(snapshot).await` | 写一份恢复快照 |
 
-上下文投影的折叠在投影的所有者（`dim-agent-capabilities` 的 `history`）：`read_context` 先取 `Timeline::checkpoint` 选出的快照，再从 `resume` 起用事件查询分页折叠携带上下文标志的事实，没有可用快照时从祖先链起点折叠，快照不可用（状态渲染失败，或按 id 找不到 resume 事件）时回退为完整事实重放；`replay_context` 是同一折叠而不选快照。
+上下文投影的折叠在投影的所有者（`lacus-agent-capabilities` 的 `history`）：`read_context` 先取 `Timeline::checkpoint` 选出的快照，再从 `resume` 起用事件查询分页折叠携带上下文标志的事实，没有可用快照时从祖先链起点折叠，快照不可用（状态渲染失败，或按 id 找不到 resume 事件）时回退为完整事实重放；`replay_context` 是同一折叠而不选快照。
 
 `through` 不得超过已写入位置（`Timeline::bound` 检查）。事件查询的页可以落在原子批次内部，需要批次边界的地方由 `batch_end` 判断。区间在热窗口内时直接取自内存；否则已发布部分读取 `TimelineStore`，其后尚未发布的部分取自热窗口（热窗口保留全部未分发事件，未发布事件一定在其中）。`Branch` 与 `Session` 只有一个转发的 `query`，以已发布位置为上限（它们不接受已提交界）；事件查询由服务自己按各段截点或请求所给的界设界。
 
@@ -115,7 +115,7 @@ fork 与 Session 删除在复制连接上分块提交（事件与快照每 256 �
 | `context/compaction` 的 `Completed` | 不可变历史事实，随原子批次提交与发布 | source `through`、`cursor`、`summary`、`context_baseline`、diagnostics；不含快照 |
 | `RecoverySnapshot` | 可丢弃的派生缓存，存于 `timeline_snapshots` | `{sequence, event_id, interpreter, state}`：锚定已提交 completed 压缩事件；`state` 由解释器编码，存储不解析 |
 
-默认解释器 `dim/context-projection/v4`（`HistoryRenderer`）把 `ProjectionCheckpoint` 编码为带 SHA-256 摘要的 state：
+默认解释器 `lacus/context-projection/v4`（`HistoryRenderer`）把 `ProjectionCheckpoint` 编码为带 SHA-256 摘要的 state：
 
 | 字段 | 内容 |
 | --- | --- |
@@ -178,7 +178,7 @@ SQLite 关闭与 lease：只关闭描述符可能让并发派生的子进程在 
 | 存储还原 | 写入后读出的事件与原事件逐字段一致，覆盖去重内容、输出行跨写入轮追加、原子批次与 before 轨迹 |
 | 检查点 | 从快照投影与从起点完整投影的结果一致，覆盖跨压缩的排队输入、prompt 变更、上下文基线和游标位于多结果工具事件内部；快照缺失、损坏、摘要不符或越界时回退事实重放且保留 summary |
 | 读取 | 每个模型步骤两次 `context` 读取和一次同准备 `local` 尾读；测量 p99、max 规模合成会话的每步耗时与 stop 分发延迟 |
-| 写入 | 11 与 64 个流式分支（每个分支每秒 30 与 200 个增量）下测量写入轮频率、发布延迟、WAL 写入量，以及 writer 队列、热窗口、trace 的实际存活字节；另有相互独立的依赖写入链（各在自己的 Session，每次写入等上一次发布后才追加）：64 个流式分支下 1、11 与 64 条，没有流式分支时 11 与 64 条；测量链上每步的发布延迟、链的写入吞吐、写入轮与 fsync 频率和 WAL 写入量，并在 macOS 上另测 fsync 不刷新磁盘缓存的模型；慢盘下记录产生与提交速率、峰值及恢复后的释放。流式分支和依赖写入链用 [`timeline_acceptance rounds`](../../../crates/dim-app-server/examples/timeline_acceptance/README.md) 在本地 release 构建中测量，结果写进 PR，不作为 CI 阈值 |
+| 写入 | 11 与 64 个流式分支（每个分支每秒 30 与 200 个增量）下测量写入轮频率、发布延迟、WAL 写入量，以及 writer 队列、热窗口、trace 的实际存活字节；另有相互独立的依赖写入链（各在自己的 Session，每次写入等上一次发布后才追加）：64 个流式分支下 1、11 与 64 条，没有流式分支时 11 与 64 条；测量链上每步的发布延迟、链的写入吞吐、写入轮与 fsync 频率和 WAL 写入量，并在 macOS 上另测 fsync 不刷新磁盘缓存的模型；慢盘下记录产生与提交速率、峰值及恢复后的释放。流式分支和依赖写入链用 [`timeline_acceptance rounds`](../../../crates/lacus-app-server/examples/timeline_acceptance/README.md) 在本地 release 构建中测量，结果写进 PR，不作为 CI 阈值 |
 | 读写并发与 fork/delete | 流式写入下测读取 p50/p99；再在大 Session 的 fork 与删除期间测读取与依赖写入的发布延迟，确认分块复制/删除不长期占住写锁：`timeline_acceptance read-load`，本地 release 构建测量，结果写进 PR，不作为 CI 阈值 |
 | 进程中断 | 在事务提交前、提交后发布前、发布后终止进程：恢复结果符合第 3 节；sequence 连续；在途输出按失败结算 |
 | 断电 | 以事务提交返回的事件为准，模拟断电后已发布事件完整 |

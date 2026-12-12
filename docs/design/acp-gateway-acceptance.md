@@ -10,7 +10,7 @@
 | --- | --- |
 | 日期 / 平台 | 2026-10-26，macOS arm64 |
 | 实现源码 commit | `0c3f12d75f0c62af45d1cb9f6ee6f248d535570b` |
-| Native executable | `dimcode 0.1.0-alpha.6`，本仓库 `cargo build --locked -p dimcode`，Mach-O arm64 |
+| Native executable | `lacus 0.1.0-alpha.6`，本仓库 `cargo build --locked -p lacus`，Mach-O arm64 |
 | Executable SHA-256 | `e449baef8ec14ba108d767a2bbb841b7b440b79664b8b1f6193296c1cfb4efe1` |
 | Cargo.lock SHA-256 | `41ce54e8ffcddcfb2d9c7994be37779b538d1fc37b3a7a9c07ba9def0a366fd5` |
 | ACP | protocol v1；Rust SDK 3.5.0，schema 1.12.0；源协议及 Lody Core 固定版本见合同 §2 |
@@ -30,27 +30,27 @@
 | Zed legacy configuration | 设置 `ACP_STICKY_SESSION=true` 的原生 stdio 流程通过：同 Session 第二次真实模型请求包含前一轮输入和回复；同 cwd 新建 Session 的 id 与上下文独立；resume 原 Session 不重放旧消息。Zed 启动配置见合同 §3.2，GUI 未实机验收 |
 | 临时 MCP | native MCP Session suite 13 passed，含真实 30 秒租约过期、失败清理、Session 隔离、无设置写入和真实工具调用；工具列表变更另行复核通过 |
 | 既有 MCP | `mcp_flow` 5 passed；`mcp_http_flow` 7 passed、4 ignored。原有配置、连接代际、HTTP/SSE、取消和关闭行为回归通过 |
-| 共享传输 | `dim-client` 两个公共连接/callback 测试通过；身份/profile 校验、交错响应、半帧取消和受限 loopback callback |
-| Browser authentication | `dim-acp` 三个公共宿主 flow 通过：真实 callback listener/native complete、请求取消、EOF 时先取消自己的 pending attempt 再释放 RPC |
+| 共享传输 | `lacus-client` 两个公共连接/callback 测试通过；身份/profile 校验、交错响应、半帧取消和受限 loopback callback |
+| Browser authentication | `lacus-acp` 三个公共宿主 flow 通过：真实 callback listener/native complete、请求取消、EOF 时先取消自己的 pending attempt 再释放 RPC |
 | 静态检查 | 受影响 crate 的 all-target Clippy、格式和 whitespace 检查通过 |
 | 架构 | xtask source/crate boundaries、20 个 plugin documents、service catalog 与 service declarations 通过；357 modules / 2120 edges；graph 由 xtask 生成 |
 | Node Session interop | rutis runtime/SDK 0.17.1 下，row reload 与 Session metadata 两条流程通过；测试 profile 将必须在创建前可用的 fixture part 声明为 required，不要求迟到的 optional 注册阻塞发布 |
 
-流程使用真实 `dimcode acp` stdio 和公开 RPC socket，而不是替代 App Server trait。production flow 连接本次构建的 App Server 和 loopback HTTP 模型，得到 `ACP_REAL_OK`。
+流程使用真实 `lacus acp` stdio 和公开 RPC socket，而不是替代 App Server trait。production flow 连接本次构建的 App Server 和 loopback HTTP 模型，得到 `ACP_REAL_OK`。
 
 复现入口：
 
 ```sh
-cargo test --locked -p dimcode --test cli_flow
-cargo test --locked -p dim-client -p dim-acp
-cargo test --locked -p dim-app-server --test mcp_session_flow --test mcp_flow --test mcp_http_flow
+cargo test --locked -p lacus --test cli_flow
+cargo test --locked -p lacus-client -p lacus-acp
+cargo test --locked -p lacus-app-server --test mcp_session_flow --test mcp_flow --test mcp_http_flow
 npm ci --prefix runtime --ignore-scripts
-cargo test --locked -p dimcode --test cli_flow acp_stdio_temporary_mcp -- --include-ignored
-cargo clippy --locked -p dim-app-server -p dim-acp -p dim-cli --all-targets -- -D warnings
+cargo test --locked -p lacus --test cli_flow acp_stdio_temporary_mcp -- --include-ignored
+cargo clippy --locked -p lacus-app-server -p lacus-acp -p lacus-cli --all-targets -- -D warnings
 cargo run --locked -p xtask -- check
 ```
 
-恢复截止 flow 和 native MCP 过期 flow 各故意等待真实 30 秒。前者可用 `cargo test --locked -p dimcode --test cli_flow acp_stdio_recovery_deadline` 单独运行；临时 MCP 接线时执行了后者。Node MCP flow 需要已安装的 runtime MCP SDK，复用既有官方 SDK fixture。测试使用自己的隔离 home。
+恢复截止 flow 和 native MCP 过期 flow 各故意等待真实 30 秒。前者可用 `cargo test --locked -p lacus --test cli_flow acp_stdio_recovery_deadline` 单独运行；临时 MCP 接线时执行了后者。Node MCP flow 需要已安装的 runtime MCP SDK，复用既有官方 SDK fixture。测试使用自己的隔离 home。
 
 覆盖的行为包括：
 
@@ -88,12 +88,12 @@ EOF -> local cleanup and native detach
 
 ### 已验证范围
 
-2026-10-27，macOS arm64，Rust `dimcode 0.1.0-alpha.6`，当时的上游构建使用原有账户插件。测试使用独立空 home，没有真实账号、token 或 API key；产品 home 未使用。上游固定为 [Registry `49f768659a8089f07874f56a0d474312695ad861`](https://github.com/agentclientprotocol/registry/tree/49f768659a8089f07874f56a0d474312695ad861)，Python 3.14，由 uv 启动。原始脚本没有修改；临时 manifest 的 binary distribution 指向本机编译归档，不能等同于最终 npm 发布包。
+2026-10-27，macOS arm64，Rust `lacus 0.1.0-alpha.6`，当时的上游构建使用原有账户插件。测试使用独立空 home，没有真实账号、token 或 API key；产品 home 未使用。上游固定为 [Registry `49f768659a8089f07874f56a0d474312695ad861`](https://github.com/agentclientprotocol/registry/tree/49f768659a8089f07874f56a0d474312695ad861)，Python 3.14，由 uv 启动。原始脚本没有修改；临时 manifest 的 binary distribution 指向本机编译归档，不能等同于最终 npm 发布包。
 
 | 检查 | 结果 |
 | --- | --- |
-| `verify_agents.py --auth-check --agent dimcode` | 通过；从真实账户插件发现 browser/device terminal 方法。使用 `DIMCODE_OAUTH_MANUAL=1` 禁用 browser Agent Auth，保证检查覆盖 Registry 的旧 terminal capability |
-| `protocol_matrix.py --agent dimcode --table-mode capabilities` | initialize 和 Session 列表通过；空模型配置的 session/new 返回 `-32001 No available model`；fork/resume 对不存在的测试 Session 返回资源不存在；未声明的 stop/set_model 返回方法不存在。矩阵不是登录或聊天验收 |
+| `verify_agents.py --auth-check --agent lacus` | 通过；从真实账户插件发现 browser/device terminal 方法。使用 `LACUS_OAUTH_MANUAL=1` 禁用 browser Agent Auth，保证检查覆盖 Registry 的旧 terminal capability |
+| `protocol_matrix.py --agent lacus --table-mode capabilities` | initialize 和 Session 列表通过；空模型配置的 session/new 返回 `-32001 No available model`；fork/resume 对不存在的测试 Session 返回资源不存在；未声明的 stop/set_model 返回方法不存在。矩阵不是登录或聊天验收 |
 | 原生 CLI terminal helper flow | 直接用公布的 args 启动新进程，保留独立 home、自定义 directory、redirect URI 和 server；设备登录经公开 RPC 完成。标准、旧字段、无能力及错误类型均覆盖 |
 | Gateway browser auth flows | 公开 managed-provider fixture 验证 callback 完成、取消与 EOF 清理；不访问真实账户 |
 

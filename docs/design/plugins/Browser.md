@@ -1,6 +1,6 @@
 # Browser
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (Session).
 
 Browser is a Session plugin that gives the model one tool, `browser`, which drives a headless Chromium-family browser (Chrome, Chromium, Edge or Brave) over the DevTools protocol. It lets the agent check a page the way a person would: open the app the user is building on a local dev server, read its text and controls, click and type, see console errors and take a screenshot. Browser writes no Timeline event: every call and result is already a tool call fact.
 
@@ -19,7 +19,7 @@ The Session part holds one browser at most: the child process, a temporary profi
 
 The browser starts on the first `open` and closes when the Session closes, when the part unloads, or after ten minutes without a call. Closing kills the process and deletes the profile directory. The profile is new for each browser, so the page has no cookies, sign-ins or history.
 
-The executable is the one `DIMCODE_BROWSER` names, else the first installed Chrome, Chromium, Edge or Brave in the platform's usual places or on `PATH`.
+The executable is the one `LACUS_BROWSER` names, else the first installed Chrome, Chromium, Edge or Brave in the platform's usual places or on `PATH`.
 
 ## 3. Flows
 
@@ -71,7 +71,7 @@ Calls on one Session run one at a time. A call without an open page other than `
 | Interface | Kind | Purpose |
 | --- | --- | --- |
 | `browser` | Tool registered with `toolRegistry` (Session), risk `network` | `{action: "open" \| "read" \| "click" \| "type" \| "screenshot" \| "console", url?, target?, selector?, text?, submit?}` |
-| `DIMCODE_BROWSER` | Environment variable of the App Server process | The browser executable to use |
+| `LACUS_BROWSER` | Environment variable of the App Server process | The browser executable to use |
 
 Argument errors, a missing browser, navigation failures and elements not found are `ToolResult`s with `isError: true` and a sentence the model can act on.
 

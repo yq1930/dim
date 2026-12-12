@@ -1,6 +1,6 @@
 mod local_support;
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     settings::{SettingsChanged, SettingsScope, settings_changes},
     skill_settings::{SOURCE, SkillInstallSource, SkillInstallation, SkillSettings},
     skills::{
@@ -8,8 +8,8 @@ use dim_agent_capabilities::{
         SkillPreview, SkillStatus, SkillsBranch, SkillsError, catalog_changes,
     },
 };
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use local_support::*;
 use rutis::host::CtxHost;
 use std::{
@@ -19,7 +19,7 @@ use std::{
 };
 
 fn list(input: &InputMessageData) -> Option<Option<String>> {
-    state_value(input, "dim/skills/list")
+    state_value(input, "lacus/skills/list")
 }
 
 /// Every Skill list input of `main`, oldest first; `None` clears the list.
@@ -172,7 +172,8 @@ async fn discovery_precedence_and_list_injection() {
     assert!(system.contains("skill({ \"skill_name\": \"<name>\" })"));
     assert!(!system.contains("- a: user a"));
     assert!(
-        request_text(&request).contains("<dim-state source=\"dim/skills/list\">\n- a: user a\n")
+        request_text(&request)
+            .contains("<lacus-state source=\"lacus/skills/list\">\n- a: user a\n")
     );
     assert!(!request_text(&request).contains("BLOCKING REQUIREMENT"));
     env.agent.close().await.unwrap();
@@ -252,7 +253,7 @@ async fn load_returns_the_body_as_a_plain_tool_result() {
     assert!(text.contains("BODY-B-1") && !text.contains("skill:b"));
     assert!(
         session
-            .get::<dim_agent_capabilities::prompt_state::PromptSnapshot>("main")
+            .get::<lacus_agent_capabilities::prompt_state::PromptSnapshot>("main")
             .unwrap()
             .unwrap()
             .entries
@@ -540,7 +541,7 @@ async fn an_unreadable_root_keeps_the_view() {
 
 /// Holds the response of the first update after committing it.
 struct SlowFirstResponse {
-    inner: std::sync::Arc<dim_agent_capabilities::skills::MemorySkillSettings>,
+    inner: std::sync::Arc<lacus_agent_capabilities::skills::MemorySkillSettings>,
     first: std::sync::atomic::AtomicBool,
     committed: tokio::sync::Notify,
     release: tokio::sync::Notify,
@@ -553,18 +554,18 @@ impl SkillSettings for SlowFirstResponse {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner.clone().set_plugin(plugin, root, cancel)
     }
     fn set_installation(
         self: std::sync::Arc<Self>,
         id: String,
-        installation: Option<dim_agent_capabilities::skill_settings::SkillInstallation>,
+        installation: Option<lacus_agent_capabilities::skill_settings::SkillInstallation>,
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner
             .clone()
@@ -576,8 +577,8 @@ impl SkillSettings for SlowFirstResponse {
     ) -> rutis::host::BoxFuture<
         '_,
         std::result::Result<
-            dim_agent_capabilities::skill_settings::SkillSettingsSnapshot,
-            dim_agent_capabilities::skill_settings::SkillSettingsError,
+            lacus_agent_capabilities::skill_settings::SkillSettingsSnapshot,
+            lacus_agent_capabilities::skill_settings::SkillSettingsError,
         >,
     > {
         self.inner.skills(cancel)
@@ -590,7 +591,7 @@ impl SkillSettings for SlowFirstResponse {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         Box::pin(async move {
             let version = self
@@ -609,7 +610,7 @@ impl SkillSettings for SlowFirstResponse {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_late_update_response_does_not_overwrite_a_newer_setting() {
-    use dim_agent_capabilities::{
+    use lacus_agent_capabilities::{
         host_platform::HostPlatform,
         skill_settings::SkillSettingsHost,
         skills::{SkillsCatalog, SkillsCatalogPlugin},
@@ -628,13 +629,13 @@ async fn a_late_update_response_does_not_overwrite_a_newer_setting() {
     });
     root.provide_as::<SkillSettingsHost>(Arc::new(SkillSettingsHost(settings.clone())))
         .unwrap();
-    root.provide_as::<dim_agent_runtime::PartRegistry>(Arc::new(
-        dim_agent_runtime::PartRegistry::default(),
+    root.provide_as::<lacus_agent_runtime::PartRegistry>(Arc::new(
+        lacus_agent_runtime::PartRegistry::default(),
     ))
     .unwrap();
-    let services = dim_agent_capabilities::catalog();
+    let services = lacus_agent_capabilities::catalog();
     let build = rutis_loader::resolve::Build::default();
-    let names = dim_agent_runtime::Names::copy(&services, &build);
+    let names = lacus_agent_runtime::Names::copy(&services, &build);
     (&root.plugin(SkillsCatalogPlugin::new(&names).unwrap()))
         .await
         .unwrap();
@@ -664,7 +665,7 @@ async fn a_late_update_response_does_not_overwrite_a_newer_setting() {
     );
 
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    let enabled = |view: dim_agent_capabilities::skills::CatalogView| {
+    let enabled = |view: lacus_agent_capabilities::skills::CatalogView| {
         view.entries
             .into_iter()
             .find(|entry| entry.definition.id == b)
@@ -677,7 +678,7 @@ async fn a_late_update_response_does_not_overwrite_a_newer_setting() {
 
 /// Fails the next `failing` settings reads; a write fails its read-back.
 struct FailingReads {
-    inner: std::sync::Arc<dim_agent_capabilities::skills::MemorySkillSettings>,
+    inner: std::sync::Arc<lacus_agent_capabilities::skills::MemorySkillSettings>,
     failing: std::sync::atomic::AtomicUsize,
 }
 impl SkillSettings for FailingReads {
@@ -688,18 +689,18 @@ impl SkillSettings for FailingReads {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner.clone().set_plugin(plugin, root, cancel)
     }
     fn set_installation(
         self: std::sync::Arc<Self>,
         id: String,
-        installation: Option<dim_agent_capabilities::skill_settings::SkillInstallation>,
+        installation: Option<lacus_agent_capabilities::skill_settings::SkillInstallation>,
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner
             .clone()
@@ -711,8 +712,8 @@ impl SkillSettings for FailingReads {
     ) -> rutis::host::BoxFuture<
         '_,
         std::result::Result<
-            dim_agent_capabilities::skill_settings::SkillSettingsSnapshot,
-            dim_agent_capabilities::skill_settings::SkillSettingsError,
+            lacus_agent_capabilities::skill_settings::SkillSettingsSnapshot,
+            lacus_agent_capabilities::skill_settings::SkillSettingsError,
         >,
     > {
         use std::sync::atomic::Ordering;
@@ -723,7 +724,7 @@ impl SkillSettings for FailingReads {
         {
             return Box::pin(async {
                 Err(
-                    dim_agent_capabilities::skill_settings::SkillSettingsError::Failed(
+                    lacus_agent_capabilities::skill_settings::SkillSettingsError::Failed(
                         "injected".into(),
                     ),
                 )
@@ -739,7 +740,7 @@ impl SkillSettings for FailingReads {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         Box::pin(async move {
             self.failing.store(1, std::sync::atomic::Ordering::SeqCst);
@@ -869,7 +870,7 @@ async fn unavailable_settings_isolate_skills_and_refresh_recovers_existing_sessi
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_read_back_is_reported_and_recovered_by_the_next_query() {
-    use dim_agent_capabilities::{
+    use lacus_agent_capabilities::{
         host_platform::HostPlatform,
         skill_settings::SkillSettingsHost,
         skills::{SkillsCatalog, SkillsCatalogPlugin},
@@ -886,13 +887,13 @@ async fn a_failed_read_back_is_reported_and_recovered_by_the_next_query() {
     });
     root.provide_as::<SkillSettingsHost>(Arc::new(SkillSettingsHost(settings.clone())))
         .unwrap();
-    root.provide_as::<dim_agent_runtime::PartRegistry>(Arc::new(
-        dim_agent_runtime::PartRegistry::default(),
+    root.provide_as::<lacus_agent_runtime::PartRegistry>(Arc::new(
+        lacus_agent_runtime::PartRegistry::default(),
     ))
     .unwrap();
-    let services = dim_agent_capabilities::catalog();
+    let services = lacus_agent_capabilities::catalog();
     let build = rutis_loader::resolve::Build::default();
-    let names = dim_agent_runtime::Names::copy(&services, &build);
+    let names = lacus_agent_runtime::Names::copy(&services, &build);
     (&root.plugin(SkillsCatalogPlugin::new(&names).unwrap()))
         .await
         .unwrap();
@@ -1680,7 +1681,9 @@ async fn remove_deletes_only_what_the_record_owns() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_catalog_restores_installations_from_settings() {
-    use dim_agent_capabilities::{host_platform::HostPlatform, skill_settings::SkillSettingsHost};
+    use lacus_agent_capabilities::{
+        host_platform::HostPlatform, skill_settings::SkillSettingsHost,
+    };
 
     let dirs = Dirs::new();
     let source = installation_source(&dirs);
@@ -1708,18 +1711,18 @@ async fn a_new_catalog_restores_installations_from_settings() {
     let settings: Arc<dyn SkillSettings> = settings;
     root.provide_as::<SkillSettingsHost>(Arc::new(SkillSettingsHost(settings)))
         .unwrap();
-    root.provide_as::<dim_agent_runtime::PartRegistry>(Arc::new(
-        dim_agent_runtime::PartRegistry::default(),
+    root.provide_as::<lacus_agent_runtime::PartRegistry>(Arc::new(
+        lacus_agent_runtime::PartRegistry::default(),
     ))
     .unwrap();
-    let services = dim_agent_capabilities::catalog();
+    let services = lacus_agent_capabilities::catalog();
     let build = rutis_loader::resolve::Build::default();
-    let names = dim_agent_runtime::Names::copy(&services, &build);
-    (&root.plugin(dim_agent_capabilities::skills::SkillsCatalogPlugin::new(&names).unwrap()))
+    let names = lacus_agent_runtime::Names::copy(&services, &build);
+    (&root.plugin(lacus_agent_capabilities::skills::SkillsCatalogPlugin::new(&names).unwrap()))
         .await
         .unwrap();
     let restored = root
-        .get::<dim_agent_capabilities::skills::SkillsCatalog>()
+        .get::<lacus_agent_capabilities::skills::SkillsCatalog>()
         .unwrap();
     let installations = restored.installations().await.unwrap();
     assert_eq!(installations["acme-skills"].skills, ["writing/review"]);
@@ -1952,8 +1955,8 @@ impl SkillSettings for FailingRecord {
     ) -> rutis::host::BoxFuture<
         '_,
         std::result::Result<
-            dim_agent_capabilities::skill_settings::SkillSettingsSnapshot,
-            dim_agent_capabilities::skill_settings::SkillSettingsError,
+            lacus_agent_capabilities::skill_settings::SkillSettingsSnapshot,
+            lacus_agent_capabilities::skill_settings::SkillSettingsError,
         >,
     > {
         self.inner.skills(cancel)
@@ -1966,7 +1969,7 @@ impl SkillSettings for FailingRecord {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner
             .clone()
@@ -1979,7 +1982,7 @@ impl SkillSettings for FailingRecord {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         self.inner.clone().set_plugin(plugin, root, cancel)
     }
@@ -1990,7 +1993,7 @@ impl SkillSettings for FailingRecord {
         cancel: tokio_util::sync::CancellationToken,
     ) -> rutis::host::BoxFuture<
         'static,
-        std::result::Result<String, dim_agent_capabilities::skill_settings::SkillSettingsError>,
+        std::result::Result<String, lacus_agent_capabilities::skill_settings::SkillSettingsError>,
     > {
         Box::pin(async move {
             if self
@@ -1999,7 +2002,7 @@ impl SkillSettings for FailingRecord {
                 == 1
             {
                 return Err(
-                    dim_agent_capabilities::skill_settings::SkillSettingsError::Failed(
+                    lacus_agent_capabilities::skill_settings::SkillSettingsError::Failed(
                         "storage is read-only".into(),
                     ),
                 );

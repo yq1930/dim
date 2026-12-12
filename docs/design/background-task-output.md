@@ -130,7 +130,7 @@ implementation work, not a field already available in TaskView or a new event.
 
 +-- cargo build ------------------------------------------------+
 | Tail preview - last 2,000 lines / 50 KiB                       |
-| Compiling dim-app-server                                      |
+| Compiling lacus-app-server                                      |
 | ...                                                           |
 | x stop command   Esc back                                     |
 +---------------------------------------------------------------+

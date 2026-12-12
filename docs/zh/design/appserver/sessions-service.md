@@ -29,7 +29,7 @@ S2 是 L 级工作项，因此先做 spike（[路线图 §5.4](../../../design/r
 | 2 | 两个策略能取上限吗？ | `PermissionPreset` 没有顺序，也没有求两个策略交集的操作。用 Permission 自己的 `decide` 对 §6.1 的规则做临时穷举检查：3 × 3 个预设、16 种列表归属、2 个工具名、7 种风险，共 2016 种情况 | 取上限后的策略从不比任一输入更宽。2006 种情况等于逐点取最小。其余 10 种是某工具只出现在预设较低一方的 `allowedTools` 中：逐点最小会询问或允许，上限规则拒绝 | 采用 §6.1 的上限规则，有意保守 |
 | 3 | 刚写入的输入还没运行时，`idle` 会返回吗？ | 代码：`TimelineContext::idle` 等待 Loop `Idle`、没有待发布事件、分发追到尾部。InputQueue 采纳输入、Loop 启动 turn，都发生在前一个事件的分发过程中。测试，运行 40 次：三条 Queue 输入后调用 `idle` | 不会。每条输入都在截止点或之前被消费，随后有 `turn/end`。分支空闲时调用 `idle` 立即返回同一个截止点。Append 输入在截止点已被采纳但未被消费 | `idle` 就是门面调用，只与关闭和重载竞争（§6.4） |
 | 4 | 待处理的审批对 `idle` 有什么影响？ | 测试：非交互的 workspace-write Session，模型调用 `exec` | 写入了 `approval/request`，500 ms 后 `idle` 仍未返回。`stop` 结束 turn 后 `idle` 返回；`exec` 从未运行。没有任何部件为审批读取 `interactive` | 审批让 `idle` 保持等待；调用方用 `stop` 给运行设上限（§6.4） |
-| 5 | TypeScript 使用方怎样访问 Rust 服务？ | `pluginFiles` 先例与 rutis 0.10 源码 | `host_key(name)` 上的 `dyn HostDispatch` 加上 `ServiceCatalog::register_shared(name)`，JavaScript 行就能看到它。`HostDispatch::invoke(method, args)` 不携带调用方身份。JavaScript 插件 API 只有 `inject`，是硬依赖，没有按次查找。rutis 0.10 不会把 JavaScript 的 `AbortSignal` 带进 Rust 调用（[App Server README](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)） | `sessions` 由目录部分提供（§5）；A.1 删去“由 Agents 确定来源”；JavaScript 侧的取消提给 C4（§14） |
+| 5 | TypeScript 使用方怎样访问 Rust 服务？ | `pluginFiles` 先例与 rutis 0.10 源码 | `host_key(name)` 上的 `dyn HostDispatch` 加上 `ServiceCatalog::register_shared(name)`，JavaScript 行就能看到它。`HostDispatch::invoke(method, args)` 不携带调用方身份。JavaScript 插件 API 只有 `inject`，是硬依赖，没有按次查找。rutis 0.10 不会把 JavaScript 的 `AbortSignal` 带进 Rust 调用（[App Server README](../../../../crates/lacus-app-server/README.md#trusted-plugin-storage)） | `sessions` 由目录部分提供（§5）；A.1 删去“由 Agents 确定来源”；JavaScript 侧的取消提给 C4（§14） |
 | 6 | 一个已装载的 Session 成本多少？ | `xtask measure`，release 构建，mock 模型，Apple M4 | 每个已装载的空闲 Session 约 300 KB Rust 分配、43 个 Tokio 任务。已装载 10 个时平均创建耗时 1.5 ms，100 个时 4.0 ms，1000 个时 57 ms。App Server 从不卸载空闲 Session（#57） | 启动的 Session 会累积到重启为止；空闲卸载作为后续项提出（§8.6） |
 | 7 | 读者何时能看到一条输入？ | 代码：`Session::input` 在提交时返回，早于发布；协议 v3 的 `session.submit` 会等待发布 | `Session::input` 一返回就读，调用方可能读不到自己的输入 | `input` 在发布后回复；`lookup` 先等待待发布事件（§6.2、§6.3） |
 | 8 | 按 `submissionId` 查找在哪里？ | 代码 | 只在 Rpc：`session.input_lookup` 扫描已发布的页，O(n) | 由 Agents 持有唯一的查找实现，Rpc 调用它（§6.3） |
@@ -83,10 +83,10 @@ spike 改变了三处设计：服务由谁提供（第 5 条）、生命周期�
 
 | 部分 | 作用域 | 变更 |
 | --- | --- | --- |
-| `AgentDirectoryPlugin`（[agents.rs](../../../../crates/dim-app-server/src/agents.rs)） | 进程；没有依赖，从不重载 | 提供 `sessions` |
-| `AgentIndex`（[agents/sessions.rs](../../../../crates/dim-app-server/src/agents/sessions.rs)） | 进程；随 SessionStore、Settings 与存储重载 | 实现各方法（附录 A），其中 `delete` 即 S5c 的 `AgentIndex::delete`，以及与 Rpc 共用的输入查找 |
-| 服务目录（App Server [lib.rs](../../../../crates/dim-app-server/src/lib.rs)） | 进程 | 在 `pluginFiles` 旁加 `register_shared("sessions")`；装配负责线中的一行 |
-| Rpc（[connection.rs](../../../../crates/dim-app-server/src/connection.rs)、[connection/tree.rs](../../../../crates/dim-app-server/src/connection/tree.rs)） | 进程 | `session.create` 与 `launch` 共用 cwd 规则；`session.input_lookup` 调用 Agents 的查找 |
+| `AgentDirectoryPlugin`（[agents.rs](../../../../crates/lacus-app-server/src/agents.rs)） | 进程；没有依赖，从不重载 | 提供 `sessions` |
+| `AgentIndex`（[agents/sessions.rs](../../../../crates/lacus-app-server/src/agents/sessions.rs)） | 进程；随 SessionStore、Settings 与存储重载 | 实现各方法（附录 A），其中 `delete` 即 S5c 的 `AgentIndex::delete`，以及与 Rpc 共用的输入查找 |
+| 服务目录（App Server [lib.rs](../../../../crates/lacus-app-server/src/lib.rs)） | 进程 | 在 `pluginFiles` 旁加 `register_shared("sessions")`；装配负责线中的一行 |
+| Rpc（[connection.rs](../../../../crates/lacus-app-server/src/connection.rs)、[connection/tree.rs](../../../../crates/lacus-app-server/src/connection/tree.rs)） | 进程 | `session.create` 与 `launch` 共用 cwd 规则；`session.input_lookup` 调用 Agents 的查找 |
 | Session 门面、Permission、Loop | Session、分支 | 不变；经公共调用读取 |
 | InputQueue 撤回服务 | 分支 | 由 S1 新增 |
 
@@ -142,7 +142,7 @@ spike 改变了三处设计：服务由谁提供（第 5 条）、生命周期�
                             或该方为 full-access），去掉 disallowed
 ```
 
-目前的宿主上限：产品与 API-key 配置为 workspace-write；开发宿主为 read-only，并允许 `echo` 与 `wait`（[main.rs](../../../../crates/dim-app-server/src/main.rs)）。上限从不比任一方更宽（第 2 条）。只列在一方 `allowedTools` 中的工具，按较低的预设决定。列出它的一方预设较低时，这比逐点取最小更严：逐点最小会按另一方的预设决定。
+目前的宿主上限：产品与 API-key 配置为 workspace-write；开发宿主为 read-only，并允许 `echo` 与 `wait`（[main.rs](../../../../crates/lacus-app-server/src/main.rs)）。上限从不比任一方更宽（第 2 条）。只列在一方 `allowedTools` 中的工具，按较低的预设决定。列出它的一方预设较低时，这比逐点取最小更严：逐点最小会按另一方的预设决定。
 
 **创建。** 启动组合 Agents 现有的创建步骤，与 Collaboration 创建成员的方式相同：
 
@@ -209,13 +209,13 @@ Agents 取得该分支的发布观察器，调用 `Session::input`；它像对�
 
 | 所有者 | 写入 | 据此决定 |
 | --- | --- | --- |
-| Rpc `session.submit`，协议 v3（[connection/tree.rs](../../../../crates/dim-app-server/src/connection/tree.rs)） | 可选的 UUID | — |
+| Rpc `session.submit`，协议 v3（[connection/tree.rs](../../../../crates/lacus-app-server/src/connection/tree.rs)） | 可选的 UUID | — |
 | Agents `sessions.input`（§6.2） | 必填、非空，按约定为 `<source>:<uuid>` | — |
-| 分支 Timeline（[core/timeline.rs](../../../../crates/dim-agent-runtime/src/core/timeline.rs)），经 `Session::input` 与 `Session::lookup`（`sessions.input`、`sessions.lookup`、Rpc 的 `session.submit` 与 `session.input_lookup`） | — | 每个分支对每个标识只接受一次；查找回答 `accepted`、`unknown` 或 `ambiguous` |
-| Goal 的部件（[crates/dim-goal](../../../../crates/dim-goal)） | 经 `TreeCommands::input` 写 `goal:<uuid>` | 不读取 |
+| 分支 Timeline（[core/timeline.rs](../../../../crates/lacus-agent-runtime/src/core/timeline.rs)），经 `Session::input` 与 `Session::lookup`（`sessions.input`、`sessions.lookup`、Rpc 的 `session.submit` 与 `session.input_lookup`） | — | 每个分支对每个标识只接受一次；查找回答 `accepted`、`unknown` 或 `ambiguous` |
+| Goal 的部件（[crates/lacus-goal](../../../../crates/lacus-goal)） | 经 `TreeCommands::input` 写 `goal:<uuid>` | 不读取 |
 | Workflow（[engine.ts](../../../../runtime/plugins/workflow/engine.ts)） | 每个阶段输入和报告写 `workflow:<uuid>`，写入前先存入运行文件 | 同一代或替换代重试时以同一标识重新提交，按回复结算 |
 | Scheduler（[A.5](../plugins/Scheduler.md#a5-timeline-与-capability-机制)；运行时在 draft #317） | `scheduler:<run_id>` 与 `scheduler-report:<run_id>` | `submitted` 或 `lost`，从不重写；报告从不写两次 |
-| `dimcode` 与 Rust TUI（#312） | 每次提交新生成一个 UUID | 目前不读取：不确定的提交只报告给用户，不查找 |
+| `lacus` 与 Rust TUI（#312） | 每次提交新生成一个 UUID | 目前不读取：不确定的提交只报告给用户，不查找 |
 | S5c 分叉（[§6.6](session-deletion-and-fork.md#66-身份来源与路径)） | 随事件复制 | —（在分叉上查找能找到复制来的输入） |
 | InputQueue、Loop、历史投影、Goal 的折叠、模型 | — | 从不读取 |
 
@@ -264,7 +264,7 @@ AcpGateway、RemoteGateway、Attachments 与 Hooks 的设计在 `session.input_l
 调用方在截止点 `C` 可以依赖：
 
 1. 在本次调用之前收到 `input` 回复的每条 Queue 或 Steer 输入，都已在 `C` 或之前被采纳、消费，其 turn 已结束。排在它后面被持有的 Queue 输入也一样，因为 InputQueue 采纳下一条输入、Loop 启动其 turn，都发生在前一个事件的分发过程中（第 3 条）。`stop/interrupt` 是例外（第 2、3 项）。
-2. 通常 InputQueue 不持有任何在 `C` 之前写入的输入，因此它们到 `C` 时都有 `input/applied` 或 `input/deleted`。它只在 turn 未结束或即将启动时，或排在另一条被持有的 Queue 输入后面时，才持有 Queue 输入；每个 `turn/end` 释放下一条，被中断的 turn 也以 `turn/end` 结束。一个很窄的例外：若 Loop 在某输入的 `input/applied` 与之后的 `stop/interrupt` 之间重载，它重建时折叠了该中断，不会为该输入启动 turn，于是排在后面的 Queue 输入没有 `turn/end` 来释放，直到之后某个 turn 结束（[input_queue.rs](../../../../crates/dim-agent-capabilities/src/input_queue.rs) 的 `starting`，[agent_loop.rs](../../../../crates/dim-agent-capabilities/src/agent_loop.rs)）。调用方在 `C` 发现自己的输入既无 `input/applied` 也无 `input/deleted` 时，撤回它或重新写入；再次调用 `idle` 会立即返回。
+2. 通常 InputQueue 不持有任何在 `C` 之前写入的输入，因此它们到 `C` 时都有 `input/applied` 或 `input/deleted`。它只在 turn 未结束或即将启动时，或排在另一条被持有的 Queue 输入后面时，才持有 Queue 输入；每个 `turn/end` 释放下一条，被中断的 turn 也以 `turn/end` 结束。一个很窄的例外：若 Loop 在某输入的 `input/applied` 与之后的 `stop/interrupt` 之间重载，它重建时折叠了该中断，不会为该输入启动 turn，于是排在后面的 Queue 输入没有 `turn/end` 来释放，直到之后某个 turn 结束（[input_queue.rs](../../../../crates/lacus-agent-capabilities/src/input_queue.rs) 的 `starting`，[agent_loop.rs](../../../../crates/lacus-agent-capabilities/src/agent_loop.rs)）。调用方在 `C` 发现自己的输入既无 `input/applied` 也无 `input/deleted` 时，撤回它或重新写入；再次调用 `idle` 会立即返回。
 3. 有些输入在 `C` 时已被采纳但仍待处理：Append 输入从不启动 turn；在 `stop/interrupt` 之前被采纳的输入等待下一个 turn。
 4. 待处理的审批或提问让其 turn 保持未结束，因此 `idle` 一直等到有人回答或 turn 被停止（第 4 条）。
 5. 脱离工作（例如 BackgroundExec 任务或 `!` 运行）不计入。
@@ -523,7 +523,7 @@ S1 合入后在 #98 上实现，`sessions.delete` 在 S5c 之后加入；没有�
 4. 完成。`xtask graph` 记录了新模块与 `sessions` 绑定；`xtask check` 通过。
 5. 完成。`sessions.delete` 转交给 S5c 的 `AgentIndex::delete`（#97），A.1 中有它的行（§6.8）。
 
-流程测试在 [transport_flow/sessions.rs](../../../../crates/dim-app-server/tests/transport_flow/sessions.rs)。`serve` 不接受额外的进程行，因此由一个测试 Session 部分按名称注入 `sessions`（`Keyed<dyn HostDispatch>`，与 `plugin_files_flow` 相同），测试再调用它，从而走语言中立路径。计划中的用例对应如下：
+流程测试在 [transport_flow/sessions.rs](../../../../crates/lacus-app-server/tests/transport_flow/sessions.rs)。`serve` 不接受额外的进程行，因此由一个测试 Session 部分按名称注入 `sessions`（`Keyed<dyn HostDispatch>`，与 `plugin_files_flow` 相同），测试再调用它，从而走语言中立路径。计划中的用例对应如下：
 
 1. **Issue #62 的完成标准**（`a_consumer_launches_writes_waits_and_withdraws_by_input_id`）。该插件启动一个 Session，写入输入，等待空闲，并按 `input_id` 撤回一条被持有的输入（`deleted`）；`input/applied` 之后的撤回回复 `notHeld`。
 2. **启动**（`launch_caps_the_policy_by_the_starters_current_policy_or_the_host_defaults`）。启动方被 `permission/changed` 收窄后，启动的 Session 为非交互，其 `PermissionState` 等于上限，回复中也返回该上限。没有启动方时：full-access 请求被宿主默认值限制，不带策略即为 read-only。未知 Agent 以 `agent_unknown` 失败，错误的 `cwd` 以 `rejected` 失败，已关闭的启动方以 `session_closed` 失败。
@@ -550,7 +550,7 @@ S1 合入后在 #98 上实现，`sessions.delete` 在 S5c 之后加入；没有�
 | 4 | `history` 拒绝同时给出 `atLeast` 与 `through`，并返回不经过滤的全部事件 | 两者以相互冲突的方式决定 `through`。过滤后一页可能结束在批次中间，下一次的 `after` 会被拒绝 |
 | 5 | `stop` 或 `idle` 的等待失败，只要不是 Session 已关闭、分支不存在或重载，都回复 `failed` | 这些失败是分支的分发失败。把处理器的 `InvalidInput` 映射为 `rejected` 会归咎于调用方 |
 | 6 | `launch` 在一个比调用活得更久的任务中创建并登记 Session；该任务开始后，回复等待它而不是索引重载 | 被放弃的调用不能留下一个已装载、客户端却看不到的 Session；`reloading` 回复不能招致重复启动 |
-| 7 | 代码放在子模块 [agents/sessions.rs](../../../../crates/dim-app-server/src/agents/sessions.rs) | `agents.rs` 只保留目录与索引 |
+| 7 | 代码放在子模块 [agents/sessions.rs](../../../../crates/lacus-app-server/src/agents/sessions.rs) | `agents.rs` 只保留目录与索引 |
 | 8 | 流程测试从一个 Session 部分取得 `sessions` | `serve` 不接受额外的进程行；该部分像进程插件一样按名称注入服务 |
 | 9 | `history` 拒绝超过 256（即缺省值）的 `limit` | #98 的评审：D11 分页是为了限制跨桥接的回复大小，而不设上限的 `limit` 会一页返回整个分支。Collaboration 的 `agent` 读取同样拒绝超过其缺省值的 `limit` |
 
@@ -583,7 +583,7 @@ Scheduler 恢复须重试，不能据此把正常持久 Session 判为 lost。�
 读取持久 Agent 与所有权记录失败仍是错误。索引重载保留 AgentDirectory 中的 Agent 与 Session。
 
 serve 和 RunningServer::restart 的进程装配遵循
-[How Dim uses rutis](../../../design/rutis-usage.md#appendix-a-rust-binding) 的范围内无进展策略。
+[How Lacus uses rutis](../../../design/rutis-usage.md#appendix-a-rust-binding) 的范围内无进展策略。
 持续有行激活时，初始化总耗时可以超过一个间隔；进程打开停滞时失败并清理，
 不发布部分初始化的索引。单个持久 Agent 沿用已有创建超时：
 若该超时先到且进程初始化仍可继续，记该 Agent 不可用，并继续装载其他所有者。
@@ -600,7 +600,7 @@ bridge 或 rutis 合同；Scheduler 与 Workflow 继续使用现有 S2 接口。
 
 ## 附录 A. Rust 绑定
 
-类型放在 [agents/sessions.rs](../../../../crates/dim-app-server/src/agents/sessions.rs) 中 `AgentIndex` 旁边。其他 crate 中的 Rust 插件使用具名服务。
+类型放在 [agents/sessions.rs](../../../../crates/lacus-app-server/src/agents/sessions.rs) 中 `AgentIndex` 旁边。其他 crate 中的 Rust 插件使用具名服务。
 
 ```rust
 pub struct SessionRef { pub session_id: String, pub branch_id: String }
@@ -644,7 +644,7 @@ impl AgentIndex {
     pub async fn stop(&self, request: StopRequest) -> Result<u64, SessionsError>;
     pub async fn idle(&self, at: SessionRef) -> Result<u64, SessionsError>;
     /// S5c 的删除，作为 `sessions.delete {sessionId}` 提供（§6.8）。
-    pub(crate) async fn delete(&self, id: &str) -> dim_agent_runtime::Result<()>;
+    pub(crate) async fn delete(&self, id: &str) -> lacus_agent_runtime::Result<()>;
 }
 ```
 

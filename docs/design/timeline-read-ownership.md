@@ -10,7 +10,7 @@ Rules: [design rules](../architecture/rust-agent/principles.md), [ADR 002](../ad
 
 This document states who reads a line's facts, which object serves each read, and which dependencies are allowed. It covers the client history read, the ended line's page, the collaboration read of a peer Session, the restore reads of `TimelineTree` and the database export.
 
-This document is the target. Where the code does not follow it yet, the section says so and names the implementation that closes the gap (`dim/1039-read-ownership`, based on this document). One adjacent defect is out of scope: the chain helper's range end is checked against an ancestor's sequence before the queried branch is reached, which truncates a chain read; it belongs to #1039 and changes no ownership rule.
+This document is the target. Where the code does not follow it yet, the section says so and names the implementation that closes the gap (`lacus/1039-read-ownership`, based on this document). One adjacent defect is out of scope: the chain helper's range end is checked against an ancestor's sequence before the queried branch is reached, which truncates a chain read; it belongs to #1039 and changes no ownership rule.
 
 It does not restate the query contract ([plugin contract §5.4](plugin-contract.md#54-the-event-query)), the page shape of the client protocol ([session history window](appserver/session-history-window.md)), or the storage layout ([request delta storage](appserver/request-delta-storage.md)). It adds no event, service, state or format change.
 
@@ -23,11 +23,11 @@ It does not restate the query contract ([plugin contract §5.4](plugin-contract.
 | A collaboration peer's facts | the peer Session's `Timeline`; the read acquires the peer first | the same as any live line |
 | Branches and their metadata | the store port's branch listing and head; titles from `session.summaries` | branch records and title metadata, not events |
 | Session files, titles, grants, fork, delete | `SessionStore` | not events; its event reads are gone from the client path |
-| A database file | `dimcode --export-timeline` | the database, with nothing mounted |
+| A database file | `lacus --export-timeline` | the database, with nothing mounted |
 
 A caller does not choose a read because it is cheaper; it reads through the object that owns the state. When no such object exists, the read is the ended line's row or the export, and says so.
 
-The table is the target and the state of `dim/1039-read-ownership`: `AgentIndex::history_page` and `AgentIndex::read_page` acquire the Session and read through its query, and the client path has no `SessionStore` event read.
+The table is the target and the state of `lacus/1039-read-ownership`: `AgentIndex::history_page` and `AgentIndex::read_page` acquire the Session and read through its query, and the client path has no `SessionStore` event read.
 
 ## 3. Read paths
 
@@ -46,7 +46,7 @@ flowchart LR
   end
 
   subgraph export["export a database file"]
-    D1["dimcode --export-timeline"] --> D2["read the file, mount nothing"] --> D3["SQLite"]
+    D1["lacus --export-timeline"] --> D2["read the file, mount nothing"] --> D3["SQLite"]
   end
 ```
 
@@ -68,7 +68,7 @@ A line that ended keeps its identity in `TimelineTree`: the ended head, the end 
 
 A read fetches from storage one page at a time: a page is consumed and dropped before the next is fetched, and the page size belongs to the caller. This bounds what a read takes from the store, not what a consumer keeps. The query contract lets a consumer fold a prefix from pages (plugin contract §5.4), and an export materializes what it writes.
 
-Two readers accumulate beyond one page today: `dim export` (`crates/dim-cli/src/export.rs`) and `chain_through` for the fork check (`crates/dim-app-server/src/agents.rs`), both in #1065. A branch's opening keeps no decoded copy of its history: every read goes to the store (ADR 021 D6, #1063).
+Two readers accumulate beyond one page today: `lacus export` (`crates/lacus-cli/src/export.rs`) and `chain_through` for the fork check (`crates/lacus-app-server/src/agents.rs`), both in #1065. A branch's opening keeps no decoded copy of its history: every read goes to the store (ADR 021 D6, #1063).
 
 ## 5. Dependencies
 
@@ -93,11 +93,11 @@ Not allowed:
 
 ## 6. Cross-module requirements
 
-- **Runtime (opening):** the shared decoded copy of a branch's opening is gone; the Timeline reads the store on every read (#1063, carried by `dim/1039-read-ownership`).
+- **Runtime (opening):** the shared decoded copy of a branch's opening is gone; the Timeline reads the store on every read (#1063, carried by `lacus/1039-read-ownership`).
 - **Runtime (TimelineStore owner):** a window page is composed from `query` and `batch_end` for both directions; `TimelineTree::page` keeps the port's `read_page`, which already ends a page on a batch. Where the tree needs a selection the port cannot express, the port gains it in its own contract.
-- **App Server (session history owner):** `session.history` acquires the Session and never falls to `SessionStore` for a Session the process does not hold; an ended line is served by the tree whether or not the host keeps a store (carried by `dim/1039-read-ownership`). The client path has no call to `SessionStore`'s event reads; the window's page is the loaded line's query with `batch_end` for its two ends, and a flow test reads the history of an idle Session and observes the acquire rather than a store read. `idle-unload.md` acceptance 1 and 2 are rewritten: `summaries` reads metadata, and a history read acquires the Session.
-- **TimelineTree owner:** the restore reads of `branch/ended`, `branch/end`, `branch/create` and the creation check move to the port's query, so the tree reads selections instead of ranges and decodes only the events it selects (#1064, carried by `dim/1039-read-ownership`).
-- **CLI (export owner):** `dim export` collects every page of the Session today; it writes each page as it arrives instead, and `chain_through` folds its prefix page by page (#1065).
+- **App Server (session history owner):** `session.history` acquires the Session and never falls to `SessionStore` for a Session the process does not hold; an ended line is served by the tree whether or not the host keeps a store (carried by `lacus/1039-read-ownership`). The client path has no call to `SessionStore`'s event reads; the window's page is the loaded line's query with `batch_end` for its two ends, and a flow test reads the history of an idle Session and observes the acquire rather than a store read. `idle-unload.md` acceptance 1 and 2 are rewritten: `summaries` reads metadata, and a history read acquires the Session.
+- **TimelineTree owner:** the restore reads of `branch/ended`, `branch/end`, `branch/create` and the creation check move to the port's query, so the tree reads selections instead of ranges and decodes only the events it selects (#1064, carried by `lacus/1039-read-ownership`).
+- **CLI (export owner):** `lacus export` collects every page of the Session today; it writes each page as it arrives instead, and `chain_through` folds its prefix page by page (#1065).
 
 ## 7. Rule check
 

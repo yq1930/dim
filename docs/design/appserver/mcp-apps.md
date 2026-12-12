@@ -519,8 +519,8 @@ beyond the mounted document is not served at all (D10).
 
 ## 11. Tests
 
-Flow level, in `crates/dim-app-server/tests`, reusing the Node MCP fixtures under
-`crates/dim-app-server/tests/fixtures/` (they already run the official SDK):
+Flow level, in `crates/lacus-app-server/tests`, reusing the Node MCP fixtures under
+`crates/lacus-app-server/tests/fixtures/` (they already run the official SDK):
 
 | File | What it protects |
 | --- | --- |

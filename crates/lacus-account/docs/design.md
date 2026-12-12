@@ -5,7 +5,7 @@ Status: implemented. The Lacus account (`lacus-account`) as a Rust process plugi
 ## 1. Structure
 
 ```text
-dim-app-server process tree (`dimcode` built with LACUS_ACCOUNT_URL, product home set)
+lacus-app-server process tree (`lacus` built with LACUS_ACCOUNT_URL, product home set)
 
   FileStorage  ──▶ LacusAccount ──provides──▶ Arc<dyn ManagedProvider>
   partRegistry ──▶    │   ▲                          │
@@ -25,7 +25,7 @@ dim-app-server process tree (`dimcode` built with LACUS_ACCOUNT_URL, product hom
 | `LacusAccount` (this crate, process) | Device login attempts and their polling, the `lacusAccount` record of `auth.json`, access-token refresh under the file lease, usage requests, the usage reporter and its outbox `lacus-usage.json`; its accepted work |
 | `LacusUsage` (this crate, branch) | Handing the branch's new `model/usage` facts to the reporter |
 | Lacus account service (a separate deployment) | The login page, the sending mailbox and the codes it emails, accounts, sessions, plans, credits and usage totals |
-| `ManagedProvider`, `ManagedProviderBinding`, `ManagedProviders` | [App Server managed provider contract](../../dim-app-server/README.md#managed-provider-plugins) |
+| `ManagedProvider`, `ManagedProviderBinding`, `ManagedProviders` | [App Server managed provider contract](../../lacus-app-server/README.md#managed-provider-plugins) |
 
 ### 1.1 Sign-in
 
@@ -80,7 +80,7 @@ Paths are relative to `LACUS_ACCOUNT_URL`; bodies are JSON with camelCase fields
 | `POST v1/device/authorize` | `{}` | `deviceCode`, `userCode`, `verificationUri`, `verificationUriComplete`, `expiresIn` (s, at most 3600), `interval` (s) |
 | `POST v1/device/token` | `deviceCode` | 400 `error`: `authorization_pending`, `slow_down`, `expired_token` or `invalid_grant`; 200 `accessToken`, `refreshToken`, `expiresIn`, `account: {subject, name}` |
 | `POST v1/token/refresh` | `refreshToken` | 200 as above, rotating the refresh token; 401 when the session is gone |
-| `GET v1/usage` | bearer access token | the [usage DTO](../../dim-app-server/README.md#managed-provider-plugins): `plan`, `credits`, `windows`, `features`; the free plan's `windows` are the last 5 hours and the last 7 days, without `tokenCap`; 401 when the token is rejected |
+| `GET v1/usage` | bearer access token | the [usage DTO](../../lacus-app-server/README.md#managed-provider-plugins): `plan`, `credits`, `windows`, `features`; the free plan's `windows` are the last 5 hours and the last 7 days, without `tokenCap`; 401 when the token is rejected |
 | `POST v1/usage/report` | bearer access token; `events`: at most 200 calls `{id, at, tokens}` (§1.4) | 204; 400 for a batch it will never take; 401 when the token is rejected |
 | `POST v1/logout` | bearer access token | 2xx, or 401 for a session already gone |
 
@@ -109,7 +109,7 @@ any branch                 LacusAccount (process)                      account s
 - **The email code stays on the service's page.** The page is the device flow's verification page, so clients reuse the managed provider's device login and its attempt states unchanged and never see the emailed code. One email address is one account, and the account's name is that address by default.
 - **The page shows the user code.** Finishing the link of someone else's attempt would sign their client in to your account, so the page asks you to check that the code matches the one your own client shows.
 - **The service holds the mailbox's credentials.** The sending mailbox's SMTP account and password live only in the service's deployment; the client holds its own session tokens and nothing of the mailbox.
-- **A build-time URL, not a secret.** `LACUS_ACCOUNT_URL` is a deployment address compiled into `dimcode`; it is not committed, as other build inputs.
+- **A build-time URL, not a secret.** `LACUS_ACCOUNT_URL` is a deployment address compiled into `lacus`; it is not committed, as other build inputs.
 - **Sign-out is local first.** The record is cleared before the service is told; a service that cannot be reached lets the old session expire on its own.
 - **A rejected token recovers once.** A usage request or report that the service rejects refreshes once; a rejected refresh signs the account out, so a session the service ended shows as signed out.
 - **The client counts usage.** The service cannot see calls made with the user's own keys, so the client reports counts, never content. Totals are kept per account, so every device signed in to it adds to the same page. Calls made while signed out, and history from before this version, are not counted.
@@ -133,4 +133,4 @@ None.
 
 ## Appendix D. Acceptance
 
-Verified by hand against the account service on a local MySQL and a local stand-in for the mail server, with `dimcode` built with `LACUS_ACCOUNT_URL` and an isolated home: `dimcode login` lists the account with the device method; a sign-in prints the login page's address and the user code; entering the emailed code on the page completes the attempt with the account, named by its email address; `account.usage` returns the free plan; `auth.json` holds `lacusAccount`, mode 0600; an access token that has expired by the client's clock or by the service's is refreshed and rotated; polling survives a restart of the service; an expired device code ends the attempt; sign-out ends the session at the service; a session revoked at the service reports `account_required` and then signed out. The Web workspace's Account settings, the terminal UI's `/login` and `dimcode login` were exercised on the same setup.
+Verified by hand against the account service on a local MySQL and a local stand-in for the mail server, with `lacus` built with `LACUS_ACCOUNT_URL` and an isolated home: `lacus login` lists the account with the device method; a sign-in prints the login page's address and the user code; entering the emailed code on the page completes the attempt with the account, named by its email address; `account.usage` returns the free plan; `auth.json` holds `lacusAccount`, mode 0600; an access token that has expired by the client's clock or by the service's is refreshed and rotated; polling survives a restart of the service; an expired device code ends the attempt; sign-out ends the session at the service; a session revoked at the service reports `account_required` and then signed out. The Web workspace's Account settings, the terminal UI's `/login` and `lacus login` were exercised on the same setup.

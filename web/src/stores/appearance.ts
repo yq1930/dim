@@ -4,7 +4,7 @@ import { setAppLocale } from "../i18n"
 
 type Theme = "light" | "dark" | "system"
 type Language = "" | "en" | "zh-CN"
-const key = "dim-web.appearance.v1"
+const key = "lacus-web.appearance.v1"
 
 export const useAppearanceStore = defineStore("appearance", () => {
   const theme = ref<Theme>("system")

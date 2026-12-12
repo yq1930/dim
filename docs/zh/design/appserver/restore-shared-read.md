@@ -1,6 +1,6 @@
 # 恢复期间共用的历史读取
 
-状态：已在 #235 实现；§17（TimelineTree 的恢复事实，#239）在此基础上扩展。#193 的第 3 阶段。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 2 阶段是请求消息列表（原生格式 v17），已以 #224 合入，其[设计](request-delta-storage.md) §15 把本阶段留给运行时。§2 至 §8 的数据是在 #224 的分支上用原型测得的；§8 末尾是实现的数据。这项改动属于运行时基础设施（[原则 §4](../../../architecture/rust-agent/principles.md#4-通过时间线扩展行为) 第 8 条），须经运行时机制所有者评审，即核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）。作者负责线：Agents/存储（yyhhyyyyyy）。评审：eric8810、zerob13。范围：`Timeline` 的已提交历史读取路径（[timeline.rs](../../../../crates/dim-agent-runtime/src/core/timeline.rs)），由分支作用域开始共用（[assembly.rs](../../../../crates/dim-agent-runtime/src/assembly.rs)），分支离开 `Loading` 时由该分支的 `BranchLifecycle` 结束共用（[config.rs](../../../../crates/dim-agent-runtime/src/config.rs)）。
+状态：已在 #235 实现；§17（TimelineTree 的恢复事实，#239）在此基础上扩展。#193 的第 3 阶段。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 2 阶段是请求消息列表（原生格式 v17），已以 #224 合入，其[设计](request-delta-storage.md) §15 把本阶段留给运行时。§2 至 §8 的数据是在 #224 的分支上用原型测得的；§8 末尾是实现的数据。这项改动属于运行时基础设施（[原则 §4](../../../architecture/rust-agent/principles.md#4-通过时间线扩展行为) 第 8 条），须经运行时机制所有者评审，即核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）。作者负责线：Agents/存储（yyhhyyyyyy）。评审：eric8810、zerob13。范围：`Timeline` 的已提交历史读取路径（[timeline.rs](../../../../crates/lacus-agent-runtime/src/core/timeline.rs)），由分支作用域开始共用（[assembly.rs](../../../../crates/lacus-agent-runtime/src/assembly.rs)），分支离开 `Loading` 时由该分支的 `BranchLifecycle` 结束共用（[config.rs](../../../../crates/lacus-agent-runtime/src/config.rs)）。
 
 > **打开期间副本已撤销。** [ADR 021](../../adr/021-reads-follow-the-state-owner.md) D6 与 #1063 删除了分支打开期间共用的解码副本：分支打开期间没有读取填充或使用副本，`Agent::live_openings` 也已删除。§4、§5、§8、§14 和 §17 描述它，仅供参考。第 1 阶段一次读取各页之间共用的有界内容缓存、第 2 阶段的请求消息列表是另外的机制，仍然有效。
 
@@ -107,7 +107,7 @@ v17
 | Timeline 是每个分支的时间总线；能力经 Dispatcher 消费它，并通过读取它来重建 | [时间总线](../../../architecture/rust-agent/time-bus.md)、[timeline-storage §1](../../../architecture/rust-agent/timeline-storage.md#1-结构与所有权) | 副本位于 Timeline 的读取函数之后。Dispatcher、热窗口和订阅都不动 |
 | 重建：在重建闸门内固定 `S = Timeline::committed()`，读取 `local(..=S)`（本分支事件，不含祖先前缀）；读取覆盖旧代写出、尚未发布的终态，不等待持久化或 Dispatcher | [单树装配，能力重载协议](../../../architecture/rust-agent/single-tree.md#能力重载协议)“装载：重建” | 能力以同样的 `S` 调用同样的函数，拿到同样的事件。副本只覆盖 Timeline 存在之前就已存储的 `1..=h`；`h` 之后的一切，包括未发布的终态，照现在的方式从热窗口和存储读取 |
 | `local`、`history`、`committed` 与检查点选取的签名与语义 | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#4-读取) | 不变，包括错误。`through` 照旧检查。切片按序号选取，所以正好是存储对该区间的读取所返回的事件；切片只在通过存储的终点检查（下一行）后才提供 |
-| 区间起点可以位于原子批次内部；终点必须是批次边界，否则读取以 `InvalidInput` 失败 | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描)“分段读取”行；`TimelineStore::read`（[timeline_store.rs](../../../../crates/dim-agent-runtime/src/timeline_store.rs)） | 现在由存储用 `StoredEvent.batch_end` 检查终点，而恢复后的热窗口里没有 `1..=h` 的任何记录。副本保存填充读到的每条事件的批次终点，并在提供每个切片（本分支或祖先）之前对其终点做同样的检查（§4.3） |
+| 区间起点可以位于原子批次内部；终点必须是批次边界，否则读取以 `InvalidInput` 失败 | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描)“分段读取”行；`TimelineStore::read`（[timeline_store.rs](../../../../crates/lacus-agent-runtime/src/timeline_store.rs)） | 现在由存储用 `StoredEvent.batch_end` 检查终点，而恢复后的热窗口里没有 `1..=h` 的任何记录。副本保存填充读到的每条事件的批次终点，并在提供每个切片（本分支或祖先）之前对其终点做同样的检查（§4.3） |
 | 事件分配序号后即是事实；先后只看序号 | [时间总线 §1、§2](../../../architecture/rust-agent/time-bus.md#2-事件是总线上带序号的事实) | 副本依赖这一点：`1..=h` 的事件及其批次终点不会改变，所以之后取的、经过终点检查的切片等于之后做的读取 |
 | 只共享不可变事实；不推送重放；不做能力快照；不共享能力状态 | [时间总线 §2](../../../architecture/rust-agent/time-bus.md#2-事件是总线上带序号的事实)（每份状态只有一个所有者，只依据自己消费到的事件决定）；[timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描)（不为优化增加业务状态） | 副本保存的是实时分发交给每个订阅者的 `Arc<AgentEvent>`（`Committed(Arc<AgentEvent>)`），每条带着存储随它返回的批次终点，不含任何能力状态。每个读者自己调用读取，折叠进自己的状态 |
 | 有界读取：分段读取，每段结束释放连接 | [timeline-storage §4](../../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) | 副本由现有的存储读取填充，带着它的分段和 #213 的有界内容缓存 |
@@ -132,7 +132,7 @@ v17
 
 Timeline 只持有打开期间的弱引用，所以打开期间随阶段变化结束，不需要自己的调用点；生命周期随作用域一起丢弃时也会丢弃它。
 
-恢复一个接一个地打开分支，所以恢复期间一个 Session 同时至多有一份副本，最后一份在 Session 发布之前丢弃。运行时新建的分支各自独立打开：并发构建的子分支各持一份自己祖先链的副本（§5）。装配遵循本次打开范围内的无进展间隔（[How Dim uses rutis](../../../design/rutis-usage.md#appendix-a-rust-binding)）；行首次激活、打开派发序号前进和回执完成会重置间隔。存储读取有 I/O 取消预算，重放没有固定总期限。失败或取消会回滚打开过程并离开 `Loading`。
+恢复一个接一个地打开分支，所以恢复期间一个 Session 同时至多有一份副本，最后一份在 Session 发布之前丢弃。运行时新建的分支各自独立打开：并发构建的子分支各持一份自己祖先链的副本（§5）。装配遵循本次打开范围内的无进展间隔（[How Lacus uses rutis](../../../design/rutis-usage.md#appendix-a-rust-binding)）；行首次激活、打开派发序号前进和回执完成会重置间隔。存储读取有 I/O 取消预算，重放没有固定总期限。失败或取消会回滚打开过程并离开 `Loading`。
 
 打开期间是运行时自己的单位；恢复就是一个所有分支都以 `branch/resume` 打开的 Session。同一个打开期间也服务运行时新建的分支（TimelineTree 的 `branch`、`create_main`）和预先准备的 Session（fork）：新的子分支自己没有事件，但打开时会把祖先链重读好几次（§7）。运行时不需要知道它构建的是哪一种。
 
@@ -289,7 +289,7 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 
 子分支（一次 plain Session 的恢复跟踪，子分支截于 `main` 第 3,002 条事件；只计次数，见 §7）：`main` 的前缀在 #224 上被读 5 次，原型下 2 次；子分支自己的事件分别是 11 次和 2 次。
 
-**创建 Session。** 同样的几轮中，`main` 与 #224 创建一个 Session 用 9 ms（plain、tools）和 39 ms（product），原型下是 21 到 24 ms 和 51 ms，尽管新的 `main` 不开始打开期间（`h` = 0，没有祖先链）。原因在存储的写入任务：当时两轮开始时间至少间隔 20 ms（[storage/timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs)、[timeline-storage §3](../../../architecture/rust-agent/timeline-storage.md#3-写入与发布)）。原型的恢复在它自己的 `branch/resume` 那一轮之后 20 ms 内就结束了，所以创建的第一轮要等待。在创建之前暂停 40 ms，原型的创建是 9 ms（plain）和 36 ms（product）。同样的节奏也拉长了原型在小规模恢复中的 `branch/resume` 追加（plain 1k 时 8.5 ms 对 4.1 ms），所以 1k 的比值低估了收益。
+**创建 Session。** 同样的几轮中，`main` 与 #224 创建一个 Session 用 9 ms（plain、tools）和 39 ms（product），原型下是 21 到 24 ms 和 51 ms，尽管新的 `main` 不开始打开期间（`h` = 0，没有祖先链）。原因在存储的写入任务：当时两轮开始时间至少间隔 20 ms（[storage/timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs)、[timeline-storage §3](../../../architecture/rust-agent/timeline-storage.md#3-写入与发布)）。原型的恢复在它自己的 `branch/resume` 那一轮之后 20 ms 内就结束了，所以创建的第一轮要等待。在创建之前暂停 40 ms，原型的创建是 9 ms（plain）和 36 ms（product）。同样的节奏也拉长了原型在小规模恢复中的 `branch/resume` 追加（plain 1k 时 8.5 ms 对 4.1 ms），所以 1k 的比值低估了收益。
 
 **实现。** 在 #235 上按同样的方式测量：第 2 阶段之前的 `main`（0fb1d2bf，v16 加 #213）、v17（ae1bbe72）和 #235 的发布构建，都使用 #235 提交的 `restore_cost` 测量程序（两个基线不含其中的打开期间计数）；v16 的 Session 由 v16 构建生成，v17 的 Session 由 v17 构建生成，#235 也恢复这些 Session；每个规模交错两轮、每轮恢复七次，取两轮中位数的平均。恢复加首次 idle（ms）以及恢复期间的堆峰值（MB）：
 
@@ -315,10 +315,10 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 
 | 模块或内容 | 改动 | 理由 |
 | --- | --- | --- |
-| `dim-agent-runtime` `core/timeline.rs` | 在已提交历史读取路径中加入打开期间的副本：两个接缝（本分支部分、祖先链）和开始打开期间的函数（crate 私有） | 读取成本是 Timeline 自己的 |
-| `dim-agent-runtime` `assembly.rs`、`config.rs` | `BranchScopePlugin` 开始打开期间；`BranchLifecycle` 持有它，分支离开 `Loading` 时丢弃 | 分支生命周期已划定 `Loading`；`TimelineContext` 不变 |
+| `lacus-agent-runtime` `core/timeline.rs` | 在已提交历史读取路径中加入打开期间的副本：两个接缝（本分支部分、祖先链）和开始打开期间的函数（crate 私有） | 读取成本是 Timeline 自己的 |
+| `lacus-agent-runtime` `assembly.rs`、`config.rs` | `BranchScopePlugin` 开始打开期间；`BranchLifecycle` 持有它，分支离开 `Loading` 时丢弃 | 分支生命周期已划定 `Loading`；`TimelineContext` 不变 |
 | `testing` 特性 | `Agent::live_openings`：该 Agent 存活的分支打开期间数，无论是否已有副本，供 §14 的释放检查使用，类似 #224 的节点加载计数；发布构建不计数 | 构建失败或取消后没有公开调用能触及该 Timeline，否则无法观察它是否释放；读取次数不需要钩子（用计数存储即可） |
-| `dim-app-server` `examples/restore_cost.rs` | 堆峰值与存活字节、带范围的存储调用、可选的子分支和创建前的可选暂停、首次 idle 时存活的打开期间 | §8 以及 §14 第 8、9 条的测量；不做断言 |
+| `lacus-app-server` `examples/restore_cost.rs` | 堆峰值与存活字节、带范围的存储调用、可选的子分支和创建前的可选暂停、首次 idle 时存活的打开期间 | §8 以及 §14 第 8、9 条的测量；不做断言 |
 | Dispatcher、热窗口、`TimelineStore`、存储、事件类型、样本、能力、插件、协议 | 无 | §3 |
 | 新增公开内容 | 无 | 不新增事件、服务、方法、wire 字段或配置；`Agent::live_openings` 只在 `testing` 特性下存在 |
 
@@ -386,11 +386,11 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 
 1. **每个打开期间解码一次。** 通过计数存储恢复一个 `defaults::install` 的 Session，无论有多少个重建的能力，每个分支自己的历史 `1..=h` 在恢复期间至多从存储读取一次（即填充；§17 起 TimelineTree 从副本读取恢复事实，子分支的创建检查从开头分页读取，止于它的第一个排队输入）；`h` 之后的读取只覆盖打开期间写入的事件。有子分支时，它的祖先链在其打开期间只读一次（另加 TimelineTree 在父分支上的截点校验）。
 2. **每个读者看到同样的事件。** 现有的恢复、重载和分支流程测试不改即通过，包括有未完成工作的恢复（打开期间写入结算终态，读者固定的 `S` 不同）、压缩检查点（从 `resume` 读取）和子分支。
-3. **原子批次终点。** 在现有的恢复流程中（`crates/dim-agent-capabilities/tests/branch_flow.rs` 的恢复用例，其分支探针在分支打开期间就能拿到 Timeline），序号 1 和 2 是一个已持久化的批次且 `h >= 2`：重建读取 `local(..=S)` 填充副本之后，`local(..=1)`、`history(Some(1))` 和 `context(1)` 以 `InvalidInput` 失败，而 `local(..=2)`（整个批次）返回事件 1 和 2，`local(2..=2)`（起点在批次内部、终点在批次边界）返回事件 2。每个结果都等于激活之后（读存储时）同样读取的结果。
+3. **原子批次终点。** 在现有的恢复流程中（`crates/lacus-agent-capabilities/tests/branch_flow.rs` 的恢复用例，其分支探针在分支打开期间就能拿到 Timeline），序号 1 和 2 是一个已持久化的批次且 `h >= 2`：重建读取 `local(..=S)` 填充副本之后，`local(..=1)`、`history(Some(1))` 和 `context(1)` 以 `InvalidInput` 失败，而 `local(..=2)`（整个批次）返回事件 1 和 2，`local(2..=2)`（起点在批次内部、终点在批次边界）返回事件 2。每个结果都等于激活之后（读存储时）同样读取的结果。
 4. **释放。** `restore_session` 返回后没有持有副本的打开期间（`Agent::live_openings`，`testing`），之后的 `local(..)` 读存储。恢复失败（某个分支的重建读取失败、注入的读取失败）以及恢复被 `Agent::close` 或 Session 关闭取消之后，同样没有持有副本的打开期间。
 5. **失败。** 注入的填充读取失败使恢复以与现在相同的存储错误失败；下一次恢复成功。
 6. **打开期间之外的读者。** 在活跃分支中重载的能力读存储。
-7. **冻结合同。** `crates/dim-agent-types/tests/fixtures/` 与 `*_contract.rs` 测试不变。
+7. **冻结合同。** `crates/lacus-agent-types/tests/fixtures/` 与 `*_contract.rs` 测试不变。
 
 **测量（在实现 PR 中报告）：**
 
@@ -410,7 +410,7 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 
 ## 17. TimelineTree 的恢复事实
 
-#239 是 §16 第 2 项的后续工作。所有者：TimelineTree（[timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs)），核心机制负责线。
+#239 是 §16 第 2 项的后续工作。所有者：TimelineTree（[timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs)），核心机制负责线。
 
 **问题。** 有了 §4，恢复仍要从存储读取每个分支自己的历史 `1..=h` 两次：TimelineTree 在构建分支之前的扫描（读取 B），以及打开期间的填充。这次扫描找两项事实。一是该分支记录的创建失败（`branch/create-failed`），它们使对应的子分支不再启动；二是仅对子分支而言，它的创建是否完成：`branch/start` 之后有一个排队输入。3k 到 10k 条事件时，这次扫描占恢复耗时的 27% 到 30%（#239）。
 

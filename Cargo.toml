@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/dim-agent-types", "crates/dim-agent-runtime", "crates/dim-agent-capabilities", "crates/dim-agent-aimux", "crates/dim-agent-attachments", "crates/dim-agent-questions", "crates/dim-agent-scheduler", "crates/dim-app-server", "crates/dim-client", "crates/dim-acp", "crates/dim-cli", "crates/lacus-account", "crates/dim-session-title", "crates/dim-goal", "crates/dim-auto-review", "crates/dimcode", "xtask", "tests/extension-a", "tests/extension-b", "tests/integration"]
+members = ["crates/lacus-agent-types", "crates/lacus-agent-runtime", "crates/lacus-agent-capabilities", "crates/lacus-agent-aimux", "crates/lacus-agent-attachments", "crates/lacus-agent-questions", "crates/lacus-agent-scheduler", "crates/lacus-app-server", "crates/lacus-client", "crates/lacus-acp", "crates/lacus-cli", "crates/lacus-account", "crates/lacus-session-title", "crates/lacus-goal", "crates/lacus-auto-review", "crates/lacus", "xtask", "tests/extension-a", "tests/extension-b", "tests/integration"]
 exclude = ["vendor/aimux", "vendor/grok-build"]
 
 [workspace.package]
@@ -15,21 +15,21 @@ rutis = "0.19.3"
 rutis-loader = { version = "0.19.3", features = ["node"] }
 rutis-bridge = "0.19.3"
 schemars = "1"
-dim-agent-types = { path = "crates/dim-agent-types" }
-dim-agent-runtime = { path = "crates/dim-agent-runtime" }
-dim-agent-capabilities = { path = "crates/dim-agent-capabilities" }
-dim-agent-aimux = { path = "crates/dim-agent-aimux" }
-dim-agent-attachments = { path = "crates/dim-agent-attachments" }
-dim-agent-questions = { path = "crates/dim-agent-questions" }
+lacus-agent-types = { path = "crates/lacus-agent-types" }
+lacus-agent-runtime = { path = "crates/lacus-agent-runtime" }
+lacus-agent-capabilities = { path = "crates/lacus-agent-capabilities" }
+lacus-agent-aimux = { path = "crates/lacus-agent-aimux" }
+lacus-agent-attachments = { path = "crates/lacus-agent-attachments" }
+lacus-agent-questions = { path = "crates/lacus-agent-questions" }
 aimux-core = { path = "vendor/aimux/aimux-core" }
 aimux-provider-utils = { path = "vendor/aimux/aimux-provider-utils" }
 aimux-providers = { path = "vendor/aimux/aimux-providers", default-features = false }
-dim-app-server = { path = "crates/dim-app-server" }
-dim-session-title = { path = "crates/dim-session-title" }
-dim-goal = { path = "crates/dim-goal" }
-dim-auto-review = { path = "crates/dim-auto-review" }
-dim-client = { path = "crates/dim-client" }
-dim-acp = { path = "crates/dim-acp" }
+lacus-app-server = { path = "crates/lacus-app-server" }
+lacus-session-title = { path = "crates/lacus-session-title" }
+lacus-goal = { path = "crates/lacus-goal" }
+lacus-auto-review = { path = "crates/lacus-auto-review" }
+lacus-client = { path = "crates/lacus-client" }
+lacus-acp = { path = "crates/lacus-acp" }
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "sync", "macros", "time", "net", "process", "io-util", "signal", "fs"] }
 tokio-util = { version = "0.7.19", features = ["rt"] }
 serde = { version = "1.0", features = ["derive", "rc"] }

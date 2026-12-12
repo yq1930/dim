@@ -76,11 +76,11 @@ including `δ = 0.05`, is §13.4's.
 ### 2.3 The OpenAI Responses class could not run
 
 [Code] The request builder asks for the native reasoning continuation data
-(`include: ["reasoning.encrypted_content"]`, `crates/dim-agent-aimux/src/request/native.rs:233-234`)
+(`include: ["reasoning.encrypted_content"]`, `crates/lacus-agent-aimux/src/request/native.rs:233-234`)
 and, for an effort other than `none`, a reasoning summary. [Measured] Of the 20 recorded replies,
 19 carried a reasoning summary and none carried the encrypted content. [Code] The reply reader
 fails any finished reply whose thinking parts lack that continuation data
-(`crates/dim-agent-aimux/src/stream.rs:261-273`), so 18 of the 19 recorded runs of the `inherit`
+(`crates/lacus-agent-aimux/src/stream.rs:261-273`), so 18 of the 19 recorded runs of the `inherit`
 arm failed with "Model thinking is missing native continuation metadata"; the one that completed
 is the one whose reply carried no reasoning. The class therefore measures the endpoint-driver
 pairing, not summary quality, and no arm of it enters a decision. The rule is rerun for that
@@ -272,7 +272,7 @@ requests returned no thinking and completed.
 [Measured] A probe after the run (2026-10-29) sent the endpoint two one-word requests, one
 declaring thinking disabled and one enabling it with a budget of 1,024 tokens: both replies carried
 thinking and no signature. In that state every request to the endpoint fails in the reply reader
-(`crates/dim-agent-aimux/src/stream.rs:261-273`), whatever reasoning it asks for.
+(`crates/lacus-agent-aimux/src/stream.rs:261-273`), whatever reasoning it asks for.
 
 [Code] The strategy the runner calls is the product one, so a compaction on that endpoint in that
 state is such a request and fails, with its outcome recorded as failed; the reader is the one every

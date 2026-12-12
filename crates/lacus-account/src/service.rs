@@ -1,7 +1,7 @@
 //! The Lacus account service's HTTP contract (`lacus-account-server`,
 //! `docs/api.md`), validated where its replies enter the provider.
 use crate::{Result, usage::Call};
-use dim_app_server::managed_provider::{ManagedError, management::Usage};
+use lacus_app_server::managed_provider::{ManagedError, management::Usage};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};

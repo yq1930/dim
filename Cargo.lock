@@ -1020,390 +1020,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dim-acp"
-version = "0.1.0-alpha.18"
-dependencies = [
- "agent-client-protocol",
- "base64 0.22.1",
- "dim-agent-types",
- "dim-client",
- "futures-util",
- "rutis",
- "serde",
- "serde_json",
- "tempfile",
- "time",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "dim-agent-aimux"
-version = "0.1.0-alpha.18"
-dependencies = [
- "aimux-core",
- "aimux-provider-utils",
- "aimux-providers",
- "async-stream",
- "async-trait",
- "axum",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "futures",
- "futures-util",
- "http",
- "reqwest 0.12.28",
- "rutis",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "uuid",
- "wiremock",
-]
-
-[[package]]
-name = "dim-agent-attachments"
-version = "0.1.0-alpha.18"
-dependencies = [
- "base64 0.23.1",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "rutis",
- "serde",
-]
-
-[[package]]
-name = "dim-agent-capabilities"
-version = "0.1.0-alpha.18"
-dependencies = [
- "base64 0.23.1",
- "chrono",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "encoding_rs",
- "futures-util",
- "globset",
- "grep-matcher",
- "grep-regex",
- "grep-searcher",
- "iana-time-zone",
- "ignore",
- "image",
- "libc",
- "pdf-extract",
- "portable-pty",
- "regex",
- "rutis",
- "rutis-bridge",
- "serde",
- "serde_json",
- "sha2",
- "similar",
- "thiserror 2.0.20",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "dim-agent-integration-tests"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "futures-util",
- "rutis",
- "rutis-bridge",
- "rutis-loader",
- "serde_json",
- "test-extension-a",
- "test-extension-b",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "dim-agent-questions"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "futures-util",
- "rutis",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "dim-agent-runtime"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-runtime",
- "dim-agent-types",
- "futures-util",
- "rutis",
- "rutis-bridge",
- "rutis-loader",
- "schemars 1.2.2",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dim-agent-scheduler"
-version = "0.1.0-alpha.18"
-dependencies = [
- "chrono",
- "chrono-tz",
- "croner",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
- "dim-client",
- "futures-util",
- "rusqlite",
- "rutis",
- "rutis-bridge",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.20",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dim-agent-types"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "dim-app-server"
-version = "0.1.0-alpha.18"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "bytes",
- "core-foundation",
- "dim-agent-aimux",
- "dim-agent-attachments",
- "dim-agent-capabilities",
- "dim-agent-questions",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
- "encoding_rs",
- "flate2",
- "foldhash 0.2.0",
- "futures-util",
- "getrandom 0.3.4",
- "hmac",
- "html-escape",
- "http",
- "http-body-util",
- "hyper",
- "hyper-util",
- "jsonschema",
- "libc",
- "regex",
- "reqwest 0.12.28",
- "reqwest 0.13.5",
- "rmcp",
- "rusqlite",
- "rustls",
- "rustls-native-certs",
- "rustls-pki-types",
- "rutis",
- "rutis-bridge",
- "rutis-loader",
- "serde",
- "serde_jcs",
- "serde_json",
- "sha2",
- "tar",
- "thiserror 2.0.20",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "url",
- "uuid",
- "webpki-roots",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
-name = "dim-auto-review"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
- "rutis",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "dim-cli"
-version = "0.1.0-alpha.18"
-dependencies = [
- "anstyle",
- "base64 0.22.1",
- "crossterm",
- "dim-acp",
- "dim-agent-capabilities",
- "dim-agent-types",
- "dim-client",
- "ignore",
- "image",
- "libc",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "portable-pty",
- "qrcode",
- "ratatui",
- "reqwest 0.12.28",
- "rutis",
- "rutis-bridge",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "tokio-util",
- "unicode-segmentation",
- "unicode-width 0.2.0",
- "url",
- "uuid",
- "windows-sys 0.61.2",
- "xai-grok-markdown",
- "xai-ratatui-inline",
- "xai-ratatui-textarea",
-]
-
-[[package]]
-name = "dim-client"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-types",
- "libc",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "dim-goal"
-version = "0.1.0-alpha.18"
-dependencies = [
- "dim-agent-aimux",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
- "dim-client",
- "futures-util",
- "rutis",
- "rutis-loader",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
-name = "dim-session-title"
-version = "0.1.0-alpha.18"
-dependencies = [
- "axum",
- "dim-agent-aimux",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-scheduler",
- "dim-agent-types",
- "dim-app-server",
- "dim-client",
- "futures-util",
- "regex",
- "rutis",
- "rutis-bridge",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "dimcode"
-version = "0.1.0-alpha.18"
-dependencies = [
- "agent-client-protocol-schema",
- "base64 0.22.1",
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-scheduler",
- "dim-agent-types",
- "dim-app-server",
- "dim-auto-review",
- "dim-cli",
- "dim-goal",
- "dim-session-title",
- "image",
- "lacus-account",
- "libc",
- "rusqlite",
- "rutis",
- "rutis-bridge",
- "serde_json",
- "sha2",
- "tokio",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2625,13 +2241,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "lacus"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "agent-client-protocol-schema",
+ "base64 0.22.1",
+ "image",
+ "lacus-account",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-scheduler",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "lacus-auto-review",
+ "lacus-cli",
+ "lacus-goal",
+ "lacus-session-title",
+ "libc",
+ "rusqlite",
+ "rutis",
+ "rutis-bridge",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "lacus-account"
 version = "0.1.0-alpha.18"
 dependencies = [
- "dim-agent-capabilities",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
  "reqwest 0.12.28",
  "rutis",
  "serde",
@@ -2640,6 +2284,362 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-acp"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "agent-client-protocol",
+ "base64 0.22.1",
+ "futures-util",
+ "lacus-agent-types",
+ "lacus-client",
+ "rutis",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-agent-aimux"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "aimux-core",
+ "aimux-provider-utils",
+ "aimux-providers",
+ "async-stream",
+ "async-trait",
+ "axum",
+ "futures",
+ "futures-util",
+ "http",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "reqwest 0.12.28",
+ "rutis",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
+name = "lacus-agent-attachments"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "base64 0.23.1",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "rutis",
+ "serde",
+]
+
+[[package]]
+name = "lacus-agent-capabilities"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "encoding_rs",
+ "futures-util",
+ "globset",
+ "grep-matcher",
+ "grep-regex",
+ "grep-searcher",
+ "iana-time-zone",
+ "ignore",
+ "image",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "libc",
+ "pdf-extract",
+ "portable-pty",
+ "regex",
+ "rutis",
+ "rutis-bridge",
+ "serde",
+ "serde_json",
+ "sha2",
+ "similar",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "lacus-agent-integration-tests"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "futures-util",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "rutis",
+ "rutis-bridge",
+ "rutis-loader",
+ "serde_json",
+ "test-extension-a",
+ "test-extension-b",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-agent-questions"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "futures-util",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "rutis",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "lacus-agent-runtime"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "futures-util",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "rutis",
+ "rutis-bridge",
+ "rutis-loader",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-agent-scheduler"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "croner",
+ "futures-util",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "lacus-client",
+ "rusqlite",
+ "rutis",
+ "rutis-bridge",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-agent-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lacus-app-server"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "core-foundation",
+ "encoding_rs",
+ "flate2",
+ "foldhash 0.2.0",
+ "futures-util",
+ "getrandom 0.3.4",
+ "hmac",
+ "html-escape",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jsonschema",
+ "lacus-agent-aimux",
+ "lacus-agent-attachments",
+ "lacus-agent-capabilities",
+ "lacus-agent-questions",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "libc",
+ "regex",
+ "reqwest 0.12.28",
+ "reqwest 0.13.5",
+ "rmcp",
+ "rusqlite",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
+ "rutis",
+ "rutis-bridge",
+ "rutis-loader",
+ "serde",
+ "serde_jcs",
+ "serde_json",
+ "sha2",
+ "tar",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "webpki-roots",
+ "windows-sys 0.61.2",
+ "zip",
+]
+
+[[package]]
+name = "lacus-auto-review"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "rutis",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "lacus-cli"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "anstyle",
+ "base64 0.22.1",
+ "crossterm",
+ "ignore",
+ "image",
+ "lacus-acp",
+ "lacus-agent-capabilities",
+ "lacus-agent-types",
+ "lacus-client",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "portable-pty",
+ "qrcode",
+ "ratatui",
+ "reqwest 0.12.28",
+ "rutis",
+ "rutis-bridge",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "unicode-segmentation",
+ "unicode-width 0.2.0",
+ "url",
+ "uuid",
+ "windows-sys 0.61.2",
+ "xai-grok-markdown",
+ "xai-ratatui-inline",
+ "xai-ratatui-textarea",
+]
+
+[[package]]
+name = "lacus-client"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "lacus-agent-types",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "lacus-goal"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "futures-util",
+ "lacus-agent-aimux",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "lacus-client",
+ "rutis",
+ "rutis-loader",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "lacus-session-title"
+version = "0.1.0-alpha.18"
+dependencies = [
+ "axum",
+ "futures-util",
+ "lacus-agent-aimux",
+ "lacus-agent-capabilities",
+ "lacus-agent-runtime",
+ "lacus-agent-scheduler",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "lacus-client",
+ "regex",
+ "rutis",
+ "rutis-bridge",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
  "uuid",
 ]
 
@@ -4715,7 +4715,7 @@ dependencies = [
 name = "test-extension-a"
 version = "0.1.0-alpha.18"
 dependencies = [
- "dim-agent-runtime",
+ "lacus-agent-runtime",
  "rutis",
 ]
 
@@ -4723,7 +4723,7 @@ dependencies = [
 name = "test-extension-b"
 version = "0.1.0-alpha.18"
 dependencies = [
- "dim-agent-runtime",
+ "lacus-agent-runtime",
  "rutis",
  "test-extension-a",
 ]
@@ -5728,17 +5728,17 @@ name = "xtask"
 version = "0.1.0-alpha.18"
 dependencies = [
  "axum",
- "dim-agent-aimux",
- "dim-agent-attachments",
- "dim-agent-capabilities",
- "dim-agent-questions",
- "dim-agent-runtime",
- "dim-agent-types",
- "dim-app-server",
- "dim-client",
- "dim-goal",
- "dim-session-title",
  "futures-util",
+ "lacus-agent-aimux",
+ "lacus-agent-attachments",
+ "lacus-agent-capabilities",
+ "lacus-agent-questions",
+ "lacus-agent-runtime",
+ "lacus-agent-types",
+ "lacus-app-server",
+ "lacus-client",
+ "lacus-goal",
+ "lacus-session-title",
  "rusqlite",
  "rutis",
  "rutis-bridge",

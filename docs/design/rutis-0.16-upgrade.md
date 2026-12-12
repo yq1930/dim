@@ -6,7 +6,7 @@ Status: implemented by phase P1 (#379) of the
 [中文](../zh/design/rutis-0.16-upgrade.md)
 
 The upgrade moves `rutis`, `rutis-loader`, `rutis-bridge` and the bundled Node packages from 0.12.1
-to 0.16.0. Dim is unreleased, so the upgrade keeps no compatibility path: where the flat bus makes an
+to 0.16.0. Lacus is unreleased, so the upgrade keeps no compatibility path: where the flat bus makes an
 existing shape unnecessary, the shape goes in the same change, together with the TypeScript SDK, the
 repository's plugins and their tests. The plugin contract's later phases make the other contract
 changes.
@@ -16,7 +16,7 @@ changes.
 | Item | Now | Target |
 | --- | --- | --- |
 | `Cargo.toml` workspace dependencies | `rutis`, `rutis-loader` (`node`), `rutis-bridge` 0.12.1 | 0.16.0; `rutis-macros` arrives through `rutis` |
-| `crates/dim-app-server` build dependency | `rutis-bridge` 0.12.1 with `exports` | 0.16.0 with `exports` |
+| `crates/lacus-app-server` build dependency | `rutis-bridge` 0.12.1 with `exports` | 0.16.0 with `exports` |
 | `runtime/package.json` | `@arcships/rutis-runtime`, `@arcships/rutis` 0.12.1 | 0.16.0 |
 | `runtime/plugins/{web,workflow,session-title}/package.json` | `@arcships/rutis` 0.12.1 | 0.16.0 |
 | Authoring pin | [authoring guide](../typescript-plugin-authoring.md): "main uses 0.12.1" | 0.16.0 |
@@ -27,11 +27,11 @@ and their lock files therefore move together. Upgrading only the Rust side leave
 row unable to connect.
 
 Not in scope: `rutis-host`, Go, Swift and Kotlin runtimes, dylib plugins, node links and Cordis
-mounts. Dim does not use them.
+mounts. Lacus does not use them.
 
 ## 2. What changed between 0.12.1 and 0.16.0
 
-| Version | What matters to Dim |
+| Version | What matters to Lacus |
 | --- | --- |
 | 0.13 | Unified events: listeners are found by name, payloads are serde, one listener table, five modes; instance-keyed event APIs removed; `Process::emit`, `.emits` and `Mount.emits` removed; `events-v2` handshake. Plugin API 3; API 2 plugins still load |
 | 0.15 (no 0.14) | `#[rutis::service]`, `rutis-macros`, `Loader::waiting_for`; the local runtime greeting timeout is 30 s; a one-field error's `code` is its type name |
@@ -41,7 +41,7 @@ mounts. Dim does not use them.
 Plugin traits (`Plugin`, `TypedPlugin`, `Deps`), effects, `TypeKey` with instances, instanced
 loader groups, `Build`, `ServiceCatalog` and `Exports` keep their 0.12.1 contracts.
 
-### 2.1 Rust kernel APIs Dim calls
+### 2.1 Rust kernel APIs Lacus calls
 
 | 0.12.1 | 0.16.0 |
 | --- | --- |
@@ -62,31 +62,31 @@ loader groups, `Build`, `ServiceCatalog` and `Exports` keep their 0.12.1 contrac
 `TypeKey::instance`, `with_instance` and `keyed_dynamic` are unchanged; only event keys lose
 instance identity.
 
-### 2.2 Bridge and loader APIs Dim calls
+### 2.2 Bridge and loader APIs Lacus calls
 
 | 0.12.1 | 0.16.0 |
 | --- | --- |
 | `LocalRuntime::emits([..])`, `RuntimePlugin::emits` | Removed: runtime listeners register themselves on the host bus |
 | `Process::emit(name, args)`, which waited for all listeners | Removed: dispatch on `ctx.events()` with `EventKey::<rutis_bridge::events::Args>::dynamic(name)`; `parallel` is the waiting form |
-| `Mount.emits`, `Mount.events` | Removed. `Mount` gains `ctx` and `runtime`. Dim never builds a `Mount` itself |
+| `Mount.emits`, `Mount.events` | Removed. `Mount` gains `ctx` and `runtime`. Lacus never builds a `Mount` itself |
 | `Process::load_row(key, entry, config, isolate, inject)` | One more last parameter, `scope: &[rutis::Scope]`: `&[]` at the root, `&ctx.scope()` in an instance. It describes listeners only |
 
-### 2.3 Behaviour changes that touch Dim's correctness
+### 2.3 Behaviour changes that touch Lacus's correctness
 
-- **The flat bus** is the change Dim must design around (§4).
+- **The flat bus** is the change Lacus must design around (§4).
 - `emit` still returns at once. A listener's failure goes to the error sink, never to the emitter.
 - **One name's events no longer wait for each other's listeners.** 0.12.1 dispatched one name's
   `emit`s serially: an event's listeners ran only after every listener of the previous event had
   finished. On 0.16 they start once those listeners have started, so a listener that awaits holds
-  nothing back. Dim's listeners do their ordered work before their first await, so delivery order and
+  nothing back. Lacus's listeners do their ordered work before their first await, so delivery order and
   Rpc's delivery fence are unchanged; the barrier tests now hold a listener's synchronous part to
-  model a slow bus ([How Dim uses rutis §5](rutis-usage.md#5-the-event-bus)).
+  model a slow bus ([How Lacus uses rutis §5](rutis-usage.md#5-the-event-bus)).
 - Unloading takes a row's listeners off the bus, cancels running calls through `ctx.cancelled()` and
   waits for them up to `RUTIS_SHUTDOWN_TIMEOUT` (10 s).
 - Events emitted from Rust reach TypeScript, Python and Go listeners with no declaration, so the serde
   form of a public event is visible to every runtime.
 
-## 3. Dim's current usage
+## 3. Lacus's current usage
 
 Counted in `crates`, `tests` and `xtask` at dd87f6af: 10 `Event` implementations, 23 listener
 implementations, 46 `EventKey` uses, 16 `emit` and 2 `parallel` sites, 2 `waterfall_sync` sites,
@@ -94,14 +94,14 @@ implementations, 46 `EventKey` uses, 16 `emit` and 2 `parallel` sites, 2 `waterf
 
 | Event | Name | Payload | serde today |
 | --- | --- | --- | --- |
-| `SessionBroadcastEvent` (`dim-agent-capabilities/src/session_broadcast.rs`) | `session.broadcast`, dispatched under `session/{id}` | `Arc<AgentEvent>`, `Arc<SessionNotice>`, `Fence`, `Closed` | No derive; `SessionNotice` is `Serialize` only |
-| `Committed` (`dim-agent-runtime/src/core/dispatcher.rs:15`) | `timeline.committed` | `Arc<AgentEvent>` | No derive |
-| `BeforeCommit` (`dim-agent-runtime/src/core/timeline.rs:27`) | `timeline.before` | `EventDraft` and local trace steps | No; the steps are not serde |
-| `SettingsChanged` (`dim-agent-capabilities/src/settings.rs:24`) | dispatched under `settings/{source}` | `source`, scope, revision | Yes |
-| `CatalogChanged` (`dim-agent-capabilities/src/skills/catalog.rs:32`) | `skills.catalog_changed` | `u64` version | No derive |
+| `SessionBroadcastEvent` (`lacus-agent-capabilities/src/session_broadcast.rs`) | `session.broadcast`, dispatched under `session/{id}` | `Arc<AgentEvent>`, `Arc<SessionNotice>`, `Fence`, `Closed` | No derive; `SessionNotice` is `Serialize` only |
+| `Committed` (`lacus-agent-runtime/src/core/dispatcher.rs:15`) | `timeline.committed` | `Arc<AgentEvent>` | No derive |
+| `BeforeCommit` (`lacus-agent-runtime/src/core/timeline.rs:27`) | `timeline.before` | `EventDraft` and local trace steps | No; the steps are not serde |
+| `SettingsChanged` (`lacus-agent-capabilities/src/settings.rs:24`) | dispatched under `settings/{source}` | `source`, scope, revision | Yes |
+| `CatalogChanged` (`lacus-agent-capabilities/src/skills/catalog.rs:32`) | `skills.catalog_changed` | `u64` version | No derive |
 | `ToolsChanged`, `ToolProviderChanged` (`tool_registry.rs:29`, `:36`) | `tools.changed`, `tools.provider_changed` | unit | No derive |
-| `ProjectAuthorized` (`dim-app-server/src/settings.rs:78`) | `settings.project_authorized` | `root`, `cwd` | Yes |
-| `SessionRestored` (`dim-app-server/src/agents.rs:84`) | `agent/session-restored` | `agent_id` and a **`Session` handle** | No; a handle is not serde |
+| `ProjectAuthorized` (`lacus-app-server/src/settings.rs:78`) | `settings.project_authorized` | `root`, `cwd` | Yes |
+| `SessionRestored` (`lacus-app-server/src/agents.rs:84`) | `agent/session-restored` | `agent_id` and a **`Session` handle** | No; a handle is not serde |
 | `UnloadedSessionDeleted` (`agents.rs:96`) | `agent/unloaded-session-deleted` | two ids | No derive |
 
 ## 4. The semantic change: one flat bus
@@ -137,8 +137,8 @@ and type-checks the authoring guide, so the authoring types and the SDK version 
 ### U2. Branch mechanism channels get private names
 
 The Dispatcher and the Timeline build their bus names from their branch instance:
-`dim/timeline/{instance}/committed` and `dim/timeline/{instance}/before`. The constructors are private
-to `dim-agent-runtime`. Parts keep using `Dispatcher::subscribe`/`listen` and `Timeline::before`, and
+`lacus/timeline/{instance}/committed` and `lacus/timeline/{instance}/before`. The constructors are private
+to `lacus-agent-runtime`. Parts keep using `Dispatcher::subscribe`/`listen` and `Timeline::before`, and
 never these names ([ADR 006 D5](../adr/006-plugin-contract.md#d5-timeline-facts-and-bus-events-are-different-things)).
 The `instance` fields of `Dispatcher` and `Timeline` stay, now to build the names. `InstanceId` is
 runtime routing only; it is never persisted or shown.
@@ -150,7 +150,7 @@ runtime routing only; it is never persisted or shown.
   [0.15 design D3.1](rutis-0.15-upgrade.md#d31-toolregistry-source-state-exists): first read at open,
   one refresh per replacement, rejections visible, no wake when nothing changed, and the task ends at
   close.
-- `tools.provider_changed` gets a per-Session private name, `dim/tools/{instance}/provider-changed`.
+- `tools.provider_changed` gets a per-Session private name, `lacus/tools/{instance}/provider-changed`.
   `tool_registry` exports its constructor, and McpSession uses it. A watch on each provider is not
   used, because ToolRegistry does not depend on optional providers ([ADR 002 D3](../adr/002-plugin-scope.md#d3-dependencies-follow-scope-and-point-from-extensions-to-the-core)).
 
@@ -218,10 +218,10 @@ bus delivers it to every Session row. The `SkillsCatalog::changes()` watch that 
 
 ### U10. The TUI leaf link moves with the binary
 
-The interactive `dimcode` process is a rutis node that the daemon dials
+The interactive `lacus` process is a rutis node that the daemon dials
 ([Tui §3.6](plugins/Tui.md#36-ui-registry-and-ui-leaves)). The upgrade changes nothing on that link:
 
-- `Accept` (`dim-cli/src/leaf.rs`) and `LeafDialer` (`dim-app-server/src/ui_leaf.rs`) implement
+- `Accept` (`lacus-cli/src/leaf.rs`) and `LeafDialer` (`lacus-app-server/src/ui_leaf.rs`) implement
   `rutis_bridge::Transport` over `transport::local::framed`; both build unchanged on 0.16.
 - Both ends are the same binary, so the handshake and the endpoint check against `LinkConfig.peer`
   move together.
@@ -233,7 +233,7 @@ The interactive `dimcode` process is a rutis node that the daemon dials
 UI events toward the agent (the leaf's link exporting `ui/*` and the daemon's importing it, Tui §3.6
 "Later") are not part of the upgrade; they waited for the flat bus and can follow it. Tui §10's
 accepted limits (the private `peer:` row, a local transport that does not listen) stay accepted: rutis
-is an external dependency, and Dim raises no requirement to it
+is an external dependency, and Lacus raises no requirement to it
 ([design rules §4](../architecture/rust-agent/principles.md#4-通过时间线扩展行为) rule 8).
 
 ## 6. Implementation plan
@@ -260,8 +260,8 @@ The full CI sequence at the workspace root, in CI order:
 5. `node --test scripts/*.test.mjs`
 6. The Node bindings as CI runs them, including `runtime/plugin-sdk.test.mjs`, the plugin tests, the
    `tsc` checks and `git diff --exit-code -- npm/branch-services.d.ts`
-7. The Node-backed Rust flows (`DIM_TEST_NODE`, `DIM_TEST_JS_RUNTIME`, `DIM_TEST_RUTIS_SDK`) and
-   `cargo test -p dimcode --test cli_flow -- --ignored`
+7. The Node-backed Rust flows (`LACUS_TEST_NODE`, `LACUS_TEST_JS_RUNTIME`, `LACUS_TEST_RUTIS_SDK`) and
+   `cargo test -p lacus --test cli_flow -- --ignored`
 
 Flow checks the suite must cover; extend existing tests only where the contract moved:
 
@@ -277,7 +277,7 @@ Flow checks the suite must cover; extend existing tests only where the contract 
 - **Restore (U6):** a restored Session is observed by Collaboration through ids.
 - **Close (U7):** branch close while a listener runs keeps bounded latency and leaves no task.
 - **Broadcast:** connection notifications are unchanged.
-- **TUI leaf (U10):** `cargo test -p dimcode --test ui_leaf` and `transport_flow ui_host::`.
+- **TUI leaf (U10):** `cargo test -p lacus --test ui_leaf` and `transport_flow ui_host::`.
 
 ## 8. Documentation to update with the upgrade
 
@@ -307,7 +307,7 @@ wire fixtures are untouched.
 
 ## 10. Requirements raised to mechanism owners
 
-None. Every decision uses rutis 0.16 as it is and Dim's existing services. The 0.15 design's R1
+None. Every decision uses rutis 0.16 as it is and Lacus's existing services. The 0.15 design's R1
 (#362) is withdrawn (U9).
 
 ## 11. Rule check
@@ -319,7 +319,7 @@ The upgrade adds no part and no event.
 | Principles §4 rules 1–3, 5–7, 9 | Unchanged: no command, handover, `before` contract, batch, context path or fact changes |
 | §4 rule 4 (core has no business meaning) | U2 and U3 are generic mechanism names; no plugin-specific handling |
 | §4 rule 8 (infrastructure unchanged by default) | The change comes from the dependency upgrade and closes inside the runtime, the capabilities crate and the App Server's relay; no requirement on rutis |
-| AGENTS rule 6 (frozen fixtures) | `crates/dim-agent-types/tests/fixtures/` is not touched |
+| AGENTS rule 6 (frozen fixtures) | `crates/lacus-agent-types/tests/fixtures/` is not touched |
 | ADR 002 D1–D5 | No placement, wiring, dependency or configuration change; D5 unchanged until the contract phases |
 | ADR 006 D5 | U2 and U3 follow it: per-instance flows are private names built by their owners |
 

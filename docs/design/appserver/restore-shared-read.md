@@ -18,9 +18,9 @@ The change is to runtime infrastructure ([principles §4](../../architecture/rus
 rule 8), so it requires review by the runtime mechanism owner, the core mechanisms lane (eric8810,
 [roadmap §3.5](../roadmap.md#35-按人按批次)). Author lane: Agents/storage (yyhhyyyyyy). Reviewers: eric8810, zerob13.
 Scope: the committed-history read path of `Timeline`
-([timeline.rs](../../../crates/dim-agent-runtime/src/core/timeline.rs)), which the branch scope starts sharing
-([assembly.rs](../../../crates/dim-agent-runtime/src/assembly.rs)) and the branch's `BranchLifecycle` stops sharing when
-the branch leaves `Loading` ([config.rs](../../../crates/dim-agent-runtime/src/config.rs)).
+([timeline.rs](../../../crates/lacus-agent-runtime/src/core/timeline.rs)), which the branch scope starts sharing
+([assembly.rs](../../../crates/lacus-agent-runtime/src/assembly.rs)) and the branch's `BranchLifecycle` stops sharing when
+the branch leaves `Loading` ([config.rs](../../../crates/lacus-agent-runtime/src/config.rs)).
 
 ## 1. Summary
 
@@ -176,7 +176,7 @@ Each row names a contract, where it is written, and the mechanism that keeps it.
 | The Timeline is each branch's time bus; capabilities consume it through the Dispatcher and rebuild by reading it | [time bus](../../architecture/rust-agent/time-bus.md), [timeline-storage §1](../../architecture/rust-agent/timeline-storage.md#1-结构与所有权) | The copy lives behind the Timeline's read functions. The Dispatcher, its hot window and subscriptions are untouched |
 | Rebuild: fix `S = Timeline::committed()` in the rebuild gate, read `local(..=S)` (own events, no ancestor prefix); the read covers terminals the old generation wrote and has not published, without waiting for persistence or the Dispatcher | [single-tree, capability reload protocol](../../architecture/rust-agent/single-tree.md#能力重载协议) row "重建" | Capabilities call the same function with the same `S` and receive the same events. The copy covers only `1..=h`, which was stored before the Timeline existed; everything after `h`, including unpublished terminals, is read from the hot window and the store as today |
 | `query`, `batch_end` and the checkpoint selection: signatures and semantics | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#4-读取) | Unchanged, errors included. `through` runs as today. A slice is selected by sequence, so it holds exactly the events a store read of that range returns, and it is served only after the store's end check (next row) |
-| A range may start inside an atomic batch; its end must be a batch boundary, or the read fails with `InvalidInput` | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) "分段读取" row; `TimelineStore::read` ([timeline_store.rs](../../../crates/dim-agent-runtime/src/timeline_store.rs)) | Today the stores check the end with `StoredEvent.batch_end`, and the restored hot window holds nothing for `1..=h`. The copy keeps each event's batch end from the fill and runs the same check on the end of every slice, own or ancestor, before serving it (§4.3) |
+| A range may start inside an atomic batch; its end must be a batch boundary, or the read fails with `InvalidInput` | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) "分段读取" row; `TimelineStore::read` ([timeline_store.rs](../../../crates/lacus-agent-runtime/src/timeline_store.rs)) | Today the stores check the end with `StoredEvent.batch_end`, and the restored hot window holds nothing for `1..=h`. The copy keeps each event's batch end from the fill and runs the same check on the end of every slice, own or ancestor, before serving it (§4.3) |
 | Events are facts once sequenced; order is the sequence only | [time bus §1, §2](../../architecture/rust-agent/time-bus.md#2-事件是总线上带序号的事实) | The copy depends on it: events `1..=h` and their batch ends never change, so a slice taken later, with its end check, equals a read taken later |
 | Only immutable facts are shared; no push replay; no capability snapshot; no shared capability state | [time bus §2](../../architecture/rust-agent/time-bus.md#2-事件是总线上带序号的事实) (each state has one owner, decided from the events it consumed); [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) (no business state for an optimization) | The copy holds the `Arc<AgentEvent>` values live dispatch hands every subscriber (`Committed(Arc<AgentEvent>)`), each with the batch end the store returned with it, and no capability state. Each reader calls the read itself and folds into its own state |
 | Bounded reads: segments, connection released after each | [timeline-storage §4](../../architecture/rust-agent/timeline-storage.md#有界读取与恢复扫描) | The copy is filled by today's store read, with its segments and #213's bounded content cache |
@@ -205,7 +205,7 @@ its own; a lifecycle dropped with its scope drops it too.
 A restore opens branches one at a time, so at most one copy of the Session exists at a time during a restore, and the
 last one is dropped before the Session is published. Branches created at runtime open independently: concurrent child
 builds each hold their own copy of their ancestry (§5). Assembly follows the opening's scoped inactivity interval
-([How Dim uses rutis](../rutis-usage.md#appendix-a-rust-binding)); first row activation, opening dispatch advancement and
+([How Lacus uses rutis](../rutis-usage.md#appendix-a-rust-binding)); first row activation, opening dispatch advancement and
 receipt completion renew that interval. Storage reads have an I/O cancellation budget; replay has no fixed total deadline.
 Failure or cancellation rolls back the opening and leaves `Loading`.
 
@@ -467,7 +467,7 @@ A child branch (one traced restore of a plain Session with a child cut at 3,002 
 **Session create.** In the same rounds a Session create took 9 ms (plain, tools) and 39 ms (product) on `main` and
 #224, and 21 to 24 ms and 51 ms with the prototype, though a new `main` starts no opening (`h` = 0, no ancestry). The
 cause is the store's writer, which then started its rounds at least 20 ms apart
-([storage/timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs),
+([storage/timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs),
 [timeline-storage §3](../../architecture/rust-agent/timeline-storage.md#3-写入与发布)): the prototype's
 restore ends within 20 ms of its own `branch/resume` round, so the create's first round waits. With a 40 ms pause before
 the create, the prototype's create took 9 ms (plain) and 36 ms (product). The same pacing lengthens the prototype's
@@ -512,10 +512,10 @@ runtime's Timeline and zero new public content.
 
 | Module or content | Change | Reason |
 | --- | --- | --- |
-| `dim-agent-runtime` `core/timeline.rs` | The opening's copy in the committed-history read path: its two seams (own part, ancestry) and the function that begins it (crate-private) | The read cost is the Timeline's own |
-| `dim-agent-runtime` `assembly.rs`, `config.rs` | `BranchScopePlugin` begins the opening; `BranchLifecycle` holds it and drops it when the branch leaves `Loading` | The branch lifecycle already delimits `Loading`; `TimelineContext` is unchanged |
+| `lacus-agent-runtime` `core/timeline.rs` | The opening's copy in the committed-history read path: its two seams (own part, ancestry) and the function that begins it (crate-private) | The read cost is the Timeline's own |
+| `lacus-agent-runtime` `assembly.rs`, `config.rs` | `BranchScopePlugin` begins the opening; `BranchLifecycle` holds it and drops it when the branch leaves `Loading` | The branch lifecycle already delimits `Loading`; `TimelineContext` is unchanged |
 | `testing` feature | `Agent::live_openings`: the Agent's branch openings that are alive, with or without their copy, for the release checks of §14, like #224's node-load counter; release builds count nothing | After a failed or cancelled build no public call can reach the Timeline, so its release is not observable otherwise; the read counts need no hook (a counting store) |
-| `dim-app-server` `examples/restore_cost.rs` | Heap peak and live bytes, store calls with their ranges, an optional child and an optional pause before the create, the openings alive at the first idle | The measurements of §8 and §14 items 8 and 9; nothing is asserted |
+| `lacus-app-server` `examples/restore_cost.rs` | Heap peak and live bytes, store calls with their ranges, an optional child and an optional pause before the create, the openings alive at the first idle | The measurements of §8 and §14 items 8 and 9; nothing is asserted |
 | Dispatcher, hot window, `TimelineStore`, storage, event types, fixtures, capabilities, plugins, protocols | None | §3 |
 | Public content added | None | No event, service, method, wire field or configuration; `Agent::live_openings` exists only with the `testing` feature |
 
@@ -600,7 +600,7 @@ The implementation PR passes all of these. Behaviour checks are deterministic an
    with unfinished work (settlement terminals written during the opening, so readers fix different `S`), a
    compaction checkpoint (a read from `resume`), and a child branch.
 3. **Atomic batch ends.** In an existing restore flow whose branch probe receives the Timeline while the branch opens
-   (the restore case of `crates/dim-agent-capabilities/tests/branch_flow.rs`), with a batch persisted at sequences 1
+   (the restore case of `crates/lacus-agent-capabilities/tests/branch_flow.rs`), with a batch persisted at sequences 1
    and 2 and `h >= 2`: once a rebuild read `local(..=S)` has filled the copy, `local(..=1)`, `history(Some(1))` and
    `context(1)` fail with `InvalidInput`, while `local(..=2)` (the whole batch) returns events 1 and 2 and
    `local(2..=2)` (starting inside it, ending at its boundary) returns event 2. Each result equals the same read after
@@ -611,7 +611,7 @@ The implementation PR passes all of these. Behaviour checks are deterministic an
 5. **Failure.** An injected failure of the fill read fails the restore with the same storage error as today; the next
    restore succeeds.
 6. **Readers outside an opening.** A capability reloaded in an active branch reads the store.
-7. **Frozen contracts.** `crates/dim-agent-types/tests/fixtures/` and the `*_contract.rs` tests are unchanged.
+7. **Frozen contracts.** `crates/lacus-agent-types/tests/fixtures/` and the `*_contract.rs` tests are unchanged.
 
 **Measured (reported in the implementation PR):**
 
@@ -644,7 +644,7 @@ of [single-tree](../../architecture/rust-agent/single-tree.md#能力重载协议
 ## 17. TimelineTree's restore facts
 
 Follow-up #239 to §16 item 2. Owner: TimelineTree
-([timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs)), core mechanisms lane.
+([timeline_tree.rs](../../../crates/lacus-agent-capabilities/src/timeline_tree.rs)), core mechanisms lane.
 
 **Problem.** With §4, a restore still read each branch's own history `1..=h` from the store twice: TimelineTree's scan
 (read B) before it built the branch, and the opening's fill. The scan looks for two facts. The first is the creates

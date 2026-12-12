@@ -12,10 +12,10 @@ use crate::{
     service::Service,
     store::{Store, file_error, private_permissions},
 };
-use dim_agent_capabilities::file_storage::{FileLease, FileStorageError};
-use dim_agent_runtime::{Dispatcher, Names};
-use dim_agent_types::{AgentEvent, EventKind, Usage};
-use dim_app_server::managed_provider::ManagedError;
+use lacus_agent_capabilities::file_storage::{FileLease, FileStorageError};
+use lacus_agent_runtime::{Dispatcher, Names};
+use lacus_agent_types::{AgentEvent, EventKind, Usage};
+use lacus_app_server::managed_provider::ManagedError;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use serde::{Deserialize, Serialize};

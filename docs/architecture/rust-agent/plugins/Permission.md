@@ -4,11 +4,11 @@ The Permission plugin registers two branch parts: Permission, which decides each
 
 ## Permission
 
-Owner: [permission.rs](../../../../crates/dim-agent-capabilities/src/permission.rs).
+Owner: [permission.rs](../../../../crates/lacus-agent-capabilities/src/permission.rs).
 Evaluates tool risk, the fixed file-access facts, explicit allow/deny policy and
 the user's command rules, and exposes versioned branch-local permission state.
 The facts service is owned by the Session part in
-[file_access.rs](../../../../crates/dim-agent-capabilities/src/file_access.rs)
+[file_access.rs](../../../../crates/lacus-agent-capabilities/src/file_access.rs)
 ([ADR 014 D1](../../../adr/014-file-access-facts.md#d1-fixed-facts)).
 
 `PermissionState` is serializable for read-only generated host exports. Agents'
@@ -263,7 +263,7 @@ it waits decides the call. See [permission command rules](../../../design/appser
 
 ### Tests
 
-[permission_flow.rs](../../../../crates/dim-agent-capabilities/tests/permission_flow.rs):
+[permission_flow.rs](../../../../crates/lacus-agent-capabilities/tests/permission_flow.rs):
 `presets_decide_by_risk_and_denied_calls_do_not_run`,
 `tool_lists_override_presets_and_disallowed_wins`,
 `updates_are_versioned_per_branch_take_effect_when_dispatched_and_survive_restore`,
@@ -287,10 +287,10 @@ it waits decides the call. See [permission command rules](../../../design/appser
 `cancelling_the_batch_drops_an_advice_that_never_answers`,
 `an_advisor_withdrawn_while_its_advice_is_pending_counts_as_none`.
 
-[session_files_flow.rs](../../../../crates/dim-app-server/tests/session_files_flow.rs)
+[session_files_flow.rs](../../../../crates/lacus-app-server/tests/session_files_flow.rs)
 checks `sessionFiles.owns` against the attachment owner rows.
 
-[session_grants.rs](../../../../crates/dim-app-server/tests/transport_flow/session_grants.rs)
+[session_grants.rs](../../../../crates/lacus-app-server/tests/transport_flow/session_grants.rs)
 covers the `session.grants.add/remove` methods, a write grant admitting the
 next outside write without an approval request, its removal making the next
 write ask, and an outside read that asks until a read grant admits it.
@@ -300,7 +300,7 @@ real workspace writes, per-call external write/edit approvals despite explicit
 tool allows, outside reads, denied edits, host output targets, parent symlinks,
 unresolvable targets and the unchanged read-only/full-access presets.
 
-[cli_flow.rs](../../../../crates/dimcode/tests/cli_flow.rs) verifies that a
+[cli_flow.rs](../../../../crates/lacus/tests/cli_flow.rs) verifies that a
 non-interactive run answers an outside-read approval with the ordinary denial
 and exits 3.
 
@@ -315,7 +315,7 @@ and exits 3.
 
 ## Approval
 
-Owner: [approval.rs](../../../../crates/dim-agent-capabilities/src/approval.rs).
+Owner: [approval.rs](../../../../crates/lacus-agent-capabilities/src/approval.rs).
 Turns permission decisions into call admission or durable approval requests and
 rechecks policy before allowing an approved call to start.
 
@@ -375,7 +375,7 @@ fails with `invalid_params`, which ends the prompt.
 
 ### Tests
 
-[permission_flow.rs](../../../../crates/dim-agent-capabilities/tests/permission_flow.rs):
+[permission_flow.rs](../../../../crates/lacus-agent-capabilities/tests/permission_flow.rs):
 `an_allowed_approval_is_rechecked_against_the_current_policy`,
 `a_response_that_finds_its_batch_stopped_ends_as_an_interrupt`,
 `a_deny_rule_written_while_approval_is_pending_cancels_the_allowed_call`,

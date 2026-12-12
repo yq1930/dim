@@ -3,7 +3,7 @@
 ## Scope
 
 The CLI accepts a temporary model choice and connection for one Session, using
-Claude Code's startup conventions with Dim-owned environment names and explicit
+Claude Code's startup conventions with Lacus-owned environment names and explicit
 multi-protocol selection. It does not change saved Provider records, model
 preferences, workspace defaults or the user's Collaboration policy. Ordinary
 startup without overrides keeps its existing behavior.
@@ -20,30 +20,30 @@ contracts; this document does not introduce a second model backend.
 
 | Input | Contract |
 | --- | --- |
-| `--model MODEL` / `DIM_MODEL` | Select the model; the explicit flag wins. A configured Provider can still be named with `--provider`. Without one, use the effective Provider if it offers the exact ID, otherwise require a unique available match. Never pick an arbitrary duplicate. |
-| `--effort LEVEL` / `DIM_EFFORT_LEVEL` | Set reasoning effort; the explicit flag wins, then the environment, then the exact model's saved preference, then its declared configuration. Values are validated by the model owner, not a CLI list tied to one vendor. |
-| `DIM_BASE_URL` | API base URL, including a gateway path prefix, not a completed request URL. |
-| `DIM_API_FORMAT` | Explicit protocol for a direct connection: `anthropic`, `openai-chat`, `openai-responses`, `openai-compatible`, `gemini`, `xai` or `xai-responses`. Do not infer it from a model name or URL. |
-| `DIM_API_KEY` | Key sent through the selected protocol's existing default authentication mapping. |
-| `DIM_AUTH_TOKEN` | Bearer authentication, independent of the message format. |
-| `DIM_CUSTOM_HEADERS` | Additional headers, one `Name: Value` per line. Parse names case-insensitively; reject invalid or repeated names and conflicting generated authentication headers. Split a line at its first colon only. |
-| `DIM_MAX_CONTEXT_TOKENS` | Positive safe integer declaring the adopted context capacity, not a promise that the server supports a larger window. |
-| `DIM_MAX_OUTPUT_TOKENS` | Positive safe integer declaring output capacity where the catalog does not declare it; it cannot exceed the adopted context capacity. |
-| `--autocompact auto\|TOKENS` / `DIM_AUTO_COMPACT_WINDOW` | Separate compaction window, not model capacity. The explicit flag wins. Accept positive token counts with optional `k`/`m` suffixes; `auto` uses the existing model-derived threshold. Do not impose Claude's vendor-specific 100K minimum or 1M maximum on Dim models. Reserve the existing output allowance. |
+| `--model MODEL` / `LACUS_MODEL` | Select the model; the explicit flag wins. A configured Provider can still be named with `--provider`. Without one, use the effective Provider if it offers the exact ID, otherwise require a unique available match. Never pick an arbitrary duplicate. |
+| `--effort LEVEL` / `LACUS_EFFORT_LEVEL` | Set reasoning effort; the explicit flag wins, then the environment, then the exact model's saved preference, then its declared configuration. Values are validated by the model owner, not a CLI list tied to one vendor. |
+| `LACUS_BASE_URL` | API base URL, including a gateway path prefix, not a completed request URL. |
+| `LACUS_API_FORMAT` | Explicit protocol for a direct connection: `anthropic`, `openai-chat`, `openai-responses`, `openai-compatible`, `gemini`, `xai` or `xai-responses`. Do not infer it from a model name or URL. |
+| `LACUS_API_KEY` | Key sent through the selected protocol's existing default authentication mapping. |
+| `LACUS_AUTH_TOKEN` | Bearer authentication, independent of the message format. |
+| `LACUS_CUSTOM_HEADERS` | Additional headers, one `Name: Value` per line. Parse names case-insensitively; reject invalid or repeated names and conflicting generated authentication headers. Split a line at its first colon only. |
+| `LACUS_MAX_CONTEXT_TOKENS` | Positive safe integer declaring the adopted context capacity, not a promise that the server supports a larger window. |
+| `LACUS_MAX_OUTPUT_TOKENS` | Positive safe integer declaring output capacity where the catalog does not declare it; it cannot exceed the adopted context capacity. |
+| `--autocompact auto\|TOKENS` / `LACUS_AUTO_COMPACT_WINDOW` | Separate compaction window, not model capacity. The explicit flag wins. Accept positive token counts with optional `k`/`m` suffixes; `auto` uses the existing model-derived threshold. Do not impose Claude's vendor-specific 100K minimum or 1M maximum on Lacus models. Reserve the existing output allowance. |
 
 Flags and environment overrides are read only for Session execution, not help,
 version, login or management commands. `--help` and `-h` explain the supported
 inputs, protocol-specific authentication, precedence and examples without
-reading secrets or starting a daemon. The executable's name remains `dimcode`.
+reading secrets or starting a daemon. The executable's name remains `lacus`.
 
-`DIM_BASE_URL` and `DIM_API_FORMAT` together select direct startup. A partial
+`LACUS_BASE_URL` and `LACUS_API_FORMAT` together select direct startup. A partial
 connection is an error, not a request to alter an existing Provider. Reject an
 explicit `--provider` or `--model-config` combined with direct startup. Both
 credential variables set is an error; neither is required for an anonymous gateway
 or one using explicit custom authentication headers. A custom address never
 receives credentials from a saved Lacus account or another Provider implicitly.
 
-The CLI parses `DIM_CUSTOM_HEADERS` text into a header map; protected-local
+The CLI parses `LACUS_CUSTOM_HEADERS` text into a header map; protected-local
 Provider admission accepts that map. Both boundaries use the same HTTP header
 name/value grammar, lowercase names, trim only surrounding space and tab from
 values, preserve embedded colons and other valid content, and reject repeated
@@ -66,7 +66,7 @@ silently ignored.
 
 `--model-config` uses the existing nonproduct model resolver, not the product
 Provider catalog. Its ordinary creation and preference-update paths do not
-support reasoning preference validation. Reject `--effort` / `DIM_EFFORT_LEVEL`
+support reasoning preference validation. Reject `--effort` / `LACUS_EFFORT_LEVEL`
 before daemon launch for both creation and resume, directing the user to the
 API-key model's generation settings in the configuration file. Likewise reject
 automatic-compaction and capacity startup controls with `--model-config` rather
@@ -150,7 +150,7 @@ be incomplete for temporary sources. This does not remove the adopted
 capability declaration used by `/effort` and `/fast` preference commands.
 
 ```text
-CLI flags + DIM_* -> protected-local Session creation
+CLI flags + LACUS_* -> protected-local Session creation
                     -> Provider validates model + connection
                     -> main adopts complete selection
                        +-- new branch: parent's cut
@@ -190,7 +190,7 @@ Exercise actual CLI/transport/model flows, not just argument parsing:
 - Automatic and manual summaries use the branch's model/connection, their own
   reasoning policy and intended output allowance. Check persisted/exported data
   for secret leakage.
-- Help/version work with invalid DIM_* input and create no product state.
+- Help/version work with invalid LACUS_* input and create no product state.
 
 ## Rule check
 

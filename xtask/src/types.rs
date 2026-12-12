@@ -1,5 +1,5 @@
 //! `types` writes the TypeScript declarations of the services marked
-//! `#[rutis::service]` that `dim-app-server` serves (rutis usage §3.4) to
+//! `#[rutis::service]` that `lacus-app-server` serves (rutis usage §3.4) to
 //! `npm/branch-services.d.ts`; `check` fails when that file is stale.
 use std::path::{Path, PathBuf};
 
@@ -12,35 +12,35 @@ fn file(root: &Path) -> PathBuf {
 fn declarations(root: &Path) -> Result<String> {
     rutis_types::Exports::new()
         .declared(
-            "dim_agent_types::PermissionPolicy",
+            "lacus_agent_types::PermissionPolicy",
             "import('./plugin.js').PermissionPolicy",
         )
         .declared(
-            "dim_agent_types::AgentEvent",
+            "lacus_agent_types::AgentEvent",
             "import('./plugin.js').BranchEvent",
         )
         .declared(
-            "dim_agent_types::EventDraft",
+            "lacus_agent_types::EventDraft",
             "{ type: string; name: string; data: unknown; tags?: string[]; context_render?: boolean; context_state?: boolean }",
         )
         .declared(
-            "dim_agent_runtime::TimelineIdentity",
+            "lacus_agent_runtime::TimelineIdentity",
             "import('./plugin.js').SessionRef",
         )
         .declared(
-            "dim_agent_runtime::SessionIdentity",
+            "lacus_agent_runtime::SessionIdentity",
             "{ sessionId: string; restored: boolean }",
         )
         .declared(
-            "dim_agent_runtime::SessionConfig",
+            "lacus_agent_runtime::SessionConfig",
             "import('./plugin.js').SessionConfig",
         )
         .declared("std::num::NonZeroU64", "number | bigint")
         .declared(
-            "dim_agent_types::TimelinePosition",
+            "lacus_agent_types::TimelinePosition",
             "{ branch_id: string; sequence: number | bigint }",
         )
-        .declarations(root.join("crates/dim-app-server"))
+        .declarations(root.join("crates/lacus-app-server"))
 }
 
 pub fn write(root: &Path) -> Result<()> {

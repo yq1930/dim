@@ -267,7 +267,7 @@ export class Workflow {
     })
     if (!accepted) return
     const input: InputWrite = { sessionId, branchId: 'main', mode: 'queue', submissionId,
-      rawBlocks: [{ text: `<dim-workflow kind="stage" run="${escaped(id)}" stage="${escaped(stageId)}"></dim-workflow>` }],
+      rawBlocks: [{ text: `<lacus-workflow kind="stage" run="${escaped(id)}" stage="${escaped(stageId)}"></lacus-workflow>` }],
       content: [{ type: 'text', text: prompt }],
     }
     let receipt = await this.sessions.input(input)
@@ -384,7 +384,7 @@ export class Workflow {
       .map(stage => `${stage.id}: ${stage.result_text ?? stage.reason ?? stage.state}`).join('\n'), 4 * 1024)
     const guidance = this.reportGuidance.replaceAll('{run_id}', run.run_id)
     const text = `Workflow ${run.run_id}: ${run.state}.\n${run.stages.map(stage => `${stage.id}: ${stage.state}`).join('\n')}\n${preview}\n${guidance}`
-    return `<dim-workflow kind="report" run="${escaped(run.run_id)}" status="${run.state}">${escaped(text)}</dim-workflow>`
+    return `<lacus-workflow kind="report" run="${escaped(run.run_id)}" status="${run.state}">${escaped(text)}</lacus-workflow>`
   }
 
   /** Sends the pending report. A retry, including one by a replacement

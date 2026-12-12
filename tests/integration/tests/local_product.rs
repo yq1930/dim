@@ -4,7 +4,7 @@
 
 mod local_support;
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     approval::Approval,
     defaults,
     execution_settings::{ExecutionSettings, ExecutionSettingsHost},
@@ -19,10 +19,10 @@ use dim_agent_capabilities::{
     skills::{MemorySkillSettings, SkillsCatalogPlugin},
     workspace_tools::WorkspaceToolsConfig,
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use local_support::*;
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -53,7 +53,7 @@ async fn product(dirs: &Dirs) -> Product {
         .require_feature(
             Feature::new("PrepareModelHost").session("PrepareModelHost", |names| {
                 Ok(Box::new(
-                    dim_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
+                    lacus_agent_capabilities::adapters::DefaultPrepareModelPlugin::new(names)?,
                 ))
             }),
         );
@@ -63,7 +63,7 @@ async fn product(dirs: &Dirs) -> Product {
         WorkspaceToolsConfig {
             output_root: dirs.dir("outputs"),
         },
-        dim_agent_capabilities::timeline_tree::BranchToolConfig::default(),
+        lacus_agent_capabilities::timeline_tree::BranchToolConfig::default(),
     );
     builder.plugin(|names| Ok(Box::new(SkillsCatalogPlugin::new(names)?)));
     let agent = MinimalHost::start_with(&builder, |root, _| {
@@ -285,7 +285,7 @@ async fn workspace_write_asks_for_each_external_mutation() {
         }
     }
     let state = session
-        .get::<dim_agent_capabilities::permission::PermissionState>("main")
+        .get::<lacus_agent_capabilities::permission::PermissionState>("main")
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -297,7 +297,7 @@ async fn workspace_write_asks_for_each_external_mutation() {
         (PermissionPreset::FullAccess, true),
     ] {
         let version = session
-            .get::<dim_agent_capabilities::permission::PermissionState>("main")
+            .get::<lacus_agent_capabilities::permission::PermissionState>("main")
             .unwrap()
             .unwrap()
             .version;
@@ -437,12 +437,12 @@ async fn a_turn_reads_writes_and_runs_an_approved_command_with_real_tools() {
         "the system holds only static content"
     );
     assert!(
-        messages
-            .contains("<dim-rule source=\"dim/instructions/project\" scope=\"branch\" op=\"set\">")
-            && messages.contains("MARKER-P"),
+        messages.contains(
+            "<lacus-rule source=\"lacus/instructions/project\" scope=\"branch\" op=\"set\">"
+        ) && messages.contains("MARKER-P"),
         "AGENTS.md arrives as a rule"
     );
-    assert!(messages.contains("<dim-state source=\"dim/environment/context\">"));
+    assert!(messages.contains("<lacus-state source=\"lacus/environment/context\">"));
     assert!(!system.contains("Review code"), "skills are not in system");
     assert!(
         request_text(first).contains("Review code"),

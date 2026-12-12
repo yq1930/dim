@@ -15,13 +15,13 @@ only in the examples.
 
 ```sh
 # macOS
-cargo run --locked -p dim-agent-capabilities --example host_platform_isolation_spike
+cargo run --locked -p lacus-agent-capabilities --example host_platform_isolation_spike
 # Linux, as an unprivileged user
-cargo run --locked -p dim-agent-capabilities --example host_platform_landlock_spike
+cargo run --locked -p lacus-agent-capabilities --example host_platform_landlock_spike
 # Linux bubblewrap, through actual process/PTY handles
-cargo run --locked -p dim-agent-capabilities --example host_platform_bubblewrap_spike
+cargo run --locked -p lacus-agent-capabilities --example host_platform_bubblewrap_spike
 # Compare controlling-terminal behavior, without repeating the boundary flows
-cargo run --locked -p dim-agent-capabilities --example host_platform_bubblewrap_spike -- --terminal-controls
+cargo run --locked -p lacus-agent-capabilities --example host_platform_bubblewrap_spike -- --terminal-controls
 ```
 
 Each example creates and removes its own temporary tree, without reading a product home or using
@@ -132,7 +132,7 @@ on that Linux baseline; all fixture data is disposable. The shell array preserve
 
 ```bash
 set -euo pipefail
-probe_root=$(mktemp -d /tmp/dim-f5-bwrap.XXXXXX)
+probe_root=$(mktemp -d /tmp/lacus-f5-bwrap.XXXXXX)
 trap 'rm -rf -- "$probe_root"' EXIT
 workspace="$probe_root/workspace with ' quotes"
 readonly="$probe_root/readonly"
@@ -175,7 +175,7 @@ calibration; the product backend and configuration remain unimplemented.
 
 Measured on 2026-10-16 in a second disposable isolated machine with the same Debian 13.7,
 Linux 7.2.9 ARM64 and bubblewrap 0.12.0 baseline, Rust 1.98.1 and UID 501. The
-[bubblewrap example](../../crates/dim-agent-capabilities/examples/host_platform_bubblewrap_spike.rs)
+[bubblewrap example](../../crates/lacus-agent-capabilities/examples/host_platform_bubblewrap_spike.rs)
 uses actual `HostPlatform::spawn`, `ProcessTree`, `spawn_pty` and `PtyProcessTree` handles.
 It grants the fixture's workspace, a read-only helper directory, `/usr`, `/etc` and private
 runtime mounts. Its environment contains only PATH. No host share, SSH agent, product home

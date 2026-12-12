@@ -1,6 +1,6 @@
 # Notifications
 
-状态：已作为 `dim-app-server` 的内置 Rust 插件实现。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程与 Session）。
+状态：已作为 `lacus-app-server` 的内置 Rust 插件实现。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程与 Session）。
 
 Notifications 把简短的文本消息推送到用户在设置里配好的群机器人：企业微信群机器人、飞书自定义机器人和钉钉自定义机器人。交互式 leader Session 的任务完成或失败、该 Session 等待审批、回答或计划确认，以及定时任务运行结束时推送。发送在 App Server 进程里进行，不需要开着窗口。Notifications 不写任何 Timeline 事件，也不给模型提供工具。
 

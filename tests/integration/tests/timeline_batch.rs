@@ -1,9 +1,9 @@
-use dim_agent_runtime::testing::timeline_events;
-use dim_agent_runtime::{
+use lacus_agent_runtime::testing::timeline_events;
+use lacus_agent_runtime::{
     AgentError, MemoryTimelineStore, SessionConfig, Timeline, TimelineKey, TimelineQueryScope,
     TimelineStore,
 };
-use dim_agent_types::*;
+use lacus_agent_types::*;
 use rutis::Ctx;
 use rutis::host::CtxHost;
 use std::sync::{
@@ -15,7 +15,7 @@ fn input(text: &str) -> EventDraft {
     EventKind::InputMessage(InputMessageData::text(text, None)).into()
 }
 
-fn text(event: &dim_agent_types::AgentEvent) -> &str {
+fn text(event: &lacus_agent_types::AgentEvent) -> &str {
     let EventKind::InputMessage(data) = &event.kind else {
         panic!("expected input/message event");
     };

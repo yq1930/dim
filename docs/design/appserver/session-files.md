@@ -14,7 +14,7 @@ absolute path the model can `read`. The path is fixed for the file's whole life,
 history quotes it and history never changes.
 
 - **Placement.** A file lives at `<db>.session-files/<fileId>/<name>`, next to the native
-  database `<db>` (by default `dimcode.sqlite`). The directory belongs to that database, not to
+  database `<db>` (by default `lacus.sqlite`). The directory belongs to that database, not to
   any single Session.
 - **Ownership.** Ownership is a set of rows in the native store on the control node. A fork adds
   rows instead of copying bytes. Deleting a Session removes its rows.
@@ -54,7 +54,7 @@ No Timeline event, no new plugin, no change to the runtime, rutis or the Session
 SessionStore keeps its single dependency, SqliteStorage. It does not depend on FileStorage: it
 reads the FileStorage of the Session's resource node on each call, as overview
 [§6.3](../overview.md#63-multiple-nodes) requires for node services and as Rpc reads management
-providers ([methods.rs](../../../crates/dim-app-server/src/methods.rs) `ctx.get_as`). A FileStorage
+providers ([methods.rs](../../../crates/lacus-app-server/src/methods.rs) `ctx.get_as`). A FileStorage
 reload therefore never reloads SessionStore or the Agents and Sessions above it. Attachments
 depends on SessionStore, the core part; SessionStore names no consumer.
 
@@ -63,12 +63,12 @@ depends on SessionStore, the core part; SessionStore names no consumer.
 ### 3.1 On disk
 
 ```
-<database directory>/               FileStorage root (product profile: ~/.dimcode/rust)
-  dimcode.sqlite                    the native store, with session_files and session_file_owners
-  dimcode.sqlite.session-files/     SessionStore's directory for this database, 0700
-    .dim-file-storage-locks/        FileStorage's own resources, hidden from listings
+<database directory>/               FileStorage root (product profile: ~/.lacus/rust)
+  lacus.sqlite                    the native store, with session_files and session_file_owners
+  lacus.sqlite.session-files/     SessionStore's directory for this database, 0700
+    .lacus-file-storage-locks/        FileStorage's own resources, hidden from listings
     3f2a…-uuid/                     one Session file; fileId = random UUID v4, 0700
-      .dim-file-storage-locks/
+      .lacus-file-storage-locks/
       paste.txt                     the bytes, written once, read-only (0400)
     9c41…-uuid/
       notes.md
@@ -79,8 +79,8 @@ depends on SessionStore, the core part; SessionStore names no consumer.
   its own directory, even when two databases share a directory (two `--database` files). Copying
   a database file does not copy its Session files.
 - On the control node, the database directory is the `--home` directory, or the directory of
-  `--database`. In the product profile that is `~/.dimcode/rust`, not the product home
-  `~/.dimcode` that `native_home` names ([lib.rs](../../../crates/dim-app-server/src/lib.rs)).
+  `--database`. In the product profile that is `~/.lacus/rust`, not the product home
+  `~/.lacus` that `native_home` names ([lib.rs](../../../crates/lacus-app-server/src/lib.rs)).
   `serve` registers the database directory as a FileStorage root when it is not one already
   (with `--home` it already is) and passes its index to `SessionStorePlugin`. SessionStore
   provides `sessionFiles` wherever it is loaded; a host without native storage has no
@@ -320,7 +320,7 @@ business directory.
 | Rule | Content |
 | --- | --- |
 | Parent | Every component but the last is opened as `open_directory` opens it: an existing directory reached without following links, never the reserved directory. A missing parent fails `Io` `NotFound`; there is no recursive creation, and callers create each level in order |
-| Reserved names | `path` already rejects the reserved prefix `.dim-file-storage-` and `auth.json.lock` by name (`InvalidPath`) |
+| Reserved names | `path` already rejects the reserved prefix `.lacus-file-storage-` and `auth.json.lock` by name (`InvalidPath`) |
 | Aliases | Aliases are checked the way `lock` checks them, before anything is created. The parent's reserved directory is ensured first, so any spelling the filesystem equates with it already exists. Then the key for `auth.json.lock` is ensured in that reserved directory and the key for the last component is opened if it exists; if they are the same file, the name is an alias of the account marker and the call fails `InvalidPath` |
 | Create | An absent last component is created relative to the held parent handle: Unix `mkdirat` with mode `0700`; Windows `NtCreateFile` with `FILE_CREATE` and `FILE_DIRECTORY_FILE`, inheriting the parent's DACL |
 | Present | An existing directory is opened as `open_directory` opens it, so an alias of the reserved directory fails `InvalidPath`. An existing business directory counts as created, just as S6's `remove` counts an absent entry as removed. Any other existing entry (file, link, reparse point, special file) fails `Io` and is left untouched; links are never followed |
@@ -330,7 +330,7 @@ business directory.
 | Errors | `InvalidPath`, `Io` (`NotFound` parent, an existing non-directory entry, other I/O), `Unsynced`, `Closed`, `Cancelled`, `Worker` |
 
 The alias check never creates a key for the new directory's name, so a put leaves no key behind
-in `<db>.session-files/.dim-file-storage-locks`, which is never removed (Design changes, D1). The
+in `<db>.session-files/.lacus-file-storage-locks`, which is never removed (Design changes, D1). The
 operation lives inside FileStorage's own module, beside `list` and `remove`, and holds the same
 generation admission. FileStorage's plugin page documents it.
 
@@ -358,7 +358,7 @@ The rows carry no name, size or timestamp: nothing decides with them, and the fi
 them.
 
 **Why not stay on v13.** Startup requires the exact SQL schema
-([sqlite.rs](../../../crates/dim-app-server/src/storage/sqlite.rs)), so a v13 daemon refuses a
+([sqlite.rs](../../../crates/lacus-app-server/src/storage/sqlite.rs)), so a v13 daemon refuses a
 store with extra tables. The format document keeps a version only when old readers interpret
 the new data, old writers do not drop it and the invariants hold; an old daemon that cannot
 open the store fails the first condition. C2 and S8a stayed on v13 because they added JSON
@@ -387,11 +387,11 @@ from their predecessor. Tests build disposable v13 stores from a frozen copy of 
 never open a user's store (AGENTS.md).
 
 **Upgrade log line.** Opening the store tells its caller that it upgraded, and the daemon then
-writes one line to stderr: `Upgraded native store <path> from format v13 to v15; earlier dimcode
+writes one line to stderr: `Upgraded native store <path> from format v13 to v15; earlier lacus
 versions cannot open it.` The line is written after the upgrade commits, so it never claims an
 upgrade that rolled back, and only by the start that upgrades. It goes to stderr directly, not
 as a `tracing` event, because the daemon's default log filter keeps only errors
-([main.rs](../../../crates/dim-app-server/src/main.rs)). A CLI-started daemon's stderr is the
+([main.rs](../../../crates/lacus-app-server/src/main.rs)). A CLI-started daemon's stderr is the
 private `daemon.log` in the database directory, so a user who rolls back finds the reason next
 to the old daemon's refusal.
 
@@ -518,9 +518,9 @@ allowed under `read-only` and `workspace-write` without an approval.
  WorkspaceTools read: the same canonical target, refuses binary files
 ```
 
-The admission contract, owned by [permission.rs](../../../crates/dim-agent-capabilities/src/permission.rs)
-`decide`, [file_access.rs](../../../crates/dim-agent-capabilities/src/file_access.rs) and
-[approval.rs](../../../crates/dim-agent-capabilities/src/approval.rs) `admit`:
+The admission contract, owned by [permission.rs](../../../crates/lacus-agent-capabilities/src/permission.rs)
+`decide`, [file_access.rs](../../../crates/lacus-agent-capabilities/src/file_access.rs) and
+[approval.rs](../../../crates/lacus-agent-capabilities/src/approval.rs) `admit`:
 
 - **An owned artifact needs no scope prompt.** `SessionFiles.owns` reports the Session's attachment
   rows and ADR 013's output rows, so the facts' `owned` field is true for a path a `put`
@@ -544,18 +544,18 @@ The admission contract, owned by [permission.rs](../../../crates/dim-agent-capab
   root; the Session-owned fact is `sessionFiles.owns`, not file-root authorization.
 - **Not new.** WorkspaceTools already writes oversized `read` results and `exec` output to
   `<database directory>/command-output/<sessionId>/` and gives the model that path
-  ([read.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/files/read.rs)
-  `offload`). In the product profile both directories sit next to `dimcode.sqlite`. ADR 013
-  registers those paths, and the persistent shell's `.dim/exec/<sessionId>/<branchId>/` logs,
+  ([read.rs](../../../crates/lacus-agent-capabilities/src/workspace_tools/files/read.rs)
+  `offload`). In the product profile both directories sit next to `lacus.sqlite`. ADR 013
+  registers those paths, and the persistent shell's `.lacus/exec/<sessionId>/<branchId>/` logs,
   in `session_output_owners` before the result hands them to the model. Registration is a guard
   among trusted parts, not a read rule: `read` still asks nothing for these paths.
 
 ```
- ~/.dimcode/                            product home: auth.json and others
+ ~/.lacus/                            product home: auth.json and others
    rust/                                database directory, a FileStorage root
-     dimcode.sqlite                     native store; read refuses .sqlite as binary
+     lacus.sqlite                     native store; read refuses .sqlite as binary
      command-output/<sessionId>/        WorkspaceTools output; owned by this Session
-     dimcode.sqlite.session-files/
+     lacus.sqlite.session-files/
        <fileId S owns>/paste.txt        path returned by a put for S
        <fileId T owns>/notes.md         Session T's file, unowned here
 ```
@@ -565,7 +565,7 @@ The admission contract, owned by [permission.rs](../../../crates/dim-agent-capab
 cross-language calls"). They do not scope process mounts (ADR 010 and ADR 012 own them) or
 prevent a concurrent filesystem change after a path is resolved. S's model can still reach T's
 file above by asking to read it and having the user approve, by a grant the user writes, under
-`full-access`, or through a process whose mounts allow it. `read` refuses `dimcode.sqlite` only
+`full-access`, or through a process whose mounts allow it. `read` refuses `lacus.sqlite` only
 because its binary guard rejects the `.sqlite` extension, not because of these facts. S5a does
 not widen this boundary. It does not narrow it with an exception for its own directory either,
 since the generic ownership fact covers the paths a `put` returns. What S5a guarantees by
@@ -611,7 +611,7 @@ Rejected alternatives:
 | Register the Session-files directory as a read-only root that `read` accepts | `read` consults no roots, so nothing would change today, and file-root authorization may confer no tool authority (ADR 003 D5, AGENTS.md rule 11). A root also covers the whole directory, every Session's files |
 | Attachments puts the text in context, or a dedicated tool reads by `fileId` | Inlining puts up to 10 MiB into context at submit, which Attachments exists to avoid. A second read tool duplicates `read` (offsets, encodings, offload) while the path stays readable by `read` |
 | A Permission rule "a Session may read its own files" now | A Session-files case inside a path-agnostic Permission, which would exempt nothing else. Its generic form is §11.2's ownership fact, implemented by [ADR 014](../../adr/014-file-access-facts.md) |
-| `read` refuses the database directory except Session files | An exception in WorkspaceTools for one App Server directory. It covers `dimcode.sqlite`, already refused as binary, but not `auth.json` or the rest of the product home |
+| `read` refuses the database directory except Session files | An exception in WorkspaceTools for one App Server directory. It covers `lacus.sqlite`, already refused as binary, but not `auth.json` or the rest of the product home |
 
 ## 12. Timing and conflicts
 
@@ -705,13 +705,13 @@ None to the runtime or rutis. Supplements and requirements to other owners:
 
 Tests: items 1, 3 (unknown Session), 5, 6 (names, size, a cancelled call), 4 and 9 are flow
 tests through `sessionFiles` in
-[session_files_flow.rs](../../../crates/dim-app-server/tests/session_files_flow.rs); 2, and 3 and
+[session_files_flow.rs](../../../crates/lacus-app-server/tests/session_files_flow.rs); 2, and 3 and
 6 between the write and txn 2, run S5c's fork step and a hook at that point in
-[files/tests.rs](../../../crates/dim-app-server/src/storage/files/tests.rs); 7 is
+[files/tests.rs](../../../crates/lacus-app-server/src/storage/files/tests.rs); 7 is
 `a_v13_store_upgrades_in_place_once`, `the_daemon_reports_a_v13_upgrade_on_stderr_once` and the
-refusal cases in [storage_flow.rs](../../../crates/dim-app-server/tests/storage_flow.rs); 8 is
+refusal cases in [storage_flow.rs](../../../crates/lacus-app-server/tests/storage_flow.rs); 8 is
 `directory_creation_stays_inside_the_authorized_root` in
-[file_storage_flow.rs](../../../crates/dim-agent-capabilities/tests/file_storage_flow.rs).
+[file_storage_flow.rs](../../../crates/lacus-agent-capabilities/tests/file_storage_flow.rs).
 
 Verification: `./dev check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
 `cargo test --workspace --locked`, and `cargo run --locked -p xtask -- graph` then `check`,
@@ -730,7 +730,7 @@ only S5a.
 
 ## Appendix A. Rust binding
 
-In `dim-agent-capabilities::host`, next to the other host ports, so Attachments depends on no
+In `lacus-agent-capabilities::host`, next to the other host ports, so Attachments depends on no
 App Server type:
 
 ```rust

@@ -38,10 +38,10 @@ SessionStore 为每个 Session 保存一个标题和一个按 Session 计数的�
 
 | 部件 | 作用域 | 修改 |
 | --- | --- | --- |
-| SessionStore（[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs)、[metadata.rs](../../../../crates/dim-app-server/src/storage/metadata.rs)） | 进程 | `metadata` 与 `set_title`、标题写入者、`sessionMetadata` 服务；删除和创建回滚移除标题行；目录查询读取它 |
-| SqliteStorage（[sqlite.rs](../../../../crates/dim-app-server/src/storage/sqlite.rs)） | 进程 | v16 结构及其升级步骤 |
-| Rpc（[protocol.rs](../../../../crates/dim-app-server/src/protocol.rs)、[connection.rs](../../../../crates/dim-app-server/src/connection.rs)） | 进程 | v3 列表字段 |
-| 服务目录（[lib.rs](../../../../crates/dim-app-server/src/lib.rs)） | 进程 | `register_shared("sessionMetadata")`，一行，与 S2 为 `sessions` 所做的相同 |
+| SessionStore（[timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs)、[metadata.rs](../../../../crates/lacus-app-server/src/storage/metadata.rs)） | 进程 | `metadata` 与 `set_title`、标题写入者、`sessionMetadata` 服务；删除和创建回滚移除标题行；目录查询读取它 |
+| SqliteStorage（[sqlite.rs](../../../../crates/lacus-app-server/src/storage/sqlite.rs)） | 进程 | v16 结构及其升级步骤 |
+| Rpc（[protocol.rs](../../../../crates/lacus-app-server/src/protocol.rs)、[connection.rs](../../../../crates/lacus-app-server/src/connection.rs)） | 进程 | v3 列表字段 |
+| 服务目录（[lib.rs](../../../../crates/lacus-app-server/src/lib.rs)） | 进程 | `register_shared("sessionMetadata")`，一行，与 S2 为 `sessions` 所做的相同 |
 | Session 广播、Rpc 通知转发 | Session、进程 | 不变（C6） |
 
 ## 3. 数据与修订号
@@ -104,7 +104,7 @@ Rust 使用方用 `ctx.get::<SessionStore>()` 取得 `SessionStore`，调用 `me
  <---- {revision: r+1} ----+
 ```
 
-`notify` 在提交之后、下一个写入轮到之前运行，所以同一 Session 的通知按提交顺序到达它的频道。它从不在 SQLite 连接锁内运行：监听方代码不在数据库锁内运行（[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 的规则）。
+`notify` 在提交之后、下一个写入轮到之前运行，所以同一 Session 的通知按提交顺序到达它的频道。它从不在 SQLite 连接锁内运行：监听方代码不在数据库锁内运行（[timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs) 的规则）。
 
 ## 6. 交接、取消与了结
 
@@ -201,7 +201,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
  没有行：修订号 0，没有标题
 ```
 
-- **为什么升版本。** 启动要求精确的 SQL 结构（[sqlite.rs](../../../../crates/dim-app-server/src/storage/sqlite.rs)），v15 守护进程会拒绝多出一张表的库。格式文档只在旧读取器能解释新数据时保持版本；打不开库的旧守护进程不满足这一条件。
+- **为什么升版本。** 启动要求精确的 SQL 结构（[sqlite.rs](../../../../crates/lacus-app-server/src/storage/sqlite.rs)），v15 守护进程会拒绝多出一张表的库。格式文档只在旧读取器能解释新数据时保持版本；打不开库的旧守护进程不满足这一条件。
 - **为什么用新表而不是已有的行。** `agent_sessions.config` 是不可变的创建时 `SessionConfig`，分叉会整体复制：标题放在那里会违反 A7 被复制，还会把可变值变成配置。`settings_documents` 属于 Settings。给 `agent_sessions` 加列会改变它存储的 SQL，同样需要新版本，还会把可变值混进创建记录。
 - **为什么每个 Session 一行。** 只读取当前标题和修订号。没有决定会用到以前的标题。
 - **索引。** 主键服务 `read`、`setTitle`、列表联结和删除。不加其他索引。
@@ -214,7 +214,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 | 结构恰为 v13，标记 13 | 同上，先走 S5a 的那一步：v16 标记、S5a 的两张表和索引，再建 `session_metadata` |
 | 其他：标记不符的 v15 结构、升级到一半的库、更旧的格式、分支专用 v14、未知结构 | 照旧拒绝并保留 |
 
-升级是单向的，不做备份，与 S5a 在开发阶段的决定相同。v15 守护进程以既有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。升级提交后，守护进程向 stderr 写一次 `Upgraded native store <path> from format v15 to v16; earlier dimcode versions cannot open it.`（S5a 的日志行，带上库原来的版本）。
+升级是单向的，不做备份，与 S5a 在开发阶段的决定相同。v15 守护进程以既有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。升级提交后，守护进程向 stderr 写一次 `Upgraded native store <path> from format v15 to v16; earlier lacus versions cannot open it.`（S5a 的日志行，带上库原来的版本）。
 
 ## 12. TypeScript 绑定
 
@@ -280,7 +280,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 11. 缺少 `title` 的 `setTitle` 请求被拒绝；插件 SDK 类型检查覆盖调用形状。
 12. 卸载：SessionStore 开始关闭之前已接纳的写入（一个正在执行，一个在等待轮次）提交并回复各自的修订号，关闭过程等待它们；关闭开始之后的调用立即失败为 `storage`，重启后存储里没有它（§6）。
 
-测试：第 1 至 8 项、第 10 项与第 12 项在 [titles.rs](../../../../crates/dim-app-server/tests/transport_flow/titles.rs)，经由 Session 部件注入的 `sessionMetadata` 服务和 [session-metadata 夹具](../../../../runtime/fixtures/session-metadata.ts)；第 6 项与第 12 项用 `storage::testing::hold_title_write`（`testing` 特性）让写入停住；第 9 项是 [storage_flow.rs](../../../../crates/dim-app-server/tests/storage_flow.rs) 中的 `a_v15_store_upgrades_in_place_once`、`a_v13_store_upgrades_in_place_once`、`the_daemon_reports_a_v13_upgrade_on_stderr_once` 与拒绝用例；第 11 项是 titles.rs 中格式错误的调用和 [plugin-sdk.test.mjs](../../../../runtime/plugin-sdk.test.mjs)。S5c 的删除测试也统计 `session_metadata` 的行。
+测试：第 1 至 8 项、第 10 项与第 12 项在 [titles.rs](../../../../crates/lacus-app-server/tests/transport_flow/titles.rs)，经由 Session 部件注入的 `sessionMetadata` 服务和 [session-metadata 夹具](../../../../runtime/fixtures/session-metadata.ts)；第 6 项与第 12 项用 `storage::testing::hold_title_write`（`testing` 特性）让写入停住；第 9 项是 [storage_flow.rs](../../../../crates/lacus-app-server/tests/storage_flow.rs) 中的 `a_v15_store_upgrades_in_place_once`、`a_v13_store_upgrades_in_place_once`、`the_daemon_reports_a_v13_upgrade_on_stderr_once` 与拒绝用例；第 11 项是 titles.rs 中格式错误的调用和 [plugin-sdk.test.mjs](../../../../runtime/plugin-sdk.test.mjs)。S5c 的删除测试也统计 `session_metadata` 的行。
 
 ## 17. 决定
 
@@ -303,7 +303,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 
 ## 附录 A. Rust 绑定
 
-在 `dim_app_server::storage` 中：
+在 `lacus_app_server::storage` 中：
 
 ```rust
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

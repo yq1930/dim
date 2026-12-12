@@ -1,7 +1,7 @@
 # FileStorage
 
-Owner: [file_storage.rs](../../../../crates/dim-agent-capabilities/src/file_storage.rs)
-and [windows.rs](../../../../crates/dim-agent-capabilities/src/file_storage/windows.rs).
+Owner: [file_storage.rs](../../../../crates/lacus-agent-capabilities/src/file_storage.rs)
+and [windows.rs](../../../../crates/lacus-agent-capabilities/src/file_storage/windows.rs).
 Provides authorized-root-relative file operations and leases with secure path
 traversal and serialized mutation, plus directory creation, listing and removal.
 
@@ -33,7 +33,7 @@ folding names would break case-sensitive directories and their aliases.
 ## Leases and lock keys
 
 A lease locks a key file with the target's name in the reserved
-`.dim-file-storage-locks` directory beside the target, so the filesystem's own
+`.lacus-file-storage-locks` directory beside the target, so the filesystem's own
 case and Unicode aliases of one name share one key. Releasing a lease keeps its
 key; only directory removal unlinks keys, one at a time while holding each. A
 lock counts only if its key is still linked once held. A key linked when locked
@@ -60,7 +60,7 @@ concurrent creation can return `ENOENT` on macOS even after the winner
 created the key.
 
 A replacement writes its temporary file in
-`.dim-file-storage-locks/.dim-file-storage-temps` under its key's name, so only
+`.lacus-file-storage-locks/.lacus-file-storage-temps` under its key's name, so only
 that key's holder writes or removes it. A leftover from an interrupted
 replacement is discarded by the next replacement of that name.
 
@@ -108,7 +108,7 @@ may never be removed, such as SessionStore's Session-files directory.
 ```text
 create_directory(d/x):
   open d (no links, never the reserved directory)       missing -> NotFound
-  ensure d/.dim-file-storage-locks
+  ensure d/.lacus-file-storage-locks
   x is the reserved directory under another spelling?    -> InvalidPath
   ensure key auth.json.lock; key x exists and is it?     -> InvalidPath
   cancelled?                                             -> Cancelled
@@ -163,28 +163,28 @@ directory or a link. They follow the business rules, since on a
 case-insensitive volume an alias of a reserved name can be leased. Going first
 means a stray marker cannot block locking `auth.json` beside it. A file whose
 key the filesystem equates with the temporary directory, such as a file named
-`.dim-file-storage-temps`, or `.DIM-FILE-STORAGE-TEMPS` on a case-insensitive
+`.lacus-file-storage-temps`, or `.LACUS-FILE-STORAGE-TEMPS` on a case-insensitive
 volume, cannot be locked, so no lease holds it; it is unlinked without a lock
 unless it is the account marker under another name. The directory's FileStorage resources go last and hold one
 key at a time, however many names the directory has used:
 
 ```text
 remove(d), per directory, before its entries:
-  a non-directory in place of .dim-file-storage-locks  -> unlink it
-  in .dim-file-storage-locks:
+  a non-directory in place of .lacus-file-storage-locks  -> unlink it
+  in .lacus-file-storage-locks:
     a file in place of temps                           -> lock it as a key, unlink
     any link                                           -> unlink it
     any directory but temps                            -> remove it as a tree
 remove(d), once d's other entries are gone:
   auth.json.lock: holding key auth.json, reclaim it if stale; live -> Locked
-  for each key k in .dim-file-storage-locks:
+  for each key k in .lacus-file-storage-locks:
     lock k                                             held -> Locked
     k unlinked by a concurrent removal?                -> skip it
     remove temps/k (a directory as a tree), unlink k, release k
   for each temps/t still left (written under a key taken since,
   or named at random by an earlier version): the same, under key t,
   or without a key if key t would be temps itself
-  rmdir temps, rmdir .dim-file-storage-locks, rmdir d
+  rmdir temps, rmdir .lacus-file-storage-locks, rmdir d
                     an entry or key created meanwhile -> DirectoryNotEmpty
 remove(p), once p is absent (also when it already was):
   fsync p's parent                                     fails -> Unsynced
@@ -248,7 +248,7 @@ and starts again from its target if a directory it returns to was deleted.
 
 ## Tests
 
-[file_storage_flow.rs](../../../../crates/dim-agent-capabilities/tests/file_storage_flow.rs):
+[file_storage_flow.rs](../../../../crates/lacus-agent-capabilities/tests/file_storage_flow.rs):
 `late_roots_preserve_indices_and_generation_boundaries_on_reload`,
 `file_storage_flow` (path, lock, permission and platform checks),
 `directory_creation_stays_inside_the_authorized_root` (mode, an existing

@@ -7,7 +7,7 @@
 mod compaction_support;
 #[path = "local_support/process.rs"]
 mod process_support;
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     adapters::DefaultPrepareModelPlugin,
     execution_settings::{ExecutionSettings, ExecutionSettingsHost},
     file_storage::FileStoragePlugin,
@@ -19,10 +19,10 @@ use dim_agent_capabilities::{
     skill_settings::SkillSettingsHost,
     skills::{MemorySkillSettings, SkillsCatalogPlugin},
 };
-use dim_agent_runtime::testing::MinimalHost;
-use dim_agent_runtime::testing::{branch_events, chain_events};
-use dim_agent_runtime::*;
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::MinimalHost;
+use lacus_agent_runtime::testing::{branch_events, chain_events};
+use lacus_agent_runtime::*;
+use lacus_agent_types::*;
 use process_support::{gone, pid_in};
 use rutis::{Ctx, Plugin};
 use serde_json::{Value, json};
@@ -140,7 +140,7 @@ fn configured_platform(home: PathBuf) -> impl FnOnce(&mut AgentBuilder) {
 fn scratch(name: &str) -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let path = std::env::temp_dir().join(format!(
-        "dim-minimal-exec-{}-{}-{name}",
+        "lacus-minimal-exec-{}-{}-{name}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
@@ -216,7 +216,7 @@ impl Harness {
                     Ok(Box::new(DefaultPrepareModelPlugin::new(names)?))
                 }),
             );
-        dim_agent_capabilities::defaults::install_minimal_execution(
+        lacus_agent_capabilities::defaults::install_minimal_execution(
             &mut builder,
             ModelProviderPlugin::new,
         );
@@ -383,8 +383,8 @@ fn tool_results(events: &[Arc<AgentEvent>]) -> usize {
     count(events, "step/tool-result")
 }
 
-/// #552: the entry TimelineTree registers for `<dim-branch-line>`.
-const IDENTITY_ENTRY: &str = r#"<dim-branch-line branch="C" parent="main" source="tool">: which line of this session you are, placed by the runtime at the start of a line's own history. A later block of this name replaces the earlier one; it is state about the line, not a request."#;
+/// #552: the entry TimelineTree registers for `<lacus-branch-line>`.
+const IDENTITY_ENTRY: &str = r#"<lacus-branch-line branch="C" parent="main" source="tool">: which line of this session you are, placed by the runtime at the start of a line's own history. A later block of this name replaces the earlier one; it is state about the line, not a request."#;
 
 fn system_text(prompt: &SystemPrompt) -> String {
     match prompt {
@@ -439,7 +439,7 @@ async fn the_minimal_execution_assembly_passes_the_assembly_check() {
 }
 
 /// #552: this profile installs no branch tool, so nothing writes the roster
-/// and nothing explains it. A host line still carries `<dim-branch-line>`,
+/// and nothing explains it. A host line still carries `<lacus-branch-line>`,
 /// and the Session part that writes it explains the marker there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_line_carries_the_identity_entry_without_the_branch_tool() {
@@ -470,7 +470,7 @@ async fn a_line_carries_the_identity_entry_without_the_branch_tool() {
         .iter()
         .find_map(|event| match &event.kind {
             EventKind::InputMessage(data) => data.blocks.iter().find_map(|block| match block {
-                InputBlock::Raw { text, .. } if text.starts_with("<dim-branch-line") => {
+                InputBlock::Raw { text, .. } if text.starts_with("<lacus-branch-line") => {
                     Some(text.clone())
                 }
                 _ => None,
@@ -480,14 +480,14 @@ async fn a_line_carries_the_identity_entry_without_the_branch_tool() {
         .expect("the line's opening input carries its identity");
     assert!(
         opening.starts_with(&format!(
-            "<dim-branch-line branch=\"{child}\" parent=\"main\" source=\"host\">"
+            "<lacus-branch-line branch=\"{child}\" parent=\"main\" source=\"host\">"
         )),
         "{opening}"
     );
     let system = last_system(&session, &child).await;
     assert_eq!(system.matches(IDENTITY_ENTRY).count(), 1, "{system}");
     assert!(
-        !system.contains("<dim-branch-lines"),
+        !system.contains("<lacus-branch-lines"),
         "no part writes the roster here, so no entry explains it: {system}"
     );
     session.close().await.unwrap();
@@ -562,7 +562,7 @@ async fn new_persistent_shells_and_environment_refresh_use_current_preferences()
     set_shell(alternate);
     session
         .configure(
-            dim_agent_capabilities::prompt_sources::refresh_update(),
+            lacus_agent_capabilities::prompt_sources::refresh_update(),
             "main",
         )
         .await
@@ -582,7 +582,7 @@ async fn new_persistent_shells_and_environment_refresh_use_current_preferences()
         .find_map(|event| match &event.kind {
             EventKind::InputMessage(input) => input.blocks.iter().find_map(|block| match block {
                 InputBlock::Raw { text, .. }
-                    if text.contains("<dim-state source=\"dim/environment/context\">") =>
+                    if text.contains("<lacus-state source=\"lacus/environment/context\">") =>
                 {
                     Some(text)
                 }
@@ -816,7 +816,7 @@ async fn stop_background_task() {
     let pid = pid_in(&pid_file).await;
 
     let stop = session
-        .service::<dyn dim_agent_capabilities::exec_stop::ExecStop>("main")
+        .service::<dyn lacus_agent_capabilities::exec_stop::ExecStop>("main")
         .unwrap();
     let ended = stop.stop(task_id.clone()).await.unwrap();
     assert_eq!(ended.status, ExecStatus::Cancelled);
@@ -893,7 +893,7 @@ async fn completion_markers_stay_out_of_captures() {
     let events = until(&session, "foreground", |events| tool_results(events) == 2).await;
     let result = &results(&events)[1];
     assert!(text(result).contains("fg"), "{}", text(result));
-    assert!(!text(result).contains("__DIM_"), "{}", text(result));
+    assert!(!text(result).contains("__LACUS_"), "{}", text(result));
 
     harness.run(&session, &[("execute", background)]).await;
     until(&session, "start", |events| tool_results(events) == 3).await;
@@ -920,7 +920,7 @@ async fn completion_markers_stay_out_of_captures() {
         .to_owned();
     let output = std::fs::read_to_string(output_path).unwrap();
     assert!(output.contains("occ"), "{output}");
-    assert!(!output.contains("__DIM_"), "{output}");
+    assert!(!output.contains("__LACUS_"), "{output}");
     session.close().await.unwrap();
     harness.shutdown().await;
 }
@@ -951,7 +951,7 @@ async fn occupying_task_settles_after_large_output() {
         "{}",
         &output[output.len() - 100..]
     );
-    assert!(!output.contains("__DIM_"));
+    assert!(!output.contains("__LACUS_"));
     session.close().await.unwrap();
     harness.shutdown().await;
 }

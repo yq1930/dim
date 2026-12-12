@@ -1,7 +1,7 @@
-use dim_agent_capabilities::{defaults, host::*, prompt_state::PromptSnapshot};
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::{testing::MinimalHost, *};
-use dim_agent_types::*;
+use lacus_agent_capabilities::{defaults, host::*, prompt_state::PromptSnapshot};
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::{testing::MinimalHost, *};
+use lacus_agent_types::*;
 use rutis::Ctx;
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, Key, TypeKey};
 use std::sync::Arc;

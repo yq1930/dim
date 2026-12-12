@@ -32,8 +32,8 @@ the path and the failure behavior. It is off by default.
 
 ### D2. Diagnostic only
 
-The record is read by people and tools outside Dim. It is never read back into history,
-context, prompts, replay or evaluation, and no part of Dim depends on it being present.
+The record is read by people and tools outside Lacus. It is never read back into history,
+context, prompts, replay or evaluation, and no part of Lacus depends on it being present.
 
 ### D3. User authority only
 

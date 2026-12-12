@@ -37,17 +37,18 @@ function read(command, parameters, cwd = repo) {
   return execFileSync(command, parameters, { cwd, env, encoding: 'utf8' }).trim();
 }
 
-const sourceBranch = read('git', ['branch', '--show-current']);
-assert.equal(sourceBranch, 'master', 'Build Lacus.app from master; switch branches before building.');
+const sourceBranch = 'master';
+const checkoutBranch = read('git', ['branch', '--show-current']);
+assert(!checkoutBranch || checkoutBranch === sourceBranch, 'Build Lacus.app from master or a detached checkout of origin/master.');
 assert.equal(read('git', ['status', '--porcelain']), '', 'Build Lacus.app from a clean worktree.');
 run('git', ['fetch', '--no-tags', 'origin', 'refs/heads/master:refs/remotes/origin/master']);
 const sourceCommit = read('git', ['rev-parse', 'origin/master']);
 
 function verifySource() {
-  assert.equal(read('git', ['branch', '--show-current']), sourceBranch,
+  assert.equal(read('git', ['branch', '--show-current']), checkoutBranch,
     'The build branch changed; build again from master.');
   assert.equal(read('git', ['rev-parse', 'HEAD']), sourceCommit,
-    'Local master must match origin/master. Update with git merge --ff-only origin/master; do not build unpushed commits.');
+    'HEAD must match origin/master. Update the build checkout before packaging.');
   assert.equal(read('git', ['status', '--porcelain']), '', 'The build worktree must remain clean.');
 }
 
@@ -57,7 +58,7 @@ assert.equal(JSON.parse(readFileSync(path.join(desktop, 'package.json'), 'utf8')
   'Keep desktop/package.json and npm/package.json at the same product version.');
 
 run('npm', ['ci', '--prefix', desktop, '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org']);
-const binary = path.join(repo, 'target', profile, 'dimcode');
+const binary = path.join(repo, 'target', profile, 'lacus');
 
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
@@ -65,9 +66,9 @@ mkdirSync(stage, { recursive: true });
 run('npm', ['ci', '--prefix', path.join(repo, 'web'), '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org']);
 run('npm', ['run', 'build', '--prefix', path.join(repo, 'web'), '--', '--outDir', path.join(stage, 'web')]);
 assert(existsSync(path.join(stage, 'web/THIRD-PARTY-NOTICES.txt')), 'The frontend must carry its license notices.');
-const protocolVersion = Number(readFileSync(path.join(repo, 'crates/dim-app-server/src/protocol.rs'), 'utf8')
+const protocolVersion = Number(readFileSync(path.join(repo, 'crates/lacus-app-server/src/protocol.rs'), 'utf8')
   .match(/pub const PROTOCOL_VERSION: u32 = (\d+);/)[1]);
-writeFileSync(path.join(stage, 'web/dimcode-web.json'), `${JSON.stringify({ version, protocolVersion, sourceCommit }, null, 2)}\n`);
+writeFileSync(path.join(stage, 'web/lacus-web.json'), `${JSON.stringify({ version, protocolVersion, sourceCommit }, null, 2)}\n`);
 
 run('node', ['scripts/stage-plugins.mjs', path.join(stage, 'plugins-payload'), '--with', 'workflow']);
 mkdirSync(path.join(stage, 'boot'));
@@ -82,7 +83,7 @@ copyFileSync(path.join(repo, 'vendor/aimux/LICENSE'), path.join(stage, 'licenses
 for (const file of ['LICENSE', 'NOTICE']) {
   copyFileSync(path.join(repo, 'vendor/grok-build', file), path.join(stage, 'licenses', `grok-build-${file}`));
 }
-run('cargo', ['build', '--locked', '-p', 'dimcode', ...(profile === 'release' ? ['--release'] : [])]);
+run('cargo', ['build', '--locked', '-p', 'lacus', ...(profile === 'release' ? ['--release'] : [])]);
 assert.equal(read('lipo', ['-archs', binary]), 'arm64', 'The backend must be Apple Silicon native.');
 // The bundled backend is named lacus-cli; its daemon then shows as lacus-server.
 copyFileSync(binary, path.join(stage, `lacus-cli-${target}`));
@@ -99,12 +100,12 @@ const crossEnv = { ...env, PATH: `${path.join(zigbuild, 'bin')}${path.delimiter}
 const tarEnv = { ...env, COPYFILE_DISABLE: '1' };
 mkdirSync(path.join(stage, 'remote'));
 for (const [name, triple, machine] of linuxTargets) {
-  run('cargo', ['zigbuild', '--locked', '-p', 'dimcode', '--target', `${triple}.2.28`,
+  run('cargo', ['zigbuild', '--locked', '-p', 'lacus', '--target', `${triple}.2.28`,
     ...(profile === 'release' ? ['--release'] : [])], repo, crossEnv);
-  const linuxBinary = path.join(repo, 'target', triple, profile, 'dimcode');
+  const linuxBinary = path.join(repo, 'target', triple, profile, 'lacus');
   assert.match(read('file', ['-b', linuxBinary]), new RegExp(`^ELF 64-bit LSB .*, ${machine},`), `${name} backend`);
-  run('tar', ['--no-mac-metadata', '--no-xattrs', '--no-acls', '--no-fflags', '-s', '/^dimcode$/lacus-cli/', '-czf',
-    path.join(stage, 'remote', `${name}.tar.gz`), '-C', path.dirname(linuxBinary), 'dimcode',
+  run('tar', ['--no-mac-metadata', '--no-xattrs', '--no-acls', '--no-fflags', '-s', '/^lacus$/lacus-cli/', '-czf',
+    path.join(stage, 'remote', `${name}.tar.gz`), '-C', path.dirname(linuxBinary), 'lacus',
     '-C', stage, 'web', 'plugins-payload'], repo, tarEnv);
 }
 verifySource();

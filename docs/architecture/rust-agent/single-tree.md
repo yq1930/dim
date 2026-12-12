@@ -15,7 +15,7 @@ plugin or separate management adapter row is required.
 Product assembly preflight remains incomplete; proposals are recorded in
 [ADR 001](../../adr/001-harness-foundation.md). Capability event declarations are
 descriptive contracts that assembly does not check.
-External protocols include v1/v2/v3; see [dim-app-server](../../../crates/dim-app-server/README.md).
+External protocols include v1/v2/v3; see [lacus-app-server](../../../crates/lacus-app-server/README.md).
 
 本文统一按 rutis 0.19.3 设计，定义服务、事件与装配合同；产品 caps、依赖环预检与跨进程授权由项目实现。本文描述当前 Rust 实现；目标插件契约（插件即一行、实例挂载为它登记的部件、按名字的服务目录）见 [ADR 006](../../adr/006-plugin-contract.md) 与[插件契约](../../design/plugin-contract.md)，迁移完成前以本文为准。
 
@@ -23,7 +23,7 @@ External protocols include v1/v2/v3; see [dim-app-server](../../../crates/dim-ap
 
 每个进程一个 rutis root。进程级服务、Session 与分支都是这棵树上的 Plugin；所有有状态服务、监听器和长期任务都由 Plugin 提供，依赖全部经 `TypedPlugin::Deps` 声明。`main` 只解析启动参数、建立 Tokio runtime、调用 `serve`、处理进程信号；纯协议解析、序列化与无状态转换是普通函数。
 
-可选的 managed provider 是 Rust 进程级 Plugin（Lacus 账户在 `crates/lacus-account`，账号服务地址在编译期由 `LACUS_ACCOUNT_URL` 给出）：账号版的 `dimcode` 通过 `cli::run_with` 注册它的行，它以类型化服务 `ManagedProvider` 提供，`ManagedProviderBinding` 把它绑定到进程服务 `ManagedProviders`。公开宿主只暴露通用的 provider/账号操作与请求内凭据租约，不实现具体账号体系、token 交换或刷新策略；没有它时 managed provider 请求明确失败，API-key 与原生订阅 provider 不受影响（合同见 [dim-app-server](../../../crates/dim-app-server/README.md#managed-provider-plugins)）。
+可选的 managed provider 是 Rust 进程级 Plugin（Lacus 账户在 `crates/lacus-account`，账号服务地址在编译期由 `LACUS_ACCOUNT_URL` 给出）：账号版的 `lacus` 通过 `cli::run_with` 注册它的行，它以类型化服务 `ManagedProvider` 提供，`ManagedProviderBinding` 把它绑定到进程服务 `ManagedProviders`。公开宿主只暴露通用的 provider/账号操作与请求内凭据租约，不实现具体账号体系、token 交换或刷新策略；没有它时 managed provider 请求明确失败，API-key 与原生订阅 provider 不受影响（合同见 [lacus-app-server](../../../crates/lacus-app-server/README.md#managed-provider-plugins)）。
 
 MCP connection generations are nested `McpConnections` group instances owned by
 each Session in the same loader. `McpPublication` serializes source selection
@@ -38,7 +38,7 @@ See [ADR 004](../../adr/004-loader-plugin-management.md).
 
 Session 与分支装配通过 loader 的 `instance_rows` 查询本实例当前的行句柄，不构造全进程的行配置、Schema 与元数据副本；作用域交出的挂载器视图与挂载器挂上的部件另行交给创建。实例创建返回且组行成为 Active 后读取一次，必需行由这份快照筛出；行报告失败的实例在回滚前只在该路径再读一次成员。必需部件就绪后再读取一次作为清理成员，包含加载过程中创建的嵌套实例，发布之后创建的实例不在其中。每次装配完成后持有自己的行句柄，关闭错误的归属与 mounter 部件清理沿用这些句柄。该查询不改变 loader 的就绪与生命周期规则。
 
-当前 `--database PATH` 装载 `SqliteStoragePlugin` 与 `SessionStorePlugin`，共用一个原生数据库，保存 Agent profile、Session 身份与 Timeline；启动只读目录，Session 按使用装载，未指定数据库时使用内存存储。`--home PATH` 使用 `<home>/dimcode.sqlite` 并授权该文件根；FileStorage 默认授权 `session_defaults.cwd`。SQL/JSON 格式见[原生存储格式](../../design/appserver/native-storage-format.md)。
+当前 `--database PATH` 装载 `SqliteStoragePlugin` 与 `SessionStorePlugin`，共用一个原生数据库，保存 Agent profile、Session 身份与 Timeline；启动只读目录，Session 按使用装载，未指定数据库时使用内存存储。`--home PATH` 使用 `<home>/lacus.sqlite` 并授权该文件根；FileStorage 默认授权 `session_defaults.cwd`。SQL/JSON 格式见[原生存储格式](../../design/appserver/native-storage-format.md)。
 
 下图为进程归属树。进程层实际装配见[App Server 生成产物](generated/app-server/services.md)，Session 与分支见[生成产物](generated/services.md)。
 
@@ -223,7 +223,7 @@ TypeKey::of::<T>()             进程级服务
 TypeKey::instance::<T>(id)     作用域服务
 ```
 
-`dim-agent-runtime` 提供：
+`lacus-agent-runtime` 提供：
 
 ```text
 names::register::<T>(catalog, group)               登记 T 的名字及其组：None 为进程，Some("session") 或 Some("branch")
@@ -256,8 +256,8 @@ Dispatcher、before 与 Session 广播统一使用显式 `EventKey<E>`：
 
 | 事件范围 | 键与调用 |
 | --- | --- |
-| 分支已提交事件 | 分支私有名 `dim/timeline/{instance}/committed`，只由 Dispatcher 构造；`on(ctx, &key, listener)` / `serial(ctx, &key, Arc::new(event)).await` |
-| 分支 before | 分支私有名 `dim/timeline/{instance}/before`，只由 Timeline 构造；`on_sync` / `waterfall(..).sync(..)` |
+| 分支已提交事件 | 分支私有名 `lacus/timeline/{instance}/committed`，只由 Dispatcher 构造；`on(ctx, &key, listener)` / `serial(ctx, &key, Arc::new(event)).await` |
+| 分支 before | 分支私有名 `lacus/timeline/{instance}/before`，只由 Timeline 构造；`on_sync` / `waterfall(..).sync(..)` |
 | Session 活事件 | `session_channel(session_id) -> EventKey<SessionBroadcastEvent>`；`emit(ctx, &key, Arc::new(event))` / `on(ctx, &key, listener)` |
 | 进程通知 | 所属 Plugin 导出的 `EventKey<E>::of()`、静态 `named` 键或动态键构造函数 |
 
@@ -280,7 +280,7 @@ Dispatcher 与 before 的精确名称、`*`、`领域/*` 只过滤同一分支�
 - rutis 卸载等待该 Plugin 正在运行的监听调用退出；该计数不包含返回后的业务提交，Timeline 自己管理提交锁与关闭准入。
 - 回调不执行 I/O，不等待包含自己的卸载，也不重新取得调用方持有的业务锁。异步执行前 Hook 由业务所有者管理，不能改成同步总线调用。
 
-公开流程验证复用 [timeline_flow](../../../crates/dim-agent-runtime/tests/timeline_flow.rs)：多 handler 顺序与 trace、整链回退、嵌套 append 和作用域关闭期间原样提交。
+公开流程验证复用 [timeline_flow](../../../crates/lacus-agent-runtime/tests/timeline_flow.rs)：多 handler 顺序与 trace、整链回退、嵌套 append 和作用域关闭期间原样提交。
 
 ## RPC 接线
 
@@ -314,7 +314,7 @@ Dispatcher 与 before 的精确名称、`*`、`领域/*` 只过滤同一分支�
 
 交给关闭协调任务的写端必须来自完整写出的帧：帧写出超时或失败时不交接该写端，写截止时间同时约束连接清理；关闭应答因此不会追加到半个帧上，也不会让清理挂起。
 
-监听器异常退出进入同一路径，保留原始错误并汇总清理错误。`daemon.shutdown(force=true)`：应答先写出，进程可立即退出，结果报告 `Forced`，不声称 root 已完整清理；强制请求胜出时，等待中的非强制调用方得到 `shutdown_failed`。客户端断开不取消已受理的清理。合同见 [dim-app-server](../../../crates/dim-app-server/README.md#shutdown-completion)。
+监听器异常退出进入同一路径，保留原始错误并汇总清理错误。`daemon.shutdown(force=true)`：应答先写出，进程可立即退出，结果报告 `Forced`，不声称 root 已完整清理；强制请求胜出时，等待中的非强制调用方得到 `shutdown_failed`。客户端断开不取消已受理的清理。合同见 [lacus-app-server](../../../crates/lacus-app-server/README.md#shutdown-completion)。
 
 作用域子树经 `FiberView::shutdown()` 永久卸载。rutis 在 shutdown 结果中重复报告插件的装载结果（apply 错误在前、回滚错误在后）：卸载前已 Failed 的插件错误即构建原因，不计入清理失败；卸载前仍在装载的插件由这次卸载取消，它的清理错误如实计入；卸载前 Active 的插件错误全部计入清理失败。
 
@@ -328,8 +328,8 @@ Dispatcher 与 before 的精确名称、`*`、`领域/*` 只过滤同一分支�
 
 0.10.0 → 0.11.0：核心与 loader 的合同不变。bridge 支持宿主声明固定事件名、通过 `Process::emit` 投递给 leaf 插件；TypeScript 的 `ctx.on` / `ctx.emit` 使用运行时进程内的同一事件总线。新增跨语言值类型使 `session::Value` 非穷尽；JSON 数据边界仍由现有消费者的 `json()` 校验，未增加产品值类型。C4 的具体广播绑定按 #168 评审和验收。
 0.11.0 → 0.12.1：核心不变，loader 无破坏性变更。leaf 插件 `ctx.provide` 的服务即使未在 `provides` 中声明也会到达 rutis，同名时后提供者失败；`ServiceCatalog::new()` 默认按名共享未另行注册的名字；`rutis-bridge` 新增 `build::Exports` / `ServiceCatalog::export_all`，让外部 leaf 直接调用已有 Rust 服务的方法（C5 使用）。
-0.12.1 → 0.16.0：插件 trait、effect、实例服务键、loader 分组与 `Exports` 的合同不变。事件按名字找监听方，载荷为 serde，每个 root 只有一条平总线；带实例的事件键、`SyncEvent`、`Process::emit` 与 `emits` 声明被移除。Dim 的对应改动见 [rutis 0.16 升级](../../design/rutis-0.16-upgrade.md)。
-0.16.0 → 0.19.3：插件 trait、effect、实例服务键与 loader 分组的合同不变。0.17 加入插件定义（`Definition`），去掉构建脚本的服务清单（`Exports::service_in`）。0.19 去掉 `waterfall_sync`（0.19.1 以 `waterfall(..).sync(..)` 补回），服务目录按名共享每个未另行注册的名字；本地运行时成为 rutis session 的远端，节点链接、对端、传输与身份层被去掉，App Server 以连接行 `session-node`、`py` 启动运行时，根提供 `LocalId("dim-daemon")`。0.19.3 把 rutis 自己的两个服务改名为 `rutis/loader`、`rutis/sessions`，并把被 dispose 或子树 shutdown 取消的构造的清理错误放回结果。Dim 的对应改动见 [rutis 0.19 升级](../../design/rutis-0.19-upgrade.md)。
+0.12.1 → 0.16.0：插件 trait、effect、实例服务键、loader 分组与 `Exports` 的合同不变。事件按名字找监听方，载荷为 serde，每个 root 只有一条平总线；带实例的事件键、`SyncEvent`、`Process::emit` 与 `emits` 声明被移除。Lacus 的对应改动见 [rutis 0.16 升级](../../design/rutis-0.16-upgrade.md)。
+0.16.0 → 0.19.3：插件 trait、effect、实例服务键与 loader 分组的合同不变。0.17 加入插件定义（`Definition`），去掉构建脚本的服务清单（`Exports::service_in`）。0.19 去掉 `waterfall_sync`（0.19.1 以 `waterfall(..).sync(..)` 补回），服务目录按名共享每个未另行注册的名字；本地运行时成为 rutis session 的远端，节点链接、对端、传输与身份层被去掉，App Server 以连接行 `session-node`、`py` 启动运行时，根提供 `LocalId("lacus-daemon")`。0.19.3 把 rutis 自己的两个服务改名为 `rutis/loader`、`rutis/sessions`，并把被 dispose 或子树 shutdown 取消的构造的清理错误放回结果。Lacus 的对应改动见 [rutis 0.19 升级](../../design/rutis-0.19-upgrade.md)。
 
 | 能力 | 接口 |
 | --- | --- |

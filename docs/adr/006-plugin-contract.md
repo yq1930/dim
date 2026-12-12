@@ -20,12 +20,12 @@ Relation to other decisions:
   PluginManager's, and content a plugin carries is not a row.
 - Extends [ADR 002](002-plugin-scope.md). Its D1–D4 stand unchanged (D4's location of structural
   configuration is later corrected by ADR 007). This ADR finishes D5:
-  Dim's own runtime services become named contract entries, and Rust becomes one binding of
+  Lacus's own runtime services become named contract entries, and Rust becomes one binding of
   the contract instead of its definition.
 - Keeps [ADR 001](001-harness-foundation.md#events-and-ownership-issue-2) (envelope, reserved
   domains, descriptive event declarations) and [ADR 003](003-approval-scope.md) (trusted
   in-process plugins are not isolated by declarations).
-- Is documented in two designs, kept apart: [How Dim uses rutis](../design/rutis-usage.md) (D2–D4)
+- Is documented in two designs, kept apart: [How Lacus uses rutis](../design/rutis-usage.md) (D2–D4)
   and the [plugin contract](../design/plugin-contract.md) (D5–D8).
 - Supersedes the event-scope model of the [rutis 0.15 upgrade design](../design/rutis-0.15-upgrade.md)
   (§4, D2–D4). The [rutis 0.16 upgrade design](../design/rutis-0.16-upgrade.md) replaces it.
@@ -38,10 +38,10 @@ Relation to other decisions:
 ## Context
 
 This section records why the decision was made, so it describes `main` at `dd87f6af`, before the
-migration. The decision status above records what has been implemented since; [How Dim uses
+migration. The decision status above records what has been implemented since; [How Lacus uses
 rutis](../design/rutis-usage.md) says what holds today.
 
-Dim's architecture rests on a small theory. The [time bus](../architecture/rust-agent/time-bus.md)
+Lacus's architecture rests on a small theory. The [time bus](../architecture/rust-agent/time-bus.md)
 fixes order by sequence, gives each state one owner, routes changes to an owner as commands, makes
 handover explicit, limits `before` to transforming a draft, rebuilds state from history and never
 replays side effects. ADR 002 D1 adds one placement rule: a part lives where the owner of its state
@@ -60,7 +60,7 @@ Four consequences follow.
 
 1. **Non-Rust parts need per-layer bindings that re-derive what the Rust types encode.**
    - The App Server infers a TypeScript row's group from whether its `inject` names a branch
-     service (`crates/dim-app-server/src/session_typescript.rs:373`), and hard-codes which service
+     service (`crates/lacus-app-server/src/session_typescript.rs:373`), and hard-codes which service
      prefixes each group may provide (`:400`, `:457-492`).
    - A service's group is declared three times with no cross-check: the `SessionService`/`BranchService`
      markers, `build.rs` `service_in(.., "branch")`, and `BRANCH_SERVICES`.
@@ -77,7 +77,7 @@ Four consequences follow.
      ([authoring guide](../typescript-plugin-authoring.md#plugin-shape-and-lifetime)).
 2. **Every consumer re-implements the same infrastructure protocols, in every language.** Each
    ordered consumer subscribes, fixes the committed cutoff, folds local history and skips covered
-   events: `crates/dim-agent-capabilities/src/wait.rs:361-380`,
+   events: `crates/lacus-agent-capabilities/src/wait.rs:361-380`,
    `runtime/plugins/goal/branch.ts:120-128` and the authoring guide's example all do it. A
    TypeScript part translates native error variants into JSON-RPC `appError` codes itself
    (`runtime/plugins/goal/session.ts:15`), which is a boundary conversion done inside a plugin.
@@ -105,7 +105,7 @@ access check that [ADR 003](003-approval-scope.md) says trusted in-process plugi
 
 The mechanisms item 1 lists have since been removed: a row declares its own group instead of the App
 Server inferring it, each name and its group are declared once
-([How Dim uses rutis §3.4](../design/rutis-usage.md#34-the-catalog)), a tool contribution has one
+([How Lacus uses rutis §3.4](../design/rutis-usage.md#34-the-catalog)), a tool contribution has one
 identity registered with its owner, contributions register from the part that offers them so the
 host pre-registers none and translates no `provides`, and rows of other languages get publication
 and closing from named services such as `sessionLifecycle` and read the bus directly instead of a
@@ -118,22 +118,22 @@ each declaring its group, until #403, which removed it.
 
 | Layer | Content | Authority | Changed by |
 | --- | --- | --- | --- |
-| Dim architecture: theory | Sequence, ownership, commands, handover, `before`, rebuild, side effects, placement by owner | [time bus](../architecture/rust-agent/time-bus.md), [principles](../architecture/rust-agent/principles.md), [ADR 002](002-plugin-scope.md) | A decision record |
-| Dim architecture: plugin contract | What the instance tree means, placement, Dim's services and public bus events, Timeline facts and their consumption, how bus events are consumed, Capability, publication and closing | [plugin contract](../design/plugin-contract.md) | A design change under this ADR |
-| Using rutis | Parts as loader rows, services by name and group, the catalog mechanism, crossing languages, the rutis lifecycle and event bus | [How Dim uses rutis](../design/rutis-usage.md) | A design change under this ADR |
-| Binding | How one language writes both: Rust traits and macros, TypeScript/Python `definePlugin`, generated declarations | The appendices of How Dim uses rutis, SDK sources, generated files | An implementation change |
+| Lacus architecture: theory | Sequence, ownership, commands, handover, `before`, rebuild, side effects, placement by owner | [time bus](../architecture/rust-agent/time-bus.md), [principles](../architecture/rust-agent/principles.md), [ADR 002](002-plugin-scope.md) | A decision record |
+| Lacus architecture: plugin contract | What the instance tree means, placement, Lacus's services and public bus events, Timeline facts and their consumption, how bus events are consumed, Capability, publication and closing | [plugin contract](../design/plugin-contract.md) | A design change under this ADR |
+| Using rutis | Parts as loader rows, services by name and group, the catalog mechanism, crossing languages, the rutis lifecycle and event bus | [How Lacus uses rutis](../design/rutis-usage.md) | A design change under this ADR |
+| Binding | How one language writes both: Rust traits and macros, TypeScript/Python `definePlugin`, generated declarations | The appendices of How Lacus uses rutis, SDK sources, generated files | An implementation change |
 
-The two middle layers are kept apart. D2–D4 decide how Dim uses rutis; D5–D8 decide Dim's
-architecture on top of it. A Dim rule is written against what rutis guarantees, never against a rutis
+The two middle layers are kept apart. D2–D4 decide how Lacus uses rutis; D5–D8 decide Lacus's
+architecture on top of it. A Lacus rule is written against what rutis guarantees, never against a rutis
 API, and a rule about using rutis decides no business question.
 
 A binding adds no semantics. When a binding needs a rule that no layer states, that layer changes
 first. Rust is a binding: it is the most complete one, not the definition. Rules for contributors
 (AGENTS.md, principles, templates) are stated at their layer and link to a binding for spelling.
 
-### D2. rutis owns the plugin machinery; Dim defines its domain on top of it
+### D2. rutis owns the plugin machinery; Lacus defines its domain on top of it
 
-rutis provides the following, and Dim uses it directly:
+rutis provides the following, and Lacus uses it directly:
 
 - plugin lifecycle (apply, effects, unload, cancellation, deadlines);
 - dependency gating, Pending and reload propagation;
@@ -141,7 +141,7 @@ rutis provides the following, and Dim uses it directly:
 - loader rows and configuration;
 - language runtimes, cross-language calls, the event bus and diagnostics.
 
-Dim defines:
+Lacus defines:
 
 - the instance tree, when its instances open and close (the `agent`, `session` and `branch`
   groups), and the part registry through which each instance mounts the parts plugins register
@@ -151,9 +151,9 @@ Dim defines:
 - event contracts and reserved domains;
 - the part conventions (D6), the assembly profiles and the audit (D9).
 
-Dim adds none of the following: a plugin trait, author-facing scope types, a resolver, a manifest,
+Lacus adds none of the following: a plugin trait, author-facing scope types, a resolver, a manifest,
 a role field, a second service directory, a second bus, or per-language relays and adapters.
-If a need seems to require one, check rutis first. A real gap is solved inside Dim's own
+If a need seems to require one, check rutis first. A real gap is solved inside Lacus's own
 mechanisms, following [principles §4 rule 8](../architecture/rust-agent/principles.md); rutis stays
 an external dependency.
 
@@ -163,7 +163,7 @@ an external dependency.
   process, whether native or foreign, built in or optional. Its configuration, enablement and reload
   are that row's. What the plugin owns for the process, it holds itself.
 - **Parts are registered, not configured.** For the `session` and `branch` scopes, a plugin
-  registers part generators with Dim's part registry while it runs. A registration belongs to the
+  registers part generators with Lacus's part registry while it runs. A registration belongs to the
   plugin's generation: it is withdrawn when the plugin unloads, and the next generation registers
   again.
 - **The instance mounts.** When a Session or branch opens, it calls every generator registered for
@@ -198,7 +198,7 @@ Placement follows ADR 002 D1 unchanged: a plugin registers a part for each scope
 state. Nothing else encodes placement: no plugin trait, no factory signature, no inference from
 injected names, and no Session or branch rows in configuration. The `agent` group holds the host's
 facade, not feature parts. The details are
-[How Dim uses rutis §2](../design/rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts).
+[How Lacus uses rutis §2](../design/rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts).
 
 ### D4. A service is a name in one group, and the catalog is the contract
 
@@ -206,7 +206,7 @@ facade, not feature parts. The details are
   group: process, `session` or `branch`. A name never falls back to another group (rutis rule). A
   set of contributions to one owner, such as the tools of a Session, is not a set of names: each
   contribution registers with the owner (below).
-- **One catalog.** Each Dim name is declared once. A service that crosses languages declares its
+- **One catalog.** Each Lacus name is declared once. A service that crosses languages declares its
   name on its Rust type with `#[rutis::service]`; a Rust-only service, or a name a foreign part
   provides, is registered in the host's loader catalog. The catalog shares only registered and
   marked names (`share_registered_only`), so exactly the catalog crosses languages. `xtask`
@@ -236,7 +236,7 @@ facade, not feature parts. The details are
   Session or branch that makes it one process-wide service: other instances see it, and a second copy
   that provides it fails with rutis's duplicate-provider error. So a name a part provides for its own
   instance is in the catalog with its group, and a name private to the part is isolated by its row.
-  Dim adds no check of its own.
+  Lacus adds no check of its own.
 - **Rust-only services stay in the catalog.** A service whose methods cannot cross languages (a
   callback into the commit lock, a handle, a channel) is still named and grouped, and the catalog
   marks it Rust-only. To make it cross languages, give it serde-shaped methods; there is no
@@ -268,8 +268,8 @@ and the per-prefix placement checks that the catalog's groups already express. `
 stays. It limits which branch services the Session and branch facades expose to ordinary callers,
 which is a facade rule, not a plugin rule.
 
-The details are [How Dim uses rutis §3](../design/rutis-usage.md#3-services-by-name); the names Dim
-defines are listed in the [plugin contract §4](../design/plugin-contract.md#4-dims-services).
+The details are [How Lacus uses rutis §3](../design/rutis-usage.md#3-services-by-name); the names Lacus
+defines are listed in the [plugin contract §4](../design/plugin-contract.md#4-lacuss-services).
 
 ### D5. Timeline facts and bus events are different things
 
@@ -313,7 +313,7 @@ The mechanisms guarantee:
 | Concern | Guarantee | Owner |
 | --- | --- | --- |
 | Visibility | A group's name resolves only inside that group's instances; a misplaced row fails at composition | rutis |
-| Exposure | Only catalog names cross languages | rutis catalog, Dim registration |
+| Exposure | Only catalog names cross languages | rutis catalog, Lacus registration |
 | Timeline integrity | Envelope check, reserved core domains decoded by their typed contracts, atomic batches, sequence, publication after commit, refusal after close | Timeline (ADR 001) |
 | Order | Per-branch delivery in sequence order; the rebuild cutoff semantics | Dispatcher |
 | Lifecycle | apply, effects, unload, cancellation and deadlines; publication only after the profile's required parts are Active | rutis, Session and branch assembly |
@@ -336,7 +336,7 @@ Review, the audit (D9) and flow tests check it.
   the native error data it received.
 
 These are raised as requirements R1–R3 in the contract's [requirements section](../design/plugin-contract.md#9-requirements-raised-to-mechanism-owners),
-in the format of principles §4 rule 8; the Dim runtime and the App Server own them. An SDK may add
+in the format of principles §4 rule 8; the Lacus runtime and the App Server own them. An SDK may add
 sugar over the contract, but no semantics (D1).
 
 ### D9. Guidance is layered, and the audit is generated
@@ -365,7 +365,7 @@ sugar over the contract, but no semantics (D1).
 5. The mechanism requirements of D8 (R2 and R3 done in #376, R1 in #380).
 6. Guidance and generated documents follow each step.
 
-Dim is unreleased, so no step keeps a compatibility path: no aliases, shims or transition shapes for
+Lacus is unreleased, so no step keeps a compatibility path: no aliases, shims or transition shapes for
 anyone outside the repository. The TypeScript SDK, the repository's plugins, the private
 managed-provider plugin and the documents change with the step that needs it. This design changes no
 persisted or wire format.
@@ -374,7 +374,7 @@ persisted or wire format.
 
 - A service has one identity across languages, so Rust and TypeScript parts in one instance use each
   other's services by name.
-- Fewer Dim-specific types. Plugin pages and design documents stop restating Rust spellings.
+- Fewer Lacus-specific types. Plugin pages and design documents stop restating Rust spellings.
 - The word Capability narrows. Documents that use it for every Session part are revised when they
   are next touched; principles §1 is revised now.
 - Being a Capability is not enforced, so a faulty trusted part can still write another owner's domain or listen

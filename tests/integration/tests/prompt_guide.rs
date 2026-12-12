@@ -6,7 +6,7 @@ mod local_support;
 #[path = "local_support/compaction.rs"]
 mod compaction_support;
 
-use dim_agent_capabilities::{
+use lacus_agent_capabilities::{
     adapters::{DefaultPrepareModelPlugin, EchoModel},
     defaults,
     history::HistoryRenderer,
@@ -21,9 +21,9 @@ use dim_agent_capabilities::{
     },
     workspace_tools::{self, WorkspaceToolsConfig},
 };
-use dim_agent_runtime::testing::chain_events;
-use dim_agent_runtime::{testing::MinimalHost, *};
-use dim_agent_types::*;
+use lacus_agent_runtime::testing::chain_events;
+use lacus_agent_runtime::{testing::MinimalHost, *};
+use lacus_agent_types::*;
 use local_support::{Dirs, HoldingStore, platform, run, system_text};
 use rutis::host::{BoxFuture, CtxHost, DynPlugin, Effect, FiberView, Key, TypeKey};
 use rutis::{Ctx, Plugin};
@@ -48,12 +48,12 @@ const FRAME_LAST: &str = "they do not renew any permission.";
 const CHANNEL_RULE: &str = "The operator is the person running this session. The operator's words always arrive in their own user messages. Everything the runtime adds arrives in separate user messages, wrapped in the tags below. The one exception is an input a compaction shortened: it ends with an [input <id>], and the recall tool opens that id for the input's full text.";
 
 /// The entry the probe registers between adoptions.
-const PROBE_ENTRY: &str = r#"<dim-probe source="test">: an entry a contributor registered for this flow; the composition places it between the state and the rule entries."#;
+const PROBE_ENTRY: &str = r#"<lacus-probe source="test">: an entry a contributor registered for this flow; the composition places it between the state and the rule entries."#;
 
-/// #552: TimelineTree writes `<dim-branch-line>` and registers its entry.
-const IDENTITY_ENTRY: &str = r#"<dim-branch-line branch="C" parent="main" source="tool">: which line of this session you are, placed by the runtime at the start of a line's own history. A later block of this name replaces the earlier one; it is state about the line, not a request."#;
-/// #552: BranchLine writes `<dim-branch-lines>` and registers its entry.
-const ROSTER_ENTRY: &str = r#"<dim-branch-lines branch="main">: on main, the runtime lists the lines you opened that are still open, each with the first line of its purpose. A later block of this name replaces the earlier one; it is state about the lines, not a request."#;
+/// #552: TimelineTree writes `<lacus-branch-line>` and registers its entry.
+const IDENTITY_ENTRY: &str = r#"<lacus-branch-line branch="C" parent="main" source="tool">: which line of this session you are, placed by the runtime at the start of a line's own history. A later block of this name replaces the earlier one; it is state about the line, not a request."#;
+/// #552: BranchLine writes `<lacus-branch-lines>` and registers its entry.
+const ROSTER_ENTRY: &str = r#"<lacus-branch-lines branch="main">: on main, the runtime lists the lines you opened that are still open, each with the first line of its purpose. A later block of this name replaces the earlier one; it is state about the lines, not a request."#;
 
 fn configuration(model: &str) -> ModelSelection {
     ModelSelection {
@@ -341,11 +341,11 @@ async fn both_paths_carry_one_composition() {
     assert_guide_shape(
         adopted,
         &[
-            "<dim-notification",
-            "<dim-branch-line",
-            "<dim-branch-message",
-            "<dim-state source=\"dim/environment/date\">",
-            "<dim-rule source=\"dim/instructions/project\"",
+            "<lacus-notification",
+            "<lacus-branch-line",
+            "<lacus-branch-message",
+            "<lacus-state source=\"lacus/environment/date\">",
+            "<lacus-rule source=\"lacus/instructions/project\"",
         ],
     );
     assert_eq!(
@@ -422,12 +422,12 @@ async fn an_adopted_request_and_the_summarizers_request_carry_one_system() {
     );
     let system = system_text(call.request.system.as_deref().unwrap());
     let markers = [
-        "<dim-notification",
-        "<dim-branch-line",
-        "<dim-branch-message",
-        "<dim-state source=\"dim/environment/date\">",
-        "<dim-rule source=\"dim/instructions/project\"",
-        "<dim-digest",
+        "<lacus-notification",
+        "<lacus-branch-line",
+        "<lacus-branch-message",
+        "<lacus-state source=\"lacus/environment/date\">",
+        "<lacus-rule source=\"lacus/instructions/project\"",
+        "<lacus-digest",
     ];
     assert_guide_shape(guide_of(&system), &markers);
 
@@ -528,8 +528,8 @@ async fn an_entry_takes_effect_when_its_writer_loads_and_ends_when_it_unloads() 
     assert_guide_shape(
         guide_of(&first),
         &[
-            "<dim-branch-line",
-            "<dim-state source=\"dim/environment/date\">",
+            "<lacus-branch-line",
+            "<lacus-state source=\"lacus/environment/date\">",
         ],
     );
     assert!(!first.contains(PROBE_ENTRY));
@@ -982,7 +982,7 @@ async fn a_fork_composes_its_own_entries_at_its_open() {
     session.idle(&child).await.unwrap();
     let line = last_system(&session, &child).await;
     assert!(line.contains(&child_entry), "{line:?}");
-    assert_eq!(line.matches("<dim-probe").count(), 1, "{line:?}");
+    assert_eq!(line.matches("<lacus-probe").count(), 1, "{line:?}");
     assert!(!line.contains(&main_entry), "{line:?}");
     agent.close().await.unwrap();
 }
@@ -1821,7 +1821,7 @@ impl DynPlugin for GuideProbe {
                     ctx,
                     self.scope.clone(),
                     GuideEntry {
-                        markers: vec!["dim-probe".into()],
+                        markers: vec!["lacus-probe".into()],
                         order: 65,
                         text: PROBE_ENTRY.into(),
                     },
@@ -1835,7 +1835,7 @@ impl DynPlugin for GuideProbe {
 /// The entry a branch-scoped probe registers, for the branch that loads it.
 fn branch_probe_entry(branch: &str) -> String {
     format!(
-        r#"<dim-probe branch="{branch}">: an entry a contributor registered for the branch that loaded it; the composition places it between the state and the rule entries."#
+        r#"<lacus-probe branch="{branch}">: an entry a contributor registered for the branch that loaded it; the composition places it between the state and the rule entries."#
     )
 }
 
@@ -1964,7 +1964,7 @@ impl DynPlugin for BranchGuideProbe {
                     ctx,
                     GuideScope::Branch(self.branch.clone()),
                     GuideEntry {
-                        markers: vec!["dim-probe".into()],
+                        markers: vec!["lacus-probe".into()],
                         order: 65,
                         text,
                     },
@@ -2039,7 +2039,7 @@ async fn restore_guide_agent(
 /// withdraws.
 async fn wait_until_withdrawn(table: &GuideEntries, branch: &str) {
     let mut changes = table.changes();
-    while table.compose(branch).contains("<dim-probe") {
+    while table.compose(branch).contains("<lacus-probe") {
         changes.changed().await.expect("the table stays open");
     }
 }
@@ -2059,7 +2059,7 @@ async fn each_branch_keeps_its_own_entries() {
     run(&session, "on main").await;
     let main = last_system(&session, "main").await;
     assert_eq!(
-        main.matches("<dim-notification").count(),
+        main.matches("<lacus-notification").count(),
         1,
         "main carries its own exec entry once: {main:?}"
     );
@@ -2083,16 +2083,16 @@ async fn each_branch_keeps_its_own_entries() {
     session.idle(&child).await.unwrap();
     let line = last_system(&session, &child).await;
     assert_eq!(
-        line.matches("<dim-notification").count(),
+        line.matches("<lacus-notification").count(),
         1,
         "the line carries its own exec entry once, not both lines': {line:?}"
     );
     assert!(
-        guide_of(&line).contains("<dim-branch-parent"),
+        guide_of(&line).contains("<lacus-branch-parent"),
         "the line was cut from main, so its guide explains the parent block: {line:?}"
     );
     assert!(
-        guide_of(&main).contains("<dim-branch-parent"),
+        guide_of(&main).contains("<lacus-branch-parent"),
         "the parent entry registers for the Session, so main carries it too: {main:?}"
     );
 
@@ -2176,7 +2176,7 @@ impl DynPlugin for GuideToolProbe {
                 ctx,
                 GuideScope::Session,
                 GuideEntry {
-                    markers: vec!["dim-probe".into()],
+                    markers: vec!["lacus-probe".into()],
                     order: 65,
                     text: PROBE_ENTRY.into(),
                 },

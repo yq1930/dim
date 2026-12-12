@@ -2,9 +2,9 @@
 
 Status: Draft (second redesign, #145). It supersedes the model framing of #182. The maintainer's decisions are recorded in [Appendix F](#appendix-f-recorded-decisions); what remains for Ready is listed in [§10](#10-ready-status). Overall design: [overview §4](../overview.md#4-plugin-catalog); scope: [ADR 002](../../adr/002-plugin-scope.md) (process, with per-node bridge rows). Phase: P3. Language: TypeScript first ([overview Appendix C](../overview.md#appendix-c-implementation-language)).
 
-ExternalAgent lets a Session's model delegate work to locally installed coding agents (Claude Code, Codex, Cursor, OpenCode, ZCode and similar) the way it delegates to a sub-agent. An external agent is a **sub-agent, not a model**: the delegating Session keeps its own model, gives the external agent a task through Collaboration's `agent` tool, and later receives the agent's final report as the member's result. The external agent works in its own conversation with its own tools; dim never presents its output as dim model output.
+ExternalAgent lets a Session's model delegate work to locally installed coding agents (Claude Code, Codex, Cursor, OpenCode, ZCode and similar) the way it delegates to a sub-agent. An external agent is a **sub-agent, not a model**: the delegating Session keeps its own model, gives the external agent a task through Collaboration's `agent` tool, and later receives the agent's final report as the member's result. The external agent works in its own conversation with its own tools; Lacus never presents its output as Lacus model output.
 
-ExternalAgent is one more **member kind** of Collaboration, dim's existing sub-agent mechanism ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs)), rather than a parallel one. Collaboration keeps owning the delegation: the `agent` tool, the leader's `collaboration/*` facts, the `dim-agent-report` wake input, cancellation, reload settlement and the leader's Session hold. ExternalAgent supplies the member: it starts the external conversation, carries tasks and messages to it, reports activity and permission asks, returns the final text, and owns the member record that stores the external session id. When the agent asks permission for one of its own actions, the ask travels on Collaboration's member-approval route (#29, decided in #19) to the leader's model, whose decision is an ordinary tool call under the leader's own Approval and Permission. Agent processes live in per-node bridge rows that the loader manages. All contracts are language-neutral named services ([ADR 002 D5](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral)); Rust forms are in [Appendix G](#appendix-g-rust-binding).
+ExternalAgent is one more **member kind** of Collaboration, Lacus's existing sub-agent mechanism ([collaboration.rs](../../../crates/lacus-app-server/src/collaboration.rs)), rather than a parallel one. Collaboration keeps owning the delegation: the `agent` tool, the leader's `collaboration/*` facts, the `lacus-agent-report` wake input, cancellation, reload settlement and the leader's Session hold. ExternalAgent supplies the member: it starts the external conversation, carries tasks and messages to it, reports activity and permission asks, returns the final text, and owns the member record that stores the external session id. When the agent asks permission for one of its own actions, the ask travels on Collaboration's member-approval route (#29, decided in #19) to the leader's model, whose decision is an ordinary tool call under the leader's own Approval and Permission. Agent processes live in per-node bridge rows that the loader manages. All contracts are language-neutral named services ([ADR 002 D5](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral)); Rust forms are in [Appendix G](#appendix-g-rust-binding).
 
 ## 0. Why a Collaboration member
 
@@ -12,7 +12,7 @@ ExternalAgent is one more **member kind** of Collaboration, dim's existing sub-a
 | --- | --- | --- |
 | **External agent as one more Collaboration member kind** (this design) | Collaboration routes its existing operations for a kind to a member provider looked up per call; ExternalAgent implements the provider | Chosen (D1): the model sees one delegation surface, and detached work keeps one owner whose contract already covers delivery, results, wake-up, cancel, close, reload and restart ([event-driven flows §3](../../architecture/rust-agent/event-driven-flows.md)). Persisted `collaboration/*` data is unchanged |
 | An `external_agent` tool with its own detached-work events, owned by ExternalAgent | A second request/result/wake/cancel owner and a second sub-agent tool for the model | Rejected: duplicates Collaboration's owner rules |
-| A member Session whose turns the external agent runs (the #182 framing) | A Provider entry, a model kind and ModelHost/ModelProvider changes, so that the agent's work appears as dim model output | Rejected by the maintainer: an external agent is a sub-agent, not a model |
+| A member Session whose turns the external agent runs (the #182 framing) | A Provider entry, a model kind and ModelHost/ModelProvider changes, so that the agent's work appears as Lacus model output | Rejected by the maintainer: an external agent is a sub-agent, not a model |
 
 What changed from #182, which this design supersedes:
 
@@ -20,10 +20,10 @@ What changed from #182, which this design supersedes:
 | --- | --- |
 | Provider entry `external-agent:<node>:<agent>`, `modelKind:external-agent`, `ModelConnection::Kind`, `ModelCallScope`, ModelHost lookup | Removed. No Provider, Aimux, ModelProvider or chunk-mapping supplement |
 | Agents profiles with an external model, written by ExternalAgent | Removed. Collaboration lists external agents from ExternalAgent's catalog |
-| Delivery decision from the calling branch's Timeline (records, cursor, transcript initialization) | Removed. A member receives only its task and its team's messages, as dim members do |
+| Delivery decision from the calling branch's Timeline (records, cursor, transcript initialization) | Removed. A member receives only its task and its team's messages, as Lacus members do |
 | `external_agent_allow` / `external_agent_reject` tools, a Session part and a client route | Removed. Asks use Collaboration's member-approval route (§3.2); ExternalAgent has no Session part |
 | SessionTitle and AuxiliaryModel exclusions of `external-agent:*` models | Removed, in the design and in the SessionTitle package |
-| Memory-only conversation records | Members persist only `{leaderSessionId, agentId, extSessionId, cwd}` and reopen with ACP `session/load` or CLI resume after an ExternalAgent reload or dim restart (§2, §3.5, D5). The conversation content belongs to the external agent |
+| Memory-only conversation records | Members persist only `{leaderSessionId, agentId, extSessionId, cwd}` and reopen with ACP `session/load` or CLI resume after an ExternalAgent reload or Lacus restart (§2, §3.5, D5). The conversation content belongs to the external agent |
 | Kept | Per-node bridge loader rows that attach to ExternalAgent, ExternalAgent emitting its own notices, business configuration in Settings, the shared ACP schema |
 
 ## 1. Structure
@@ -72,7 +72,7 @@ Collaboration, which is native, looks up `collaborationMembers:<kind>` on each c
 | `ExternalAgentBridge` | Process row, one per node hosting agents | `externalAgentNodes`; that node's HostPlatform exec-argv helper | Nothing by name; a `BridgeHandle` by reference through `attach` |
 | Collaboration (change, §9.2) | Existing process, Session and branch parts | Looks up member providers per call | Routes its operations for non-Session members to the provider of their kind |
 
-**Contracts depended on.** [`pluginFiles`](../../../crates/dim-app-server/README.md#trusted-plugin-storage) (storage envelope version 1, one file under the installer-provisioned directory `external-agent/`); Collaboration's `agent` tool, `collaboration/*` events and detached-work behavior, with the changes of §9.2 and the member-approval route of §9.3; Settings' typed writes and `settings.changed`; Session broadcast notices with the TypeScript binding of §9.1; process rows and management methods through #4 ([process TypeScript](../process-typescript.md)); each node's HostPlatform exec-argv helper and isolation (overview Appendix B, P3); `SessionConfig.resourceNode` (P3); rutis links that export `externalAgentNodes` to linked nodes.
+**Contracts depended on.** [`pluginFiles`](../../../crates/lacus-app-server/README.md#trusted-plugin-storage) (storage envelope version 1, one file under the installer-provisioned directory `external-agent/`); Collaboration's `agent` tool, `collaboration/*` events and detached-work behavior, with the changes of §9.2 and the member-approval route of §9.3; Settings' typed writes and `settings.changed`; Session broadcast notices with the TypeScript binding of §9.1; process rows and management methods through #4 ([process TypeScript](../process-typescript.md)); each node's HostPlatform exec-argv helper and isolation (overview Appendix B, P3); `SessionConfig.resourceNode` (P3); rutis links that export `externalAgentNodes` to linked nodes.
 
 **Contracts defined here.** The member-provider contract `collaborationMembers:<kind>` (with Collaboration, §9.2) and its `external-agent` implementation; the member store payload format 1 (§2); `externalAgentNodes` and `BridgeHandle`; `externalAgent.activity` notices; business configuration and methods `external_agents.*`; the ACP schema and conformance suite shared with [AcpGateway](AcpGateway.md) (client side).
 
@@ -118,7 +118,7 @@ An appended message is memory only. If the process dies before the next prompt, 
 
 If a write after `accepted` fails, ExternalAgent cancels the turn and `run` rejects `member_create_failed` with the storage code; no member exists. The same holds when the `started` sink call itself fails (Collaboration dropped the call): ExternalAgent cancels the turn and removes the new record.
 
-**Timeline.** ExternalAgent writes nothing to any Timeline and declares no event. The leader branch gets Collaboration's ordinary facts: `collaboration/request`, `collaboration/delivered`, `collaboration/message`, `collaboration/cancel`, `collaboration/close`, `collaboration/result`, the `dim-agent-report` input, and, for asks, the inputs, tool calls and approval facts of Collaboration's member-approval route. Their data formats are unchanged: an external member is `CollaborationTarget::Agent { agent_id: "external-agent:<node>:<agent>" }` when created and `Member { agent_id, session_id: <extSessionId> }` afterwards.
+**Timeline.** ExternalAgent writes nothing to any Timeline and declares no event. The leader branch gets Collaboration's ordinary facts: `collaboration/request`, `collaboration/delivered`, `collaboration/message`, `collaboration/cancel`, `collaboration/close`, `collaboration/result`, the `lacus-agent-report` input, and, for asks, the inputs, tool calls and approval facts of Collaboration's member-approval route. Their data formats are unchanged: an external member is `CollaborationTarget::Agent { agent_id: "external-agent:<node>:<agent>" }` when created and `Member { agent_id, session_id: <extSessionId> }` afterwards.
 
 **Not in the Timeline** (principles §4 rule 9): configuration, attachments, member records (in the member store), activity, processes. Clients see activity through notices.
 
@@ -143,20 +143,20 @@ sequenceDiagram
   B-->>X: text, thought, activity (also notices)
   B-->>X: turn resolves end_turn
   X-->>C: run resolves {outcome: completed, text}
-  C->>L: collaboration/result, then dim-agent-report input (Steer)
+  C->>L: collaboration/result, then lacus-agent-report input (Steer)
 ```
 
 1. The leader's model calls `agent` `request` with an external `agentId` (new member) or with `agentId` + `extSessionId` of an existing external member (next task). Collaboration writes `collaboration/request` as today.
 2. Collaboration looks up the provider for the agent id's kind and calls `run`, which it keeps awaiting until it settles. ExternalAgent checks the entry (enabled, node attached, node equals the leader's resource node, store available), creates or reuses the member, and starts the external turn with the task text. On `accepted` it writes the record and emits `started {extSessionId}`, and Collaboration writes `collaboration/delivered`; the tool call returns. A refusal before `started` becomes `collaboration/delivered Error` with Collaboration's code and ExternalAgent's detail. A stop before `started` calls `cancel {requestId}`; ExternalAgent stops the launch and writes no record.
 3. The request is detached work owned by Collaboration: it holds the leader Session, a turn interrupt of the leader does not stop it, and its result wakes the leader.
 4. While running, `append` messages are held in memory and sent as a follow-up prompt in the same conversation when the current prompt ends; a `steer` message makes ExternalAgent call the handle's `cancel`, wait for the turn to end, and prompt again with the message. The request completes when a prompt ends with no held message.
-5. `run` resolves with the outcome and the final text (A3). Collaboration writes `collaboration/result` and its `dim-agent-report` input exactly as for a Session member.
+5. `run` resolves with the outcome and the final text (A3). Collaboration writes `collaboration/result` and its `lacus-agent-report` input exactly as for a Session member.
 
 A member works in the leader's cwd on the leader's resource node, as Collaboration's Session members do. One task per member at a time: `run` on a running member is refused as `busy`.
 
 ### 3.2 Permission asks
 
-The agent's own action is not a dim tool call, so dim's Approval does not admit it ([ADR 003](../../adr/003-approval-scope.md) D1). It is the work of a member, and #19 decided where a member's approvals go: to the leader branch as an input, decided by the leader's model with a Collaboration tool whose call passes the leader's Approval and Permission ([overview Appendix B](../overview.md#appendix-b-supplements-to-existing-plugins), Collaboration). An external member's ask uses that same route (D2).
+The agent's own action is not a Lacus tool call, so Lacus's Approval does not admit it ([ADR 003](../../adr/003-approval-scope.md) D1). It is the work of a member, and #19 decided where a member's approvals go: to the leader branch as an input, decided by the leader's model with a Collaboration tool whose call passes the leader's Approval and Permission ([overview Appendix B](../overview.md#appendix-b-supplements-to-existing-plugins), Collaboration). An external member's ask uses that same route (D2).
 
 ```mermaid
 sequenceDiagram
@@ -253,7 +253,7 @@ Collaboration's facts order everything that reaches the leader; ExternalAgent's 
 | Cancel while an ask waits on the leader's decision | — | Ask ends `cancelled`; unapplied ask input withdrawn; a later decision `not_pending`; report `cancelled` | ExternalAgent, Collaboration |
 | Decision admitted before the cancel | — | Delivered to the agent, then the cancel | ExternalAgent |
 | Leader under ReadOnly | — | The `agent` tool is unclassified, so ReadOnly cannot call it; no delegation | Permission |
-| Ask pending for a long time | — | No dim timeout; the leader can cancel (A7) | Leader |
+| Ask pending for a long time | — | No Lacus timeout; the leader can cancel (A7) | Leader |
 | Append message while running | `collaboration/message` | Held in memory; sent as the next prompt in the same request | ExternalAgent |
 | Steer message while running | `collaboration/message` steer | Handle `cancel`; after the turn ends the message is the next prompt; text already produced stays in activity | ExternalAgent |
 | `cancel {requestId}` while a steer waits to re-prompt | cancel < re-prompt | `run` resolves `cancelled`; the held steer message is dropped | ExternalAgent |
@@ -282,14 +282,14 @@ All of it arrives through Collaboration's existing tool results and inputs (`Too
 | `request` refused | Collaboration's refusal text, for example `member_create_failed: codex is not enabled on build-box`, `member_create_failed: node build-box is unavailable`, `member_create_failed: codex needs its own login (run "codex login" on build-box)`, `busy: ...`, `team_member_not_found: ...` |
 | Progress | Not pushed into context. `read` returns the member's activity of its current or latest request, `{entries: [{seq, kind: "text" \| "thought" \| "tool" \| "ask", ...}], nextCursor}`; after the process ends, earlier activity is not kept |
 | Permission ask | Collaboration's member-approval input (§3.2), naming the agent, member, action title, kind and detail |
-| Final report | The `dim-agent-report` input: `Status: completed\|failed\|cancelled.`, a preview of the final text, and how to read the full result with `result` |
+| Final report | The `lacus-agent-report` input: `Status: completed\|failed\|cancelled.`, a preview of the final text, and how to read the full result with `result` |
 | `result` | `{"resultId", "result": {agentId, extSessionId, text, outcome}}` from the leader's own `collaboration/result` |
 | Cancel | `{"status": "cancelled", ...}` from the tool, then a `cancelled` report |
 | Errors after start | A `failed` report whose reason names the cause (`external agent exited`, `node build-box disconnected`, `external agent reloaded; the member can take a new task`, `refusal`, `max_turn_requests`) |
 | Restore failed | `restore_failed: could not restore the conversation of Codex (build-box): ...; the member record is kept` |
 | Provider or node unavailable | `closed: member provider external-agent is unavailable; try again later` (Collaboration's generic text) or `closed: node build-box is unavailable; try again later` (the provider's detail) |
 
-The external agent sees only its task text, the messages of its team (each prefixed with its sender: the leader, or a teammate by name, §9.2) and its own conversation. It never sees the leader's history, dim prompts, tool declarations or other plugins' data. The leader's context holds the report and ask inputs only after they are applied, and withdrawn ask inputs never enter it.
+The external agent sees only its task text, the messages of its team (each prefixed with its sender: the leader, or a teammate by name, §9.2) and its own conversation. It never sees the leader's history, Lacus prompts, tool declarations or other plugins' data. The leader's context holds the report and ask inputs only after they are applied, and withdrawn ask inputs never enter it.
 
 ## 6. Interfaces (summary)
 
@@ -304,7 +304,7 @@ The external agent sees only its task text, the messages of its team (each prefi
 
 **Streamed calls.** `run` and `BridgeHandle.turn` produce a sequence of items. Over rutis-bridge 0.16.0 they are `async` methods whose request carries a sink function by reference (`onEvent`, `onUpdate`): the callee calls the sink once per item and awaits each call before the next; the call resolves when the sequence ends and rejects with the error that ends it. They take no AbortSignal: aborting would drop the call and its late reply, so cancellation is the separate `cancel` method and the call is awaited to its end. A closed reference fails the call.
 
-**Clients.** A member whose `agentId` contains `:` is a provider member (`<kind>:<rest>`); Agents' ids are UUIDs ([agents.rs](../../../crates/dim-app-server/src/agents.rs) `create`), so they never contain one. A dim member's id is its `sessionId`; an external member's id is its `extSessionId`, which is not a dim Session. Collaboration's persisted `sessionId` field carries the external `extSessionId`; the `agent` tool result names it `extSessionId`. Clients do not call `session.attach`, `session.history` or `session.stop` with an `extSessionId`. Its view is the leader's own `collaboration/*` facts plus the `externalAgent.activity` notices the client receives while attached to the leader. There is no per-member stop for the user, as for any detached work: `session.stop` is turn-scoped and delivered Collaboration work survives it. The user's options are to ask the leader's model to `cancel` or `close` the member while the leader is open. Closing the leader does not close its members.
+**Clients.** A member whose `agentId` contains `:` is a provider member (`<kind>:<rest>`); Agents' ids are UUIDs ([agents.rs](../../../crates/lacus-app-server/src/agents.rs) `create`), so they never contain one. A Lacus member's id is its `sessionId`; an external member's id is its `extSessionId`, which is not a Lacus Session. Collaboration's persisted `sessionId` field carries the external `extSessionId`; the `agent` tool result names it `extSessionId`. Clients do not call `session.attach`, `session.history` or `session.stop` with an `extSessionId`. Its view is the leader's own `collaboration/*` facts plus the `externalAgent.activity` notices the client receives while attached to the leader. There is no per-member stop for the user, as for any detached work: `session.stop` is turn-scoped and delivered Collaboration work survives it. The user's options are to ask the leader's model to `cancel` or `close` the member while the leader is open. Closing the leader does not close its members.
 
 ## 7. Security
 
@@ -348,16 +348,16 @@ Two bindings are requested: the TypeScript notice binding (§9.1) and the assemb
 | Mechanisms considered | Collaboration relaying activity: it does not own the state; Timeline events: display-only data, forbidden by principles §4 rule 9; only `read`: no live display for clients |
 | Needed | `notify(sessionId, {source, kind, data})` for TypeScript process rows with the native contract unchanged: synchronous, no dependency, dropped when nobody listens, no replay |
 | Effect on sequence, batch, interrupt, reload | None: notices are not events |
-| Owner | Session notices / #4 TypeScript bindings (dim runtime) |
+| Owner | Session notices / #4 TypeScript bindings (Lacus runtime) |
 
 ### 9.2 Collaboration member providers
 
-Collaboration's members are dim Sessions today: every operation goes through the member's `Session` (input, idle, stop, history). The change adds members provided by other plugins, keyed by kind:
+Collaboration's members are Lacus Sessions today: every operation goes through the member's `Session` (input, idle, stop, history). The change adds members provided by other plugins, keyed by kind:
 
 - An `agentId` of the form `<kind>:<rest>` whose kind has a provider (`collaborationMembers:<kind>`, looked up per call by name, no dependency) is a provider member. Agents' ids are UUIDs and never contain `:`.
 - `list` / `inspect` add the provider's `catalog()` and `members()` entries; `request`, `message`, `cancel`, `close` and `read` call the provider (A.2); `result` is unchanged (it reads the leader's own facts).
 - `collaboration/delivered` is written on the provider's `started`; `collaboration/result` on `run`'s resolution or rejection. Where Collaboration stops or interrupts a Session member it acts on the provider: a turn interrupt before `delivered`, `cancel` and a branch stop call `cancel`, addressed by the `requestId` passed to `run`, so a run can be cancelled before `started`; a reload calls `cancel` and settles `failed (reloading)` without waiting. A leader close, idle unload or deletion does not call a provider cleanup: Collaboration settles an open run by its existing detached-work rule and leaves the member record and process alone. The leader hold, wake input and rebuild settlement apply unchanged. A stop that covers a new member's operation before its `started` calls `cancel {requestId}`; ExternalAgent stops the launch and writes no record.
-- **The record owner holds the relation.** Collaboration keeps no relation for provider members. ExternalAgent's stored `leaderSessionId` is the relation, and every provider call carries the leader Collaboration resolves for the caller: the calling Session itself when it leads, or the leader of the caller's team when a dim member addresses an external teammate (`message`, `read`), with `from` naming the sender. The provider answers by that leader id; another leader, a fork or an unknown id get `not_in_team`, reported as Collaboration's existing `team_member_not_found` without revealing whether the member exists. This is enough because authorization and enumeration are a pure function of records the provider already owns and persists; a registration or reconciliation protocol would copy them into a second owner that must be rebuilt after every restart.
+- **The record owner holds the relation.** Collaboration keeps no relation for provider members. ExternalAgent's stored `leaderSessionId` is the relation, and every provider call carries the leader Collaboration resolves for the caller: the calling Session itself when it leads, or the leader of the caller's team when a Lacus member addresses an external teammate (`message`, `read`), with `from` naming the sender. The provider answers by that leader id; another leader, a fork or an unknown id get `not_in_team`, reported as Collaboration's existing `team_member_not_found` without revealing whether the member exists. This is enough because authorization and enumeration are a pure function of records the provider already owns and persists; a registration or reconciliation protocol would copy them into a second owner that must be rebuilt after every restart.
 - **Kinds.** Collaboration gets the configured kinds from assembly, which reads the `collaborationMembers:<kind>` services the rows declare and passes the names to Collaboration. Collaboration names no plugin. `list` calls `catalog` and `members` for each configured kind whose provider is found. This needs the assembly item of §9.5.
 - **Provider unavailable.** When no provider is found for a kind, operations on it are refused with Collaboration's existing `closed` and the generic detail `member provider <kind> is unavailable; try again later`; nothing is written, `list` omits that kind, and the same `extSessionId` works again once the provider is back.
 - **No new risk category.** The `agent` tool keeps its existing classification, so a leader that cannot call it cannot delegate. No Workflow change is part of this design. A leader close does not call a provider cleanup: Collaboration settles an open run and drops the call; the record and process stay.
@@ -376,7 +376,7 @@ Withdrawn: rutis is an external dependency, so no requirement is raised to it. O
 
 | Item | Content |
 | --- | --- |
-| Blocked | Collaboration (native) calls a `MemberProvider` per call and needs the configured kinds. ExternalAgent's process row is TypeScript. Assembly projects no service a TypeScript row declares into a native type: tools and method namespaces register with their owners (`toolRegistry`, `sessionMethods`, `managementMethods`; [session_typescript.rs](../../../crates/dim-app-server/src/session_typescript.rs)), and any other declared service is registered as a bare shared `HostDispatch`, and `CollaborationPlugin::new` takes no kinds |
+| Blocked | Collaboration (native) calls a `MemberProvider` per call and needs the configured kinds. ExternalAgent's process row is TypeScript. Assembly projects no service a TypeScript row declares into a native type: tools and method namespaces register with their owners (`toolRegistry`, `sessionMethods`, `managementMethods`; [session_typescript.rs](../../../crates/lacus-app-server/src/session_typescript.rs)), and any other declared service is registered as a bare shared `HostDispatch`, and `CollaborationPlugin::new` takes no kinds |
 | Mechanisms considered | Calling the bare `HostDispatch` from Collaboration: no typed contract, no method-mode check, and the streamed `run` needs a native sink passed by reference; a Collaboration Settings source listing kinds: duplicates what the rows already declare and can drift from them |
 | Needed | Assembly accepts the family `collaborationMembers:<kind>` on process rows (TypeScript or native): it checks the declared method modes at the configuration boundary, projects a TypeScript provider as the native `MemberProvider` (Appendix G; `run` with the sink by reference, the other methods `async`), and passes the configured kinds to `CollaborationPlugin::new` |
 | Effect on sequence, batch, interrupt, reload | None on Timelines. A provider row's reload is handled per call like any optional provider: Collaboration finds no provider and refuses with `closed` |
@@ -389,8 +389,8 @@ Withdrawn: rutis is an external dependency, so no requirement is raised to it. O
 | Accept §9.2: member providers, provider-side relation, cancel by `requestId`, configured kinds; no provider cleanup on leader close | Collaboration owner |
 | Accept §9.5: project `collaborationMembers:*` from TypeScript process rows natively and pass the configured kinds to Collaboration | App Server assembly owner (#4 bindings) |
 | Integrate provider asks under §9.3 with the [member-approval route](../subagent-tool-approval.md) (#19); native permission inheritance does not configure the provider | Collaboration owner |
-| Accept §9.1 (TypeScript `notify` binding) | Session notices owner (dim runtime) |
-| Clients recognize external members by `agentId` and use `extSessionId` only for the provider view, never as a dim Session ([§6](#6-interfaces-summary), "Clients") | Client owners |
+| Accept §9.1 (TypeScript `notify` binding) | Session notices owner (Lacus runtime) |
+| Clients recognize external members by `agentId` and use `extSessionId` only for the provider view, never as a Lacus Session ([§6](#6-interfaces-summary), "Clients") | Client owners |
 | All supported integrations implement ACP `session/load` or CLI resume; no runtime capability check | ExternalAgent integration owners |
 | P3 prerequisites: `SessionConfig.resourceNode`, HostPlatform exec-argv helper and isolation, link export of `externalAgentNodes` | P3 owners |
 
@@ -495,7 +495,7 @@ Pinned protocol version, generated types per language, and a transcript-based co
 | Duplicate `set_enabled` | — | Idempotent | ExternalAgent |
 | Message to a member with no process | — | `member_not_running` | ExternalAgent |
 | `close` of a member with no process | — | Record removed; nothing spawned | ExternalAgent |
-| Dim member messages an external teammate | — | Delivered with `from` naming the teammate | Collaboration, ExternalAgent |
+| Lacus member messages an external teammate | — | Delivered with `from` naming the teammate | Collaboration, ExternalAgent |
 | Member addressed by a forked leader or another Session | — | `team_member_not_found` | ExternalAgent |
 | Operation while no provider is loaded | — | `closed` with the generic detail; records untouched; works again once the provider is back | Collaboration |
 | Leader closes (business close or a delete's close) | leader close | Collaboration cancels, settles the open run `cancelled (leader closed)` and drops the call; ExternalAgent does nothing; record and process stay | Collaboration |
@@ -530,9 +530,9 @@ Pinned protocol version, generated types per language, and a transcript-based co
 
 Flow tests in the actual Node runtime through public interfaces, with a scripted ACP agent and a scripted CLI, in disposable homes:
 
-1. `list` shows enabled external agents of the leader's node; `request` returns `running` with an `extSessionId`; the final text arrives as one `dim-agent-report` input and `result` returns it.
+1. `list` shows enabled external agents of the leader's node; `request` returns `running` with an `extSessionId`; the final text arrives as one `lacus-agent-report` input and `result` returns it.
 2. A second `request` to the same member continues its conversation; a request to a running member is `busy`.
-3. Append and steer messages behave as §3.1 step 4; a dim member's message to an external teammate arrives with its sender; a message to a member with no process is `member_not_running`.
+3. Append and steer messages behave as §3.1 step 4; a Lacus member's message to an external teammate arrives with its sender; a message to a member with no process is `member_not_running`.
 4. Cancel before `started` (a slow launch) and after it, through the provider's `cancel` addressed by `requestId` (no aborted call), settles the request once; `close` removes the member and ends its process; a leader turn interrupt does not stop the task; a leader branch stop does.
 5. A permission ask reaches the leader through Collaboration's member-approval route; WorkspaceWrite asks the user; approve → `allow_once`; reject → `reject_once`; cancel while waiting withdraws the unapplied input and a later decision is `not_pending`; no `allow_once` option → `cancelled`. ReadOnly cannot call the unclassified `agent` tool.
 6. Refusals before `started` (disabled, not installed, wrong node, unavailable node) produce `member_create_failed` with the detail; failures after `started` produce a `failed` report.
@@ -554,10 +554,10 @@ Flow tests in the actual Node runtime through public interfaces, with a scripted
 | A2 | Detected agents are disabled until enabled | They spend the user's accounts | Default on |
 | A3 | The result text is the agent's final message (after its last tool activity) of the last prompt | Matches Collaboration's "last turn text" for Session members | Whole transcript |
 | A5 | ACP tool kind shown as a coarse category; the decision's risk is fixed | Permission risk is static per tool | Per-kind decisions |
-| A6 | Agents launch in their own most asking mode; CLI adapters cannot ask dim and refuse instead | No request channel for CLIs | Per-CLI permission bridges |
+| A6 | Agents launch in their own most asking mode; CLI adapters cannot ask Lacus and refuse instead | No request channel for CLIs | Per-CLI permission bridges |
 | A7 | No timeout on an ask | Approval has none | Timeout answering reject |
 | A8 | A member ends only with an explicit `close`; records of deleted leaders remain; leader close does not end processes or records; a failed restore keeps the record | Maintainer decision: a Session close does not imply closing related Sessions | Members would end with their leader, against the decision |
-| A9 | Every supported integration implements ACP `session/load` or CLI resume; dim does not feature-detect | Maintainer requirement for integrating an external agent | An agent that cannot restore cannot be supported |
+| A9 | Every supported integration implements ACP `session/load` or CLI resume; Lacus does not feature-detect | Maintainer requirement for integrating an external agent | An agent that cannot restore cannot be supported |
 
 ## Appendix F. Recorded decisions
 
@@ -569,11 +569,11 @@ Decided by the maintainer on 2026-10-22 and narrowed on 2026-10-23:
 | D2 | Approval surface | Collaboration's member-approval route from #19 (§3.2); ExternalAgent has no decision tools |
 | D3 | Member id field | The external member's id is its `extSessionId` (ACP session id or CLI conversation id). Collaboration's `sessionId` field carries it; there is no separate id field; no schema change |
 | D4 | Delegation risk | No new risk category. The `agent` tool keeps its existing classification, so a leader that cannot call it cannot delegate |
-| D5 | Persisted members | Persist `{leaderSessionId, agentId, extSessionId, cwd}` in ExternalAgent's `pluginFiles` store, reopened with ACP `session/load` or CLI resume after an ExternalAgent reload or dim restart. A failed restore keeps the record and returns `restore_failed`. A member ends only on an explicit `close`; a leader's close, idle unload or deletion does not cascade or clean up |
+| D5 | Persisted members | Persist `{leaderSessionId, agentId, extSessionId, cwd}` in ExternalAgent's `pluginFiles` store, reopened with ACP `session/load` or CLI resume after an ExternalAgent reload or Lacus restart. A failed restore keeps the record and returns `restore_failed`. A member ends only on an explicit `close`; a leader's close, idle unload or deletion does not cascade or clean up |
 | D6 | Bridge rows | Structural rows changed by PluginManager (ADR 002 D4) |
-| D7 | Restore support | Every supported integration must restore its own session; dim does not check a capability flag. Failure is an error, never a new conversation |
+| D7 | Restore support | Every supported integration must restore its own session; Lacus does not check a capability flag. Failure is an error, never a new conversation |
 
-**Non-goal: workspace isolation for concurrent members.** External members work in the leader's cwd, as Collaboration's Session members do, so two members (external or not) may edit the same files. Isolating them (for example a worktree per member) is not part of this design: it would be a Collaboration-wide change affecting dim members too, and it needs its own decisions on merging results back.
+**Non-goal: workspace isolation for concurrent members.** External members work in the leader's cwd, as Collaboration's Session members do, so two members (external or not) may edit the same files. Isolating them (for example a worktree per member) is not part of this design: it would be a Collaboration-wide change affecting Lacus members too, and it needs its own decisions on merging results back.
 
 ## Appendix G. Rust binding
 

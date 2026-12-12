@@ -22,8 +22,8 @@ export type OpenFile = { path: string; preview: boolean; view?: ShownFile; error
 /** A folder the file tree read, or why it could not. */
 export type Folder = { listing?: FolderListing; error?: string }
 
-const WRAP_KEY = "dim-web.files.wrap"
-const TREE_KEY = "dim-web.files.tree"
+const WRAP_KEY = "lacus-web.files.wrap"
+const TREE_KEY = "lacus-web.files.tree"
 
 function readFlag(key: string, fallback: boolean): boolean {
   try {

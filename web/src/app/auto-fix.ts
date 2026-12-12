@@ -16,7 +16,7 @@ import { useToastStore } from "../stores/toast"
  * Session waits for a later round, and a pull request that merges or closes
  * ends the watch.
  */
-const STORAGE_KEY = "dim-web.autoFix.v1"
+const STORAGE_KEY = "lacus-web.autoFix.v1"
 const FIRST_ROUND_MS = 20_000
 const ROUND_MS = 2 * 60_000
 

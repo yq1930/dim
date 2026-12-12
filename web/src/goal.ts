@@ -1,6 +1,6 @@
 /**
  * A branch's goal, folded from its own events, and the `/goal` forms. A port of
- * `crates/dim-cli/src/goal.rs` (Goal §2, A.3): the web client reads no goal
+ * `crates/lacus-cli/src/goal.rs` (Goal §2, A.3): the web client reads no goal
  * state from the App Server, so it folds the same goal blocks the TUI folds.
  */
 import type { RawBlock, SessionEvent } from "./rpc/protocol"
@@ -8,7 +8,7 @@ import type { RawBlock, SessionEvent } from "./rpc/protocol"
 /** The keys of the objective block and of the status block (Goal §A.2). */
 const OBJECTIVE_KEY = "goal:objective"
 const STATUS_KEY = "goal:status"
-const MARKER = "<dim-goal "
+const MARKER = "<lacus-goal "
 
 export type GoalStatus =
   | { kind: "active" }
@@ -139,7 +139,7 @@ function unescape(text: string): string {
   return text.replaceAll("&quot;", "\"").replaceAll("&gt;", ">").replaceAll("&lt;", "<").replaceAll("&amp;", "&")
 }
 
-/** The attributes of a block's leading `<dim-goal ...>` marker, when the block opens with one. */
+/** The attributes of a block's leading `<lacus-goal ...>` marker, when the block opens with one. */
 function marker(text: string): string | undefined {
   if (!text.startsWith(MARKER)) return undefined
   const rest = text.slice(MARKER.length)

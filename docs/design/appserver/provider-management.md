@@ -24,11 +24,11 @@ Desktop and CLI use one App Server contract for
 | Stored selection | One side-effect-free projection of an admitted static record and an explicit model ID; a data-boundary consumer reuses Provider's route, descriptor and selectability instead of rebuilding a catalog (§3.7) |
 | Process owners | One read of the models Provider would serve, with model and provider IDs and declared capabilities; a routing owner uses it instead of duplicating availability (§3.6) |
 
-Source contracts: [Provider owner](../../../crates/dim-app-server/src/provider.rs),
-[management methods](../../../crates/dim-app-server/src/provider/management.rs),
-[model descriptors](../../../crates/dim-app-server/src/model_catalog.rs),
-[legacy import](../../../crates/dim-app-server/src/provider/legacy.rs),
-[account methods and Usage](../../../crates/dim-app-server/README.md), and
+Source contracts: [Provider owner](../../../crates/lacus-app-server/src/provider.rs),
+[management methods](../../../crates/lacus-app-server/src/provider/management.rs),
+[model descriptors](../../../crates/lacus-app-server/src/model_catalog.rs),
+[legacy import](../../../crates/lacus-app-server/src/provider/legacy.rs),
+[account methods and Usage](../../../crates/lacus-app-server/README.md), and
 [F3](../model-configuration.md).
 Media execution belongs to [Modality](../plugins/Modality.md); consumer-specific
 choices, such as SessionTitle and sub-agent models, remain with their owners.
@@ -45,7 +45,7 @@ with its existing owner; management never writes another owner's state.
 | --- | --- |
 | `managementMethods`, process, namespace `provider` | Local v3 Desktop/CLI and trusted process callers; §3 extends this existing namespace |
 | Provider module boundary `stored_selection` (Rust) | Native data-boundary consumers; §3.7 adds one pure function over an admitted record, not an RPC, host port or management method |
-| Provider host port `SelectableModelsHost` (core `dim-agent-capabilities`), provided by the profile's model owner (Provider, or the configured model file) | In-process owners that route by model capability (Modality) and the `agent` tool's `models` action; §3.6 adds one read, not a management method or RPC method |
+| Provider host port `SelectableModelsHost` (core `lacus-agent-capabilities`), provided by the profile's model owner (Provider, or the configured model file) | In-process owners that route by model capability (Modality) and the `agent` tool's `models` action; §3.6 adds one read, not a management method or RPC method |
 | Existing `account`, `account.codex`, `account.grok` namespaces | Existing account operations; no new account method, event or managed host capability |
 | `ProviderConnectionResolver`, `ModelSelectionHost` | Provider implements catalog/route decisions through existing types; no new core port |
 | `auxiliaryModel.complete` | Existing caller-selected S4 contract, unchanged |
@@ -230,7 +230,7 @@ what it serves, and requiring a listing would make those settings unsavable
 whenever listing fails. A driver that cannot list saves the connection alone. A
 record whose models are the bundled catalog's keeps them through any connection
 change, and later bundled updates still reach it;
-`dimcode models PROVIDER --refresh` stays the explicit way to replace them. A
+`lacus models PROVIDER --refresh` stays the explicit way to replace them. A
 stored listing sets `remoteModels` as `refresh` does. The reply's `modelsListed`
 says which of these happened.
 
@@ -339,7 +339,7 @@ not inherit chat preferences.
 
 Usage reuses implemented `account.usage {providerId} -> Usage` in the `account`
 namespace, forwarding one call to the optional package's existing `usage` method.
-The [public Usage DTO](../../../crates/dim-app-server/README.md) and account errors
+The [public Usage DTO](../../../crates/lacus-app-server/README.md) and account errors
 remain unchanged. Provider adds no usage settings, probe, CAS, cache or states for
 static providers, and no account generation recheck or managed host-API extension.
 Missing metrics remain absent; reported unlimited buckets retain the DTO's explicit
@@ -356,7 +356,7 @@ Any more precise discovery/error contract remains with the account owner.
 ### 3.4 Errors, admission and compatibility
 
 Management-facing Provider operations return a Provider-local error enum in
-`dim-app-server`; `provider/management.rs` maps those variants directly to the
+`lacus-app-server`; `provider/management.rs` maps those variants directly to the
 codes below. The shared `HostErrorKind` is not extended, and generic host-error
 strings are not parsed to recover business types.
 
@@ -411,23 +411,23 @@ adopted.
 Removing the default is a breaking change for an extension crate outside this
 workspace that built a value through `ModelCapabilities::default()` or
 `..Default::default()`: those no longer compile. The replacement is
-`ModelCapabilities::with_limits` (`crates/dim-agent-types/src/model.rs`); a value
+`ModelCapabilities::with_limits` (`crates/lacus-agent-types/src/model.rs`); a value
 that also sets another field keeps the struct literal and takes that constructor
 as its base.
 
 On the wire, `ProviderModel.capabilities` in `provider.catalog` and
 `models[].model.capabilities` in `provider.management` carry `contextWindow` and
 `maxOutputTokens` as optional numbers: an absent key is the undeclared value, and
-`missingLimits` names it. Every in-tree client reads both as optional: `dim-cli`
+`missingLimits` names it. Every in-tree client reads both as optional: `lacus-cli`
 decodes catalog entries as `CatalogCapabilities`
-(`crates/dim-cli/src/configure.rs`, `crates/dim-cli/src/session_host.rs`),
-`dim-acp` lists models by ID, name and unavailable reason
-(`crates/dim-acp/src/config.rs`), the Web workspace reads the same three fields
-(`web/src/rpc/read.ts`), and `dim-client` carries the reply untyped.
+(`crates/lacus-cli/src/configure.rs`, `crates/lacus-cli/src/session_host.rs`),
+`lacus-acp` lists models by ID, name and unavailable reason
+(`crates/lacus-acp/src/config.rs`), the Web workspace reads the same three fields
+(`web/src/rpc/read.ts`), and `lacus-client` carries the reply untyped.
 `PROTOCOL_VERSION` stays 3 because the clients ship with the daemon, so the build
 that writes such a catalog is the build that reads it, and the Web entry refuses
 assets built for another protocol version
-(`crates/dim-app-server/src/web_entry.rs`, `web/src/rpc/client.ts`). A protocol-v3
+(`crates/lacus-app-server/src/web_entry.rs`, `web/src/rpc/client.ts`). A protocol-v3
 client built before this change that requires both numbers cannot decode a
 catalog holding an undeclared model; no `hello.features` entry negotiates the
 shape.
@@ -486,7 +486,7 @@ the adopted snapshot, as for any descriptor edit (§6).
 Managed model catalogs follow the same rule. The host admits an absent limit
 only on a model with an `unavailableReason`. The Lacus account itself supplies
 no models. The
-[model-file profile](../../../crates/dim-cli/README.md#api-key-configuration) is
+[model-file profile](../../../crates/lacus-cli/README.md#api-key-configuration) is
 unchanged: it already refuses a model entry that lacks either value, naming the
 entry (#517).
 
@@ -502,7 +502,7 @@ stored entry does not mark it, and only a limit no source declares is deleted.
 A process owner that routes work by model capability cannot keep its own copy of
 the availability rules of the models it routes to. The port below has one provider
 per profile — Provider in the product profile, the configured model profile
-(`dim-agent-aimux`) from its model file — and each provider owns one
+(`lacus-agent-aimux`) from its model file — and each provider owns one
 side-effect-free read of the models it would serve, with the identifiers and
 declared capabilities a routing decision needs. This section defines the port and
 Provider's rules; the configured profile's rule is that page's. The read is a
@@ -510,9 +510,9 @@ process host port, not a management method: it is not on the `provider` namespac
 is not served over RPC, and does not change `provider.catalog`.
 
 **Why a port rather than a method on `ProviderService`.** A consumer plugin lives
-in its own crate, and `xtask check` rejects a dependency on `dim-app-server`, the
+in its own crate, and `xtask check` rejects a dependency on `lacus-app-server`, the
 composition layer, so the consumer cannot name `ProviderService`. The port and its
-data type live in `dim-agent-capabilities`, which Provider and the consumer both
+data type live in `lacus-agent-capabilities`, which Provider and the consumer both
 depend on; registering it as a process name lets a consumer name the port and
 the catalog resolve it, and the dependency points from the extension to the core,
 as [ADR 002 D3](../../adr/002-plugin-scope.md) requires. Each provider keeps its
@@ -553,7 +553,7 @@ requires both limits, so each entry is returned with them; it declares no other
 capability, so entries carry the text defaults. That profile has no account,
 route, disable or preference input, and the read adds no such test: the file's
 validation and its rule are its own page's
-([aimux](../../../crates/dim-agent-aimux/README.md)).
+([aimux](../../../crates/lacus-agent-aimux/README.md)).
 
 This read is not #560's validation
 contract. That contract (§3.7) takes an admitted persisted static record and an explicit
@@ -597,9 +597,9 @@ client protocol and `PROTOCOL_VERSION`; persistence and its format; Timeline,
 Dispatcher, callbacks, Session and branch parts; and the driver, route and
 non-chat rules. The read adds no state, cache, notification, crate or module.
 
-**Rust binding.** The port is defined in `crates/dim-agent-capabilities/src/host.rs`
+**Rust binding.** The port is defined in `crates/lacus-agent-capabilities/src/host.rs`
 beside `ModelSelectionHost`. Provider provides it in `ProviderPlugin::apply`, and
-the configured model profile (`dim-agent-aimux`) provides it from the entries of
+the configured model profile (`lacus-agent-aimux`) provides it from the entries of
 its model file, so both deployments answer the same read. The App Server catalog
 registers it as the Rust-only name `selectableModelsHost`
 (no cross-language binding before
@@ -697,7 +697,7 @@ reply carries no credential, header, proxy or secret reference; the record input
 same one Provider's parser already holds.
 
 **Rust binding.** The only binding is the Provider module function, exported from
-`dim_app_server::provider`. There is no cross-language consumer: the input is the admitted
+`lacus_app_server::provider`. There is no cross-language consumer: the input is the admitted
 record type, which carries the credential reference, so it is not exposed as a named
 service.
 
@@ -748,7 +748,7 @@ edits. Other clients' changes appear at the next read; no watch/replay is assume
 adoption is a separate explicit action with its own outcome and exact target.
 
 Native CLI migration includes `PROVIDER_METHODS` in
-`crates/dim-cli/src/session_host.rs`, all save callers, and actual-daemon flows:
+`crates/lacus-cli/src/session_host.rs`, all save callers, and actual-daemon flows:
 Add probes the unsaved connection **before** create, retains its generated UUID
 for recovery, and never saves then refreshes as a test. Connection edits probe a
 draft when requested, then update the changed fields; the update lists and
@@ -769,7 +769,7 @@ The `/models` picker clears both saved preferences for its selected model with
 Enter separately adopts catalog defaults. On conflict it refreshes the list and
 the user retries. The refreshed list reaches the picker before the operation's
 result notice, so a retry after that notice uses the refreshed catalog version.
-The native `dimcode models PROVIDER --clear-preferences MODEL`
+The native `lacus models PROVIDER --clear-preferences MODEL`
 command rereads the management version and performs the same partial update.
 Neither action changes an adopted Session model. Discovery and adoption errors
 keep historical preferences until this explicit user action.
@@ -777,7 +777,7 @@ keep historical preferences until this explicit user action.
 adopts that model; a cycled effort is saved as its `reasoningEffort` and sent
 with the model's other saved preferences. Editing a Provider's model list is the
 models management area ([CLI commands § The Models area](../cli-commands.md#the-models-area)):
-`Edit models` in `/models` and `dimcode models PROVIDER add|edit|set|remove|inspect`
+`Edit models` in `/models` and `lacus models PROVIDER add|edit|set|remove|inspect`
 read `provider.management` and write through `provider.models.*`; the picker
 actions above are unchanged.
 
@@ -799,7 +799,7 @@ An undeclared model is not a picker row. Every provider with at least one such
 model keeps one muted row after its model rows: it counts them and names the
 command that declares them. When the provider offers nothing selectable, that
 row replaces the empty-provider row instead of joining it.
-`dimcode models PROVIDER --set-limits MODEL --context-window N
+`lacus models PROVIDER --set-limits MODEL --context-window N
 --max-output-tokens N` declares both limits of one model through `models.edit`,
 and `--set-missing-limits --context-window N --max-output-tokens N` declares them
 for every model the list marks `undeclared`, an enabled model whose missing limits
@@ -930,7 +930,7 @@ Chat Completions and Responses use `/openai/v1`, Anthropic uses
 configured proxy paths retain the ordinary New API routing. Catalog discovery
 uses the stored base URL. Each model request carries its producing Session's
 `x-opencode-session`; when no case-insensitive `User-Agent` header is configured,
-Provider supplies `DimCode/<version>`. Configured user agents retain precedence.
+Provider supplies `Lacus/<version>`. Configured user agents retain precedence.
 These are connection-time rules following the
 [OpenCode harness contract](https://opencode.ai/v2/docs/console/harnesses/)
 and [Go client requirements](https://opencode.ai/v2/docs/console/go/#where-can-i-use-it),

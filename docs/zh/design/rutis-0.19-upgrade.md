@@ -7,19 +7,19 @@
 Issue：#681。
 
 规则：[设计规则](../../architecture/rust-agent/principles.md)、[ADR 002](../adr/002-plugin-scope.md)、
-[ADR 006](../adr/006-plugin-contract.md)、[Dim 如何使用 rutis](rutis-usage.md)。
+[ADR 006](../adr/006-plugin-contract.md)、[Lacus 如何使用 rutis](rutis-usage.md)。
 
 本次升级把 `rutis`、`rutis-loader`、`rutis-bridge`、随附的 Node 运行时、仓库内的 TypeScript 插件以及
 Python SDK 从 0.17.1 升到 0.19.3。rutis 0.18 和 0.19 都有不兼容变更（[0.18 迁移指南](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.18.md)、
 [0.19 迁移指南](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.19.md)）。本次升级不保留兼容路径。
-rutis 删掉的 API，Dim 一律改用 rutis 规定的新写法，不加重建旧 API 的包装层。
+rutis 删掉的 API，Lacus 一律改用 rutis 规定的新写法，不加重建旧 API 的包装层。
 
 ## 1. 范围，以及为什么一步做完
 
 | 项 | 现状 | 目标 |
 | --- | --- | --- |
 | `Cargo.toml` 工作区依赖 | `rutis`、`rutis-bridge` 0.17.1；`rutis-loader` 0.17.1，带 `node`、`python` | 0.19.3；`rutis-loader` 只带 `node`（0.19 没有 `python` feature，`node` 会启用 `runtimes`） |
-| 新增依赖 | — | 无。Dim 自己拉起运行时（M4）；npm 上的 `@arcships/rutis-host` 只是测试用的开发依赖（M10） |
+| 新增依赖 | — | 无。Lacus 自己拉起运行时（M4）；npm 上的 `@arcships/rutis-host` 只是测试用的开发依赖（M10） |
 | `xtask` | `rutis-bridge`，带 `exports` | `rutis-types` 0.19.3 |
 | `runtime/package.json` 及锁文件 | `@arcships/rutis-runtime`、`@arcships/rutis` 0.17.1 | 0.19.3；另加开发依赖 `@arcships/rutis-host` 0.19.3（M10） |
 | `runtime/plugins/{goal,scheduler,session-title,workflow}/package.json` 及锁文件 | `@arcships/rutis` 0.17.1 | 0.19.3 |
@@ -29,7 +29,7 @@ rutis 删掉的 API，Dim 一律改用 rutis 规定的新写法，不加重建�
 | Node 绑定 | Node 绑定一步用 0.17.1 的测试工具跑插件测试 | 为 0.19 的测试工具导出 `RUTIS_HOST`（M10） |
 
 0.19 使用会话协议 4，握手时会拒绝 0.18 及更早的对端，两个方向都是如此。因此 App Server、Node 运行时、
-Python 运行时和交互式 `dimcode` 进程（UI leaf，M8）必须一起升级。只升级 Rust 侧会让所有 TypeScript 和
+Python 运行时和交互式 `lacus` 进程（UI leaf，M8）必须一起升级。只升级 Rust 侧会让所有 TypeScript 和
 Python 行都无法连接。
 
 目标是 0.19，而不是 0.18。0.18 的大部分不兼容变化（诊断、配置校验）原样延续到 0.19；而如果先升到 0.18，
@@ -43,20 +43,20 @@ Python 行都无法连接。
 shutdown 取消的构造的清理错误放回结果（[rutis#983](https://github.com/arcships/rutis/issues/983)）。本次升级两点都用。
 
 不在范围内：Go、Swift、Kotlin 运行时，dylib 插件，远程运行时与节点连接行（`rutis-host/dial`、
-`rutis-host/listen`），`rutis-host` 命令，以及 Cordis 宿主。Dim 都不使用。`rutis-migrate` 停在 0.18，不使用它。
+`rutis-host/listen`），`rutis-host` 命令，以及 Cordis 宿主。Lacus 都不使用。`rutis-migrate` 停在 0.18，不使用它。
 
 ## 2. 0.17.1 到 0.19.3 之间的变化
 
-| 版本 | 与 Dim 相关的内容 |
+| 版本 | 与 Lacus 相关的内容 |
 | --- | --- |
 | 0.17.2 | 无 API 变化。坏值只让这一次调用失败；运行时退出不再连累其他行；10 秒后报告 `StillWaiting` |
 | 0.18 | 错误文案带错误码（`session::Error::Binding`）；默认错误 sink 写标准错误；配置按 schema 校验并填入默认值；`reconcile` 不再等待仍在启动的运行时；带方法的对象可以传给每种语言 |
 | 0.19 | 本地运行时是一个会话的对端；链接、peer、传输和身份这一层整个删除；服务目录共享所有未登记的名字；运行时的行遵守 `isolate`；运行时的每次 emit 都经过宿主；`LoaderPlugin` 提供服务 `loader`；每个 loader 只用一个 `rutis/row` 监听器，而不是每行一个（[rutis#808](https://github.com/arcships/rutis/pull/808)，即 #518 在等的修复）；SDK 测试工具运行在真实的 `rutis-host` 上；要求 Python 3.12 及以上；线上错误名 `CordisError` 改为 `Error` |
-| 0.19.1 | 同步 waterfall 以 `waterfall(event).sync(terminal)` 的形式补回（M2）；外语插件定义的副本可以挂在宿主自己的实例里，`mark_scope` 公开（rutis#948，#684 使用）；`Loader::instance_rows`；运行时 `ready()` 之后的 `reconcile` 一定装载它的行；rutis-host 的运行时插件从创建起就是 Starting（rutis#964；Dim 不用它，M4） |
+| 0.19.1 | 同步 waterfall 以 `waterfall(event).sync(terminal)` 的形式补回（M2）；外语插件定义的副本可以挂在宿主自己的实例里，`mark_scope` 公开（rutis#948，#684 使用）；`Loader::instance_rows`；运行时 `ready()` 之后的 `reconcile` 一定装载它的行；rutis-host 的运行时插件从创建起就是 Starting（rutis#964；Lacus 不用它，M4） |
 | 0.19.2 | 只修 bug、不增减 API：大量实例一起关闭时的峰值变成线性（rutis#978）；被驱动取消的加载中插件回到 Pending，它的清理错误只进 error sink（rutis#969，见 §8）；放弃的 `reconcile` 不再卡住后续操作；TypeScript 测试工具在每个测试结束时卸载插件 |
 | 0.19.3 | rutis 自己的服务破坏性改名：`loader` 变成 `rutis/loader`，`sessions` 变成 `rutis/sessions`，只有注入或调用它们的代码需要改（rutis#986）；被 dispose 或子树 shutdown 取消的构造卸载到 `Disposed`，那次 dispose 或 shutdown 重新返回它的清理错误（rutis#983）；测试调用的回调与插件调用的假服务交错时 TypeScript 测试工具会返回（rutis#987），一次假服务 provide 失败只让那一次 `load` 失败（rutis#988） |
 
-### 2.1 Dim 调用的内核 API
+### 2.1 Lacus 调用的内核 API
 
 | 0.17.1 | 0.19.3 |
 | --- | --- |
@@ -68,19 +68,19 @@ shutdown 取消的构造的清理错误放回结果（[rutis#983](https://github
 `Ctx`、`DynPlugin`、效果、`Key`、`TypeKey`、`Ctx::isolate`、监听器、`on_sync`、`prepend` 和
 `#[rutis::service]` 保持 0.17.1 时的契约。
 
-### 2.2 Dim 调用的 bridge 与 loader API
+### 2.2 Lacus 调用的 bridge 与 loader API
 
 | 0.17.1 | 0.19.3 |
 | --- | --- |
 | `rutis_bridge::runtime::LocalRuntime`（`node`、`python`、`named`、`interpreter`、`python_path`、stdio、`handle`） | 宿主自己的连接行：`rutis_bridge::runtime::Launcher`、`pipe::greeted`、`Session::new`、`pipe::Processes`。不使用迁移指南给的 `rutis_host::connect::SpawnPlugin`（M4） |
 | `RuntimePlugin`、服务 `runtime::Runtime` | 删除；由连接插件记录自己运行时的 `RuntimeStatus`（M4） |
-| `Stdio::Lines` | `pipe::Stdio::Pipe(factory)`；Dim 的 factory 把逐行输出转给 `tracing` |
+| `Stdio::Lines` | `pipe::Stdio::Pipe(factory)`；Lacus 的 factory 把逐行输出转给 `tracing` |
 | `rutis_loader::runtime::RuntimeResolver::node` / `::modules`、`with_catalog`、`invalidate` | 改为一个 `rutis_loader::runtime::SessionResolver`（`npm(&catalog, row)`、`attach(&loader)`、`follow_row(row)`）；没有需要失效的缓存；npm 名字由 Node 解析 |
 | `RuntimeRows`、`RowsSource`、`RuntimeRowsPlugin` | `SessionRows::key(row)`；`SessionResolver::follow_row` |
 | `ServiceCatalog::share_registered_only()` | 删除：所有没有另行登记的名字都按名字共享 |
 | `Loader::waiting_for(entry)` | `Loader::waits(entry)` |
 | `Loader::set_overlay`、`overlays()` | 删除：在交给 `reconcile` 的层列表里放一层自己的 |
-| `PeerPlugin`、`LinkConfig`、`LinkState`、`Features`、`Peer`、`peer_key`、`plugins.load` / `plugins.unload` | `Session::handshake(&ctx, channel)`，再挂载 `Greeted`，它的 `id()` 给出对端的名字；在对端运行插件要用 `SessionHandle::run` 或 `<row>:<plugin>` 这样的 loader 行，Dim 都不使用（M8） |
+| `PeerPlugin`、`LinkConfig`、`LinkState`、`Features`、`Peer`、`peer_key`、`plugins.load` / `plugins.unload` | `Session::handshake(&ctx, channel)`，再挂载 `Greeted`，它的 `id()` 给出对端的名字；在对端运行插件要用 `SessionHandle::run` 或 `<row>:<plugin>` 这样的 loader 行，Lacus 都不使用（M8） |
 | `Identity`、`StaticIdentity`、`IdentityPlugin`、`identity_key` | `rutis_bridge::LocalId(PeerId)`，每个内核一个 |
 | `Transport`、`Dial`、`transport_key` | 删除：连接就是交给会话的一个 `Channel` |
 | `transport::local::framed` | `pipe::framed` |
@@ -92,43 +92,43 @@ shutdown 取消的构造的清理错误放回结果（[rutis#983](https://github
 `host_key`、`HostDispatch`、`Build`、`ServiceCatalog`、`Builtins`、`Resolved`、`mounter_key`、
 `session::Error` 和 `settle` 保持原有契约。
 
-### 2.3 影响 Dim 正确性的行为变化
+### 2.3 影响 Lacus 正确性的行为变化
 
 - **标准错误。** 默认错误 sink 在 0.17.1 上就会把它上报的内容写到标准错误。0.18 上报得更多：没人等待的启动
   失败、运行时退出、等待超过 10 秒的插件。loader 的配置警告也会写到那里。TUI 运行期间，终端归交互式
-  `dimcode` 进程所有（M7）。
+  `lacus` 进程所有（M7）。
 - **配置会被校验。** 0.18 起，每一行的配置在 `build` 之前按其 schema 校验并填入默认值。对象类型的 schema
-  缺省配置会变成 `{}`，所以 Dim 的模块（`NoConfig`）能通过。配置不符合自身 schema 的 TypeScript 插件，
+  缺省配置会变成 `{}`，所以 Lacus 的模块（`NoConfig`）能通过。配置不符合自身 schema 的 TypeScript 插件，
   现在会让它的行失败。
 - **`reconcile` 不再等待仍在启动的运行时**（0.18）。这个运行时的行会等它就绪，不出现在报告里。
 - **npm 名字由 Node 运行时解析**（0.19）。不认识的裸名字不再立刻失败，而是等待运行时的会话。
-- **运行时的每次 emit 都经过宿主**（0.19）。Dim 的插件只监听 Rust 发出的事件。
-- **运行时的行遵守 `isolate`**（0.19）。Dim 不在运行时的行上写 `isolate`；Session 和分支的 TypeScript
+- **运行时的每次 emit 都经过宿主**（0.19）。Lacus 的插件只监听 Rust 发出的事件。
+- **运行时的行遵守 `isolate`**（0.19）。Lacus 不在运行时的行上写 `isolate`；Session 和分支的 TypeScript
   部件是插件定义的副本，没有 `isolate`。
 - **会话会导出和公布。** 每个会话都会把非平台插件提供的所有进程级共享服务导出给对端，并把每个监听器的
   名字公布给对端。这包括 Node 和 Python 运行时的会话，也包括 UI leaf 的会话。对端可以运行本端会话插件目录
   能解析的任何插件（0.19）。
   - 注入仍然门控运行时的行能否启动。
   - 绑定调用方行的方法，会以 `not-declared` 拒绝没有声明该名字的调用方（rutis-bridge `marked.rs:842`）。
-  - Dim 不靠这两点做隔离：已安装的插件是受信代码（规则 11）。
-- **错误文案变了，并带上错误码**（0.18）。Dim 没有按 rutis 的错误文案做匹配。Dim 手写的 dispatcher
+  - Lacus 不靠这两点做隔离：已安装的插件是受信代码（规则 11）。
+- **错误文案变了，并带上错误码**（0.18）。Lacus 没有按 rutis 的错误文案做匹配。Lacus 手写的 dispatcher
   继续返回 `session::Error::Value`。
 - **SDK 测试工具运行在 `rutis-host` 上**，被测插件必须是所在模块的默认导出（0.19）。
 - **要求 Python 3.12 及以上**（0.19）。下载的运行时是 3.12.15，CI 用的也是 3.12。
 
-## 3. Dim 的当前用法
+## 3. Lacus 的当前用法
 
 在 76a5105f 上对已发布的 0.19.1 试编译了所有 target（`cargo check --workspace --all-targets --keep-going`），
-结果见下表。第二次按 M2、M3 的做法修好 `dim-agent-runtime` 的两处错误后，编到了排在它后面的 crate。两次都没编到的
+结果见下表。第二次按 M2、M3 的做法修好 `lacus-agent-runtime` 的两处错误后，编到了排在它后面的 crate。两次都没编到的
 crate 靠搜索定位。此前在 70ad3835 上对 0.19.0 做的同样试编译，结果与此相同。实施时会在自己的基线上重新跑一次。
 
 | Crate | 结果 |
 | --- | --- |
-| `dim-agent-runtime` | 2 个错误：`waterfall_sync`（`core/timeline.rs:318`）、`share_registered_only`（`names.rs:95`） |
-| `dim-agent-types`、`dim-agent-capabilities`、`dim-agent-aimux`、`dim-agent-attachments`、`dim-agent-questions` 及其测试 | 修好上面两处后即可编译 |
-| `dim-app-server` | 16 个错误：`lib.rs`（运行时的行、`NodeRuntime`）、`session_typescript.rs`、`runtime_manager.rs`、`plugin_manager.rs`、`ui_leaf.rs` |
+| `lacus-agent-runtime` | 2 个错误：`waterfall_sync`（`core/timeline.rs:318`）、`share_registered_only`（`names.rs:95`） |
+| `lacus-agent-types`、`lacus-agent-capabilities`、`lacus-agent-aimux`、`lacus-agent-attachments`、`lacus-agent-questions` 及其测试 | 修好上面两处后即可编译 |
+| `lacus-app-server` | 16 个错误：`lib.rs`（运行时的行、`NodeRuntime`）、`session_typescript.rs`、`runtime_manager.rs`、`plugin_manager.rs`、`ui_leaf.rs` |
 | `tests/integration` | `extensions.rs`（一个 `LocalRuntime` 及其解析器）；其余测试都能编译 |
-| 没编到、靠搜索定位的 | `dim-cli/src/leaf.rs`；`xtask/src/types.rs`；`dim-app-server/tests/transport_flow/ui_host.rs` 和 `session_typescript.rs:1674`；`transport_flow/{scheduler,workflow,process_typescript}.rs` 里的 `set_overlay`（9 处调用）；`examples/session_typescript_spike.rs`；M8 要改名的两处 `ui.leaf` feature 字符串（`dim-app-server/src/transport.rs:725`、`dim-cli/src/lib.rs:148`） |
+| 没编到、靠搜索定位的 | `lacus-cli/src/leaf.rs`；`xtask/src/types.rs`；`lacus-app-server/tests/transport_flow/ui_host.rs` 和 `session_typescript.rs:1674`；`transport_flow/{scheduler,workflow,process_typescript}.rs` 里的 `set_overlay`（9 处调用）；`examples/session_typescript_spike.rs`；M8 要改名的两处 `ui.leaf` feature 字符串（`lacus-app-server/src/transport.rs:725`、`lacus-cli/src/lib.rs:148`） |
 | Agent 放置（M6，不是 rutis 的错误） | 41 个文件里的 120 处 `build()` 和 39 处 `build_in` 调用：测试、示例，以及 `xtask/src/main.rs`（`graph`、`measure`）和 `xtask/src/plugins.rs`（本地图） |
 
 **与本次升级相关的未完成工作。**
@@ -165,7 +165,7 @@ crate 靠搜索定位。此前在 70ad3835 上对 0.19.0 做的同样试编译�
   `ctx.waterfall(offered).sync(|offered| Ok(Some(offered.draft.clone())))`。各个变形仍用 `on_sync` 注册，并像现在
   一样调用 `next`。
 - 下面几点不变：
-  - 私有名字 `dim/timeline/{instance}/before` 和 `Timeline::before`
+  - 私有名字 `lacus/timeline/{instance}/before` 和 `Timeline::before`
     （[0.16 U2](rutis-0.16-upgrade.md#u2-分支机制通道使用私有名字)）；
   - 顺序：先注册的中间件包住后注册的，后注册的先变形；
   - 失败规则：某个变形失败时，保留原始 draft，不记录任何步骤。
@@ -175,7 +175,7 @@ crate 靠搜索定位。此前在 70ad3835 上对 0.19.0 做的同样试编译�
 ### M3. 服务目录共享所有未登记的名字
 
 删除 `share_registered_only`。已登记在服务目录里的名字保持原来的键。外来行注入、而服务目录没有登记的名字，
-现在在 rutis 里按它的共享键等待，而不是交给运行时自己处理。[Dim 如何使用 rutis §3.4](rutis-usage.md#34-服务目录)
+现在在 rutis 里按它的共享键等待，而不是交给运行时自己处理。[Lacus 如何使用 rutis §3.4](rutis-usage.md#34-服务目录)
 删掉关于 `share_registered_only` 的那句话。
 
 ### M4. 本地运行时是一个连接行
@@ -184,10 +184,10 @@ crate 靠搜索定位。此前在 70ad3835 上对 0.19.0 做的同样试编译�
 `runtime::Runtime`）。迁移指南给 `LocalRuntime` 指的替代是 rutis-host 的 `SpawnPlugin`。这个插件是为 rutis-host
 自己的命令服务的：它为 rutis-host 的 `status` 和 `restart` 维护 `RuntimeStates`，并通过
 `SessionHandle::process()` 读取运行时的进程，而这个方法在 rutis-bridge 里是隐藏的（`#[doc(hidden)]`，给
-rutis-loader 用）。Dim 本身就是宿主，这两样都不需要。0.19 里，一个运行时，无论本地还是远端，都是一个连接行：
+rutis-loader 用）。Lacus 本身就是宿主，这两样都不需要。0.19 里，一个运行时，无论本地还是远端，都是一个连接行：
 自己的连接，就是一个把 `Channel` 交给 `Session::new` 的插件；由宿主启动的运行时，命令行是
 `<channel> --id <name> <project>`（[0.19 迁移指南](https://github.com/arcships/rutis/blob/v0.19.3/docs/migration-0.19.md)
-"一起升级"一节）。拉起进程的插件最清楚进程还在不在，所以由它自己记录这个状态。Dim 不链接 `rutis-host`，
+"一起升级"一节）。拉起进程的插件最清楚进程还在不在，所以由它自己记录这个状态。Lacus 不链接 `rutis-host`，
 也不照抄 `SpawnPlugin`。
 
 - **运行时是一个连接行。** `session-node` 和 `py` 是进程行。它们的插件 `RuntimeConnection` 做的就是任何连接插件
@@ -200,10 +200,10 @@ rutis-loader 用）。Dim 本身就是宿主，这两样都不需要。0.19 里�
   - 通过 `pipe::Stdio::Pipe` 把标准错误逐行转给 `tracing`。标准输入和输出为空，与现在相同。
 - **对端的插件都是行。** 一个 TypeScript 或 Python 插件就是 `session-node:<plugin>` 或 `py:<plugin>` 这一行。
   `SessionResolver` 通过那个会话解析它，在会话就绪之前，它等 `SessionRows::key(row)`。会话结束后，这些行回到等待。
-  它们都由 loader 管理，Dim 不另外记一份。
+  它们都由 loader 管理，Lacus 不另外记一份。
 - **连接自己记录运行时的状态。** 一行自己的状态表达不了"运行时死了"：`apply` 返回后这一行就是 Active，没有任何
   东西能把 Active 的行变成 Failed。rutis 自己的连接行也是让行保持 Active，把连接的状态另外记下来（`rutis-host/dial`
-  的链接状态、`SpawnPlugin` 的 `RuntimeStates`）。`RuntimeConnection` 也这样做，用一个 Dim 自己的小值
+  的链接状态、`SpawnPlugin` 的 `RuntimeStates`）。`RuntimeConnection` 也这样做，用一个 Lacus 自己的小值
   `RuntimeStatus`：`starting`、`ready`，或带原因的 `down`。
   - 它从 `apply` 一开始就把这个值提供在一个仅限 Rust、以行名命名的进程级键上（`Key::<RuntimeStatus>::dynamic(row)`），
     值为 `starting`。
@@ -216,9 +216,9 @@ rutis-loader 用）。Dim 本身就是宿主，这两样都不需要。0.19 里�
 
   `runtime.list` 的取值保持不变。`off`、`acquiring`、`failed` 是 RuntimeManager 自己的，表示获取运行时的进度。
   启动命令提供之后，RuntimeManager 读取连接的 `RuntimeStatus`：`starting`、`ready`，或带原因的 `down`；这一行还没
-  启动、键还不存在时，为 `starting`。`idle` 不再出现。Dim 里没有任何地方持有 `RuntimeStates` 或 `RuntimeHandle`。
-- **启动命令。** Dim 保留 rutis-host 自己的启动器为这两个包用的两条命令（`languages/node.rs`、
-  `languages/python.rs`），解释器和路径沿用 Dim 现在的配置：
+  启动、键还不存在时，为 `starting`。`idle` 不再出现。Lacus 里没有任何地方持有 `RuntimeStates` 或 `RuntimeHandle`。
+- **启动命令。** Lacus 保留 rutis-host 自己的启动器为这两个包用的两条命令（`languages/node.rs`、
+  `languages/python.rs`），解释器和路径沿用 Lacus 现在的配置：
   - Node：在 `@arcships/rutis-runtime` 包里执行 `node --import tsx src/runner.mjs`；
   - Python：在它的项目里执行 `python -m rutis`，把项目和插件包放进 `PYTHONPATH`，并设置 `PYTHONUNBUFFERED=1`、
     `PYTHONDONTWRITEBYTECODE=1`。
@@ -230,15 +230,15 @@ rutis-loader 用）。Dim 本身就是宿主，这两样都不需要。0.19 里�
     这一行是可选行，所以启动从不等待下载。
   - 对处于 `down` 的运行时执行 `runtime.install`，会撤掉这个命令的 `Disposer`，再重新提供它。注入的服务被撤下又
     重新提供时，rutis 会重启这一行，于是启动一个新进程。RuntimeManager 不挂子插件，也不持有任何句柄。
-- **标识。** App Server 的根提供 `LocalId("dim-daemon")`。这个内核在每个会话里都用它问候，运行时的会话和
+- **标识。** App Server 的根提供 `LocalId("lacus-daemon")`。这个内核在每个会话里都用它问候，运行时的会话和
   leaf 的会话（M8）都是。它不挂载 `Session::service()`：那个插件提供名为 `sessions` 的服务，而这个名字已经是
-  Dim 的 `AgentDirectory`。
+  Lacus 的 `AgentDirectory`。
 - **解析。** 一个 `SessionResolver::npm(catalog, "session-node")` 服务两个运行时，放在解析链最后。
   - 在 loader 挂载前调用 `attach(&loader)`；loader 运行后对每个运行时行调用 `follow_row`，这样会话一就绪，
     它的行就放行。
   - 不调用 `runtime(handle)`。它只是把一个 `RuntimeHandle` 列进 `Loader::status().runtimes`；RuntimeManager
     读的是连接的 `RuntimeStatus`。
-  - Dim 自己的包装改名为 `SnapshotResolver`。它继续检查每一行的 `provides` 快照、加上 `workflowFiles`，
+  - Lacus 自己的包装改名为 `SnapshotResolver`。它继续检查每一行的 `provides` 快照、加上 `workflowFiles`，
     但不再分流 `py:` 名字。
   - 识别"运行时没在运行"的方式与 loader 相同：没有 schema，且 `meta.schema` 是一段文字。不匹配这段文字的内容。
 - **门槛。** 准入原来等 `RuntimeRows`，现在改为等 `SessionRows::key(name)`。删除的有：`NodeRows` 部件；
@@ -251,24 +251,24 @@ rutis-loader 用）。Dim 本身就是宿主，这两样都不需要。0.19 里�
 ### M5. 外语行能拿到 `rutis/loader`；行的记录仍归 PluginManager
 
 0.19.3 的 `LoaderPlugin` 在 `host_key("rutis/loader")` 提供标记服务 `rutis/loader`（`create`、`reload`、`remove`、`status`）。
-loader 把这个名字登记在 Dim 交给它的服务目录里，所以外语行注入 `rutis/loader` 就拿到 rutis 的行服务；Dim
+loader 把这个名字登记在 Lacus 交给它的服务目录里，所以外语行注入 `rutis/loader` 就拿到 rutis 的行服务；Lacus
 自己不登记这个名字。rutis 自己的 `tests/loader_service.rs` 里就有一个 Python 行这样用。
 
-- Dim 没有配置可编辑层：它的两处 reconcile 都不传可编辑层。所以 `create` 和 `remove` 会被拒绝（"this host keeps
+- Lacus 没有配置可编辑层：它的两处 reconcile 都不传可编辑层。所以 `create` 和 `remove` 会被拒绝（"this host keeps
   no editable configuration, so rows cannot be added or removed"）；`reload` 和 `status` 可用，而重新加载不改动任何层。
-- Dim 按规则 11 接受这一点：已安装的插件是受信代码，而且它们通过 `rutis/loader` 能做的事都不会改动配置。行仍然只由
+- Lacus 按规则 11 接受这一点：已安装的插件是受信代码，而且它们通过 `rutis/loader` 能做的事都不会改动配置。行仍然只由
   PluginManager 根据 `plugins.json` 写入（[PluginManager](plugins/PluginManager.md)）。
-- `LoaderPlugin` 是平台插件，所以没有任何会话会把 `rutis/loader` 导出给对端。Dim 没有任何行提供名为 `rutis/loader` 的服务。
+- `LoaderPlugin` 是平台插件，所以没有任何会话会把 `rutis/loader` 导出给对端。Lacus 没有任何行提供名为 `rutis/loader` 的服务。
 
 ### M6. loader 按宿主划分，Agent 建在宿主的 loader 里
 
 一个宿主只有一个 loader。App Server 的 loader 属于它所在的进程，它的 Agent 都放进这个 loader
-（`dim-app-server/src/agents.rs:1699`）。另外两种放置方式违反了这条规则：
+（`lacus-app-server/src/agents.rs:1699`）。另外两种放置方式违反了这条规则：
 
 - `build()` 给 Agent 一个私有 root 和一个自己的 loader。
 - `build_in(ctx)` 给每个 Agent 在宿主下面再建一个自己的 loader，并按 Agent 隔离这个 loader 的服务，好让多个
   Agent 共用一个宿主（[single-tree](../../architecture/rust-agent/single-tree.md)、
-  [Dim 如何使用 rutis §2](rutis-usage.md#2-插件是一行实例挂载它的部件)"隔离标签"）。
+  [Lacus 如何使用 rutis §2](rutis-usage.md#2-插件是一行实例挂载它的部件)"隔离标签"）。
 
 `build_in` 在 0.19 上行不通了。`LoaderPlugin` 还会提供 `LoaderService`，它是 rutis-loader 的私有类型，键无法隔离，
 所以同一宿主里的第二个 loader 会因 `ServiceExists` 失败。本次升级恢复这条规则，Agent 只保留一种放置方式：
@@ -281,7 +281,7 @@ loader 把这个名字登记在 Dim 交给它的服务目录里，所以外语�
   - `Agent::close` 只关闭 Agent 的 Session。Agent 实例由宿主卸载，root 由宿主关闭。
 - **测试和 `xtask` 就是宿主。** 产品代码里没有别的放置方式。`build()` 和 `build_in` 的 159 处调用（§3）全部在测试、示例和
   `xtask` 里。
-  - 在 `dim-agent-runtime` 现有的 `testing` feature 下提供一个最小宿主。它像 App Server 一样装配一个 root 和这个 root
+  - 在 `lacus-agent-runtime` 现有的 `testing` feature 下提供一个最小宿主。它像 App Server 一样装配一个 root 和这个 root
     的 loader：builder 的模块和插件行、`agent_row`，以及一个 Agent 实例；再用 `build` 把 Agent 建在这个 loader 里，
     并负责 root 的生命周期。它以宿主的身份接手 `own_placement` 的装配，而不是 Agent 的一种放置方式。
   - 在 Agent 启动前挂到 root 上的宿主插件改为通过 `AgentBuilder::plugin` 成为行，或通过 `process_value`、`session_value`
@@ -294,7 +294,7 @@ loader 把这个名字登记在 Dim 交给它的服务目录里，所以外语�
     最小宿主，并且仍然检查每个宿主都有自己的部件登记表。
 - **文档。**
   - `AgentBuilder` 的文档和 single-tree 只写这一种放置方式。
-  - Dim 如何使用 rutis §2 写明测试和 App Server 一样是宿主（"插件在哪里运行"），并删掉"两个共享宿主的 Agent 给各自
+  - Lacus 如何使用 rutis §2 写明测试和 App Server 一样是宿主（"插件在哪里运行"），并删掉"两个共享宿主的 Agent 给各自
     的 loader、部件登记表和 mounter 用同一个标签"那句话（"隔离标签"）。
 
 多个 Agent 仍然可以像在 App Server 里那样共享一个宿主，`agent_row` 已经会隔离进程值。M6 不依赖 0.19，因为
@@ -302,7 +302,7 @@ loader 把这个名字登记在 Dim 交给它的服务目录里，所以外语�
 
 ### M7. rutis 的输出不进入 TUI 的终端
 
-- `dimcode` 的根改为 `Ctx::root_with_sink`，配一个什么都不写的 sink。
+- `lacus` 的根改为 `Ctx::root_with_sink`，配一个什么都不写的 sink。
   - CLI 插件（`DaemonLink`、leaf、`Tui`）的失败，本来就在 CLI 等待它们的地方报告给 CLI。
   - 0.17.1 的默认 sink 本来就会打印它上报的每一种错误，带 `[rutis]` 前缀。0.18 上报得更多：没人等待的启动失败、
     运行时退出、等待超过 10 秒的插件。这些现在都会进入 TUI 的终端。
@@ -321,11 +321,11 @@ leaf 保持 [Tui §3.6](../../design/plugins/Tui.md#36-ui-registry-and-ui-leaves
 - leaf 自己运行 `Tui`。
 
 ```text
-daemon 根（LocalId dim-daemon）                   dimcode leaf 根
+daemon 根（LocalId lacus-daemon）                   lacus leaf 根
   UiHostPlugin                                     LeafNode
     └─ UiLeaf（ctx.plugin，每次 ui.open 一个）       ├─ LocalId ui-<id>
          ├─ 对 catalog_key() 隔离的 ctx              ├─ 只接受一次连接，pipe::framed
-         ├─ 拨号 address ──── 一条 channel ────────► │   握手：对端 id 必须是 dim-daemon
+         ├─ 拨号 address ──── 一条 channel ────────► │   握手：对端 id 必须是 lacus-daemon
          ├─ 握手：对端 id 必须是 ui-<id>              ├─ 会话 ── 它结束时销毁客户端树
          └─ 会话 ◄═════════════ rutis 会话 ══════════►┘
                                                     └─ Tui（由 leaf 自己挂载，配置来自 ui.open 的回复）
@@ -341,7 +341,7 @@ daemon 根（LocalId dim-daemon）                   dimcode leaf 根
     因为 leaf 的 `Tui` 归 leaf 自己。
 - **leaf 侧。** `LeafNode` 提供 `LocalId(ui-<id>)`，不提供插件目录，所以 daemon 不能在 leaf 上运行任何插件。
   - 它像现在的 `Accept` 一样，在私有地址上只接受一次连接（现在是一个返回 `Channel` 的普通函数），然后用
-    `Session::handshake` 问候。对端 id 不是 `dim-daemon` 时直接丢弃，channel 随之关闭。
+    `Session::handshake` 问候。对端 id 不是 `lacus-daemon` 时直接丢弃，channel 随之关闭。
   - 之后它挂载会话，并在 `ui.open` 回复后挂载 `Tui`。`Tui` 从回复里取 `uiId`、token 和 `sessionId`，其余都来自
     leaf 自己的启动参数，与原来被托管的 `Tui` 相同。
   - 会话结束时销毁客户端树，`Tui` 自己的 effect 恢复终端，进程以 TUI 的退出码结束。
@@ -384,9 +384,9 @@ daemon 根（LocalId dim-daemon）                   dimcode leaf 根
     （[ADR 003](../adr/003-approval-scope.md)；AGENTS 规则 11）。
   - **Tui §8 的改写。** §8 围绕这个集合重写，去掉"leaf 链接不暴露任何 Session 或管理方法"这句话。
   - 这些服务没有对 leaf 做隔离，尽管 rutis 对"不应让对端看到的服务"的建议是在提供它的行上设置 `isolate`。它们是
-    Dim 共享的跨语言服务，仓库自己的 TypeScript 插件就注入它们。隔离它们会把这些插件一起挡在外面，原因有两个：
+    Lacus 共享的跨语言服务，仓库自己的 TypeScript 插件就注入它们。隔离它们会把这些插件一起挡在外面，原因有两个：
     - SessionTitle 的 Session 部件注入了 `sessions`、`settings`、`sessionMetadata` 和 `auxiliaryModel`。它是插件
-      定义的副本，没有行级 `isolate`（[Dim 如何使用 rutis §3.5](rutis-usage.md#35-各运行时如何解析名字)）。
+      定义的副本，没有行级 `isolate`（[Lacus 如何使用 rutis §3.5](rutis-usage.md#35-各运行时如何解析名字)）。
     - 会话会把服务一视同仁地导出给每个对端，而 Node 运行时也是一个会话。
   - `ui.attach` 用的 token 只出现在本地连接上 `ui.open` 的回复里。
   - 事件是一条总线，监听器名字在两个方向上都会公布。leaf 可以发出 daemon 上任何一个监听器的事件名，不只是
@@ -396,7 +396,7 @@ daemon 根（LocalId dim-daemon）                   dimcode leaf 根
   `sessionId`，只通过 adopted input 进入。
 - **接受的限制。** Tui §10 的两条限制不再存在：已经没有 `peer:` 行，也没有本地传输。
   - 改为接受一条新的限制，而不向 rutis 提需求：会话插件目录的键是 `#[doc(hidden)]`。
-  - 之所以接受，是因为 rutis-bridge 的 catalog 模块文档把 `catalog_key()` 写成宿主提供目录的位置。Dim 用的就是这个
+  - 之所以接受，是因为 rutis-bridge 的 catalog 模块文档把 `catalog_key()` 写成宿主提供目录的位置。Lacus 用的就是这个
     文档写明的位置，而且只用它来让 daemon 的目录对 leaf 隔离。
 
 ### M9. 较小的替换
@@ -410,7 +410,7 @@ daemon 根（LocalId dim-daemon）                   dimcode leaf 根
   现在会等待运行时，而不是失败。
 - `xtask types` 改用 `rutis_types::Exports`。为新的文件头重新生成一次 `npm/branch-services.d.ts`。
   `AgentErrorThrown` 保持原名：只有名为 `Error` 的错误类型才会改名。
-- Dim 手写的 dispatcher 继续用 `session::Error::Value` 拒绝参数和方法。改用 `Binding` 错误码不在本次升级范围内。
+- Lacus 手写的 dispatcher 继续用 `session::Error::Value` 拒绝参数和方法。改用 `Binding` 错误码不在本次升级范围内。
 
 ### M10. TypeScript 插件测试运行在 `rutis-host` 上
 
@@ -449,9 +449,9 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 | --- | --- | --- |
 | 0（单独的 pull request，基于 0.17.1） | M6：只保留一个放置 API，提供最小宿主，并把 41 个文件迁到它上面 | `cargo test --workspace --locked`；`xtask check` 和 `graph`，并对照 §6 中步骤 0 的图 diff；§6 中放置的检查 |
 | 1 | 固定版本和锁文件（M1），升到 0.19.3；作者指南的固定版本 | `cargo metadata` 能解析；锁文件写的是 0.19.3 |
-| 2 | 内核与服务目录：M2、M3 | `dim-app-server` 以下各 crate 和 `tests/integration` 的测试（`extensions.rs` 在步骤 3 跟上）；§6 中 Timeline `before` 的检查 |
+| 2 | 内核与服务目录：M2、M3 | `lacus-app-server` 以下各 crate 和 `tests/integration` 的测试（`extensions.rs` 在步骤 3 跟上）；§6 中 Timeline `before` 的检查 |
 | 3 | 运行时：M4、M5、M9 | App Server 和 `tests/integration` 中由 Node、Python 驱动的流程测试 |
-| 4 | leaf：M7、M8 | `cargo test -p dimcode --test ui_leaf`；`transport_flow ui_host::` |
+| 4 | leaf：M7、M8 | `cargo test -p lacus --test ui_leaf`；`transport_flow ui_host::` |
 | 5 | TypeScript 包与工具：M10、`xtask types`、插件测试所用的 `RUTIS_HOST` | `runtime/plugins/*` 的插件测试；`runtime/plugin-sdk.test.mjs`；`xtask check` |
 | 6 | 文档（§7） | `node scripts/adr-check.mjs`；`node --test scripts/*.test.mjs` |
 
@@ -473,14 +473,14 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 
    每个 pull request 都记录实际测得的 diff，并对照这份清单解释每一处变化。
 4. `node --test scripts/*.test.mjs`
-5. 实际的 CLI profile：`cargo test --locked -p dimcode --test cli_flow -- --ignored`，带 `DIM_TEST_APP_SERVER`
+5. 实际的 CLI profile：`cargo test --locked -p lacus --test cli_flow -- --ignored`，带 `LACUS_TEST_APP_SERVER`
 6. 公开的 Node 绑定：
    - `runtime/plugin-sdk.test.mjs`；
    - goal、session-title 两个插件的测试，scheduler、workflow 的 `tsc` 检查，现在带上 `RUTIS_HOST`（M10）；
    - 由 `runtime/python-requirements.txt` 建立的 Python 环境。
-7. 由 Node 和 Python 驱动的 Rust 流程，带 `DIM_TEST_NODE`、`DIM_TEST_JS_RUNTIME`、`DIM_TEST_RUTIS_SDK` 和
-   `DIM_TEST_PYTHON`：
-   - `cargo test --locked -p dim-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`；
+7. 由 Node 和 Python 驱动的 Rust 流程，带 `LACUS_TEST_NODE`、`LACUS_TEST_JS_RUNTIME`、`LACUS_TEST_RUTIS_SDK` 和
+   `LACUS_TEST_PYTHON`：
+   - `cargo test --locked -p lacus-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`；
    - `cargo test --locked -p xtask node_ -- --ignored`。
 
 测试套件必须覆盖的流程检查；只在契约变化处扩展现有测试：
@@ -496,7 +496,7 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
   - `plugin.reload` 能用上改动后的模块。
 - **快照行（M4）：** 运行时停着时解析的行，按它的 `provides` 快照被接受。
 - **`rutis/loader`（M5）：** 注入 `rutis/loader` 的 TypeScript 行可以 `reload` 某一行、读取 `status`；`create` 和 `remove` 会被拒绝，
-  因为 Dim 没有配置可编辑层。
+  因为 Lacus 没有配置可编辑层。
 - **放置（M6）：** 迁到最小宿主上的测试保留原有断言。
   - `agents_of_one_builder_mount_only_their_own_plugins_parts` 的用意变了：只剩一个放置 API 之后，登记表属于宿主，
     同一宿主里也不再有两个自行放置的 Agent。它现在检查的是：同一个 builder 构建、放在两个最小宿主里的两个 Agent
@@ -519,8 +519,8 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 
 ## 7. 随升级一并更新的文档
 
-- [Dim 如何使用 rutis](rutis-usage.md)：§1 和 §2（"插件在哪里运行"和"隔离标签"两段，它们描述的是按 Agent 自带的 loader 和 M6 删掉的标签计数器）、§3.4（M3）、§3.5（运行时的行与 `isolate`）、
-  §5（"Dim 使用 rutis 0.17.1"）、附录 A（`LocalId`、运行时的绑定）和附录 B（Python 3.12）。
+- [Lacus 如何使用 rutis](rutis-usage.md)：§1 和 §2（"插件在哪里运行"和"隔离标签"两段，它们描述的是按 Agent 自带的 loader 和 M6 删掉的标签计数器）、§3.4（M3）、§3.5（运行时的行与 `isolate`）、
+  §5（"Lacus 使用 rutis 0.17.1"）、附录 A（`LocalId`、运行时的绑定）和附录 B（Python 3.12）。
 - [Tui](../../design/plugins/Tui.md)：§3.1、§3.6（示意图、Link、Hosted `Tui` 改为 leaf 自己的 `Tui`、Leaving、`ui.open` 的回复、`hello` feature 那段、Later）、§8、§9 和 §10（M8）。
 - [RuntimeManager](plugins/RuntimeManager.md) 的 §1–§3 和 §5（M4）：
   - 它提供启动命令（`nodeRuntime`、`pythonRuntime`），不再挂载 `LocalRuntime`；`runtime.install` 会重新提供命令；
@@ -530,7 +530,7 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
   - Python 版本要求；
   - 英文原文 [RuntimeManager](../../design/plugins/RuntimeManager.md) 和中文版一起改。
 
-  没有客户端单独显示 `idle`：`dimcode runtime list` 原样打印每个取值（`dim-cli/src/lib.rs:690-698`），TUI 也没有
+  没有客户端单独显示 `idle`：`lacus runtime list` 原样打印每个取值（`lacus-cli/src/lib.rs:690-698`），TUI 也没有
   运行时视图。
 - [PluginManager](plugins/PluginManager.md)：`waitingFor` 和重新加载（M9、M4），以及需求一节里对 rutis 0.17.1 的引用。
 - [设计总览](overview.md)：
@@ -560,7 +560,7 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 | rutis 往 TUI 的终端打印内容 | M7 的 sink；rutis-bridge 在会话无法运行插件时自己调用的 `eprintln!`，由终端检查覆盖 |
 | 配置不符合 schema 的 TypeScript 插件现在会失败 | 插件测试和 Node 驱动的流程使用随产品发布的配置运行 |
 | 不认识的 npm 名字会一直等待，而不是失败 | `RuntimeManager` 的状态会显示这个等待；M9 调整依赖原有失败行为的测试 |
-| Dim 保留的启动命令和运行时包脱节 | 它们和这些包一起固定版本（`runtime/package.json`、`runtime/python-requirements.txt`），由 Node 和 Python 驱动的流程测试实际启动两个运行时 |
+| Lacus 保留的启动命令和运行时包脱节 | 它们和这些包一起固定版本（`runtime/package.json`、`runtime/python-requirements.txt`），由 Node 和 Python 驱动的流程测试实际启动两个运行时 |
 | Agent 关闭打断 Session 构造时，某个插件的清理失败 | 0.19.3 由取消这个构造的 dispose 或子树 shutdown 返回清理错误，runtime 把它保留在 `Agent::close` 的结果里；取消本身不作为关闭失败报告。`lifecycle_review` 两者都检查 |
 | scheduler、workflow 两个插件的测试暂不在 CI 里运行 | `tsc` 和 Node 流程测试仍覆盖这两个插件；在 rutis 的测试工具能收到插件定义之前，测试替身收不到它们注册的那份定义（M10） |
 
@@ -583,9 +583,9 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 | AGENTS 规则 4（状态归属） | 行仍只由 PluginManager 写入：没有可编辑层时，插件可以通过 `rutis/loader` 重新加载某一行，但不能增删行（M5）。运行时的状态是连接插件的 `RuntimeStatus`，由这个插件写、RuntimeManager 读；RuntimeManager 自己只保留获取运行时的状态（M4） |
 | §4 规则 8（基础设施默认不变） | 改动来自依赖升级，限定在 runtime crate、App Server 和 CLI 之内；唯一向 rutis 提出的需求是 M2 的，已由 0.19.1 中的 rutis#947 答复（§9） |
 | AGENTS 规则 11（受信插件，明确的边界） | M8 写明 leaf 链接暴露了什么，信任边界保持在本地用户；审批和权限都不变 |
-| AGENTS 规则 6（冻结的夹具） | 不动 `crates/dim-agent-types/tests/fixtures/` |
+| AGENTS 规则 6（冻结的夹具） | 不动 `crates/lacus-agent-types/tests/fixtures/` |
 | ADR 002 D1–D5 | 作用域放置、接线、依赖和配置都不变：运行时仍是进程部件，leaf 仍属于 CLI 进程。M6 把 Agent 的放置 API 改成唯一的 `build(loader, anchor)`，遵循 [ADR 004](../../adr/004-loader-plugin-management.md) 的"不引入第二个 loader" |
-| ADR 006 D2 | Dim 直接使用 rutis 的会话和解析器；用 rutis 写明的"宿主自己的连接"形式拉起运行时；不为被删的 API 加包装 |
+| ADR 006 D2 | Lacus 直接使用 rutis 的会话和解析器；用 rutis 写明的"宿主自己的连接"形式拉起运行时；不为被删的 API 加包装 |
 
 ## 11. 消融检查
 
@@ -596,7 +596,7 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 - `own_placement` 的装配移到最小宿主里，供测试和 `xtask` 使用，它们是唯一需要最小宿主的调用方。它在那里是一个宿主，而不是
   Agent 的一种放置方式（M6）。
 - 不在 CI 里加 `git diff --exit-code -- npm/branch-services.d.ts`：`xtask check` 已经会在这个文件过期时失败。
-- Dim 只为 rutis 不做的事保留自己的解析器包装：`provides` 快照检查和 `workflowFiles`。
+- Lacus 只为 rutis 不做的事保留自己的解析器包装：`provides` 快照检查和 `workflowFiles`。
 - 没有兼容层，也不引入宿主应用。运行时是一个连接行，这是 rutis 为"宿主自己的连接"写明的形式，用的是
   rutis-bridge 的公开零件。唯一的运行时状态是连接插件自己的 `RuntimeStatus`。不链接 `rutis-host` crate，
   也不照抄它的 `SpawnPlugin` 和 `RuntimeStates`。`RuntimeManager` 不再挂载子插件：它只提供启动命令，由 rutis 的

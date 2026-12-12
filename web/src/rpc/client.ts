@@ -178,7 +178,7 @@ export class RpcClient {
     const socket = this.socket
     let hello: HelloResult
     try {
-      hello = await this.call("hello", { protocolVersion: PROTOCOL_VERSION, clientKind: "web", clientName: "dim-web" }, readHello)
+      hello = await this.call("hello", { protocolVersion: PROTOCOL_VERSION, clientKind: "web", clientName: "lacus-web" }, readHello)
     } catch (error) {
       if (error instanceof RpcError && error.appError === "protocol_version") {
         this.stopped = true

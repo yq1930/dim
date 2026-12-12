@@ -22,17 +22,17 @@ Package acquisition, editable installation and CLI installation remain
 [PluginManager](plugins/PluginManager.md) / #3
 work. The embedding caller supplies the rows explicitly, as it does for C4.
 
-Source anchors: [`serve` / `Processes`](../../crates/dim-app-server/src/lib.rs),
-[`Parts` / same-row binding](../../crates/dim-app-server/src/session_typescript.rs),
-[`ManagementMethods` / `management_provider`](../../crates/dim-app-server/src/methods.rs) and
-the [shared method owner](../../crates/dim-agent-capabilities/src/methods.rs).
+Source anchors: [`serve` / `Processes`](../../crates/lacus-app-server/src/lib.rs),
+[`Parts` / same-row binding](../../crates/lacus-app-server/src/session_typescript.rs),
+[`ManagementMethods` / `management_provider`](../../crates/lacus-app-server/src/methods.rs) and
+the [shared method owner](../../crates/lacus-agent-capabilities/src/methods.rs).
 
 ## 2. Host input and process placement
 
 Process owners are rows of the existing public `SessionTypeScriptConfig.rows` without a
 `group`. Every row of another language is such a row: its plugin registers its Session and branch
 parts with `partRegistry` and lists the names they provide in `instanceNames`
-([How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). The name of the configuration
+([How Lacus uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)). The name of the configuration
 type is retained to avoid an unrelated rename. This is a Rust source change, not a persisted or
 wire format change.
 
@@ -294,7 +294,7 @@ do not claim isolation from the hung module-load residual in §2.1.
 Use disposable homes. Run `xtask check` / `graph` when assembly implementation
 changes, the affected strict TypeScript and native Node flows, and the repository
 merge checks for the implementation. Executable acceptance lives in the
-[process transport flows](../../crates/dim-app-server/tests/transport_flow/process_typescript.rs);
+[process transport flows](../../crates/lacus-app-server/tests/transport_flow/process_typescript.rs);
 existing C4/C5 flows cover the empty-process input.
 
 This is not full P6/P7 readiness: §5.1 defines their accepted `scheduleJobs` /

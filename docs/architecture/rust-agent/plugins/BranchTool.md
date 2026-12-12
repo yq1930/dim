@@ -1,6 +1,6 @@
 # BranchTool
 
-Owner: [timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs).
+Owner: [timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs).
 Registers the Session's `branch` tool, through which one line opens, messages,
 reads and ends its lines ([timeline branches §11](../../../design/timeline-branches.md#11-the-branch-tool)).
 It is installed with the default execution loop; the minimal execution profile
@@ -40,9 +40,9 @@ line, which the line's BranchLine folds from its own `tool/use` and
 
 ## Tests
 
-[flows.rs](../../../../crates/dim-agent-capabilities/tests/flows.rs):
+[flows.rs](../../../../crates/lacus-agent-capabilities/tests/flows.rs):
 `branch_tool_reuses_capabilities_without_replaying_ancestor_inputs`;
-[branch_flow.rs](../../../../crates/dim-agent-capabilities/tests/branch_flow.rs):
+[branch_flow.rs](../../../../crates/lacus-agent-capabilities/tests/branch_flow.rs):
 `a_stop_settles_the_branch_tool_while_the_tree_still_builds_the_child`,
 `a_refused_branch_call_writes_nothing`,
 `a_tool_line_ends_itself_and_main_learns_it_from_the_roster`,
@@ -65,7 +65,7 @@ line, which the line's BranchLine folds from its own `tool/use` and
 
 ## BranchLine
 
-Owner: [timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs).
+Owner: [timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs).
 Folds the line's own committed facts into its role, its open tool lines, the
 state of its current turn and the line's read cursors, and writes the roster,
 the parent block, the idle notice and the ended notice through
@@ -92,11 +92,11 @@ Consumes `branch/create`, `branch/create-failed`, `branch/ended`, `branch/end`,
 `input/message`, `input/consumed`, `input/deleted`, `turn/end`, `tool/use` and
 `tool/result`. It writes only `input/message`, through the tree's input path.
 
-- **Roster.** On `main`, a keyed Append of `<dim-branch-lines>` lists the tool
+- **Roster.** On `main`, a keyed Append of `<lacus-branch-lines>` lists the tool
   lines it opened that are still open, in the order it opened them, with the
   first line of each purpose; when none is open the key is retired.
 - **Parent block.** On a tool line or a host line, one keyed Append of
-  `<dim-branch-parent>` on the line itself when its parent ends a turn past
+  `<lacus-branch-parent>` on the line itself when its parent ends a turn past
   the line's read cursor for it, the head the latest block reported, and the
   line's opening, the sequence of its `branch/create` on the parent. It names
   the parent, that head and the cursor, and never carries the parent's
@@ -115,7 +115,7 @@ Consumes `branch/create`, `branch/create-failed`, `branch/ended`, `branch/end`,
   input pending. A steer counts only once its tool result says the call was
   accepted: a refused or denied call wrote nothing to the parent, which would
   otherwise wait on silence.
-- **Ended notice.** On `main`, the roster update and `<dim-branch-ended>` in one
+- **Ended notice.** On `main`, the roster update and `<lacus-branch-ended>` in one
   Steer, for any end of a tool line other than the line's own `end`.
 
 The rebuild reads the line's facts of the kinds its fold uses and writes
@@ -129,7 +129,7 @@ rechecks the fold before writing.
 
 ### Tests
 
-[branch_flow.rs](../../../../crates/dim-agent-capabilities/tests/branch_flow.rs):
+[branch_flow.rs](../../../../crates/lacus-agent-capabilities/tests/branch_flow.rs):
 `main_lists_its_open_tool_lines_under_one_key`,
 `a_configured_roster_closing_reaches_the_roster`,
 `an_idle_line_tells_main_once_when_its_turn_ends_without_a_word`,

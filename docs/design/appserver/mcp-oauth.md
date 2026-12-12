@@ -30,13 +30,13 @@ flow, and the gaps rmcp leaves, three of them MUSTs of the specification (Append
 
 ## 2. Basis
 
-| Source | What it settles | What Dim takes |
+| Source | What it settles | What Lacus takes |
 | --- | --- | --- |
 | MCP 2026-07-28 [Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [Authorization Server Discovery](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery), [Client Registration](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration), [Security Considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations) | OAuth 2.1 with PKCE `S256`. Protected Resource Metadata (RFC 9728), from `WWW-Authenticate` `resource_metadata` or the well-known URIs (path form first, then root). Authorization server metadata through RFC 8414 or OIDC discovery in a fixed order, with `issuer` checked against the URL used. Registration priority: pre-registered, then Client ID Metadata Document (CIMD), then Dynamic Client Registration (RFC 7591, deprecated), then user-entered. `resource` (RFC 8707) on authorization and token requests. `iss` validation (RFC 9207). A client MUST refuse when `code_challenge_methods_supported` is absent. Authorization server endpoints MUST use HTTPS, and redirect URIs MUST be `localhost` or HTTPS. Bearer token on every request, never in the query. A `403 insufficient_scope` calls for step-up with a union of scopes. Authorization servers rotate public clients' refresh tokens | Everything normative in §§5 to 10 |
 | rmcp 3.5.0, feature `auth` (`src/transport/auth.rs`) | The `auth` module covers metadata discovery, DCR and CIMD client selection, PKCE and `state`, code exchange with `resource` and `iss`, and refresh with rotation. The `CredentialStore` and `StateStore` traits are pluggable. It shares the reqwest 0.13 already used by the transport | The protocol engine; gaps in Appendix A |
 | Claude Code (`/mcp`, `claude mcp login`, [docs](https://code.claude.com/docs/en/mcp)) | The `oauth` object in `.mcp.json`: `clientId`, `callbackPort`, `authServerMetadataUrl`, `scopes`. Redirect `http://localhost:PORT/callback`; a switch to `127.0.0.1` broke servers that match the registered URI exactly and was reverted. Paste the callback URL when the redirect fails. The client secret is kept out of config. Refresh, then retry once, on `401` | The `oauth` field names and types, the redirect form, the paste fallback, the secret outside config |
 | MCP TypeScript and Python SDKs (`OAuthClientProvider`, `TokenStorage`) | Storage and redirect handling are injected by the host. Credentials carry an issuer stamp and are discarded on mismatch. `invalid_client` clears the registration and `invalid_grant` clears the tokens | Owner-supplied storage, issuer binding, clearing rules |
-| Managed provider browser login (`account.login.browser.begin/complete`, `dim-cli/src/login.rs`) | The daemon returns `{attemptId, authorizationUrl, expiresAt}`. The client sends back the pasted callback URL, read with hidden input. Tokens live in `auth.json` under the home root, through a FileStorage lease with atomic 0600 replace | The attempt shape, paste input, the storage pattern |
+| Managed provider browser login (`account.login.browser.begin/complete`, `lacus-cli/src/login.rs`) | The daemon returns `{attemptId, authorizationUrl, expiresAt}`. The client sends back the pasted callback URL, read with hidden input. Tokens live in `auth.json` under the home root, through a FileStorage lease with atomic 0600 replace | The attempt shape, paste input, the storage pattern |
 
 ## 3. Structure
 
@@ -125,7 +125,7 @@ writes are atomic replaces, and sees a refresh made by another daemon on the sam
 ### 4.3 Configuration (`mcp` business source)
 
 A remote entry may carry an `oauth` object whose field names and types match Claude Code's
-`.mcp.json`, so files shared with it validate in Dim:
+`.mcp.json`, so files shared with it validate in Lacus:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -229,15 +229,15 @@ The specification's priority, first match wins:
    sends it once in `mcp.auth.start {clientSecret}`. Mcp keeps it in the record, reuses it while
    both the configured `clientId` and the recorded issuer match, and never returns it.
 2. **CIMD.** Used when the build carries a client metadata URL and the authorization server
-   advertises `client_id_metadata_document_supported`. The client ID is the HTTPS URL of Dim's
-   published document: `client_name` `Dim`, `redirect_uris`
+   advertises `client_id_metadata_document_supported`. The client ID is the HTTPS URL of Lacus's
+   published document: `client_name` `Lacus`, `redirect_uris`
    `["http://localhost:1456/callback"]`, `token_endpoint_auth_method` `none`. Maintainer
-   decision (#111): Dim publishes no client metadata document for now and uses DCR; the question
+   decision (#111): Lacus publishes no client metadata document for now and uses DCR; the question
    is decided again when a server requires CIMD. Until then F4 ships no URL and skips this step
    (Appendix C). Once enabled, it is also skipped when `callbackPort` is not 1456, because the
    document lists only that redirect URI.
 3. **DCR.** Used when the authorization server has a `registration_endpoint`. The request
-   carries `client_name` `Dim` (never taken from configuration), the redirect URI, grant types
+   carries `client_name` `Lacus` (never taken from configuration), the redirect URI, grant types
    `authorization_code` and `refresh_token`, `token_endpoint_auth_method` `none` and
    `application_type` `native`. A secret the server issues anyway is kept in the record. A stored
    DCR client whose redirect URI differs from the current one, after a `callbackPort` change, is
@@ -380,7 +380,7 @@ Each node is the catalog's `auth.status` for one key. `refreshing` is internal a
    +---- logout, from required, authorized or expired
 ```
 
-`absent`: Dim holds no record for the key and no recorded challenge. Sign-out deletes the record
+`absent`: Lacus holds no record for the key and no recorded challenge. Sign-out deletes the record
 and clears the challenge. The catalog then has no `auth` field.
 
 ## 7. Timing and conflicts
@@ -507,7 +507,7 @@ Per-call progress (C1, PR #83) is not needed:
 
 | `appError` | When | Client action |
 | --- | --- | --- |
-| `mcp_auth_unsupported` | stdio entry; `auth` or `Authorization` header configured; plain `http` server off loopback; a store in an unknown format version | Stop: fix the entry, or run the Dim version that wrote the store |
+| `mcp_auth_unsupported` | stdio entry; `auth` or `Authorization` header configured; plain `http` server off loopback; a store in an unknown format version | Stop: fix the entry, or run the Lacus version that wrote the store |
 | `mcp_auth_discovery_failed` | No PRM and no `authServerMetadataUrl`; `resource` or `issuer` mismatch; no `S256`; non-HTTPS endpoint | Fix the server or set `authServerMetadataUrl` |
 | `mcp_auth_client_required` | No client ID, no usable CIMD, no `registration_endpoint`; or a configured `clientId` recorded with another issuer | Set `oauth.clientId`; after an issuer change, sign out first |
 | `mcp_auth_attempt_closed` | Unknown, expired, completed, cancelled or replaced attempt, or one closed by sign-out; a `start` overtaken by a sign-out | Start again |
@@ -523,7 +523,7 @@ callback URLs or authorization server `error_description` text from an unvalidat
 
 | # | Decision | Rejected alternative and why |
 | --- | --- | --- |
-| D1 | OAuth engine: rmcp 3.5.0 `auth` (`AuthorizationManager`) runs discovery, dynamic registration and the authorization request (PKCE `S256`, `state`, `resource`), driven by `McpAuth` through its own HTTP client and a `StateStore` that hands the verifier and `state` to the attempt. Mcp sends every token request itself (code exchange, refresh, revocation) and closes the gaps of Appendix A | A Dim-written OAuth client would re-track every specification revision that the official SDK already follows. rmcp's high-level `OAuthState` and `AuthClient` hold one manager per HTTP client with in-memory stores by default, fall back silently to guessed endpoints, and cannot share one refresh across Sessions. rmcp's `refresh_token` through a `CredentialStore`: after a restart it sends the base URL instead of the recorded `resource`, reports `invalid_client` only as text, and needs an adapter around the record for a request Mcp already sends for the code exchange |
+| D1 | OAuth engine: rmcp 3.5.0 `auth` (`AuthorizationManager`) runs discovery, dynamic registration and the authorization request (PKCE `S256`, `state`, `resource`), driven by `McpAuth` through its own HTTP client and a `StateStore` that hands the verifier and `state` to the attempt. Mcp sends every token request itself (code exchange, refresh, revocation) and closes the gaps of Appendix A | A Lacus-written OAuth client would re-track every specification revision that the official SDK already follows. rmcp's high-level `OAuthState` and `AuthClient` hold one manager per HTTP client with in-memory stores by default, fall back silently to guessed endpoints, and cannot share one refresh across Sessions. rmcp's `refresh_token` through a `CredentialStore`: after a restart it sends the base URL instead of the recorded `resource`, reports `invalid_client` only as text, and needs an adapter around the record for a request Mcp already sends for the code exchange |
 | D2 | All parts inside Mcp: a process authority, plus the existing Session discovery, connection instances and management | A separate OAuth plugin would only connect Mcp to its own tokens, a wiring module (ADR 002 D2); the managed OAuth host serves fixed providers and knows no MCP discovery. Per-Session credentials would mean one sign-in per Session |
 | D3 | Discovery strictly per the specification; `authServerMetadataUrl` applies only when there is no valid PRM; refuse missing PKCE metadata and non-HTTPS endpoints | rmcp's base-URL discovery and synthesized `/authorize`, `/token`, `/register`: the specification requires PRM for discovery and otherwise ends in abort or pre-configured values, and a guessed endpoint can send the user to an unintended page. An override that beats a valid PRM (Claude Code's semantics) would let a project file send the user to another authorization server for a server that names its own |
 | D4 | Registration: `clientId`, then CIMD (product URL, once published), then DCR, then `mcp_auth_client_required`. A confidential client's secret is entered at sign-in and kept in the record | A secret in configuration (`clientSecretRef`): `.mcp.json` is shared with the project, and a project entry could point the secret at its own token endpoint; it would also wait for S8b |
@@ -576,7 +576,7 @@ callback URLs or authorization server `error_description` text from an unvalidat
   other `auth` logs print tokens only through `oauth2`'s redacting secret types. Nothing depends
   on a host's log filter.
 - **Phishing.** Before the browser opens, the CLI shows the server's `resource` and the
-  authorization server `issuer`. The DCR `client_name` is fixed to `Dim`, and configuration
+  authorization server `issuer`. The DCR `client_name` is fixed to `Lacus`, and configuration
   cannot set it.
 - **Project entries.**
   - They run only once enabled by the user (ADR 003 D3), and sign-in requires that.
@@ -584,7 +584,7 @@ callback URLs or authorization server `error_description` text from an unvalidat
   - Sharing a key with a user entry sends the token only to the same URL; enabling a project
     entry is accepted as trusting it (ADR 003 D4).
 - **Authorization is not approval.** Signing in is the user's consent at the authorization
-  server. Dim keeps no grant, and Approval and Permission still admit each MCP tool call
+  server. Lacus keeps no grant, and Approval and Permission still admit each MCP tool call
   (ADR 003 D1).
 
 ## 12. Rule check
@@ -613,7 +613,7 @@ None. F4 needs nothing from the runtime and raises nothing to rutis.
 
 Requirements on the CLI owner (zerob13), stated as behaviour; the CLI's internals are its own:
 
-1. **Sign in.** A `dimcode mcp` sign-in command and the `/mcp` action call `mcp.auth.start` for
+1. **Sign in.** A `lacus mcp` sign-in command and the `/mcp` action call `mcp.auth.start` for
    the entry `mcp list` shows, as `mcp enable ID` does.
    - Before opening the browser, show `resource` and the authorization server host from `issuer`.
    - Open the browser best effort.
@@ -627,7 +627,7 @@ Requirements on the CLI owner (zerob13), stated as behaviour; the CLI's internal
    - On `mcp_auth_callback_invalid`, ask again.
 3. **Stop waiting.** On Ctrl-C or at `expiresAt`, stop and print how to start again; the
    attempt needs no cleanup.
-4. **Sign out.** A `dimcode mcp` sign-out command and the `/mcp` action call `mcp.auth.logout` and
+4. **Sign out.** A `lacus mcp` sign-out command and the `/mcp` action call `mcp.auth.logout` and
    report `revoked`. Removing an entry whose `auth.status` is `authorized` offers to sign out first.
 5. **Status.** `mcp list` and `/mcp` show the catalog's `auth.status` (needing sign-in, signed
    in, sign-in expired) and `missingScopes`. A Session view shows
@@ -657,7 +657,7 @@ The CLI does not call the explicit attempt cancellation method. No token state, 
 poller or daemon endpoint is added to the CLI.
 The CLI's current configuration surface enables and disables entries; entry removal through
 the configuration API retains the sign-out-first requirement above. The CLI interaction is
-illustrated in [its README](../../../crates/dim-cli/README.md#mcp-servers).
+illustrated in [its README](../../../crates/lacus-cli/README.md#mcp-servers).
 
 Other follow-up, not a requirement:
 
@@ -684,16 +684,16 @@ no second HTTP stack. The `xtask check` dependency rules are re-run with the cha
 | `StreamableHttpClientTransport` | Its worker waits for the first message without observing cancellation, so closing a transport that never sent one does not finish | The handshake is polled once before cancellation is honored |
 | `StreamableHttpError::AuthRequired` and `InsufficientScope` | Any `403` that carries `WWW-Authenticate` is `InsufficientScope` | Mcp reads `error="insufficient_scope"` |
 | Nothing | No RFC 7009 revocation | One request per token in `mcp.auth.logout` |
-| Nothing | No SSE client transport (removed in rmcp 0.11) | Dim's own legacy SSE transport attaches the lease and reports `401` |
+| Nothing | No SSE client transport (removed in rmcp 0.11) | Lacus's own legacy SSE transport attaches the lease and reports `401` |
 
 ## Appendix B. Acceptance (flow tests)
 
-`crates/dim-app-server/tests/mcp_oauth_flow.rs` drives items 1 to 10 and 13 through `mcp.auth.*`,
+`crates/lacus-app-server/tests/mcp_oauth_flow.rs` drives items 1 to 10 and 13 through `mcp.auth.*`,
 `mcp.catalog` and `session.mcp` on a daemon with an isolated home, for streamable HTTP and legacy
 SSE. Item 11 is covered through a `403` while discovering; the fixed tool-call text has no flow
 test, because the test model makes no tool calls. Item 12, an issuer change, has no flow test yet.
 
-Against a loopback mock MCP server and mock authorization server, in `dim-app-server` flow
+Against a loopback mock MCP server and mock authorization server, in `lacus-app-server` flow
 tests, using an isolated home:
 
 1. **Unauthorized.** An unauthorized connection reaches `session.mcp` `auth_required` and catalog
@@ -747,4 +747,4 @@ tests, using an isolated home:
 
 | Item | Why it does not block F4 | Owner |
 | --- | --- | --- |
-| Publishing Dim's client metadata document (CIMD) | Maintainer decision (#111): not published for now; DCR and `clientId` cover servers without it. Decided again when a server requires CIMD; turning it on then needs a stable project HTTPS URL | Maintainer (release) |
+| Publishing Lacus's client metadata document (CIMD) | Maintainer decision (#111): not published for now; DCR and `clientId` cover servers without it. Decided again when a server requires CIMD; turning it on then needs a stable project HTTPS URL | Maintainer (release) |

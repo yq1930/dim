@@ -5,7 +5,7 @@
 [Session 文件](session-files.md) 之后，连同 #127（Collaboration）。§16 列出实现中的改动。
 总体设计：[附录 B.2](../overview.md#b2-app-server-进程插件) 的 Rpc、Agents 与 SessionStore 行。作用域：
 [ADR 002](../../adr/002-plugin-scope.md) 进程作用域，位于现有的 Agents 与 SessionStore 插件内，另加两个 Rpc 内建方法。
-使用方：通过 `session.delete` 和 `session.fork` 调用的客户端，以及 CLI 的 `dimcode session` 命令（F6，
+使用方：通过 `session.delete` 和 `session.fork` 调用的客户端，以及 CLI 的 `lacus session` 命令（F6，
 #77）。
 
 ## 1. 概要
@@ -53,7 +53,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 
 | 项目 | 规则 |
 | --- | --- |
-| `requireInactive` | 可选，默认 `false`。为 `true` 时，正在使用中的 Session 被拒绝为 `session_active`，且什么都不移除（§3.2 第 1 步）。不设它时删除照旧关闭并移除该 Session，`dimcode session delete ID` 与直接调用的客户端依赖这一行为 |
+| `requireInactive` | 可选，默认 `false`。为 `true` 时，正在使用中的 Session 被拒绝为 `session_active`，且什么都不移除（§3.2 第 1 步）。不设它时删除照旧关闭并移除该 Session，`lacus session delete ID` 与直接调用的客户端依赖这一行为 |
 | 类别 | Rpc 内建方法，与 `session.create`、`session.close` 并列。它不是 `sessionMethods` 条目，因为 Session 不能通过自己的部件卸载自己；也不是管理方法：它作用于一个 Session，Rpc 对 Session 的检查都适用 |
 | 协议 | v3。v1 与 v2 得到 `unknown_method`（"Method requires protocol v3"）。`hello.features` 在列出 `session.create` 的条件下列出它。协议版本仍为 3：客户端通过 `hello.features` 发现新的内建方法，与发现 `session.summaries` 相同 |
 | 调用方 | 能调用 `session.close` 的连接都能调用，配置规则相同：受保护配置下只限本地传输。已配对设备（P3）在 RemoteGateway 的兼容性表中与其他 Session 内建方法一起决定 |
@@ -84,7 +84,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 
    设了 `requireInactive` 时，删除在移除任何东西之前检查：S 和它会一并移除的每个 Session（它领导的成员，递归）都没有被使用。检查在 S 的准入门下进行，并对每个 Session 分别读取。一个 Session 处于使用中，指持有 `SessionUse`（每个被接受的请求和每个订阅都持有，所以附着的客户端算），或存在 `SessionHold`（被接受的分离工作取得），或它已加载且任一条线有回合在运行、或其已接受的工作尚未被派发（`Session::in_use`，逐条线）。失败或正在关闭的线不让 Session 处于使用中：线上没有工作，删除自身的关闭会结算它持有的东西。卸载的 Session 没有线和 hold，只有使用数能让它处于使用中。拒绝为 `session_active`（§3.5），什么都不移除；消息说明是什么在用它。只有所有者能回答这件事：只有它看得到此刻的使用、hold 和线，而客户端读摘要只能读到删除之前的状态。准入门一直持有到 S 被忘记，所以检查之后不会再有对 S 的新使用被接纳。成员是在它自己的准入门之外读取的，因此客户端在检查与该成员删除之间附着到成员的情况不在保证之内。不持 `SessionUse` 就启动回合的调用方，要么在启动期间持有该 Session（后台任务的唤醒取得 `SessionHold`，Scheduler 经 `sessions` 服务的运行取得租约），要么在关闭之后追加，而分支会拒绝。
 2. **关闭。** 若 S 已加载，Agents 像 `session.close` 那样关闭它：业务关闭，不是卸载。各能力结算已接受的工作，写出终态事实，释放进程、FileStorage 租约和成员请求。关闭报告清理错误时记日志并继续删除：未能写出的事实会随其余部分一起删除。从关闭起 S 的槽位即关闭：无论行最终是否删除，S 在本进程内都不再加载（第 6 步）。
-3. **命令输出。** SessionStore 在改动任何行之前移除该 Session 的输出目录（ADR 013 D4）：它自己的 `<数据库目录>/command-output/<S>/`，以及它每一行路径所在的目录，因此分叉复制来的 `command-output/<parent>/` 和 `.dim/exec/<parent>/<branch>/` 目录也覆盖在内。另一个 Session 仍在该目录下有行时，目录保留。SessionStore 的所有权锁把这次移除与第 4 步的删行跨 Session 串行化：否则两个并发删除可能都看到对方的行，都保留共享目录，提交后目录没有所有者。分叉步骤在复制时持有同一把锁并复制当前的全部输出行；一致由锁保证，而不是靠检查文件是否存在，因此运行中的命令在写出文件之前登记的行也会被复制，该命令创建的文件归分叉所有。`command-output` 目录通过 S 的资源节点上的 FileStorage（与 S5a 一样每次调用时查找）移除；`.dim/exec` 目录由 HostPlatform 移除，HostPlatform 不读取所有权行。目录不存在视为已移除。每次移除必须在第 4 步之前落盘（§4），因此 FileStorage 的 `remove` 要同步被移除条目的父目录（§14）。失败时删除在改动任何行之前结束（§3.5）。只有本数据库有 S 的行时，SessionStore 才移除自己的 `command-output/<S>/`：`command-output/` 由同一目录下的所有数据库共用，本库没有行的 id，其目录可能属于另一个数据库的 Session（§4）。
+3. **命令输出。** SessionStore 在改动任何行之前移除该 Session 的输出目录（ADR 013 D4）：它自己的 `<数据库目录>/command-output/<S>/`，以及它每一行路径所在的目录，因此分叉复制来的 `command-output/<parent>/` 和 `.lacus/exec/<parent>/<branch>/` 目录也覆盖在内。另一个 Session 仍在该目录下有行时，目录保留。SessionStore 的所有权锁把这次移除与第 4 步的删行跨 Session 串行化：否则两个并发删除可能都看到对方的行，都保留共享目录，提交后目录没有所有者。分叉步骤在复制时持有同一把锁并复制当前的全部输出行；一致由锁保证，而不是靠检查文件是否存在，因此运行中的命令在写出文件之前登记的行也会被复制，该命令创建的文件归分叉所有。`command-output` 目录通过 S 的资源节点上的 FileStorage（与 S5a 一样每次调用时查找）移除；`.lacus/exec` 目录由 HostPlatform 移除，HostPlatform 不读取所有权行。目录不存在视为已移除。每次移除必须在第 4 步之前落盘（§4），因此 FileStorage 的 `remove` 要同步被移除条目的父目录（§14）。失败时删除在改动任何行之前结束（§3.5）。只有本数据库有 S 的行时，SessionStore 才移除自己的 `command-output/<S>/`：`command-output/` 由同一目录下的所有数据库共用，本库没有行的 id，其目录可能属于另一个数据库的 Session（§4）。
 4. **行。** 一个 `IMMEDIATE` 事务删除使 S 可见的行：`session_file_owners`（S5a 释放其文件）、`session_output_owners`、`session_grants`、`session_worktrees`、S5b 的标题元数据（§14）、`session_catalog`（[#556 的目录投影](../../../design/appserver/native-storage-format.md#556-v23-格式决定)）、`session_owners`、`timeline_branches` 和 `agent_sessions`。`timeline_snapshots`、`timeline_events` 和 `timeline_content` 随后在复制连接上按有界事务删除，每个事务至多删除 256 行，其他 Session 的提交与发布因此能在其间进行（#599）。复制连接关闭外键，第一个事务才能先删掉其余删除所引用的行。该操作在 Timeline 写线程排空已为 S 排队的所有追加之后执行，并清除 S 记下的写入失败；删除与创建回滚共用它。见[存储格式 §SQLite 运行参数与空间回收](../../../design/appserver/native-storage-format.md#sqlite-运行参数与空间回收)。
 5. **清扫。** SessionStore 安排 S5a 的清扫（[Session 文件 §5.4](session-files.md#54-清扫)）。最后一个所有者是 S 的文件在清扫中移除；仍有分叉拥有的文件保留。
 6. **忘记。** Agents 删除 S 的协议版本和不可用 Session 条目，把 S 的槽位标为已关闭、已删除，并在没有其他东西持有它时移除它（[空闲卸载 §6.4](idle-unload.md#64-准入槽)）。仍在准入门处等待的调用方会看到槽位已关闭，之后的调用方会发现 S 既没有所有者也没有行：两种情况下 `acquire` 都回答 `session_closed`。在第 4 步之前失败的删除则释放准入门。被它关闭的 Session 保持 `session.close` 之后的状态：行还在，`session.summaries` 不列出它，本进程内不再加载，重试即可删除；重启后它照常加载。删除没有关闭的 Session 在下次使用时照常加载（§16 D5）。
@@ -101,7 +101,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | exec 输出、转存的 `read` 结果和持久 shell 日志 | `<数据库目录>/command-output/<S>/` 及 S 的输出行命名的每个目录 | 第 3 步。本数据库另一个 Session 仍命名的目录保留 |
 | 已加载实例、租约、订阅、在途使用 | 进程内存 | 第 2 步 |
 | 协议版本、准入槽位、不可用 Session 条目 | Agents 内存 | 第 6 步 |
-| 指向 S 的 Collaboration 关系、S 领导的成员 Session 与 S 拥有的 Agent | 持久：`agent_sessions.leader_session_id` 与 `agents.owner_session_id`（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）；Collaboration 的关系由它们重建 | Agents 随 leader 一起删除 Team：每个成员自己的删除（其行由 SessionStore 删除）、Agents 拥有的 Agent 记录，最后是 S。Collaboration 在观察到成员关闭（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 的 `session_ended`）或删除已卸载成员时移除关系，装载时重建其余（[空闲卸载 §7](idle-unload.md#7-竞争与交互)） |
+| 指向 S 的 Collaboration 关系、S 领导的成员 Session 与 S 拥有的 Agent | 持久：`agent_sessions.leader_session_id` 与 `agents.owner_session_id`（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）；Collaboration 的关系由它们重建 | Agents 随 leader 一起删除 Team：每个成员自己的删除（其行由 SessionStore 删除）、Agents 拥有的 Agent 记录，最后是 S。Collaboration 在观察到成员关闭（[collaboration.rs](../../../../crates/lacus-app-server/src/collaboration.rs) 的 `session_ended`）或删除已卸载成员时移除关系，装载时重建其余（[空闲卸载 §7](idle-unload.md#7-竞争与交互)） |
 
 删除不移除：
 
@@ -153,7 +153,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | 提交之后、回复之前 | 无行 | 目录已无；S 的文件无所有者 | 客户端重试时本库已无行，不移除目录，得到 `{deleted: false}` 并再次安排清扫；否则由 S5a 的下一次触发（另一次删除，或之后某一代的第一次写入）移除文件 |
 | 清扫期间 | S5a 的状态 | — | [Session 文件 §6](session-files.md) 的崩溃恢复表 |
 
-**为什么目录在提交之前移除。** S 自己的 `command-output/<S>/` 目录没有自己的行（只有其中的文件可能有）。行删除之后，孤立的目录只能靠列出 `command-output/` 找到，而这个目录由同一数据库目录下的所有数据库共用（一个目录下两个 `--database` 文件），列目录无法区分已删除 Session 的目录和另一个存储的目录。先移除目录，任何已提交的删除都不会留下它。本数据库另一个 Session 仍命名的目录保留（ADR 013 D4）：它仍能通过那个 Session 的行找到，下一次删除再移除它。S5a 的文件采用相反的顺序，因为有行记录它们，清扫能找到。FileStorage 的移除原本不同步（S6）：断电后，被移除的目录可能重新出现，而之后以 `synchronous=FULL` 提交的事务仍然有效。现在 `remove` 在返回前同步父目录（§14），消除了这个窗口；HostPlatform 对移除的 `.dim/exec` 目录也同步父目录。
+**为什么目录在提交之前移除。** S 自己的 `command-output/<S>/` 目录没有自己的行（只有其中的文件可能有）。行删除之后，孤立的目录只能靠列出 `command-output/` 找到，而这个目录由同一数据库目录下的所有数据库共用（一个目录下两个 `--database` 文件），列目录无法区分已删除 Session 的目录和另一个存储的目录。先移除目录，任何已提交的删除都不会留下它。本数据库另一个 Session 仍命名的目录保留（ADR 013 D4）：它仍能通过那个 Session 的行找到，下一次删除再移除它。S5a 的文件采用相反的顺序，因为有行记录它们，清扫能找到。FileStorage 的移除原本不同步（S6）：断电后，被移除的目录可能重新出现，而之后以 `synchronous=FULL` 提交的事务仍然有效。现在 `remove` 在返回前同步父目录（§14），消除了这个窗口；HostPlatform 对移除的 `.lacus/exec` 目录也同步父目录。
 
 **只移除本库有行的 id。** 出于同样的原因，只有本数据库有该 id 的行时，删除才移除它的目录。同一目录下 `a.sqlite` 和 `b.sqlite` 两个守护进程共用 `command-output/`；把 `session.delete {S_b}` 发给前者（例如 CLI 用错了 `--database`）时，它回复 `{deleted: false}`，不能移除仍在后者中运行的 S_b 的输出。这个检查不影响收敛：目录在行之前移除，所以本库没有 S 的行时，也已没有 S 的目录可移除；Agents 的准入门保证同一 id 的两次删除不会交错。因此提交之后的重试什么都不移除，也不需要移除。
 
@@ -200,9 +200,9 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 
 ### 6.2 切点
 
-切点在 `main` 上，规则与 `session.branch_create` 相同（[tree.rs](../../../../crates/dim-app-server/src/connection/tree.rs) 的 `create_branch`）：`at` 不超过已发布的 `main` 头部，位于原子批次的末尾，并且 `history::validate_context_boundary` 接受 `at` 处的上下文（没有缺少结果的工具调用，没有未结束的模型输出）。Agents 获取源 Session 来做这项检查，需要时先恢复它，与 `session.branch_create` 相同。`at` 及之前的行不会改变，分叉期间的追加不影响复制。
+切点在 `main` 上，规则与 `session.branch_create` 相同（[tree.rs](../../../../crates/lacus-app-server/src/connection/tree.rs) 的 `create_branch`）：`at` 不超过已发布的 `main` 头部，位于原子批次的末尾，并且 `history::validate_context_boundary` 接受 `at` 处的上下文（没有缺少结果的工具调用，没有未结束的模型输出）。Agents 获取源 Session 来做这项检查，需要时先恢复它，与 `session.branch_create` 相同。`at` 及之前的行不会改变，分叉期间的追加不影响复制。
 
-`at` 还必须是 `main` 的**静止点**：没有未结束的轮次，每个 Queue 或 Steer 输入都已消费，每个后台任务都已结束，并且它发出的唤醒输入（如果有）也在 `at` 及之前且已消费。如今重载正是从后两类事实开始工作的：Loop 为已采纳但未消费的 Queue 或 Steer 输入启动轮次（[agent_loop.rs](../../../../crates/dim-agent-capabilities/src/agent_loop.rs) 的 `rebuild`），InputQueue 在轮次结束时采纳排在它后面的 Queue 输入（[input_queue.rs](../../../../crates/dim-agent-capabilities/src/input_queue.rs)），BackgroundExec 把重载时仍未结束的任务记为失败，并用 Steer 输入唤醒分支（[background.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) 的 `rebuild`）。在 F 中，这些轮次会在源的 `cwd` 里重做源已经做过或正在做的工作。切点处未结束的轮次只会被重载记为失败，不会重新执行；要求切点处没有这样的轮次，F 打开时就不会多出一个源里没有的失败轮次。静止点上 F 的重载不会开始任何工作。Append 输入可以留下：它不启动轮次，会并入 F 中由客户端输入启动的下一次请求。Agents 在 `main` 截至 `at` 的前缀上、紧接 `validate_context_boundary` 之后读取这些能力的事实来做这项检查（§14、§16 D1）。常见的分叉点，即某轮结束之后或某条用户消息之前，都是静止点，除非当时有后台任务在运行。
+`at` 还必须是 `main` 的**静止点**：没有未结束的轮次，每个 Queue 或 Steer 输入都已消费，每个后台任务都已结束，并且它发出的唤醒输入（如果有）也在 `at` 及之前且已消费。如今重载正是从后两类事实开始工作的：Loop 为已采纳但未消费的 Queue 或 Steer 输入启动轮次（[agent_loop.rs](../../../../crates/lacus-agent-capabilities/src/agent_loop.rs) 的 `rebuild`），InputQueue 在轮次结束时采纳排在它后面的 Queue 输入（[input_queue.rs](../../../../crates/lacus-agent-capabilities/src/input_queue.rs)），BackgroundExec 把重载时仍未结束的任务记为失败，并用 Steer 输入唤醒分支（[background.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/background.rs) 的 `rebuild`）。在 F 中，这些轮次会在源的 `cwd` 里重做源已经做过或正在做的工作。切点处未结束的轮次只会被重载记为失败，不会重新执行；要求切点处没有这样的轮次，F 打开时就不会多出一个源里没有的失败轮次。静止点上 F 的重载不会开始任何工作。Append 输入可以留下：它不启动轮次，会并入 F 中由客户端输入启动的下一次请求。Agents 在 `main` 截至 `at` 的前缀上、紧接 `validate_context_boundary` 之后读取这些能力的事实来做这项检查（§14、§16 D1）。常见的分叉点，即某轮结束之后或某条用户消息之前，都是静止点，除非当时有后台任务在运行。
 
 **为什么只在 `main` 上。** 子分支的历史是各祖先的前缀加上它自己的事件，而每个分支的事件都从 1 编号。把它排成一条 `main` 要给事件重新编号，而压缩的 `through`、`branch/create.at`、`branch/start.createEvent`、批次终点和快照锚点都引用这些编号：存储将不得不改写其他所有者写下的事实。要继续某个子分支的工作，客户端在 Session 内从它创建分支。
 
@@ -239,7 +239,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | `session_output_owners` | S 拥有的每条输出路径给 F 一行，包括分叉时仍在运行的命令登记的行（ADR 013 D4）。不复制文件；F 读取当前内容，并在 S 删除后继续保留 |
 | 标题元数据（S5b） | 不复制：分叉没有标题（[SessionTitle](../plugins/SessionTitle.md) A7） |
 
-**为什么子分支不带事件。** 子分支的事件与 `main` 的切点之间没有先后顺序，子分支没有哪个前缀对应 `at`。整体复制的子分支带着切点之后发生的事，它待处理的工作（尚未开始的第一个输入、Queue 或 Steer 输入、后台任务的唤醒）会在 F 中启动轮次，在同一个 `cwd` 里重做源已经做过或正在做的工作（§6.5）。存储仍要求每个 `branch/create` 都有对应分支的目录，并在加载 Session 时检查（[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 的 `validate_session`）；头部为 0 的目录能通过检查。TimelineTree 把缺少 `branch/start` 和第一个 Queue 输入的子分支当作从未开始的创建（[timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs) 的 `restore`）：F 首次加载时，它在 F 的 `main` 上写 `branch/create-failed`（`error: "branch creation failed"`），不构建这个分支；之后的加载看到这条事实就跳过它。创建已提交、子分支尚未开始时崩溃，走的就是这条路径。在 F 中，这条事实表示该分支不属于 F；分支和它的工作留在 S 中，客户端可以在那里继续。这条事实不进入模型上下文，切点处的提示词前缀不变。
+**为什么子分支不带事件。** 子分支的事件与 `main` 的切点之间没有先后顺序，子分支没有哪个前缀对应 `at`。整体复制的子分支带着切点之后发生的事，它待处理的工作（尚未开始的第一个输入、Queue 或 Steer 输入、后台任务的唤醒）会在 F 中启动轮次，在同一个 `cwd` 里重做源已经做过或正在做的工作（§6.5）。存储仍要求每个 `branch/create` 都有对应分支的目录，并在加载 Session 时检查（[timeline.rs](../../../../crates/lacus-app-server/src/storage/timeline.rs) 的 `validate_session`）；头部为 0 的目录能通过检查。TimelineTree 把缺少 `branch/start` 和第一个 Queue 输入的子分支当作从未开始的创建（[timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) 的 `restore`）：F 首次加载时，它在 F 的 `main` 上写 `branch/create-failed`（`error: "branch creation failed"`），不构建这个分支；之后的加载看到这条事实就跳过它。创建已提交、子分支尚未开始时崩溃，走的就是这条路径。在 F 中，这条事实表示该分支不属于 F；分支和它的工作留在 S 中，客户端可以在那里继续。这条事实不进入模型上下文，切点处的提示词前缀不变。
 
 **为什么只复制被引用的内容。** 内容行按 Session 存放。全部复制的话，从长 Session 的早期分叉会把切点之后所有请求的内容也复制过去，而复制期间一直持有存储的写锁。
 
@@ -262,7 +262,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | 子分支的事件，以及其下的分支 | 与切点之间没有先后顺序，重载还会重新执行其中待处理的工作（§6.3）。它们的工作留在 S 中 |
 | 已加载实例、租约、订阅、已附着的客户端、在途请求 | 运行时状态，不存储；F 自己建立 |
 | 正在提交中的输入 | 尚未提交，不是事实 |
-| 命令输出目录 | 不复制字节；F 的 `session_output_owners` 行命名 `command-output/<S>/` 或 `.dim/exec/<S>/<branch>/` 下的同一批文件，S 删除后仍可读（ADR 013 D4，§6.6） |
+| 命令输出目录 | 不复制字节；F 的 `session_output_owners` 行命名 `command-output/<S>/` 或 `.lacus/exec/<S>/<branch>/` 下的同一批文件，S 删除后仍可读（ADR 013 D4，§6.6） |
 | 标题元数据 | SessionTitle A7 |
 | Collaboration 关系和临时 Agent | 源团队的进程内存。F 不领导任何成员，S 的临时 Agent 对 F 不可见 |
 | 宿主配置 | 从不属于 Session |
@@ -271,7 +271,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 
 Agents 用现有的预备创建来创建 F：预备步骤是 SessionStore 的分叉事务，而不是 `create_owned_session`。随后运行时校验 F 的行并构建 F。失败时回滚 F，包括它的所有者行（[Session 文件 §5.3](session-files.md)）；源不受影响。
 
-TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs) 的 `restore`），因此 F 的 `main` 在复制来的事实之后接着写 `branch/resume`。在此之前，分叉事务自己在复制来的事实之后写一条自己的事实：位于 `at + 1` 的 `session/forked`（数据为空），因此 F 不会在没有它的情况下存在。它表示 F 的 `main` 中此前的每条事件都是复制来的。按分支自身历史折叠的所有者（Goal，A11）从它之后开始，v3 客户端也这样读；其他所有者仍按各自的重载规则把复制来的事实当作 F 的历史，v2 连接则保持自己的事件列表、丢弃这条事实。在 `0` 处分叉不复制任何东西，不写 `session/forked`，像新 Session 一样以 `branch/start` 打开。F 就是源的对话在切点处、以新 id 恢复，每个所有者按现有的重载规则处理。切点是静止点（§6.2），子分支不带事件（§6.3），所以没有哪条重载规则会开始工作：**客户端给 F 发送输入之前，F 不运行任何轮次、模型调用或工具。** F 与 S 共用 `cwd`，这一点保证分叉不会重复源的副作用。
+TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs) 的 `restore`），因此 F 的 `main` 在复制来的事实之后接着写 `branch/resume`。在此之前，分叉事务自己在复制来的事实之后写一条自己的事实：位于 `at + 1` 的 `session/forked`（数据为空），因此 F 不会在没有它的情况下存在。它表示 F 的 `main` 中此前的每条事件都是复制来的。按分支自身历史折叠的所有者（Goal，A11）从它之后开始，v3 客户端也这样读；其他所有者仍按各自的重载规则把复制来的事实当作 F 的历史，v2 连接则保持自己的事件列表、丢弃这条事实。在 `0` 处分叉不复制任何东西，不写 `session/forked`，像新 Session 一样以 `branch/start` 打开。F 就是源的对话在切点处、以新 id 恢复，每个所有者按现有的重载规则处理。切点是静止点（§6.2），子分支不带事件（§6.3），所以没有哪条重载规则会开始工作：**客户端给 F 发送输入之前，F 不运行任何轮次、模型调用或工具。** F 与 S 共用 `cwd`，这一点保证分叉不会重复源的副作用。
 
 | 切点处 | 在 F 中 |
 | --- | --- |
@@ -309,11 +309,11 @@ TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree
 
 | 情况 | 在源中 | 在 F 中 |
 | --- | --- | --- |
-| 1. 子分支在切点之后完成 | 没有任何东西回到 `main`。TimelineTree 没有交回机制：`branch` 工具在子分支开始后就返回 `Branch created: <id>`，子分支的轮次在它自己的 Timeline 上结束。`wait` 只被后台任务通知和 steer 唤醒，不等子分支 | F 的 `main` 有这次创建，若由 `branch` 工具创建还有那条工具结果，都在切点之前，之后是 `branch/create-failed`。它不会收到结果，不等待任何东西，也不记其他失败。子分支的结果仍可在 S 中读取。Dim 唯一的交回机制是 Collaboration 从成员 Session 交回结果，见上表 Collaboration 一行 |
+| 1. 子分支在切点之后完成 | 没有任何东西回到 `main`。TimelineTree 没有交回机制：`branch` 工具在子分支开始后就返回 `Branch created: <id>`，子分支的轮次在它自己的 Timeline 上结束。`wait` 只被后台任务通知和 steer 唤醒，不等子分支 | F 的 `main` 有这次创建，若由 `branch` 工具创建还有那条工具结果，都在切点之前，之后是 `branch/create-failed`。它不会收到结果，不等待任何东西，也不记其他失败。子分支的结果仍可在 S 中读取。Lacus 唯一的交回机制是 Collaboration 从成员 Session 交回结果，见上表 Collaboration 一行 |
 | 2. 分叉提交时子分支正在运行 | 它的轮次、模型调用或工具批次尚未结束 | 不复制子分支的任何事件，所以没有东西被记为失败、采纳、唤醒或在共用的 `cwd` 里重新执行。F 的 `main` 收到的是 `branch/create-failed`，不是"委托失败"输入：不存在这样的输入 |
 | 3. 子分支在切点之后收到输入 | `main` 无法给子分支发送输入。子分支的输入来自客户端（`session.submit {branchId}`）、它自己的能力（exec 唤醒、Collaboration 报告）和 TimelineTree 的第一个输入 | F 没有子分支的任何输入，因此不含 F 从未收到的输入 |
 
-被否决：在复制来的事实之后写 `branch/start`。Prompt 把根分支的 `branch/start` 当作新 Session，会采用 `SessionConfig` 中的模型和系统提示词，从而撤销复制来的事实中的模型变更，并改变提示词前缀（[prompt.rs](../../../../crates/dim-agent-capabilities/src/prompt.rs) 的 `open`）。要避免这一点，得改 TimelineTree（让已有事件的预备根分支以 start 打开）和 Prompt（区分分叉的 start 与新 Session 的 start）。而且 F 提交之后、写出 start 之前崩溃，F 仍会以 `branch/resume` 打开。
+被否决：在复制来的事实之后写 `branch/start`。Prompt 把根分支的 `branch/start` 当作新 Session，会采用 `SessionConfig` 中的模型和系统提示词，从而撤销复制来的事实中的模型变更，并改变提示词前缀（[prompt.rs](../../../../crates/lacus-agent-capabilities/src/prompt.rs) 的 `open`）。要避免这一点，得改 TimelineTree（让已有事件的预备根分支以 start 打开）和 Prompt（区分分叉的 start 与新 Session 的 start）。而且 F 提交之后、写出 start 之前崩溃，F 仍会以 `branch/resume` 打开。
 
 ### 6.6 身份、来源与路径
 
@@ -321,7 +321,7 @@ TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree
 - **其他 id。** 分支、轮次、请求、调用、任务和审批 id 都保留，它们同样按 Session 划分。复制来的任务 id 指向一个在切点处已经结束的任务（§6.2）：BackgroundExec 从复制来的事实重建它，`session.exec.stop` 返回它记录的结果，不停止任何东西。
 - **`submission_id`。** 它随 `input/message` 复制，`session.input_lookup` 读取 F 的历史，因此能在 F 上找到复制来的输入。#32 决定把该字段留在事件中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉不需要为它另设记录。
 - **来源。** F 不记录源：没有列，`session/forked` 也不带数据。目前没有任何决定使用它；Session 访问 A.3 规定 Session 的来源（`createdBy`）在有使用方时连同其格式决定一起加入。
-- **路径。** Session 文件和命令输出通过所有者行共享，只要还有所有者就有效（S5a、ADR 013）。F 复制来的工具结果引用 `command-output/<S>/…` 和 `.dim/exec/<S>/<branch>/…`；分叉复制来的输出行让 F 在 S 删除后读取当前内容，删除时只要 F 仍命名该路径下的文件就保留目录。命令输出日志在分叉后可能继续增长；F 读取当前内容。时点副本是另一个问题。
+- **路径。** Session 文件和命令输出通过所有者行共享，只要还有所有者就有效（S5a、ADR 013）。F 复制来的工具结果引用 `command-output/<S>/…` 和 `.lacus/exec/<S>/<branch>/…`；分叉复制来的输出行让 F 在 S 删除后读取当前内容，删除时只要 F 仍命名该路径下的文件就保留目录。命令输出日志在分叉后可能继续增长；F 读取当前内容。时点副本是另一个问题。
 
 S5c 中被否决：在 S 的分叉都删除之前保留 S 的命令输出。ADR 013 推翻了这一决定：分叉复制源的输出行，目录由本数据库中最后一个拥有它的 Session 删除时移除，因此不需要分叉关系。
 
@@ -437,12 +437,12 @@ S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正�
 | 对象 | 需求 | 状态 |
 | --- | --- | --- |
 | FileStorage | `remove` 在报告成功之前同步被移除条目的父目录（条目原本就不存在时也同步），同步失败时返回 `Unsynced`。Windows 没有目录同步，与 `replace` 一样依赖 NTFS 元数据日志。用于让删除的移除在提交之前落盘（§4） | 已在 S5c 中实现（[FileStorage](../../../architecture/rust-agent/plugins/FileStorage.md#listing-and-removal)） |
-| Loop、InputQueue、BackgroundExec | 作用于固定前缀的只读静止点检查：没有未结束的轮次，没有等着驱动轮次的 Queue 或 Steer 输入，每个后台任务都已结束且其唤醒已发出（§6.2）。某个能力的重载规则以后要从其他事实开始工作时，就把这些事实加入检查，分叉因此始终不会开始任何工作 | 已在 Agents 中实现，读取这些能力的公开事实，不改动它们（§16 D1）。它们的所有者保留这些事实；某条重载规则以后要从其他事实开始工作时，扩展 [agents.rs](../../../../crates/dim-app-server/src/agents.rs) 中的 `RestPoint`。实现中发现、留给 BackgroundExec 所有者的问题：它的 `rebuild` 沿用了更早一代的分支关闭（`session.close` 或正常关机）留下的 `closing`，因此恢复之后不会重新发出崩溃中丢失的唤醒。`RestPoint` 像实时唤醒那样把这个标志限定在本代之内，所以落在这样的 `exec/ended` 与其唤醒之间的切点会被拒绝 |
-| Collaboration | 分支重建时，已送达但没有结果的请求以失败结算；只有成员关系指明本 Session 是 leader 时才停止该成员。一般地，重载结算只处理本 Session 持有的资源。原先重建会停止事实中指名的任何已加载 Session（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 的 `rebuild`），因此分叉一个 leader 会停止源的成员 | 已实现（#127）。#127 之前，这种重载会停止已加载的该成员；现在成员自身重载规则启动的工作会继续运行，leader 已把请求结算为失败，成员发给 leader 分叉的 `agent` 消息因没有成员关系而被拒绝（`TeamMemberNotFound`）（#97 评审）。重启后 Team 保留：关系由存储的 leader 重建（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）。验收第 7 条 |
+| Loop、InputQueue、BackgroundExec | 作用于固定前缀的只读静止点检查：没有未结束的轮次，没有等着驱动轮次的 Queue 或 Steer 输入，每个后台任务都已结束且其唤醒已发出（§6.2）。某个能力的重载规则以后要从其他事实开始工作时，就把这些事实加入检查，分叉因此始终不会开始任何工作 | 已在 Agents 中实现，读取这些能力的公开事实，不改动它们（§16 D1）。它们的所有者保留这些事实；某条重载规则以后要从其他事实开始工作时，扩展 [agents.rs](../../../../crates/lacus-app-server/src/agents.rs) 中的 `RestPoint`。实现中发现、留给 BackgroundExec 所有者的问题：它的 `rebuild` 沿用了更早一代的分支关闭（`session.close` 或正常关机）留下的 `closing`，因此恢复之后不会重新发出崩溃中丢失的唤醒。`RestPoint` 像实时唤醒那样把这个标志限定在本代之内，所以落在这样的 `exec/ended` 与其唤醒之间的切点会被拒绝 |
+| Collaboration | 分支重建时，已送达但没有结果的请求以失败结算；只有成员关系指明本 Session 是 leader 时才停止该成员。一般地，重载结算只处理本 Session 持有的资源。原先重建会停止事实中指名的任何已加载 Session（[collaboration.rs](../../../../crates/lacus-app-server/src/collaboration.rs) 的 `rebuild`），因此分叉一个 leader 会停止源的成员 | 已实现（#127）。#127 之前，这种重载会停止已加载的该成员；现在成员自身重载规则启动的工作会继续运行，leader 已把请求结算为失败，成员发给 leader 分叉的 `agent` 消息因没有成员关系而被拒绝（`TeamMemberNotFound`）（#97 评审）。重启后 Team 保留：关系由存储的 leader 重建（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）。验收第 7 条 |
 | Goal（P5，#69） | 复制来的目标不得在 F 中驱动轮次，也不是 F 的目标。分叉在其事务中、复制来的事实之后写 `session/forked`（§6.5）；Goal 从该事实之后折叠 `main`，并对复制来的生效目标清除一次（[Goal](../plugins/Goal.md) A11） | 随 Goal 验收实现（#209） |
 | S5b（#60） | 标题元数据行在删除事务中删除，分叉不复制 | 已在 S5b 实现（#96，[标题元数据 §9](session-title-metadata.md#9-生命周期)） |
 | #32 | `submission_id` 移出 `input/message` 后，分叉在其事务中复制切点及之前输入的幂等记录，让 `session.input_lookup` 在分叉上继续能回答复制来的输入 | 不需要：#32 把该字段留在 `input/message` 中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉随事件复制它 |
-| F6（#77） | `dimcode session delete`，以及按时间或数量清理并预览，由 `session.summaries` 和 `session.delete` 组合（§5.1） | F6 的设计 |
+| F6（#77） | `lacus session delete`，以及按时间或数量清理并预览，由 `session.summaries` 和 `session.delete` 组合（§5.1） | F6 的设计 |
 
 ## 15. 验收（流程测试）
 
@@ -458,7 +458,7 @@ S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正�
 10. 关闭了一个已加载 leader 之后、因其命令输出无法移除而失败的删除，回复 -32603，leader 的行都在；本进程内不再列出、不再加载 leader，它的成员仍是一个 Session。重启后 leader 照常加载，重试即可删除（D5）。
 11. 删除仍在构建的 Session（一次 `session.create` 和一次 `session.fork`，在行提交并被列出之后停在某个能力的 apply 中）时等构建结束，然后回复 `{deleted: true}`；该 id 既没有行，也没有已加载的 Session（D6）。不是单一路径分量的 id 被拒绝，什么都不移除（D3）。
 
-测试：第 1、2 条是 [deletion.rs](../../../../crates/dim-app-server/tests/transport_flow/deletion.rs) 中的 `delete_closes_a_running_session_and_removes_what_it_stored` 和 `unloaded_and_damaged_sessions_are_deleted_by_id`。第 3 到 8 条在 [fork.rs](../../../../crates/dim-app-server/tests/transport_flow/fork.rs) 中：`a_fork_copies_main_through_a_rest_point_and_starts_nothing`（第 3、4 条和第 5 条的 `interactive`），`a_fork_waits_for_background_work_and_keeps_preset_and_model`（第 4 条中带后台任务的子分支、第 5 条的预设和模型、第 6 条的后台任务与批次切点，使用真实的 BackgroundExec），`a_fork_is_refused_unless_the_cut_is_a_rest_point`（第 6 条，以及 D1 允许留在切点的输入：被撤回的 Queue 输入和停止前未消费的 Steer 输入），`a_fork_of_a_leader_does_not_stop_the_source_member`（第 7 条），`a_fork_shares_session_files_and_outlives_its_source`（第 8 条）。[storage_flow.rs](../../../../crates/dim-app-server/tests/storage_flow.rs) 中的 `a_fork_copies_main_through_the_cut_with_its_content_and_snapshots` 在存储层检查第 3 条的内容行和快照，包括只被 before 记录引用的内容。第 9 条是 [files/tests.rs](../../../../crates/dim-app-server/src/storage/files/tests.rs) 中的 `an_interrupted_delete_converges_on_retry_and_the_next_sweep`，它让删除停在移除输出与提交之间，另加 `unloaded_and_damaged_sessions_are_deleted_by_id` 中没有输出目录的 Session。deletion.rs 中的 `a_delete_leaves_another_databases_command_output` 用两个守护进程检查 §4 的共用目录，其中的 `a_failed_delete_leaves_the_session_closed_until_a_retry` 是第 10 条，`a_delete_waits_for_a_building_session` 是第 11 条，被拒绝的 id 在 `delete_closes_a_running_session_and_removes_what_it_stored` 中。
+测试：第 1、2 条是 [deletion.rs](../../../../crates/lacus-app-server/tests/transport_flow/deletion.rs) 中的 `delete_closes_a_running_session_and_removes_what_it_stored` 和 `unloaded_and_damaged_sessions_are_deleted_by_id`。第 3 到 8 条在 [fork.rs](../../../../crates/lacus-app-server/tests/transport_flow/fork.rs) 中：`a_fork_copies_main_through_a_rest_point_and_starts_nothing`（第 3、4 条和第 5 条的 `interactive`），`a_fork_waits_for_background_work_and_keeps_preset_and_model`（第 4 条中带后台任务的子分支、第 5 条的预设和模型、第 6 条的后台任务与批次切点，使用真实的 BackgroundExec），`a_fork_is_refused_unless_the_cut_is_a_rest_point`（第 6 条，以及 D1 允许留在切点的输入：被撤回的 Queue 输入和停止前未消费的 Steer 输入），`a_fork_of_a_leader_does_not_stop_the_source_member`（第 7 条），`a_fork_shares_session_files_and_outlives_its_source`（第 8 条）。[storage_flow.rs](../../../../crates/lacus-app-server/tests/storage_flow.rs) 中的 `a_fork_copies_main_through_the_cut_with_its_content_and_snapshots` 在存储层检查第 3 条的内容行和快照，包括只被 before 记录引用的内容。第 9 条是 [files/tests.rs](../../../../crates/lacus-app-server/src/storage/files/tests.rs) 中的 `an_interrupted_delete_converges_on_retry_and_the_next_sweep`，它让删除停在移除输出与提交之间，另加 `unloaded_and_damaged_sessions_are_deleted_by_id` 中没有输出目录的 Session。deletion.rs 中的 `a_delete_leaves_another_databases_command_output` 用两个守护进程检查 §4 的共用目录，其中的 `a_failed_delete_leaves_the_session_closed_until_a_retry` 是第 10 条，`a_delete_waits_for_a_building_session` 是第 11 条，被拒绝的 id 在 `delete_closes_a_running_session_and_removes_what_it_stored` 中。
 
 验证：`./dev check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 与 `cargo test --workspace --locked`。不改 Capability、装配或 crate 依赖，`xtask` 只需按常规在 CI 中运行。
 
@@ -493,22 +493,22 @@ Session 不存在时以 Closed 失败；编码、路径无效或存储失败均�
 
 ## 附录 A. Rust 绑定
 
-在 dim-app-server 中：
+在 lacus-app-server 中：
 
 ```rust
 impl AgentIndex {
     /// `session.delete`: id check, gate, close if loaded, `SessionStore::delete_session`, forget (§3.2).
-    pub(crate) async fn delete(&self, id: &str) -> dim_agent_runtime::Result<()>;
+    pub(crate) async fn delete(&self, id: &str) -> lacus_agent_runtime::Result<()>;
     /// A prepared creation under the new id's admission gate until it is published (§7, D6).
     pub(crate) async fn admit(
         &self,
         id: &str,
         agent_id: &str,
         version: u32,
-        creation: impl Future<Output = dim_agent_runtime::Result<Session>>,
-    ) -> dim_agent_runtime::Result<Session>;
+        creation: impl Future<Output = lacus_agent_runtime::Result<Session>>,
+    ) -> lacus_agent_runtime::Result<Session>;
     /// `session.fork`: acquire the source, check the cut, prepared creation (§6.5).
-    pub(crate) async fn fork(&self, source: &str, at: u64) -> dim_agent_runtime::Result<Session>;
+    pub(crate) async fn fork(&self, source: &str, at: u64) -> lacus_agent_runtime::Result<Session>;
 }
 /// The rest point of §6.2 over `main`'s prefix (D1).
 struct RestPoint;
@@ -531,7 +531,7 @@ impl SessionStore {
 pub const COMMAND_OUTPUT_DIRECTORY: &str = "command-output";
 ```
 
-`SessionStorePlugin` 已经接收数据库目录的根索引（S5a）。SessionStore 在该根下移除 `command-output/<id>`，这就是守护进程交给 WorkspaceTools 作为输出根的目录（[main.rs](../../../../crates/dim-app-server/src/main.rs)）；`COMMAND_OUTPUT_DIRECTORY` 是这个名字唯一的定义。创建回滚路径（`TimelineStore::rollback_session`）调用与 `delete_session` 相同的行删除。
+`SessionStorePlugin` 已经接收数据库目录的根索引（S5a）。SessionStore 在该根下移除 `command-output/<id>`，这就是守护进程交给 WorkspaceTools 作为输出根的目录（[main.rs](../../../../crates/lacus-app-server/src/main.rs)）；`COMMAND_OUTPUT_DIRECTORY` 是这个名字唯一的定义。创建回滚路径（`TimelineStore::rollback_session`）调用与 `delete_session` 相同的行删除。
 
 ### Worktree 关联端口
 

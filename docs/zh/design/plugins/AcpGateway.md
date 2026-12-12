@@ -2,9 +2,9 @@
 
 状态：合同明确支持的首版子集已实现于 PR #441，未发布；证据和限制见[验收记录](../../../design/acp-gateway-acceptance.md)。需求：#436。作用域：接入方宿主进程，位于 App Server daemon 之外。语言：Rust。[实施合同](../../../design/acp-gateway-implementation.md) 定义方法矩阵、接线、连接状态机和不支持项。[English](../../../design/plugins/AcpGateway.md)
 
-`AcpGateway` 是将 Dim 作为 ACP agent 提供的可复用 rutis 插件。它拥有 ACP 连接和通往现有 App Server 的独立公开 RPC 连接。`dimcode acp` 是第一个宿主和 stdio 入口；其他宿主装载同一实现，或启动该命令。网关不依赖 TUI。Desktop 继续使用同一个 daemon 和持久 Session，无须另写 ACP 协议实现。
+`AcpGateway` 是将 Lacus 作为 ACP agent 提供的可复用 rutis 插件。它拥有 ACP 连接和通往现有 App Server 的独立公开 RPC 连接。`lacus acp` 是第一个宿主和 stdio 入口；其他宿主装载同一实现，或启动该命令。网关不依赖 TUI。Desktop 继续使用同一个 daemon 和持久 Session，无须另写 ACP 协议实现。
 
-Agent core、RPC 框架、内置 Session 协议、Timeline 和持久格式不变。MCP 业务模块注册独立的 [TemporaryMcp](../../../design/plugins/TemporaryMcp.md) Session 部件承接临时服务器，持久 MCP 管理不变。现有公开方法和事实不能表达的协议能力明确不支持，不在 Gateway 中建立第二个业务状态机。Dim 调用外部 ACP agent 仍属于 [ExternalAgent](ExternalAgent.md)，方向和生命周期独立。
+Agent core、RPC 框架、内置 Session 协议、Timeline 和持久格式不变。MCP 业务模块注册独立的 [TemporaryMcp](../../../design/plugins/TemporaryMcp.md) Session 部件承接临时服务器，持久 MCP 管理不变。现有公开方法和事实不能表达的协议能力明确不支持，不在 Gateway 中建立第二个业务状态机。Lacus 调用外部 ACP agent 仍属于 [ExternalAgent](ExternalAgent.md)，方向和生命周期独立。
 
 ## 1. 结构与所有权
 
@@ -37,7 +37,7 @@ Session / InputQueue / Loop / Approval / Questions / Attachments / ...
 
 Gateway 自身只有一个客户端部件，没有原生 Session 或 branch 部件。它不是 Capability：不拥有分支 Timeline 上的状态机。真实连接资源和在途操作使其成为有自身职责的插件，宿主直接完成装配，不加接线部件。
 
-Gateway 实现位于 `crates/dim-acp`。公开 RPC 引擎、产品事件边界、Questions 合同和 loopback callback I/O 位于 `crates/dim-client`，由 CLI 共用。提取和宿主边界见[实施计划 §3](../../../design/acp-gateway-implementation.md#3-模块宿主与接线)。不假定存在 `AcpHost`、新 daemon endpoint、exported rutis link 或可依赖的私有 `RpcService`。
+Gateway 实现位于 `crates/lacus-acp`。公开 RPC 引擎、产品事件边界、Questions 合同和 loopback callback I/O 位于 `crates/lacus-client`，由 CLI 共用。提取和宿主边界见[实施计划 §3](../../../design/acp-gateway-implementation.md#3-模块宿主与接线)。不假定存在 `AcpHost`、新 daemon endpoint、exported rutis link 或可依赖的私有 `RpcService`。
 
 ## 2. 协议边界
 
@@ -59,7 +59,7 @@ Provider 管理已经归 daemon 的 ProviderPlugin 所有，CLI 使用其公开�
 
 内存只含连接协商/generation、Session 映射、操作槽位、两端请求关联、submission/input/turn ids、固定历史 cursor、流式 Unicode offsets、本地 permission/question waiter 和 task/run 显示关联。task/run 投影从已提交 native history 重建，不由 Gateway 决定业务状态。没有持久 store，runtime handle 不充当 durable identity。
 
-[计划 §6](../../../design/acp-gateway-implementation.md#6-生命周期与连接管理) 定义 close-once、任务结算、队列上限、启动准入、重连、generation fencing 和多客户端。宿主提供独占 ACP I/O 与连接配置；先登记清理再启动 I/O。客户端树不使用 Dim Session/branch publication；mount、RPC hello 和 ACP initialize 分别控制其自身准入。
+[计划 §6](../../../design/acp-gateway-implementation.md#6-生命周期与连接管理) 定义 close-once、任务结算、队列上限、启动准入、重连、generation fencing 和多客户端。宿主提供独占 ACP I/O 与连接配置；先登记清理再启动 I/O。客户端树不使用 Lacus Session/branch publication；mount、RPC hello 和 ACP initialize 分别控制其自身准入。
 
 - ACP EOF、signal、写失败或插件卸载停止本地准入、释放本地等待、detach/断开 RPC；不停止/关闭 Session 或共享 daemon。
 - 显式 `session/close` 经 native session.close 关闭业务 Session，影响其他客户端，不等于断线或 detach。
@@ -88,11 +88,11 @@ load 固定 native 历史头，按 nextAfter/done 分页，按分支 sequence �
 
 所有分支的 native approval request 转为 ACP permission request。回答走 approval.respond；原生当前 policy 和 first-answer 顺序为准。resolved/cancelled 结束本地 waiter，不提供 always 选项。
 
-client 声明 form elicitation 后，pending ask_user 转为 elicitation/create，回答走现有 session.question.respond。pending question 来自 tool-call/result，不加 server read API。client 不支持 elicitation 时不删除 native 工具；问题可由另一个 Dim 客户端回答，Gateway 显示等待状态。MCP-server elicitation 和 ACP URL elicitation 不支持。
+client 声明 form elicitation 后，pending ask_user 转为 elicitation/create，回答走现有 session.question.respond。pending question 来自 tool-call/result，不加 server read API。client 不支持 elicitation 时不删除 native 工具；问题可由另一个 Lacus 客户端回答，Gateway 显示等待状态。MCP-server elicitation 和 ACP URL elicitation 不支持。
 
 ### 4.4 提交不确定性
 
-submission id 是查询键，不是 native exactly-once 保证。是否保证未写入由[原生提交错误合同](../../../../crates/dim-app-server/README.md#session-submission-errors) 决定。不确定失败后，accepted lookup/history 接回原 input；unknown 不证明原调用不能迟到提交。不能自动重发或换新 id。其他变更也遵守同样边界，除非 owner 明确提供更强合同。
+submission id 是查询键，不是 native exactly-once 保证。是否保证未写入由[原生提交错误合同](../../../../crates/lacus-app-server/README.md#session-submission-errors) 决定。不确定失败后，accepted lookup/history 接回原 input；unknown 不证明原调用不能迟到提交。不能自动重发或换新 id。其他变更也遵守同样边界，除非 owner 明确提供更强合同。
 
 ## 5. 安全与上下文
 
@@ -132,7 +132,7 @@ stdout 仅 ACP。诊断不泄漏凭据、账户 secret、完整 prompt 或无关
 
 ### A.1 CLI 入口
 
-`dimcode acp [--agent ID]` 复用明确 home/cwd/server/model-profile 选项。在客户端 rutis tree 装载 Gateway，不装 Tui、UiLeaf 或 daemon ACP 部件，不触发终端升级提示、不把 stdin 当一次性 chat prompt。stdout 只有协议；独立的 `--auth-setup METHOD_ID` helper 使用已有交互登录流程。
+`lacus acp [--agent ID]` 复用明确 home/cwd/server/model-profile 选项。在客户端 rutis tree 装载 Gateway，不装 Tui、UiLeaf 或 daemon ACP 部件，不触发终端升级提示、不把 stdin 当一次性 chat prompt。stdout 只有协议；独立的 `--auth-setup METHOD_ID` helper 使用已有交互登录流程。
 
 ### A.2 ACP 方法
 
@@ -144,7 +144,7 @@ stdout 仅 ACP。诊断不泄漏凭据、账户 secret、完整 prompt 或无关
 
 ### A.4 验收
 
-[计划 §10](../../../design/acp-gateway-implementation.md#10-交付单元和验收顺序) 定义公开 flow 和隔离客户端命令。[验收记录](../../../design/acp-gateway-acceptance.md) 记录实际结果：acpx 基本聊天和公开 native MCP 工具流程通过；Lody 当前停在登录页，GUI MCP 工具验收未完成。客户端 MCP 配置由原生 Session 的临时绑定承接。Desktop UI、Dim 调用外部 ACP agent、资源节点和全量 Lody parity 不在本次交付中。
+[计划 §10](../../../design/acp-gateway-implementation.md#10-交付单元和验收顺序) 定义公开 flow 和隔离客户端命令。[验收记录](../../../design/acp-gateway-acceptance.md) 记录实际结果：acpx 基本聊天和公开 native MCP 工具流程通过；Lody 当前停在登录页，GUI MCP 工具验收未完成。客户端 MCP 配置由原生 Session 的临时绑定承接。Desktop UI、Lacus 调用外部 ACP agent、资源节点和全量 Lody parity 不在本次交付中。
 
 ### A.5 Client label
 

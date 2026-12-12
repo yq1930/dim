@@ -6,8 +6,8 @@ SessionTitle is a Session plugin that gives an interactive leader Session a titl
 
 ## 0. Implementation boundary
 
-The base CLI provides `session-title` from the independent `dim-session-title` Rust crate.
-The `dimcode` product profile installs it through `AgentBuilder::plugin`; the App Server
+The base CLI provides `session-title` from the independent `lacus-session-title` Rust crate.
+The `lacus` product profile installs it through `AgentBuilder::plugin`; the App Server
 provides only its generic CLI profile callback and existing owner services. The plugin owns
 its public generation contract. Its process row registers
 the Settings source and the Session part through the existing part registry; every Session
@@ -20,14 +20,14 @@ PluginManager's source selection owns the transition from the former default pac
 built-in implementation, preserving explicit disablement and installed replacement selections.
 Only the selected implementation may register the Settings source or `session.rename`.
 
-Public behavior tests belong to this plugin crate and use `dim-client` and the App Server
+Public behavior tests belong to this plugin crate and use `lacus-client` and the App Server
 public APIs; fixtures install the plugin explicitly. App Server tests have no dependency on
 SessionTitle and cover generic host behavior. Verification uses the native flow
-[`native_flow.rs`](../../../crates/dim-session-title/tests/native_flow.rs) without
+[`native_flow.rs`](../../../crates/lacus-session-title/tests/native_flow.rs) without
 language runtimes. It exercises fixed-prefix history, settings validation, RPC, HTTP auxiliary
 execution, Unicode bounds, concurrent adoption, title notices, manual-over-auto conflicts,
 restore, fork and closing settlement. The Node-backed
-[`scheduler_flow.rs`](../../../crates/dim-session-title/tests/scheduler_flow.rs) exercises
+[`scheduler_flow.rs`](../../../crates/lacus-session-title/tests/scheduler_flow.rs) exercises
 scheduled report provenance without letting reports supply title text. Diagnostics contain
 only outcome and duration.
 
@@ -302,7 +302,7 @@ post-commit title notices. SessionTitle consumes these delivered contracts.
 
 | Item | Content |
 | --- | --- |
-| Blocked by | Principles §4 rules 9 and 4: process-level state such as the SessionStore title must not enter the Timeline, yet clients must see title changes live; the delivered C6 `Notice` record carries these post-commit changes ([session_broadcast.rs](../../../crates/dim-agent-capabilities/src/session_broadcast.rs)). |
+| Blocked by | Principles §4 rules 9 and 4: process-level state such as the SessionStore title must not enter the Timeline, yet clients must see title changes live; the delivered C6 `Notice` record carries these post-commit changes ([session_broadcast.rs](../../../crates/lacus-agent-capabilities/src/session_broadcast.rs)). |
 | Existing mechanisms considered | A `session/titled` Timeline event (puts process state on the Timeline; rejected in overview §7); client polling of `session.summaries` (no live update); a title-specific channel (a business-specific port, rule 8). |
 | Generic capability | A notice record `{source, kind, data}` on a Session's broadcast channel, emitted by the owner of process-level state about that Session after a committed change; no business meaning. The title notice is this record with `source: "SessionStore"`, `kind: "title"`, `data: {title, titleSource, titleRevision}` ([S5b §7](../appserver/session-title-metadata.md#7-the-title-notice)). Rpc forwards that record unchanged as `session.notice`, adding the channel's `sessionId` ([C6 D4](../appserver/session-notices.md#10-decisions)), so `data` does not repeat it. |
 | Effect on sequence, batch, interrupt, reload | No sequence number and no batch; not replayed: a client that resubscribes reads current state through the owner's query (`session.summaries`); interrupts do not apply; a reload of the emitter only stops notices. |
@@ -450,7 +450,7 @@ auxiliary binding use the owner contracts in §0. The optional service contract 
 | Published history | The existing named `sessions.history` HostDispatch contract; decode the external reply at the plugin boundary |
 | Title metadata | `SessionStore::metadata` and `SessionStore::set_title` |
 | Auxiliary call | `AuxiliaryModelHost.0.complete` with its cancellation token |
-| Optional generation | `ctx.get_at(&host_key("sessionTitleGenerator"))` at use; `HostDispatch.generate` with a cancellable callback promise, using the request/reply types exported by `dim-session-title` |
+| Optional generation | `ctx.get_at(&host_key("sessionTitleGenerator"))` at use; `HostDispatch.generate` with a cancellable callback promise, using the request/reply types exported by `lacus-session-title` |
 | Session broadcast listener | Listener on `session_channel(session_id)` for `Event` records, removed by `ctx.effect` |
 | Generation task | Spawned under `ctx.effect` |
 

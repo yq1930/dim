@@ -2,7 +2,7 @@
 
 Status: Ready. Delivery status is tracked in the issue, not here.
 
-Scope: Session. Built-in part of the App Server product profile ([planning.rs](../../../crates/dim-app-server/src/planning.rs)).
+Scope: Session. Built-in part of the App Server product profile ([planning.rs](../../../crates/lacus-app-server/src/planning.rs)).
 Rules: [design rules](../../architecture/rust-agent/principles.md), [ADR 002](../../adr/002-plugin-scope.md).
 
 Planning gives the agent two ways to organize work that the user can follow: a task list the model keeps up to date with `todo_write`, and plan mode, in which the agent only investigates until the user approves the plan it submits with `exit_plan_mode`. Both replace the former "not planned" entries for the Todo status and the `plan` Skill ([overview §1](../overview.md#1-scope-and-premises)). The task list follows DeepSeek Harness's whole-list `todo_write`; plan mode follows its user-reviewed `exit_plan_mode` and ZCode's read-only planning.
@@ -30,13 +30,13 @@ An interrupt, a close or a reload cancels the wait as for `ask_user` ([Questions
 
 ## 3. Events and state
 
-Planning writes no event type of its own. Each state change is one `input/message` on the branch in `append` mode, made of one raw block with a key ([InputBlock](../../../crates/dim-agent-types/src/events.rs)):
+Planning writes no event type of its own. Each state change is one `input/message` on the branch in `append` mode, made of one raw block with a key ([InputBlock](../../../crates/lacus-agent-types/src/events.rs)):
 
 | Key | Block | Retired |
 | --- | --- | --- |
-| `todo:list` | `<dim-todo completed="2" total="5">` then one line per task: `[x]` completed, `[>]` in progress, `[ ]` pending | When the list is emptied |
-| `plan:mode` | `<dim-plan status="active" restore="<preset>">` with the plan-mode instruction | No |
-| `plan:mode` | `<dim-plan status="off">` saying changes are allowed again | Yes |
+| `todo:list` | `<lacus-todo completed="2" total="5">` then one line per task: `[x]` completed, `[>]` in progress, `[ ]` pending | When the list is emptied |
+| `plan:mode` | `<lacus-plan status="active" restore="<preset>">` with the plan-mode instruction | No |
+| `plan:mode` | `<lacus-plan status="off">` saying changes are allowed again | Yes |
 
 The key makes the latest block the one in context, and compaction replays it, so a long task keeps its list and plan mode survives compaction. A retired off block is delivered once and not replayed. The state is rebuilt from the Timeline: Planning reads a branch's latest `plan:mode` block from its own `input/message` facts whenever it decides, and clients fold both keys from the events they already receive. The only memory is the table of waiting `exit_plan_mode` calls, live I/O waits as in Questions.
 

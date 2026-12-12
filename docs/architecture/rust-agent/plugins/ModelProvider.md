@@ -1,15 +1,15 @@
 # ModelProvider
 
-Owner: [model_provider.rs](../../../../crates/dim-agent-capabilities/src/model_provider.rs),
-[output.rs](../../../../crates/dim-agent-capabilities/src/output.rs) and
-[recovery.rs](../../../../crates/dim-agent-capabilities/src/model_provider/recovery.rs).
+Owner: [model_provider.rs](../../../../crates/lacus-agent-capabilities/src/model_provider.rs),
+[output.rs](../../../../crates/lacus-agent-capabilities/src/output.rs) and
+[recovery.rs](../../../../crates/lacus-agent-capabilities/src/model_provider/recovery.rs).
 Runs prepared model calls, validates/commits streamed output and owns terminal
 settlement and bounded retry/recovery.
 
 ## Image handling
 
 Every image block in a request is handled when the request is built, from that
-request's model (Attachments A.1; [images.rs](../../../../crates/dim-agent-capabilities/src/model_provider/images.rs)).
+request's model (Attachments A.1; [images.rs](../../../../crates/lacus-agent-capabilities/src/model_provider/images.rs)).
 The rule covers images in user content and images inside a tool result alike: a
 model that does not accept image input gets the text placeholder in the block's
 place, an image the request cannot carry gets the other placeholder, and every
@@ -56,7 +56,7 @@ repeat irreversible output. The aimux bridge bounds each wait for the reply to
 start or continue at five minutes; an expired wait fails as a transient
 transport failure, so a silent connection is retried in place while nothing was
 committed instead of holding the turn. A reply that finishes its turn with
-neither non-whitespace text nor a tool call fails as `dim_empty_reply`, so a
+neither non-whitespace text nor a tool call fails as `lacus_empty_reply`, so a
 turn never ends in silence: a request that committed none of its output is
 retried in place within the same bound, and otherwise the turn fails and its
 Retry takes over. Only the conversation's own requests are held to this;
@@ -75,7 +75,7 @@ provides a presentation only when the host supplied none.
 
 ## Tests
 
-[host_flows.rs](../../../../crates/dim-agent-capabilities/tests/host_flows.rs):
+[host_flows.rs](../../../../crates/lacus-agent-capabilities/tests/host_flows.rs):
 `invalid_model_stream_is_cancelled_and_drained_before_settlement`,
 `transient_retries_are_bounded_and_stop_after_irreversible_output`,
 `stop_during_native_drain_keeps_an_already_completed_model_result`.

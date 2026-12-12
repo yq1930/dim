@@ -1,6 +1,6 @@
 # ToolRegistry
 
-Owner: [tool_registry.rs](../../../../crates/dim-agent-capabilities/src/tool_registry.rs).
+Owner: [tool_registry.rs](../../../../crates/lacus-agent-capabilities/src/tool_registry.rs).
 Keeps the Session's tools: the host tools, the tools parts register with it
 and the sets of the tool sources parts register, declaring those the Session
 mounts and exposing snapshots and a source-state watch for branch adoption and
@@ -78,7 +78,7 @@ closing (`SessionLifecycle::closing`), so a registration withdrawn during the
 close changes no source state; unloading the registry aborts the task and waits
 for a refresh already running. Source providers emit `ToolProviderChanged` under
 the Session's private name `tool_provider_changes(instance)`
-(`dim/tools/{instance}/provider-changed`) after updating their state; the
+(`lacus/tools/{instance}/provider-changed`) after updating their state; the
 notification carries no data because every refresh reads every source.
 Replacing or withdrawing sets updates the source-state watch (`sources_state()`),
 which ToolBinding follows. ToolBinding owns adoption and request pins. Dynamic
@@ -116,7 +116,7 @@ needs no adoption there.
 
 ## Tests
 
-[flows.rs](../../../../crates/dim-agent-capabilities/tests/flows.rs):
+[flows.rs](../../../../crates/lacus-agent-capabilities/tests/flows.rs):
 `echo_tools_and_observable_state_follow_the_public_flow`;
 [local_product.rs](../../../../tests/integration/tests/local_product.rs)
 exercises the real-tool registry with a mount list.
@@ -128,7 +128,7 @@ restarted registry is registered with again, and a persisted contributed version
 resolves to nothing after a restore. A queued source notification whose emitter closes still
 reaches branch adoption, while another Session keeps its own source version.
 The real Node/Rpc flows in
-[session_typescript.rs](../../../../crates/dim-app-server/tests/transport_flow/session_typescript.rs)
+[session_typescript.rs](../../../../crates/lacus-app-server/tests/transport_flow/session_typescript.rs)
 cover foreign registration, restore, Pending/disabled parts, a part that registers later, a refused declaration,
 malformed results, retained handlers of an unloaded row, and cancellation without cancelling sibling tools in the same batch.
 
@@ -155,7 +155,7 @@ malformed results, retained handlers of an unloaded row, and cancellation withou
 ## Requirements raised to mechanism owners
 
 None. Registration is [rutis usage R6](../../../design/rutis-usage.md#r6-contributions-register-with-their-owner),
-owned by Dim and built on existing rutis effects and the bridge's calling row.
+owned by Lacus and built on existing rutis effects and the bridge's calling row.
 
 <!-- generated:plugin ToolRegistry — 由 `cargo run -p xtask -- graph` 从真实装配生成，勿手改 -->
 | 项 | 值 |

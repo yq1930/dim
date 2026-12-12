@@ -4,7 +4,7 @@ F6 (#77) covers the command entry points, conversation export and JSONL
 execution listed in [overview Appendix D](overview.md#appendix-d-cli-layer) and
 the [feature list](../feature-list.md#cli-commands). The native CLI remains a
 client of the existing daemon. This document defines the CLI interface for
-the implementation; the [native CLI contract](../../crates/dim-cli/README.md)
+the implementation; the [native CLI contract](../../crates/lacus-cli/README.md)
 describes the current executable.
 
 The [attachment input contract](cli-attachment-input.md) defines the idle draft editor,
@@ -249,7 +249,7 @@ like `/compact`.
 
 In both TUI modes, selecting `/goal` with Enter or Tab only fills `/goal ` in the
 composer and closes the palette. It does not dispatch until the user submits the
-draft. Submitting without arguments prints usage for Dim's supported forms,
+draft. Submitting without arguments prints usage for Lacus's supported forms,
 followed by the current goal and status, or that the shown line has no goal.
 The line-mode prompt prints the same help and state for bare `/goal`.
 
@@ -479,11 +479,11 @@ form, and opening it starts nothing.
 ╰─ Select to copy · Enter opens link ──────────╯
 ```
 
-`dimcode login [PROVIDER]` starts the same flow in the line client and prints
+`lacus login [PROVIDER]` starts the same flow in the line client and prints
 the URL or the code the daemon returns, a device attempt's complete URL first
 as a QR code when the output is a terminal; without a PROVIDER it lists the
-described accounts. `dimcode logout PROVIDER` signs one out, and
-`dimcode account PROVIDER` prints its non-secret state. `--help` lists these
+described accounts. `lacus logout PROVIDER` signs one out, and
+`lacus account PROVIDER` prints its non-secret state. `--help` lists these
 forms and never contacts a daemon. A build without the Lacus account provider
 says so, and names the API-key Provider alternative, from each of these
 commands.
@@ -495,7 +495,7 @@ RuntimeManager supplies the Node and Python runtimes that plugin code runs in
 action applies it (RuntimeManager §3.3), so a client can turn a runtime on, say where it comes
 from and show what it is doing, without editing `<home>/runtimes/config.json` by hand and without
 restarting anything. `/runtime` opens one panel in both terminal modes and the same area is
-`dimcode runtime` in the line client and in the CLI.
+`lacus runtime` in the line client and in the CLI.
 
 ### The panel
 
@@ -607,18 +607,18 @@ The typed forms are the whole area, so a caller needs no panel:
 ```
 
 ```text
-$ dimcode runtime list
+$ lacus runtime list
 node    download  24.21.0   ready
 python  system    3.12.15   off       not installed
 1 plugin waits for node: workflow
-$ dimcode runtime install node
+$ lacus runtime install node
 node    download  24.21.0   acquiring
-$ dimcode runtime config python --source system --auto on
+$ lacus runtime config python --source system --auto on
 python  system    3.12.15   off
 ```
 
-`dimcode runtime list` prints one tab-separated row per runtime with the fields the panel shows.
-Which plugins wait for a runtime is `/plugins`' answer (`dimcode plugin list` in the line client), not
+`lacus runtime list` prints one tab-separated row per runtime with the fields the panel shows.
+Which plugins wait for a runtime is `/plugins`' answer (`lacus plugin list` in the line client), not
 this command's: one place names it per plugin, and the panel repeats it only for the runtime in view. `install` and `config` print the runtime's row after the
 call, which is `acquiring` or the state it returned to; a failed call prints the error and exits
 non-zero. `--help` lists these forms and never contacts a daemon.
@@ -631,7 +631,7 @@ runtimes".
 
 `/settings` exposes the `Process isolation` control under Permissions. `/permissions`
 links to this section instead of hosting it. It replaces the old `Execution` panel and separate
-Sandbox entry; there is no duplicate toggle, native `dimcode isolation` command, `/isolation`
+Sandbox entry; there is no duplicate toggle, native `lacus isolation` command, `/isolation`
 command or policy file. Choices and their stored boolean mapping belong to the [process isolation
 design](host-platform-isolation.md#process-isolation), not to Permission.
 
@@ -676,14 +676,14 @@ Each area has two surfaces in the native client:
 
 - a terminal UI panel, `/<area>`, in both TUI modes, following the [command menu
   contract](#command-menu);
-- a subcommand, `dimcode <area> <verb>`.
+- a subcommand, `lacus <area> <verb>`.
 
-Both surfaces use the same area adapter. `dimcode hooks list|enable|disable` keeps its output and
+Both surfaces use the same area adapter. `lacus hooks list|enable|disable` keeps its output and
 exit codes, except that a source's state line is worded once for the panel and the command;
-`dimcode hooks edit` and `dimcode hooks set PATH` write through the same adapter.
+`lacus hooks edit` and `lacus hooks set PATH` write through the same adapter.
 
 Management text is composed in the interface language on both surfaces. The panel's text follows
-`/language` from the next reply, and `dimcode <area>` uses the saved language, else the system's.
+`/language` from the next reply, and `lacus <area>` uses the saved language, else the system's.
 
 ### The adapter
 
@@ -770,13 +770,13 @@ stays visible at any width, the remove confirmation included.
   dropping the draft's link to a stale revision is an edit's rule, not a create's. An add that
   appends an entry to a list it read, as the command rules area's does, retries the conflict
   instead, because an append overwrites nothing.
-  `dimcode <area> add PATH` (`-` for stdin) is the same write without an editor.
+  `lacus <area> add PATH` (`-` for stdin) is the same write without an editor.
 - remove asks in the hint first, with the verb the entry reports: `Remove <label>? Enter confirm
   · Esc cancel` for an entry the remove takes out, `Reset <label>? Enter confirm · Esc cancel`
   for one it returns to its default. Every key but Enter cancels without changing anything.
   Enter sends the area's remove method, reads the area again, and its message uses the same verb.
-  `dimcode <area> remove ID` removes without a prompt, because the id typed on the command line
-  is the intent, as `dimcode logout PROVIDER` signs out without one.
+  `lacus <area> remove ID` removes without a prompt, because the id typed on the command line
+  is the intent, as `lacus logout PROVIDER` signs out without one.
 - run sends the area's named operation for the selected entry. A run whose answer changes what the
   area lists — the Scheduler's run now joins the job's history and its last outcome — reads the
   area again and shows the answer as the message; a run the owner skipped says why. A run whose
@@ -788,7 +788,7 @@ stays visible at any width, the remove confirmation included.
   on it before the call.
 - inspect asks the adapter for the entry's detail: a title and lines, not a view. The panel
   shows it in place of the list, the arrows and PageUp/PageDown scroll it, Esc returns to the
-  list with the selection kept, and a second Esc closes the panel. `dimcode <area> inspect ID`
+  list with the selection kept, and a second Esc closes the panel. `lacus <area> inspect ID`
   prints the same lines, or the area's own verb where its design names one.
 
 `/workflow:save` opens its area in the panel's create editor: the first view opens the editor on
@@ -854,7 +854,7 @@ Writes follow [Execution settings](#execution-settings):
   the message names the status and the file that keeps the user's text.
 - If the text does not parse, or the owner refuses it, the error is shown and the edit key opens
   the editor again with the user's text.
-- An interactive edit needs a terminal. Every edit has a non-interactive twin, `dimcode <area>
+- An interactive edit needs a terminal. Every edit has a non-interactive twin, `lacus <area>
   set PATH` (`-` for stdin), which writes with the revision it reads immediately before the
   write.
 - A document can hold commands, environment and headers. The temporary file has the same
@@ -866,7 +866,7 @@ Writes follow [Execution settings](#execution-settings):
   carrying the area and a typed action or view: `Command::Management(ManagementRequest)` and
   `Update::Management(ManagementReply)`.
 - One panel type draws every area. It is built on the shared list panel
-  ([`ListPanel`](../../crates/dim-cli/src/ui/list_panel.rs)), and its confirmation, busy and
+  ([`ListPanel`](../../crates/lacus-cli/src/ui/list_panel.rs)), and its confirmation, busy and
   message state live in one place.
 - Adding an area means an adapter, its command menu rows, its subcommand verbs and its design
   rows. It adds no new `Prompt`, `Command` or `Update` variant.
@@ -886,30 +886,30 @@ Panel  ◄───────────────────{ area, view 
    └─ Ctrl+E ──► the external editor ──► Command { area, Save { id?, expectedRevision, document } }
                                           ──► hooks.save ──► hooks.catalog
 
-dimcode skills enable ID ──────────────────────────────► the same adapter, over its own connection
-dimcode hooks set PATH   ──────────────────────────────► the same adapter, over its own connection
+lacus skills enable ID ──────────────────────────────► the same adapter, over its own connection
+lacus hooks set PATH   ──────────────────────────────► the same adapter, over its own connection
 ```
 
 ### The first two areas
 
-Skills (#814): the `/skills` panel and `dimcode skills list|enable|disable|reload` over
+Skills (#814): the `/skills` panel and `lacus skills list|enable|disable|reload` over
 `skills.catalog`, `skills.set_enabled` and `skills.refresh`; `/reload-skills` runs the reload
 action with no panel and reports what it found. An entry is enabled or disabled by its id, so a
 toggle needs no revision of its own. Installing and removing a Skill package stays with plugin
 installation ([overview](overview.md#appendix-d-cli-layer)), which owns it.
 
-Hooks (#809): the `/hooks` panel and `dimcode hooks list|enable|disable|edit|set PATH`. The panel
+Hooks (#809): the `/hooks` panel and `lacus hooks list|enable|disable|edit|set PATH`. The panel
 lists each source as an entry with its state; a toggle enables or disables the project source
 through `hooks.set_enabled` (a project source starts disabled, and only the user can enable it), and
 edit opens the user document in the editor and writes it with `hooks.save`, which is the CAS write
-of the Settings source `hooks`. `dimcode hooks set PATH` (`-` for stdin) is the same write without
+of the Settings source `hooks`. `lacus hooks set PATH` (`-` for stdin) is the same write without
 an editor, and either one keeps the user's text in its own file under `<home>/edit/` when the
 revision is stale. The user source offers edit and no toggle, because it is always in effect; a
 plugin's source offers neither, and its detail names the plugin.
 
 ### The Scheduler area
 
-Scheduler (#815): the `/scheduled` panel, `/schedule` its alias in both modes, and `dimcode
+Scheduler (#815): the `/scheduled` panel, `/schedule` its alias in both modes, and `lacus
 scheduled list|enable ID|disable ID|edit ID|set ID PATH|add PATH|remove ID|run ID|history ID`
 over `schedule.list`, `schedule.save`, `schedule.delete`, `schedule.set_enabled`,
 `schedule.run_now` and `schedule.history` ([Scheduler §A.3](plugins/Scheduler.md#a3-management-methods)).
@@ -959,18 +959,18 @@ the run was skipped — and Tab shows the job's history in place of the list:
 ╰───────────────────────────────────── ↑↓ scroll · Esc back ─╯
 ```
 
-`dimcode scheduled add PATH` (`-` for stdin) is the create without an editor, `dimcode scheduled
-history ID` prints the lines the detail shows, and `dimcode scheduled remove ID` deletes without
+`lacus scheduled add PATH` (`-` for stdin) is the create without an editor, `lacus scheduled
+history ID` prints the lines the detail shows, and `lacus scheduled remove ID` deletes without
 the panel's confirmation.
 
 ### The Models area
 
-The models area (#818): `Edit models` in `/models` opens one Provider's panel, and `dimcode
+The models area (#818): `Edit models` in `/models` opens one Provider's panel, and `lacus
 models PROVIDER enable|disable|remove|inspect MODEL`, `edit MODEL`, `set MODEL PATH` and `add
 PATH` are the same area at the command line, over `provider.management` and the
 `provider.models.*` writes ([provider management](appserver/provider-management.md)). The Provider
 is part of the area, so a reply for another Provider never lands in the panel, and the panel's
-title names the Provider (`Models · <name>`). `dimcode models PROVIDER` keeps its listing and its
+title names the Provider (`Models · <name>`). `lacus models PROVIDER` keeps its listing and its
 four flags; `--refresh` is the area's reload at the command line.
 
 A model is an entry. Its label is the display name, and its detail is the id, both limits (or
@@ -1043,7 +1043,7 @@ Select a model
 Enter select · ←/→ effort · Ctrl+X clear saved · Esc clear/close
 ```
 
-`dimcode models PROVIDER remove MODEL` removes without the panel's confirmation, and `dimcode
+`lacus models PROVIDER remove MODEL` removes without the panel's confirmation, and `lacus
 models PROVIDER inspect MODEL` prints the lines the detail shows.
 
 Bare `/effort` and `/reasoning` open the current model's inline effort picker in both TUI
@@ -1052,7 +1052,7 @@ contract is owned by [model configuration](model-configuration.md#scrollback-int
 
 ### The Workflow area
 
-Workflow (#816): the `/workflow` panel, `/workflow:save` its create editor in both modes, and `dimcode
+Workflow (#816): the `/workflow` panel, `/workflow:save` its create editor in both modes, and `lacus
 workflow list|enable NAME|disable NAME|edit NAME|set NAME PATH|add PATH|start NAME [PATH]|history
 NAME` over `workflow.list`, `workflow.save`, `workflow.start` and `workflow.status`
 ([Workflow](plugins/Workflow.md#a3-management-methods)), plus the Settings client methods the
@@ -1070,7 +1070,7 @@ another workspace's map is never lost. `settings_conflict` is the conflict path:
 written, the definitions are read again, and the message says so.
 
 Add writes either source from one document, `{source, document}`, with `source` `user` by
-default; a project save creates or replaces `.dimcode/workflows/<name>.yaml` and stays disabled,
+default; a project save creates or replaces `.lacus/workflows/<name>.yaml` and stays disabled,
 and the note says so. Edit is offered for user definitions only: the list's Settings read carries
 the document, the save carries the revision the panel read, and a `conflict` answer means the
 definition changed while the editor was open: nothing is written, the area is read again, and the
@@ -1091,7 +1091,7 @@ workspace; from the panel it also carries `report_to {session_id, branch_id}` fo
 the line the transcript shows, the line a submitted message goes to, which is how `/tasks` finds a
 management-started run when it is next opened. A panel with no Session yet, as after `/new`
 before the first message, starts a run that reports nowhere. The command line has no Session, so
-`dimcode workflow start` sends no `report_to` and its runs are outside `/tasks`. The note is
+`lacus workflow start` sends no `report_to` and its runs are outside `/tasks`. The note is
 `Started <name>: <run_id>.`. In the run document the panel opens, a parameter left at the value
 it was opened with is not sent, so the owner applies the definition's full default, while a
 document from a file or stdin is sent as given.
@@ -1119,7 +1119,7 @@ leaves only by editing the Settings document, and a project definition by deleti
 ╰─ Ctrl+E edit · Ctrl+R reload · Ctrl+N add · Ctrl+T run · Tab inspect · Esc close ─────────────╯
 ```
 
-`dimcode workflow list` prints one row per definition (name, source, state, description) and the
+`lacus workflow list` prints one row per definition (name, source, state, description) and the
 issues of the invalid ones; `enable` and `disable` address the project definition of that name;
 `edit` and `set` address the user definition and refuse a project name with the file to edit;
 `add` is the create without an editor; `start NAME [PATH]` takes the parameters from PATH, or from
@@ -1133,14 +1133,14 @@ definitions it holds and says the later ones are omitted.
 
 MCP adds no kind. Its entries are the effective catalog — the servers merged by id with project
 last — grouped `user`, `project` and `plugin` in that order, and by id within a group; an entry's
-label and id are its id. The panel and `dimcode mcp` use toggle, edit, reload, add, remove, run
+label and id are its id. The panel and `lacus mcp` use toggle, edit, reload, add, remove, run
 and inspect over `mcp.catalog`, `mcp.configuration`, `mcp.update`, `mcp.save`, `mcp.remove`,
 `mcp.set_enabled`, `mcp.test` and `mcp.inspect` ([MCP management](appserver/mcp-management.md)).
 
 A toggle writes the source's enablement at the revision `mcp.catalog` reported immediately before
 it, so the compare-and-swap covers that window; it acts on one id, so a change elsewhere in the
 source is not overwritten. A user entry's enablement is a local record, and a project entry starts
-disabled because only the toggle or `dimcode mcp enable|disable` turns it on. An edit reads
+disabled because only the toggle or `lacus mcp enable|disable` turns it on. An edit reads
 `mcp.configuration` for the entry's revision and its document, then writes `mcp.update`, never
 `mcp.save`: a save takes a complete configuration, and the read withholds the secrets, so a save
 round trip would erase them.
@@ -1187,7 +1187,7 @@ that entry. The create document is one entry with its source and the definition 
 }
 ```
 
-Every `dimcode mcp` command that names one stored entry by `ID` takes an optional
+Every `lacus mcp` command that names one stored entry by `ID` takes an optional
 `--source SOURCE`, whose values are the source names `mcp list` prints: `user`, `project` and
 `plugin`. One resolver turns `(catalog, id, source)` into one entry, valid or broken. With a
 source it is that source's entry, or a refusal that names the source; without one, an id a single
@@ -1229,7 +1229,7 @@ connection-only action, not a kind, so they stay line commands and verbs.
 
 ### The command rules area
 
-Command rules (#819): the Permissions panel's Command rules row and `dimcode permissions
+Command rules (#819): the Permissions panel's Command rules row and `lacus permissions
 list|add PATH|remove RULE` over the user's command rules ([permission
 controls](#permission-controls), [command rules](appserver/permission-command-rules.md)). The
 owner reports the list and its Settings revision with `permission.rules`, and replaces the whole
@@ -1257,7 +1257,7 @@ this area's panel, and Esc there returns to the Permissions panel.
 ╭─ Command rules ───────────────────────────────────────────────╮
 │ >                                                             │
 │   user                                                        │
-│ › allow exact cargo test -p dim-cli                           │
+│ › allow exact cargo test -p lacus-cli                           │
 │   deny prefix git push                                        │
 │                                                               │
 │   Matches only this command.                                  │
@@ -1267,7 +1267,7 @@ this area's panel, and Esc there returns to the Permissions panel.
 ```
 
 Every rule is an entry. The owner has no id for one, so the id and the label are the rule's value,
-`DECISION MATCH COMMAND` — `allow exact cargo test -p dim-cli`, `deny prefix git push`. A rule has
+`DECISION MATCH COMMAND` — `allow exact cargo test -p lacus-cli`, `deny prefix git push`. A rule has
 a decision, not an on/off state, so the entry reports no enablement (`enabled: None`) and the
 panel draws neither `enabled` nor `disabled`; it reports no states either, because a stored rule
 the owner cannot use fails the whole read. The area offers three kinds: reload re-reads
@@ -1290,7 +1290,7 @@ The adapter decodes the document as a command rule and checks it with the line p
 `permission::add_rule`, the line prompt's own operation: read `permission.rules`, append unless an
 equal rule exists, and write at the read revision. An add is the one kind that retries a conflict,
 up to three attempts, because an append does not depend on the other rules and overwrites
-nothing. An equal rule writes nothing and says it is already present. `dimcode permissions add
+nothing. An equal rule writes nothing and says it is already present. `lacus permissions add
 PATH` (`-` for stdin) is the same write without an editor.
 
 Remove asks in the hint first, `Remove deny prefix git push? Enter confirm · Esc cancel`, and
@@ -1300,101 +1300,101 @@ change to some other rule while the panel was open is not a conflict. Two failur
 and show the list as it now is: the rule is no longer listed (`That command rule is no longer
 listed; nothing was removed.`), or another client wrote between the read and the write and the
 owner answered `permission_rules_conflict` (`Command rules changed since they were read; nothing
-was removed.`). `dimcode permissions remove 'deny prefix git push'` takes the whole rule as one
+was removed.`). `lacus permissions remove 'deny prefix git push'` takes the whole rule as one
 quoted argument and deletes without a prompt, because the rule typed on the command line is the
 intent.
 
 The area is user scope only: Permission has one user Settings source, with no project rules, and a
-`.dimcode/permission.json` has no effect. Nothing is cached: the panel reads the list when it
+`.lacus/permission.json` has no effect. Nothing is cached: the panel reads the list when it
 opens, on Ctrl+R and after each of its writes, so a rule written by Allow always, by the line
 prompt or by Web appears on the next of those reads, not while the panel sits idle.
 
-`dimcode permissions list` prints one rule per line, with the decision, the match and the command
-separated by tabs, then the columns and what deny means. `dimcode permissions remove` takes the
+`lacus permissions list` prints one rule per line, with the decision, the match and the command
+separated by tabs, then the columns and what deny means. `lacus permissions remove` takes the
 whole rule as one quoted argument, so global options stay unambiguous.
 
 ## Commands
 
 | Entry | Behavior |
 | --- | --- |
-| `dimcode tui` | Open the existing interactive scrollback client. |
-| `dimcode acp [--agent ID]` | Serve ACP over stdin/stdout through the client-host [AcpGateway](plugins/AcpGateway.md); lifecycle and unsupported features follow its contract. |
-| `dimcode exec [-p TEXT] [--image PATH ...] [--json]` | Run text and/or local images and exit; read redirected stdin when `-p` is absent. |
-| `dimcode exec resume SESSION_ID [-p TEXT] [--image PATH ...] [--json]` | Continue the named persisted Session with text and/or images. |
-| `dimcode session export SESSION_ID --format markdown\|json [--output PATH]` | Export the main branch; write to stdout when no output path is supplied. |
-| `dimcode session rename SESSION TITLE` | Set the Session's manual title through `session.rename` and print the title the server returns. |
-| `dimcode session rename SESSION --clear` | Clear the manual title, so the Session is untitled again. |
-| `dimcode session delete SESSION` | Permanently delete the Session and everything the store keeps for it; there is no prompt. |
-| `dimcode session cleanup (--older-than DURATION\|--keep N) [--yes]` | Show the Sessions one selector matches, then delete them after confirmation. |
+| `lacus tui` | Open the existing interactive scrollback client. |
+| `lacus acp [--agent ID]` | Serve ACP over stdin/stdout through the client-host [AcpGateway](plugins/AcpGateway.md); lifecycle and unsupported features follow its contract. |
+| `lacus exec [-p TEXT] [--image PATH ...] [--json]` | Run text and/or local images and exit; read redirected stdin when `-p` is absent. |
+| `lacus exec resume SESSION_ID [-p TEXT] [--image PATH ...] [--json]` | Continue the named persisted Session with text and/or images. |
+| `lacus session export SESSION_ID --format markdown\|json [--output PATH]` | Export the main branch; write to stdout when no output path is supplied. |
+| `lacus session rename SESSION TITLE` | Set the Session's manual title through `session.rename` and print the title the server returns. |
+| `lacus session rename SESSION --clear` | Clear the manual title, so the Session is untitled again. |
+| `lacus session delete SESSION` | Permanently delete the Session and everything the store keeps for it; there is no prompt. |
+| `lacus session cleanup (--older-than DURATION\|--keep N) [--yes]` | Show the Sessions one selector matches, then delete them after confirmation. |
 | `/rename TITLE` or `/rename --clear` | Set, or clear, the shown Session's manual title; the text is a command and never becomes model input. |
 | `/resume` | Open the Sessions picker on this workspace ([the `/resume` picker](#the-resume-picker)); `Ctrl+S` cycles this workspace, this repository when offered, and every workspace. |
 | `/export markdown PATH` or `/export json PATH` | Export the current main branch to a file while the interactive client is idle. |
-| `dimcode export SESSION_ID [--output PATH] [--database PATH]` | Write the Session's whole Timeline as versioned JSONL without a daemon ([Timeline export](appserver/timeline-export.md)); write to stdout when no output path is supplied. |
-| `dimcode daemon vacuum [--database PATH]` | Rewrite an offline native store with SQLite `VACUUM` to reclaim the pages deleted Sessions left, and print its size before and after ([storage format](appserver/native-storage-format.md#sqlite-运行参数与空间回收)); it fails while a daemon owns the database and never creates or upgrades one. |
-| `dimcode skills list` | List the Skills of the workspace over `skills.catalog`: each entry's name, source, state, file and description, then the catalog's issues. |
-| `dimcode skills enable\|disable ID` | Enable or disable one Skill over `skills.set_enabled`, then report the catalog again. |
-| `dimcode skills reload` | Rescan the user and project roots over `skills.refresh` and report what it found, through the [Skills management surface](#management-surfaces). |
+| `lacus export SESSION_ID [--output PATH] [--database PATH]` | Write the Session's whole Timeline as versioned JSONL without a daemon ([Timeline export](appserver/timeline-export.md)); write to stdout when no output path is supplied. |
+| `lacus daemon vacuum [--database PATH]` | Rewrite an offline native store with SQLite `VACUUM` to reclaim the pages deleted Sessions left, and print its size before and after ([storage format](appserver/native-storage-format.md#sqlite-运行参数与空间回收)); it fails while a daemon owns the database and never creates or upgrades one. |
+| `lacus skills list` | List the Skills of the workspace over `skills.catalog`: each entry's name, source, state, file and description, then the catalog's issues. |
+| `lacus skills enable\|disable ID` | Enable or disable one Skill over `skills.set_enabled`, then report the catalog again. |
+| `lacus skills reload` | Rescan the user and project roots over `skills.refresh` and report what it found, through the [Skills management surface](#management-surfaces). |
 | `/skills` | Open the Skills panel of the Session's workspace ([management surfaces](#management-surfaces)). |
 | `/reload-skills` | Run the reload action for the Session's workspace with no panel and report the entries and issues it found. |
-| `dimcode hooks list [--cwd DIR]` | List the effective hook catalog over `hooks.catalog` ([Hooks](plugins/Hooks.md#a7-management-methods)): each source with its path, enablement and state, and each handler with its event, matcher, command and state. |
-| `dimcode hooks enable\|disable [--cwd DIR]` | Enable or disable the project hooks of the workspace at `DIR` (the current directory by default) over `hooks.set_enabled`, recorded against the project root Settings authorizes for it. |
-| `dimcode hooks edit` | Open the user's hook document in `$VISUAL`, `$EDITOR` or the platform default, and write it over `hooks.save` with the revision `hooks.catalog` reported; an interactive edit needs a terminal. |
-| `dimcode hooks set PATH` | Write the user's hook document from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
+| `lacus hooks list [--cwd DIR]` | List the effective hook catalog over `hooks.catalog` ([Hooks](plugins/Hooks.md#a7-management-methods)): each source with its path, enablement and state, and each handler with its event, matcher, command and state. |
+| `lacus hooks enable\|disable [--cwd DIR]` | Enable or disable the project hooks of the workspace at `DIR` (the current directory by default) over `hooks.set_enabled`, recorded against the project root Settings authorizes for it. |
+| `lacus hooks edit` | Open the user's hook document in `$VISUAL`, `$EDITOR` or the platform default, and write it over `hooks.save` with the revision `hooks.catalog` reported; an interactive edit needs a terminal. |
+| `lacus hooks set PATH` | Write the user's hook document from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
 | `/hooks` | Open the Hooks panel of the Session's workspace ([management surfaces](#management-surfaces)): a source per entry, the project's toggle and the user document's edit. |
-| `dimcode scheduled list` | List the jobs the Scheduler holds over `schedule.list` ([Scheduler](plugins/Scheduler.md#a3-management-methods)): each job's id, name, schedule, state, next window and last outcome, then the jobs whose schedule the owner cannot use. |
-| `dimcode scheduled enable\|disable ID` | Enable or pause one job over `schedule.set_enabled`, then report the jobs again. |
-| `dimcode scheduled edit ID` | Open one job's document in `$VISUAL`, `$EDITOR` or the platform default, and write it over `schedule.save` with the revision the listing reported; an interactive edit needs a terminal. |
-| `dimcode scheduled set ID PATH` | Write one job's document from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
-| `dimcode scheduled add PATH` | Create a job from `PATH`, or from stdin for `-`, over `schedule.save` without a revision: the owner derives the id, `created_by` and `policy_cap`. |
-| `dimcode scheduled remove ID` | Delete one job over `schedule.delete` without a prompt: the id on the command line is the intent. |
-| `dimcode scheduled run ID` | Run one job now over `schedule.run_now` and report what the owner returned, or why it skipped the run. |
-| `dimcode scheduled history ID` | Print one job's recent runs over `schedule.history`, newest first, with each run's state and time. |
+| `lacus scheduled list` | List the jobs the Scheduler holds over `schedule.list` ([Scheduler](plugins/Scheduler.md#a3-management-methods)): each job's id, name, schedule, state, next window and last outcome, then the jobs whose schedule the owner cannot use. |
+| `lacus scheduled enable\|disable ID` | Enable or pause one job over `schedule.set_enabled`, then report the jobs again. |
+| `lacus scheduled edit ID` | Open one job's document in `$VISUAL`, `$EDITOR` or the platform default, and write it over `schedule.save` with the revision the listing reported; an interactive edit needs a terminal. |
+| `lacus scheduled set ID PATH` | Write one job's document from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
+| `lacus scheduled add PATH` | Create a job from `PATH`, or from stdin for `-`, over `schedule.save` without a revision: the owner derives the id, `created_by` and `policy_cap`. |
+| `lacus scheduled remove ID` | Delete one job over `schedule.delete` without a prompt: the id on the command line is the intent. |
+| `lacus scheduled run ID` | Run one job now over `schedule.run_now` and report what the owner returned, or why it skipped the run. |
+| `lacus scheduled history ID` | Print one job's recent runs over `schedule.history`, newest first, with each run's state and time. |
 | `/scheduled`, `/schedule` | Open the Scheduler panel ([management surfaces](#management-surfaces)): a job per entry with its schedule, next window and last outcome, and the toggle, edit, add, remove, run and inspect kinds; the Scheduler's verb for inspect is history. Jobs are the host's, not the Session's or workspace's; only a new job's default `cwd` comes from the Session. |
-| `dimcode workflow list` | List the definitions over `workflow.list` ([Workflow](plugins/Workflow.md#a3-management-methods)): each definition's name, source, state and description, then the issues of the invalid ones. |
-| `dimcode workflow enable\|disable NAME` | Enable or disable the project definition of that name over `settings.read` and `settings.update`, then report the definitions again. |
-| `dimcode workflow edit NAME` | Open the user definition's document in `$VISUAL`, `$EDITOR` or the platform default, and save it over `workflow.save` with the revision the user document was read at; a project name names the file to edit instead. |
-| `dimcode workflow set NAME PATH` | Write the user definition from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
-| `dimcode workflow add PATH` | Create or replace a definition from `PATH`, or from stdin for `-`, over `workflow.save`: the document names `source` (`user` by default) and `document`. |
-| `dimcode workflow start NAME [PATH]` | Start the definition over `workflow.start` with the parameters from `PATH`, or from stdin for `-`, or with none; report `Started NAME: RUN_ID`, without a `report_to`. |
-| `dimcode workflow history NAME` | Print the definition's lines and its recent runs over `workflow.status`, resolving the name as `workflow.start` does. |
+| `lacus workflow list` | List the definitions over `workflow.list` ([Workflow](plugins/Workflow.md#a3-management-methods)): each definition's name, source, state and description, then the issues of the invalid ones. |
+| `lacus workflow enable\|disable NAME` | Enable or disable the project definition of that name over `settings.read` and `settings.update`, then report the definitions again. |
+| `lacus workflow edit NAME` | Open the user definition's document in `$VISUAL`, `$EDITOR` or the platform default, and save it over `workflow.save` with the revision the user document was read at; a project name names the file to edit instead. |
+| `lacus workflow set NAME PATH` | Write the user definition from `PATH`, or from stdin for `-`, with the revision read immediately before the write; unchanged text writes nothing. |
+| `lacus workflow add PATH` | Create or replace a definition from `PATH`, or from stdin for `-`, over `workflow.save`: the document names `source` (`user` by default) and `document`. |
+| `lacus workflow start NAME [PATH]` | Start the definition over `workflow.start` with the parameters from `PATH`, or from stdin for `-`, or with none; report `Started NAME: RUN_ID`, without a `report_to`. |
+| `lacus workflow history NAME` | Print the definition's lines and its recent runs over `workflow.status`, resolving the name as `workflow.start` does. |
 | `/workflow` | Open the Workflow panel of the Session's workspace ([management surfaces](#management-surfaces)): a definition per entry with its source, state, parameters and issues, and the toggle, edit, add, run and inspect kinds. |
 | `/workflow:save` | Open the Workflow panel in its create editor. |
-| `dimcode mcp list` | List the effective catalog over `mcp.catalog` ([The MCP area](#the-mcp-area)): each entry's id, source, transport, enablement and authorization, then each source application's errors. |
-| `dimcode mcp add PATH` | Create an entry from the panel's create document, `-` for stdin, over `mcp.save` with the source revision `mcp.catalog` reported; an id the catalog already lists is refused. |
-| `dimcode mcp edit ID [--source SOURCE]` | Open the entry's `mcp.update` patch in `$VISUAL`, `$EDITOR` or the platform default, and write it at the revision `mcp.configuration` reported; unchanged text writes nothing. |
-| `dimcode mcp set ID [--source SOURCE] PATH` | The same write from a file, or from stdin for `-`, with the revision read immediately before the write. |
-| `dimcode mcp remove ID [--source SOURCE]` | Delete one entry over `mcp.remove` at its source revision, without a prompt: the id on the command line is the intent. |
-| `dimcode mcp test ID [--source SOURCE]` | Run the stored entry once over `mcp.test` and print the tools the temporary connection found; nothing is saved. |
-| `dimcode mcp inspect ID [--source SOURCE]` | Print the effective configuration and the Session's connections over `mcp.inspect`, without contacting the server. |
-| `dimcode mcp disconnect ID [--source SOURCE]` | Close the entry's live connections over `mcp.disconnect`; it writes no configuration, and the entry reconnects on next use. |
-| `dimcode mcp login\|logout\|enable\|disable ID [--source SOURCE]` | Keep their behavior: browser or device sign-in, sign-out, and the enablement both `/mcp` clients share. |
+| `lacus mcp list` | List the effective catalog over `mcp.catalog` ([The MCP area](#the-mcp-area)): each entry's id, source, transport, enablement and authorization, then each source application's errors. |
+| `lacus mcp add PATH` | Create an entry from the panel's create document, `-` for stdin, over `mcp.save` with the source revision `mcp.catalog` reported; an id the catalog already lists is refused. |
+| `lacus mcp edit ID [--source SOURCE]` | Open the entry's `mcp.update` patch in `$VISUAL`, `$EDITOR` or the platform default, and write it at the revision `mcp.configuration` reported; unchanged text writes nothing. |
+| `lacus mcp set ID [--source SOURCE] PATH` | The same write from a file, or from stdin for `-`, with the revision read immediately before the write. |
+| `lacus mcp remove ID [--source SOURCE]` | Delete one entry over `mcp.remove` at its source revision, without a prompt: the id on the command line is the intent. |
+| `lacus mcp test ID [--source SOURCE]` | Run the stored entry once over `mcp.test` and print the tools the temporary connection found; nothing is saved. |
+| `lacus mcp inspect ID [--source SOURCE]` | Print the effective configuration and the Session's connections over `mcp.inspect`, without contacting the server. |
+| `lacus mcp disconnect ID [--source SOURCE]` | Close the entry's live connections over `mcp.disconnect`; it writes no configuration, and the entry reconnects on next use. |
+| `lacus mcp login\|logout\|enable\|disable ID [--source SOURCE]` | Keep their behavior: browser or device sign-in, sign-out, and the enablement both `/mcp` clients share. |
 | `/mcp` | Open the MCP panel of the Session's workspace ([management surfaces](#management-surfaces)): an entry per server, grouped `user`, `project` and `plugin`, with the toggle, edit, add, remove, test and inspect kinds. |
-| `/mcp list\|login\|callback\|logout\|disconnect\|enable\|disable` | The line commands: `list` prints the catalog and the Session's server states, `disconnect` closes one entry's live connections, and the rest sign in, complete a callback, sign out or toggle. They use the attached Session's workspace, like the panel; without a Session, or when an older daemon omits its workspace, they use the launch workspace. One-shot `dimcode mcp` commands always use the launch workspace. Every command that names one stored entry (`login`, `logout`, `disconnect`, `enable`, `disable`) takes an optional `--source SOURCE`, as `dimcode mcp` does; an id more than one source lists requires it. |
+| `/mcp list\|login\|callback\|logout\|disconnect\|enable\|disable` | The line commands: `list` prints the catalog and the Session's server states, `disconnect` closes one entry's live connections, and the rest sign in, complete a callback, sign out or toggle. They use the attached Session's workspace, like the panel; without a Session, or when an older daemon omits its workspace, they use the launch workspace. One-shot `lacus mcp` commands always use the launch workspace. Every command that names one stored entry (`login`, `logout`, `disconnect`, `enable`, `disable`) takes an optional `--source SOURCE`, as `lacus mcp` does; an id more than one source lists requires it. |
 
-| `dimcode permissions list` | List the user's command rules over `permission.rules`: each rule's decision, match and command, then the columns and what deny means. |
-| `dimcode permissions add PATH` | Add one rule from `PATH`, or from stdin for `-`, over `permission.rules` and `permission.set_rules`: an equal rule writes nothing; a conflict re-reads and retries, at most three attempts. |
-| `dimcode permissions remove RULE` | Remove the rule named by `RULE`, which is the whole rule as one quoted `'DECISION MATCH COMMAND'` argument, over `permission.rules` and `permission.set_rules` at the revision just read; a rule that is gone, or a raced write, writes nothing and exits 1. |
-| `dimcode login [PROVIDER] [--directory URL] [--device] [--redirect-uri URI]` | Start the described account's browser or device sign-in ([Provider accounts](#provider-accounts)); without PROVIDER, list the described accounts. |
-| `dimcode account PROVIDER` | Print the described account's non-secret state. |
-| `dimcode logout PROVIDER` | Sign the described account out. |
+| `lacus permissions list` | List the user's command rules over `permission.rules`: each rule's decision, match and command, then the columns and what deny means. |
+| `lacus permissions add PATH` | Add one rule from `PATH`, or from stdin for `-`, over `permission.rules` and `permission.set_rules`: an equal rule writes nothing; a conflict re-reads and retries, at most three attempts. |
+| `lacus permissions remove RULE` | Remove the rule named by `RULE`, which is the whole rule as one quoted `'DECISION MATCH COMMAND'` argument, over `permission.rules` and `permission.set_rules` at the revision just read; a rule that is gone, or a raced write, writes nothing and exits 1. |
+| `lacus login [PROVIDER] [--directory URL] [--device] [--redirect-uri URI]` | Start the described account's browser or device sign-in ([Provider accounts](#provider-accounts)); without PROVIDER, list the described accounts. |
+| `lacus account PROVIDER` | Print the described account's non-secret state. |
+| `lacus logout PROVIDER` | Sign the described account out. |
 | `/connect` | List the Providers `provider.management` reports; a described account opens its sign-in or sign-out step, and any other Provider opens the connection form. |
 | `/exit` | Detach and exit from the idle interactive prompt. |
 | `!command` / `!!command` | Call the Session's existing `shell.run` in record/private mode, including during a model turn. |
-| `--permission read-only\|ask\|workspace-write\|full-access` | Select the preset of a new or resumed Session for `dimcode`, `tui`, `exec` and `exec resume` ([permission controls](#permission-controls)). |
+| `--permission read-only\|ask\|workspace-write\|full-access` | Select the preset of a new or resumed Session for `lacus`, `tui`, `exec` and `exec resume` ([permission controls](#permission-controls)). |
 | `/goal [OBJECTIVE \| set OBJECTIVE \| edit OBJECTIVE \| pause \| resume \| clear]` | Read and write the goal of the shown line, in the line client and both terminal UI modes ([goal](#goal)). |
 | `/permissions` | Open the Permissions panel: the three presets with what each one allows, directions to Settings for process isolation, and the Command rules row that lists, adds and removes the user's command rules ([permission controls](#permission-controls)). |
 | `/approvals`, `/approval` | Compatibility aliases for `/permissions`; preset arguments remain supported. |
 
-`dimcode hooks` writes only the user's hook document, and only through the edit kind: `dimcode hooks
-edit` and `dimcode hooks set PATH`, and Ctrl+E in `/hooks`, call `hooks.save` on the Settings source
+`lacus hooks` writes only the user's hook document, and only through the edit kind: `lacus hooks
+edit` and `lacus hooks set PATH`, and Ctrl+E in `/hooks`, call `hooks.save` on the Settings source
 `hooks` of the home the daemon serves (`user/hooks` in native storage, `hooks.json` in a standalone
-home). The project document is `.dimcode/hooks.json` in the repository, edited there. `dimcode hooks
+home). The project document is `.lacus/hooks.json` in the repository, edited there. `lacus hooks
 enable|disable` records the workspace in the user-local `hooks-projects`, so a project file cannot
 enable itself ([Hooks](plugins/Hooks.md#a7-management-methods)).
 
 Global home, workspace, server and model-profile options retain their current
 meanings and work before or after the command. `--server PATH` names a
-standalone `dim-app-server` binary, which the CLI runs by its own name; the
+standalone `lacus-app-server` binary, which the CLI runs by its own name; the
 default instead runs this executable's `app-server` subcommand, so naming this
 executable is an error. A path that does not exist, a program that exits
 before serving, or one that does not start serving in time is reported with the
@@ -1421,14 +1421,14 @@ descriptor open.
 The daemon is detached and its stderr is the append-only `daemon.log`, so a
 per-launch note is the only channel that does not parse history or depend on a
 pipe the client may close. Before spawning, the CLI removes
-`<native home>/dimcode.sqlite.startup`, where the native home is the daemon's
+`<native home>/lacus.sqlite.startup`, where the native home is the daemon's
 own home, `<home>/rust`. When the spawned daemon exits before the client
 connects, the CLI reads that note (at most 16 KiB, and only a regular
 file; on Unix it must also be owned by the current user and offer no group or
 other permissions). On Unix that mode is the note's protection, since the
 daemon writes it 0600; on Windows the client checks only the regular file, its
 size and the header, and the private home's inherited ACL is the boundary. It
-requires the `dimcode-startup-failure v1 pid=<child pid>` header, removes
+requires the `lacus-startup-failure v1 pid=<child pid>` header, removes
 control characters other than newline and tab from the body, and returns it as
 the command's error followed by `Details: <native home>/daemon.log`. The
 storage gate writes the note on a diagnosed incompatibility and names the
@@ -1437,7 +1437,7 @@ mismatched, unrecognized or too old, and the recovery paths ([native storage for
 startup incompatibility](appserver/native-storage-format.md#启动不兼容诊断)).
 Without a matching note the embedded server reports the existing
 `App Server exited (<status>); see ...`, and a `--server` binary reports that
-the flag must name a standalone `dim-app-server` binary. The failed launch
+the flag must name a standalone `lacus-app-server` binary. The failed launch
 removes the note after reading; a successful connection removes any note. The
 CLI never prints `daemon.log`, never deletes, recreates, downgrades or rewrites
 the store, and exits 1.
@@ -1445,13 +1445,13 @@ Development documentation continues to use `./dev` and its isolated home; the
 terminal note itself names a compatible build or `--home PATH`.
 
 ```text
-$ dima
-Error: Cannot open native store /Users/me/.dimcode-alpha/rust/dimcode.sqlite.
+$ lacus
+Error: Cannot open native store /Users/me/.lacus-alpha/rust/lacus.sqlite.
   Store format: v30
   Daemon format: v29
   This daemon cannot read the store. Existing data was preserved.
   Run a build supporting v30, or use --home PATH for a separate environment.
-  Details: /Users/me/.dimcode-alpha/rust/daemon.log
+  Details: /Users/me/.lacus-alpha/rust/daemon.log
 ```
 
 The interactive export parser reads the format token and treats the remainder
@@ -1463,7 +1463,7 @@ Subcommands do not create a plugin command registry.
 
 ### The `/resume` picker
 
-`/resume` opens on the workspace `dimcode` was launched in: the directory
+`/resume` opens on the workspace `lacus` was launched in: the directory
 `--cwd` names, canonicalized, which is also the workspace `session.create`
 records for a Session it creates there. The client resolves it once as UTF-8
 and refuses a path that is not, before it connects to the daemon. A chat that
@@ -1526,7 +1526,7 @@ composer's `Ctrl+A` and `Ctrl+W`, and `Tab` moves the selection down.
 - A daemon before `session.catalog` is listed through `session.summaries`, and
   the client applies the scope to the rows it receives with the same exact
   match.
-- `dimcode --resume ID` resumes a Session of any workspace, and cleanup selects
+- `lacus --resume ID` resumes a Session of any workspace, and cleanup selects
   across every workspace.
 
 ### Session titles
@@ -1542,7 +1542,7 @@ event, so a rename adds nothing the model reads.
 text is never submitted in its place. The same holds for a Session that is not
 attached yet: with no Session shown, `/rename` reports that and sends nothing.
 
-`dimcode session rename SESSION TITLE` prints the title the server returns and
+`lacus session rename SESSION TITLE` prints the title the server returns and
 `--clear` prints that the Session is untitled. Exactly one of TITLE and `--clear`
 is required, so a forgotten argument is a usage error and never clears a title; a
 blank or whitespace-only TITLE is missing, and is refused the same way.
@@ -1555,19 +1555,19 @@ bare `/rename` is refused with a `needs <title>` notice and sends nothing, and
 client handles: the text is never queued and never submitted, including while a turn
 runs. The `/resume` list reads `session.catalog` each time it opens, and falls back to
 `session.summaries` on a daemon before the catalog, so it shows the new title. The
-window title shows the Session's stored title as `DIM | <title>`: it is seeded from the
+window title shows the Session's stored title as `LACUS | <title>`: it is seeded from the
 `session.attach` record and kept current by `session.notice` records whose `source` is
 `SessionStore` and `kind` is `title`, so the generated title and a rename from any client
 both reach it. A notice is applied only when its `titleRevision` is higher than the one
 the client holds. Until the Session has a title the window title shows the first
 message's topic, and the placeholder `New session` counts as no title in both the window
-title and the `/resume` row. `/new` returns the window title to `DIM`. The idle line
+title and the `/resume` row. `/new` returns the window title to `LACUS`. The idle line
 client reads the same two forms and prints
 `Use /rename TITLE or /rename --clear` for a bare `/rename`.
 
 ### Session deletion and cleanup
 
-`dimcode session delete SESSION` removes the Session and everything its store keeps
+`lacus session delete SESSION` removes the Session and everything its store keeps
 ([session deletion](appserver/session-deletion-and-fork.md)). There is no prompt: the
 id on the command line is the intent. The reply says whether this call removed it
 ([`deleted`](appserver/session-deletion-and-fork.md#31-method)): `Deleted ID` on `true`,
@@ -1577,7 +1577,7 @@ nothing; that is not a usage error, a malformed command line is. A reply without
 field, from an App Server before it, reads as a delete: the rows are gone either way,
 which is the state asked for.
 
-`dimcode session cleanup` composes deletion from the same two methods, as
+`lacus session cleanup` composes deletion from the same two methods, as
 [§5.1](appserver/session-deletion-and-fork.md#51-cleanup-by-age-or-count) requires. It
 reads `session.summaries` with `includeClosed: true`, so a Session this daemon closed is
 listed too and marked `closed` in the preview: its rows are still stored, and no other
@@ -1601,7 +1601,7 @@ classes it selects are the ones `/resume` lists by default
 ([classification](appserver/session-classification.md#35-catalog-visibility)): origin
 `client` or `unknown`. An `internal` Session is never selected: a member goes with
 its leader's delete and a launched Session belongs to its plugin. An `acp` Session is
-never selected either; `dimcode session delete ID` deletes one. A Session it does not
+never selected either; `lacus session delete ID` deletes one. A Session it does not
 select neither counts toward `--keep N` nor appears in the preview.
 
 A Session with a running turn or an attached client is kept: the preview lists the
@@ -1611,7 +1611,7 @@ deleted, `--yes` included. A line that failed or is closing is not a reason to k
 one: nothing runs on it, and the delete's own close settles it, so cleanup deletes such
 a Session when nothing else uses it. `--keep N`
 still keeps the N most recently active Sessions, and an active Session older than those
-is kept as well without its consuming one of the N. `dimcode session delete ID` still
+is kept as well without its consuming one of the N. `lacus session delete ID` still
 deletes an active Session on purpose: the server permits it, and this is the bulk
 command's rule. The partition is the preview's reading of `running` (which covers
 `main`) and `attachedClients`; every delete carries `requireInactive: true`, so the owner
@@ -1621,7 +1621,7 @@ after the deletes, in the same columns followed by the owner's reason, and a ref
 not a failure: it does not change the exit status. A delete whose reply is
 `deleted: false` means another caller removed the Session after the summaries were read:
 the command prints `Already gone: ID` and counts it as neither a delete nor a failure. A
-reply without the field counts as a delete, as `dimcode session delete` reads it. When
+reply without the field counts as a delete, as `lacus session delete` reads it. When
 every selected Session was kept, the command prints `Nothing to delete: every matching
 Session is active.`, whether the preview kept them all or the owner refused each delete,
 and exits 0.
@@ -1632,7 +1632,7 @@ active, as one tab-separated line each, with `closed` after a Session this daemo
 closed, drawn here with spaces — and deletes only after confirmation:
 
 ```text
-$ dimcode session cleanup --keep 1
+$ lacus session cleanup --keep 1
 a1b2c3d4-…  Notes on the build  3d ago
 5e6f7a8b-…  -                   12d ago  closed
 Kept (active):
@@ -1646,7 +1646,7 @@ On a terminal, only `y` or `yes` confirms. Without a terminal nothing confirms, 
 script passes `--yes`, which also skips the prompt; otherwise the command refuses and
 names `--yes`. A confirmed run deletes every selected id even when one fails: each
 failure is reported with its id and the method's error, the command that retries it
-(`dimcode session delete ID`) is printed for each failed id, and the run exits 1. A
+(`lacus session delete ID`) is printed for each failed id, and the run exits 1. A
 selector that names no Session prints what it kept: `Nothing to delete: --keep N keeps
 every Session.` for `--keep N`, or `Nothing to delete: no Session is older than
 DURATION.` for `--older-than DURATION`; the run exits 0 either way. A selection whose
@@ -1711,7 +1711,7 @@ An invoking shell may expand an argument before the CLI receives it.
 
 Other target commands require their owning features. F6 does not implement a
 fullscreen interface, persistent RPC/ACP server, verification/repair loop,
-provider editor or Session deletion/fork. `dimcode export` is the
+provider editor or Session deletion/fork. `lacus export` is the
 [Timeline export](appserver/timeline-export.md) (ADR 005 D3): every final model
 request is a `model/call` line in it; the request snapshot filters of the
 feature list are not implemented.
@@ -1719,8 +1719,8 @@ feature list are not implemented.
 ## Terminal interaction
 
 ```text
-$ dimcode tui --home /tmp/dim-work
-dimcode · model: provider/model
+$ lacus tui --home /tmp/lacus-work
+lacus · model: provider/model
 workspace: /workspace/project
 session: <session-id>
 
@@ -1737,8 +1737,8 @@ Exported JSON: /tmp/events.json
 > /exit
 $
 
-$ dimcode session export <session-id> --format markdown > notes.md
-$ dimcode exec -p 'Explain this project' --json > run.jsonl
+$ lacus session export <session-id> --format markdown > notes.md
+$ lacus exec -p 'Explain this project' --json > run.jsonl
 ```
 
 The prompt keeps keyboard focus and the terminal keeps scrollback. There are no
@@ -1764,7 +1764,7 @@ Repeated `--image` arguments follow the headless attachment contract: text first
 then validated original image bytes in argument order, with paths relative to the
 invoking process. An image-only invocation is valid. A submission error on a live
 connection keeps the uncertain-outcome diagnostic/exit path unless its `error.data.appError`
-is one of the seven [guaranteed pre-commit rejections](../../crates/dim-app-server/README.md#session-submission-errors):
+is one of the seven [guaranteed pre-commit rejections](../../crates/lacus-app-server/README.md#session-submission-errors):
 `invalid_params`, `session_invalid_input`, `session_closed`, `session_build_failed`,
 `service_reloading`, `unknown_method` or `input_blocked`. Those retain their ordinary error diagnostics.
 Every other error, including `submission_unknown` and opaque publication/storage failures,
@@ -1878,7 +1878,7 @@ Sessions with `workspace-write`; that default is unchanged.
 
 ### Startup selection
 
-`--permission read-only|ask|workspace-write|auto|full-access` applies to `dimcode`, `tui`, `exec` and
+`--permission read-only|ask|workspace-write|auto|full-access` applies to `lacus`, `tui`, `exec` and
 `exec resume`, before or after the command. Another value, a repeated flag or the flag on any
 other command is an argument error before the daemon starts.
 
@@ -1897,12 +1897,12 @@ Home > /permissions > Read only
 ```
 
 ```text
-$ dimcode exec --permission full-access -p 'Run the tests'
+$ lacus exec --permission full-access -p 'Run the tests'
   hello
   session.create {cwd, permissionPolicy: {preset: "full-access"}}
   attach -> history -> submit -> idle -> detach
 
-$ dimcode exec resume <session-id> --permission read-only -p 'Summarize'
+$ lacus exec resume <session-id> --permission read-only -p 'Summarize'
   hello
   session.permission.get {sessionId, branchId: "main"}  -> {version: v, policy}
      preset already read-only: nothing is written
@@ -1918,8 +1918,8 @@ the preset and retains both tool lists. An invalid preset or a failed update lea
 unchanged. A live `permission/changed` on `main` reports the current preset.
 
 ```text
-$ dimcode --permission read-only
-dimcode · model: provider/model
+$ lacus --permission read-only
+lacus · model: provider/model
 local files: /workspace/project
 session: <session-id>
 permission: read-only
@@ -2061,7 +2061,7 @@ of [The command rules area](#the-command-rules-area), where the rules are listed
 removed; Esc there returns to this panel.
 
 Arguments after `/permissions` in the terminal UI open that panel instead of being ignored, and
-it opens holding one line that says where arguments work — the line prompt and `dimcode
+it opens holding one line that says where arguments work — the line prompt and `lacus
 permissions` — which stands above the panel's answers until the user's first key there, however
 long the opening read takes; the compact grammar belongs to the line prompt.
 
@@ -2094,14 +2094,14 @@ when supported. The printed rules and revision are kept for `remove`.
 > /permissions
 permission: workspace-write
 Command rules (user scope, every Session):
-  1  allow  exact   cargo test -p dim-cli
+  1  allow  exact   cargo test -p lacus-cli
   2  deny   prefix  git push
 
 > /permissions deny prefix git push
 Rule already present: deny prefix `git push`
 
 > /permissions remove 1
-Rule removed: allow exact `cargo test -p dim-cli`
+Rule removed: allow exact `cargo test -p lacus-cli`
 Command rules (user scope, every Session):
   1  deny   prefix  git push
 ```
@@ -2121,11 +2121,11 @@ already present, a preset switch, an "always" answer during a turn) keeps the la
 the rules changed since, its revision makes the next `remove` fail, and the conflict prints the
 current list. Without a printed list in this process, `remove` asks for `/permissions` first.
 `remove N` keeps the number because it acts on the list this prompt printed and holds that
-listing's revision, while `dimcode permissions remove` and the panel take the rule's value
+listing's revision, while `lacus permissions remove` and the panel take the rule's value
 because each reads the list immediately before the write, so there is no printed listing to
 number.
 COMMAND is the rest of the line; the CLI rejects an empty command or one containing a separator
-character (`dim_agent_types::COMMAND_SEPARATORS`, the set F2 validates) before any call. A
+character (`lacus_agent_types::COMMAND_SEPARATORS`, the set F2 validates) before any call. A
 preset that is already in force writes nothing. Without the advertised methods, the command
 reports that this daemon does not provide them. While a call is outstanding, Ctrl+C reports
 that the CLI is waiting for the result, as for `/export`. Errors are printed as command errors
@@ -2143,9 +2143,9 @@ before:
 
 ```text
 [approval] exec: Tool `exec` requires approval for starting processes under the workspace-write preset
-  command: cargo test -p dim-cli
+  command: cargo test -p lacus-cli
 Allow once, always, or deny? [y/a/N] a
-Always allow `cargo test -p dim-cli` (exact). Press Enter, or type its leading words for a prefix rule: cargo test
+Always allow `cargo test -p lacus-cli` (exact). Press Enter, or type its leading words for a prefix rule: cargo test
 [rule saved] allow prefix `cargo test`
 [tool] exec
 [done] exec
@@ -2240,7 +2240,7 @@ ACP, Hooks and Web use the same preset policy contract. Web execution settings r
 | Rule | Answer |
 | --- | --- |
 | Principles §1 (bounded plugins, App Server only assembles) | No new plugin or Capability; the CLI is a client of existing methods |
-| Principles §3 (dependency direction) | The CLI depends on `dim-agent-types` for `PermissionPolicy`, `CommandRule` and `COMMAND_SEPARATORS`, as it already does for events; nothing depends on the CLI |
+| Principles §3 (dependency direction) | The CLI depends on `lacus-agent-types` for `PermissionPolicy`, `CommandRule` and `COMMAND_SEPARATORS`, as it already does for events; nothing depends on the CLI |
 | §4 rule 1 (command events) | Policy changes go through Permission's existing `session.permission.update`, which writes `permission/changed`; rules and grants go through their owners' typed writes |
 | §4 rule 2 (handover) | Unchanged |
 | §4 rule 3 (before callback) | Not used |
@@ -2260,7 +2260,7 @@ ACP, Hooks and Web use the same preset policy contract. Web execution settings r
   that new Sessions use. `session.create` takes its default from the daemon profile's fixed
   `session_defaults` (`workspace-write` for product and configured profiles), and no Settings
   source holds a user choice.
-- Considered: a CLI file or environment variable (only `dimcode` would honor it; other clients
+- Considered: a CLI file or environment variable (only `lacus` would honor it; other clients
   and automation would create Sessions with another default); a field in the `permission`
   source (right owner, but it changes the F2 document and `session.create`, a server change).
 - Needed: a user-scope value, never project scope, that `session.create` uses when the request
@@ -2401,7 +2401,7 @@ never becomes a leader response control. Ctrl+C follows the existing TUI interru
 exit policy; when it interrupts, address the question's branch and any running leader
 turn before a separate shell run. Line-mode and no-terminal policies are unchanged.
 
-The [CLI contract](../../crates/dim-cli/README.md#questions-in-the-terminal-ui)
+The [CLI contract](../../crates/lacus-cli/README.md#questions-in-the-terminal-ui)
 records the delivered interaction. Acceptance exercises the actual TUI and NDJSON
 boundary for structured answers, retry, reused identities, branch restoration,
 member isolation and draft preservation; an actual App Server/model flow verifies
@@ -2409,7 +2409,7 @@ that the next model request reads the answer through `ToolResult.content`.
 
 ## Implementation and verification
 
-Changes stay in `crates/dim-cli`: `args.rs`/`main.rs` select commands,
+Changes stay in `crates/lacus-cli`: `args.rs`/`main.rs` select commands,
 `session.rs` reuses Session execution and its shared paged-history reader,
 `display.rs` keeps human rendering separate from JSON output, and `export.rs`
 formats conversations and writes new files. `permission.rs` holds the permission operations any
@@ -2443,7 +2443,7 @@ new numbered list printed after each, two removals in a row where the second num
 list the first printed, the "always" prompt with a prefix rule, a conflict retry, a failed write
 that falls back to answering once, an existing rule that is not written again, Ctrl+C during the
 write that abandons the rule, and a command with a separator that is not offered "always". Flows against the built App
-Server (set `DIM_TEST_APP_SERVER`) should check that `exec --permission full-access` runs a
+Server (set `LACUS_TEST_APP_SERVER`) should check that `exec --permission full-access` runs a
 process tool without a question, that default `exec` still exits 3, that `exec resume
 --permission` changes the resumed branch, and that "always" writes an exact rule after which the
 identical call runs without asking, until `/permissions remove` deletes it.

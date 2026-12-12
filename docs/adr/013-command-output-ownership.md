@@ -11,7 +11,7 @@ can read them after the source session is deleted. ADR 003 is unchanged.
 
 Two producers hand host output paths to the model. WorkspaceTools writes under
 `<database dir>/command-output/<session>/`: `exec` logs and offloaded `read` results. The
-persistent shell writes under `<HostPlatform.home>/.dim/exec/<session>/<branch>/`. Neither has a
+persistent shell writes under `<HostPlatform.home>/.lacus/exec/<session>/<branch>/`. Neither has a
 `session_files` row or id; a log can grow while a command runs; delete removes the directory. A
 fork's copied history quotes those paths, so ownership has to follow a row, not the source
 directory.
@@ -36,7 +36,7 @@ cheaper. An index on `path` supports the per-directory delete check; the primary
 WorkspaceTools and the persistent shell both call `register(session_id, path)` before they return
 the tool result that hands the path to the model. If registration fails, the call fails; a path
 with no row is unowned. Each checks only its own root: `<database dir>/command-output/<session>/`
-for WorkspaceTools, `<HostPlatform.home>/.dim/exec/<session>/<branch>/` for the shell. It guards
+for WorkspaceTools, `<HostPlatform.home>/.lacus/exec/<session>/<branch>/` for the shell. It guards
 misuse among trusted parts, not isolation.
 
 `exec` output, offloaded `read` results, a running background log and shell output all register.
@@ -62,7 +62,7 @@ source registers later is not owned.
 
 Delete treats the deleting session's own `command-output/<S>/` as a candidate whenever this
 database has rows for the session, plus every directory named by its rows, including inherited
-`command-output/<parent>/` or `.dim/exec/<parent>/<branch>/` paths copied by a fork. A candidate
+`command-output/<parent>/` or `.lacus/exec/<parent>/<branch>/` paths copied by a fork. A candidate
 is removed only if no row of another session in this database names a path under it. The own
 directory candidate covers output written before the upgrade and a file whose `register` failed;
 neither has a row. When S is deleted, F's rows keep S's
@@ -71,7 +71,7 @@ directory shared with another database is that database's responsibility; this g
 to this database and the cross-database case is accepted.
 
 The session-files owner supplies the paths and the last-owner answer; HostPlatform removes the
-`.dim/exec` directory it owns and makes the removal durable (the parent is synced) before the row
+`.lacus/exec` directory it owns and makes the removal durable (the parent is synced) before the row
 commit. HostPlatform does not read ownership rows. Keeping the removal before the row commit
 preserves the crash argument in `session-deletion-and-fork.md`: a leftover directory in a shared
 location cannot be found later.
@@ -90,7 +90,7 @@ point-in-time copy is a separate concern.
 A process start asks the ownership owner for the session's artifact paths. Workspace and platform
 roots are ADR 010's mounts; grants are ADR 012's mounts. This decision owns the artifact mounts:
 an owned path inside any writable root of that start — the workspace, a write grant, or the
-persistent shell's own `.dim/exec/<S>/<branch>/` — is not mounted; `exec` passes no output root.
+persistent shell's own `.lacus/exec/<S>/<branch>/` — is not mounted; `exec` passes no output root.
 Every remaining owned file is one read-only bind, so a long session has one bind per file.
 Inherited output outside the writable roots is mounted read-only. A running persistent shell
 keeps the mounts it started with.
@@ -101,7 +101,7 @@ keeps the mounts it started with.
   `owned_paths`.
 - `native-storage-format.md`, `session-deletion-and-fork.md`, `session-files.md` §11, the
   Attachments, WorkspaceTools and shell-session designs and the CLI tables are updated under
-  their owners after acceptance. The table has an index on `path`; `.dim/exec` is removed by
+  their owners after acceptance. The table has an index on `path`; `.lacus/exec` is removed by
   HostPlatform under the same last-owner rule.
 - No Timeline event is added; the table is storage state. The decision reverses the S5c rejection
   of keeping a source's output for its forks, as recorded in `session-deletion-and-fork.md`.

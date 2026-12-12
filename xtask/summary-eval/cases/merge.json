@@ -2,7 +2,7 @@
   "id": "merge",
   "description": "An earlier summary plus a new transcript",
   "contextWindow": null,
-  "earlierSummary": "The user is adding the compaction.json setting to the product summary strategy. Agreed: the file lives in the product home, is read through FileStorage at the start of each compaction, and unknown members are rejected. The provider's effort mapping moves into reasoning_config in dim-agent-capabilities, and the summarizer applies it after resolving the chunk's connection. Decided earlier: the target summary length is not shipped until the evaluation runs.",
+  "earlierSummary": "The user is adding the compaction.json setting to the product summary strategy. Agreed: the file lives in the product home, is read through FileStorage at the start of each compaction, and unknown members are rejected. The provider's effort mapping moves into reasoning_config in lacus-agent-capabilities, and the summarizer applies it after resolving the chunk's connection. Decided earlier: the target summary length is not shipped until the evaluation runs.",
   "messages": [
     {
       "role": "user",

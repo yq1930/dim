@@ -4,7 +4,7 @@ The PromptSources plugin registers PromptRegistry and PromptSources in every Ses
 
 ## PromptRegistry
 
-Owner: [prompt_registry.rs](../../../../crates/dim-agent-capabilities/src/prompt_registry.rs).
+Owner: [prompt_registry.rs](../../../../crates/lacus-agent-capabilities/src/prompt_registry.rs).
 Keeps the Session's prompt sources, which parts register with it by name, and
 serves them as the Session PromptHost and as the initial configuration that
 adopts every registered source plus the Session-selected model.
@@ -47,7 +47,7 @@ checks `system_is_static_and_instructions_and_environment_arrive_as_inputs`.
 
 ## PromptSources
 
-Owner: [prompt_sources.rs](../../../../crates/dim-agent-capabilities/src/prompt_sources.rs).
+Owner: [prompt_sources.rs](../../../../crates/lacus-agent-capabilities/src/prompt_sources.rs).
 Provides named base, Session, environment/date and user/project instruction
 sources for PromptRegistry; source loading is separate from branch adoption.
 
@@ -59,7 +59,7 @@ sources for PromptRegistry; source loading is separate from branch adoption.
 | `S:SessionConfig` | Working directory and Session context. |
 | `S:PromptRegistry` | Register each of its sources by name, until this part unloads. |
 
-The policy texts — `dim/base`'s identity and rules, the shell guidance and the
+The policy texts — `lacus/base`'s identity and rules, the shell guidance and the
 file-encoding guidance — are the plugin's factory configuration: an optional
 member each, the built-in text in force when none is set. The product installs
 the plugin without a configuration, so its texts are the built-in ones; a
@@ -82,7 +82,7 @@ The environment source reads `HostPlatform::exec_shell()` on each load, so the
 existing refresh/adoption flow also picks up exec shell preference changes.
 Explicit refresh, like periodic checks, refreshes only instructions, environment
 and date. Base and Session System entries stay adopted. Profile adoption uses
-`session_entry` to construct or revoke the same `dim/session` entry as creation.
+`session_entry` to construct or revoke the same `lacus/session` entry as creation.
 
 ### Rule check
 
@@ -114,7 +114,7 @@ None (§4 rule 8). Existing source refresh and adoption cover shell changes.
 
 ## PromptSourcesBranch
 
-Owner: [prompt_sources.rs](../../../../crates/dim-agent-capabilities/src/prompt_sources.rs).
+Owner: [prompt_sources.rs](../../../../crates/lacus-agent-capabilities/src/prompt_sources.rs).
 Periodically compares checked instruction, environment and date sources against
 the branch's adopted prompt entries and asks Prompt to adopt differences.
 

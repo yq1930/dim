@@ -1,15 +1,15 @@
 # TypeScript plugin authoring
 
-This guide is the current TypeScript binding of [How Dim uses rutis](design/rutis-usage.md) and the
+This guide is the current TypeScript binding of [How Lacus uses rutis](design/rutis-usage.md) and the
 [plugin contract](design/plugin-contract.md) ([ADR 006](adr/006-plugin-contract.md)). Those documents
-state the rules in any language; this guide shows how to write them today. Dim is unreleased, so
+state the rules in any language; this guide shows how to write them today. Lacus is unreleased, so
 shapes change with the phase that needs them, together with this guide.
 
-Dim loads trusted JavaScript/TypeScript plugins through rutis. Match `@arcships/rutis`
+Lacus loads trusted JavaScript/TypeScript plugins through rutis. Match `@arcships/rutis`
 to the host's pinned runtime: main uses 0.19.3.
-Use type-only imports from `lacus/plugin` for Dim's implemented named services.
+Use type-only imports from `lacus/plugin` for Lacus's implemented named services.
 These declarations add no runtime wrapper or service.
-The source declaration is [npm/plugin.d.ts](../npm/plugin.d.ts). The types of the services Dim's
+The source declaration is [npm/plugin.d.ts](../npm/plugin.d.ts). The types of the services Lacus's
 Rust types serve to other languages are generated into
 [npm/branch-services.d.ts](../npm/branch-services.d.ts) and re-exported through the same entry
 point as `Services`.
@@ -125,7 +125,7 @@ config or a process object. It cannot skip an instance: a part that one Session'
 configuration turns off still gets a copy there, which reads that configuration and does no work.
 
 Each copy reads plain names, and the framework resolves every name to the nearest enclosing
-instance of the name's group ([How Dim uses rutis §3.5](design/rutis-usage.md#35-how-each-runtime-resolves-a-name)):
+instance of the name's group ([How Lacus uses rutis §3.5](design/rutis-usage.md#35-how-each-runtime-resolves-a-name)):
 `timelineIdentity` in a branch part is that branch's, `sessionIdentity` in a Session or branch part
 is the enclosing Session's, and `settings` is the process's. A part that names a service of a group
 it is not registered inside cannot be built there: the instance mounts no copy of it, and the
@@ -139,7 +139,7 @@ Which names a part declares:
 - **Provided for its instance:** list the name in the part's `provides`, and in the row's
   `instanceNames` with its group, `"session"` or `"branch"`. The catalog is fixed before the
   runtime starts, so this is the one thing the row declares about its parts
-  ([How Dim uses rutis §2](design/rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)):
+  ([How Lacus uses rutis §2](design/rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts)):
   the host registers each name in its group, every Session or branch has its own copy, and the other
   parts of that instance, in any language, read it by name. A name is declared once: one that is
   already a service, or that two rows list, fails the configuration.
@@ -157,7 +157,7 @@ branch, the second fails with rutis's duplicate-provider error.
 The host adds no check of its own beyond the configuration's shape. The row's `provides` must equal
 the module's declaration, and its `inject`, if given, lists the names the module injects. A row has
 no `group`. Python plugins take the same form with `define_plugin`
-([How Dim uses rutis, appendix B](design/rutis-usage.md#appendix-b-typescript-and-python-binding)).
+([How Lacus uses rutis, appendix B](design/rutis-usage.md#appendix-b-typescript-and-python-binding)).
 
 ## Plugin shape and lifetime
 
@@ -304,7 +304,7 @@ not encode an `AbortSignal` as this argument.
 Native storage locking and durability do not make remote side effects atomic.
 After an uncertain external outcome, use that system's reconciliation contract
 before retrying. Full semantics and fixed storage error codes are in
-[trusted plugin storage](../crates/dim-app-server/README.md#trusted-plugin-storage).
+[trusted plugin storage](../crates/lacus-app-server/README.md#trusted-plugin-storage).
 
 ## Business configuration
 
@@ -390,7 +390,7 @@ for owners that do not need notifications. See the
 [event contract](design/appserver/settings-service.md#44-events); no separate
 subscription service or polling loop is needed.
 
-Dim provides no credential service. A secret such as an API key is your
+Lacus provides no credential service. A secret such as an API key is your
 plugin's business: keep it as an ordinary field of your source, or store and
 encrypt it yourself. A field the user fills in belongs in `userFile` (not
 `projectFile`) and in `userOnly`; mark a credential `writeOnly: true` in its schema, so the
@@ -466,7 +466,7 @@ namespaces with the Session's `sessionMethods`. The host configures plugin rows 
 row the same `inject` and `provides` the module declares. Neither tools nor method namespaces are
 in `provides`: a part registers each from its code. The plugin registers this part for `session`
 ([One row per plugin](#one-row-per-plugin)). The public
-[embedding example](../crates/dim-app-server/examples/session_typescript.rs)
+[embedding example](../crates/lacus-app-server/examples/session_typescript.rs)
 shows the row input and actual Session calls.
 
 ```ts
@@ -568,7 +568,7 @@ JavaScript part unloads: `report` replies with interruption, while `drain` prese
 the provider's reply. No business task in this example runs during `apply`.
 
 **Your declaration is yours to mark.** The model reads your tool's declaration and
-results exactly as you write them: Dim carries them and owns none of their words.
+results exactly as you write them: Lacus carries them and owns none of their words.
 The description's guidance is policy; its schema, its result format and its
 refusal codes are protocol ([model-facing prompts §4](design/model-prompts.md#4-protocol-and-policy)).
 A protocol change lands with the behaviour and the flow that asserts it; a policy
@@ -664,7 +664,7 @@ critical ordered branch consumption.
 
 Since rutis 0.11, integer values beyond ±(2^53−1) cross into TypeScript as `bigint`,
 including integers nested in model-supplied tool arguments or event data. Ordinary
-Dim sequence and millisecond timestamp values remain within the safe-number range.
+Lacus sequence and millisecond timestamp values remain within the safe-number range.
 The SDK's `JsonValue` describes JSON-only values and does not model this bridge
 `bigint` case; a declared `JsonValue` is not proof that incoming tool or event data can be
 JSON-encoded unchanged.
@@ -676,7 +676,7 @@ it to a compatible owner.
 
 ## Ordered branch consumption
 
-Dim serves its Rust branch services to other languages by name. Import their generated types from
+Lacus serves its Rust branch services to other languages by name. Import their generated types from
 `lacus/plugin`; no per-service adapter or branch setup call is needed. A part registered for
 `branch` runs in each branch of its Session and reads that branch's `dispatcher`, `branchLifecycle`,
 `timeline` and `timelineIdentity`. Keep Session tools, client methods and observers in Session
@@ -855,7 +855,7 @@ branch's.
 
 - **Provider in Rust:** a Rust service that crosses languages is in the host's catalog with its
   group. Its methods take and return serde data, and its errors are thrown as `RustError` values
-  with the type's name and the variant's `code`. Its TypeScript type is in `Services` when Dim
+  with the type's name and the variant's `code`. Its TypeScript type is in `Services` when Lacus
   defines it; a service another Rust part defines has its own declarations.
 - **Provider in Python or TypeScript:** the host registers the name in its group from the
   provider's row: its `instanceNames` for a Session or branch name, or its `provides` for a process
@@ -866,7 +866,7 @@ branch's.
 
 Python rows are named `py:<module>` and run in the host's Python runtime (Python 3.12 or later)
 when one is configured;
-the Python binding is in [How Dim uses rutis, appendix B](design/rutis-usage.md#appendix-b-typescript-and-python-binding).
+the Python binding is in [How Lacus uses rutis, appendix B](design/rutis-usage.md#appendix-b-typescript-and-python-binding).
 An unmodified plugin for rutis's Cordis 4 (`@deepseek-ai/cordis`) can be registered as a part:
 pass the plugin module, or its object or function, to `registerDefinition`, and its `inject` and
 `ctx.get(name)` resolve to its own instance's copies.

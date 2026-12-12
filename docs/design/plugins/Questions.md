@@ -56,11 +56,11 @@ Contracts depended on, all implemented on `main`:
 | Contract | Owner | Status |
 | --- | --- | --- |
 | Tool registration with `toolRegistry`, offered while its registering part is loaded ([session-boundary A.5](../contracts/session-boundary.md#a5-tool-contribution)) | ToolRegistry | Implemented (#241, #382) |
-| Tool call execution: the call's `ToolExecutionContext.branchId` and `requestId` (the `request_id` of its `step/tool-call`), one cancel token per batch cancelled by `stop/interrupt` and by ToolExecutor's unload, a returned result kept when the cancel comes later, `HostError::Cancelled(reason)` written as an error result with `reason` as its text, reload-settled results that fail the turn ([tool_executor.rs](../../../crates/dim-agent-capabilities/src/tool_executor.rs)) | ToolExecutor | Implemented |
+| Tool call execution: the call's `ToolExecutionContext.branchId` and `requestId` (the `request_id` of its `step/tool-call`), one cancel token per batch cancelled by `stop/interrupt` and by ToolExecutor's unload, a returned result kept when the cancel comes later, `HostError::Cancelled(reason)` written as an error result with `reason` as its text, reload-settled results that fail the turn ([tool_executor.rs](../../../crates/lacus-agent-capabilities/src/tool_executor.rs)) | ToolExecutor | Implemented |
 | `sessionMethods` with `MethodDecl {name, mutating, interruption, progress}` ([session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)) | Rpc, runtime | Implemented (C1) |
 | `SessionConfig.interactive`, absent means `true` ([session access A.3](../contracts/session-access.md#a3-sessionconfig-fields)) | Agents | Implemented (C2) |
-| `step/tool-call` and `step/tool-result` data contracts (both carry `request_id`) and their `session.event` forwarding, every branch, v2 and v3 ([tree_protocol.rs](../../../crates/dim-app-server/src/tree_protocol.rs)); `session.history` per branch; `session.stop {sessionId, branchId}` | Timeline, Rpc | Implemented |
-| Permission risk category `session` ([permission.rs](../../../crates/dim-agent-capabilities/src/permission.rs)) | Permission | Implemented |
+| `step/tool-call` and `step/tool-result` data contracts (both carry `request_id`) and their `session.event` forwarding, every branch, v2 and v3 ([tree_protocol.rs](../../../crates/lacus-app-server/src/tree_protocol.rs)); `session.history` per branch; `session.stop {sessionId, branchId}` | Timeline, Rpc | Implemented |
+| Permission risk category `session` ([permission.rs](../../../crates/lacus-agent-capabilities/src/permission.rs)) | Permission | Implemented |
 
 Contracts defined here: the `ask_user` tool (declaration, input schema, result text), `session.question.respond` and its errors, and the client rule that derives a pending question from history.
 
@@ -132,7 +132,7 @@ A client keeps the call's `requestId` with its prompt and sends it back with the
 
 `ask_user` is declared as in any Session. Its handler reads `SessionConfig.interactive` per call; when it is `false` (Sessions created by `session.create {interactive: false}` or by `sessions.launch`, which Scheduler and Workflow runs use), the call returns at once with an error result saying that no one can answer and the model should proceed without asking (A.1). No entry is registered, so `respond` finds nothing.
 
-`dimcode exec` creates and attaches to an **interactive** Session; it is that Session's interaction client and does not change `interactive` ([CLI commands](../cli-commands.md#execution-and-jsonl-output)). When it has no terminal input it treats a question as it treats an approval: it stops the turn and exits with code 3 (A.5, A8). Approvals in non-interactive Sessions keep Approval's existing owner-side policy ([sessions-service D10](../appserver/sessions-service.md)); Questions does not decide it.
+`lacus exec` creates and attaches to an **interactive** Session; it is that Session's interaction client and does not change `interactive` ([CLI commands](../cli-commands.md#execution-and-jsonl-output)). When it has no terminal input it treats a question as it treats an approval: it stops the turn and exits with code 3 (A.5, A8). Approvals in non-interactive Sessions keep Approval's existing owner-side policy ([sessions-service D10](../appserver/sessions-service.md)); Questions does not decide it.
 
 ### 3.4 Client protocol
 
@@ -286,7 +286,7 @@ None. Every mechanism Questions uses is implemented (§1). Considered and not ra
 | --- | --- | --- |
 | Timeline, Dispatcher, ToolExecutor, Rpc | None | The tool-call lifecycle already carries the question and the answer |
 | Public content added | The `ask_user` tool, `session.question.respond`, the pending-question client rule | The feature's own entry points |
-| `dimcode` CLI | Render questions of every branch from `session.event` (today only `main` events are shown), answer them, and extend exit code 3 to "interactive approval or answer required" (A.5) | The client side of the feature |
+| `lacus` CLI | Render questions of every branch from `session.event` (today only `main` events are shown), answer them, and extend exit code 3 to "interactive approval or answer required" (A.5) | The client side of the feature |
 | [Overview](../overview.md), [plugin index](README.md) | Questions is a Session part only | §1 |
 | [Hooks](Hooks.md) | No longer names `question/asked`; a notification for a pending question would observe the `ask_user` call and is an open question there (Hooks Appendix F) | Hooks design (#143) |
 | [Notifications](Notifications.md) | A "question pending" notice starts from the `ask_user` `step/tool-call` and ends with its result | Updated |

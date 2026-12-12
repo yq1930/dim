@@ -23,7 +23,7 @@ The TUI registers 36 commands and several interaction flows that the web workspa
 | P3 | Session agent switch | `/agent` | Default agent in Settings only | `agent.list`, `session.agent.update` | Planned |
 | P3 | Session permission controls | `/permissions` | Permission preset picker, with process isolation linked to its existing settings; see [Web workspace §4](web-workspace.md#4-frontend) | `session.permission.get`, `session.permission.update`, `permission/changed` | Implemented |
 | P3 | Hooks settings | `/hooks` | No page | `hooks.catalog`, `hooks.save`, `hooks.set_enabled` | Needs a Settings allowlist change |
-| P3 | Jump to a message | `/timeline` | Implemented as dim-agent's message rail on the timeline (`/timeline` is not offered: dim-agent has no such command) | None | Implemented |
+| P3 | Jump to a message | `/timeline` | Implemented as lacus-agent's message rail on the timeline (`/timeline` is not offered: lacus-agent has no such command) | None | Implemented |
 | P3 | Session MCP state | `/mcp` | Global MCP settings only | `session.mcp`, `session.mcp.state` | Planned |
 
 Ranking rule: a gap that stops a run (P0) comes first. Gaps that need only one existing method and no new UI decision come next (P1). Gaps that need protocol checks or new composer controls follow (P2). Settings pages and secondary views come last (P3).
@@ -43,7 +43,7 @@ Ranking rule: a gap that stops a run (P0) comes first. Gaps that need only one e
 - "Always allow" appears when the server supports `permission.rules` and `permission.set_rules`, and the call is `exec` or `execute` with one simple command (no `; & | \` ( ) < > $` or line breaks). It writes an exact allow rule for the command's words unless an identical rule exists, then answers `allow`. A revision conflict or failed write leaves the approval open and shows the error.
 - "Allow for this session" appears for `read`, `write` and `edit` calls with a `path`. It calls `session.grants.add` with kind `file` and mode `read` or `write`, then answers `allow`. If the grant is not saved, the approval stays open and the error shows.
 
-These two rules match the TUI's behavior in `crates/dim-cli/src/permission.rs` and `session_host.rs`, except that the TUI still allows once when a rule write fails. The web prompt does not, so a failed write never turns into an unplanned allow.
+These two rules match the TUI's behavior in `crates/lacus-cli/src/permission.rs` and `session_host.rs`, except that the TUI still allows once when a rule write fails. The web prompt does not, so a failed write never turns into an unplanned allow.
 
 The web prompt saves only the exact rule. The TUI also accepts a prefix rule typed by the user; that stays open.
 
@@ -61,7 +61,7 @@ All P2 items are implemented or dropped (`/fast`). Remaining P3 items are listed
 
 - `npm run typecheck` and `node --test` over the existing web tests.
 - A scratch replay of recorded `session.event` sequences through the projection, covering a question that is answered, declined, and settled by another client.
-- A browser check against a running `dimcode web` with an offline model that calls `ask_user` and an approval for `exec` and `read`.
+- A browser check against a running `lacus web` with an offline model that calls `ask_user` and an approval for `exec` and `read`.
 
 ## 6. Out of scope
 

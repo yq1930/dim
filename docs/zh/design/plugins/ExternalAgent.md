@@ -2,9 +2,9 @@
 
 Status: Draft（第二次重设计，#145）。它取代 #182 的模型框架。维护者的决定记录在[附录 F](#附录-f-已记录的决定)；Ready 前仍缺的内容列在 [§10](#10-ready-状态)。总体设计：[overview §4](../overview.md#4-插件目录)；范围：[ADR 002](../../adr/002-plugin-scope.md)（进程，每节点一个桥接行）。阶段：P3。语言：TypeScript 优先（[overview 附录 C](../overview.md#附录-c-实现语言)）。
 
-ExternalAgent 让 Session 的模型把工作委派给本机安装的编码 agent（Claude Code、Codex、Cursor、OpenCode、ZCode 等），方式与委派给子 agent 相同。外部 agent 是**子 agent，不是模型**：委派的 Session 保留自己的模型，通过 Collaboration 的 `agent` 工具把任务交给外部 agent，之后以成员结果的形式收到它的最终报告。外部 agent 在自己的对话和自己的工具中工作；dim 从不把它的输出当作 dim 的模型输出。
+ExternalAgent 让 Session 的模型把工作委派给本机安装的编码 agent（Claude Code、Codex、Cursor、OpenCode、ZCode 等），方式与委派给子 agent 相同。外部 agent 是**子 agent，不是模型**：委派的 Session 保留自己的模型，通过 Collaboration 的 `agent` 工具把任务交给外部 agent，之后以成员结果的形式收到它的最终报告。外部 agent 在自己的对话和自己的工具中工作；Lacus 从不把它的输出当作 Lacus 的模型输出。
 
-ExternalAgent 是 Collaboration（dim 既有的子 agent 机制，[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)）的又一种**成员 kind**，不是并行的另一套机制。Collaboration 继续拥有委派：`agent` 工具、leader 的 `collaboration/*` 事实、`dim-agent-report` 唤醒输入、取消、重载结算和 leader 的 Session hold。ExternalAgent 提供成员：启动外部对话、把任务和消息带给它、上报活动和权限询问、返回最终文本，并拥有保存外部 session id 的成员记录。外部 agent 为自己的动作请求权限时，询问走 Collaboration 的成员审批路径（#29，由 #19 决定）到达 leader 的模型；leader 的决定是一次普通工具调用，受 leader 自己的 Approval 和 Permission 约束。Agent 进程位于 loader 管理的每节点桥接行中。所有契约都是语言中立的命名服务（[ADR 002 D5](../../adr/002-plugin-scope.md#d5-合同语言中立)）；Rust 形式见[附录 G](#附录-g-rust-绑定)。
+ExternalAgent 是 Collaboration（Lacus 既有的子 agent 机制，[collaboration.rs](../../../../crates/lacus-app-server/src/collaboration.rs)）的又一种**成员 kind**，不是并行的另一套机制。Collaboration 继续拥有委派：`agent` 工具、leader 的 `collaboration/*` 事实、`lacus-agent-report` 唤醒输入、取消、重载结算和 leader 的 Session hold。ExternalAgent 提供成员：启动外部对话、把任务和消息带给它、上报活动和权限询问、返回最终文本，并拥有保存外部 session id 的成员记录。外部 agent 为自己的动作请求权限时，询问走 Collaboration 的成员审批路径（#29，由 #19 决定）到达 leader 的模型；leader 的决定是一次普通工具调用，受 leader 自己的 Approval 和 Permission 约束。Agent 进程位于 loader 管理的每节点桥接行中。所有契约都是语言中立的命名服务（[ADR 002 D5](../../adr/002-plugin-scope.md#d5-合同语言中立)）；Rust 形式见[附录 G](#附录-g-rust-绑定)。
 
 ## 0. 为什么是 Collaboration 成员
 
@@ -12,7 +12,7 @@ ExternalAgent 是 Collaboration（dim 既有的子 agent 机制，[collaboration
 | --- | --- | --- |
 | **外部 agent 作为又一种 Collaboration 成员 kind**（本设计） | Collaboration 每次调用按 kind 查找成员提供方，把既有操作路由给它；ExternalAgent 实现该提供方 | 选定（D1）：模型只看到一个委派入口，detached work 只保留一个所有者，其契约已经覆盖投递、结果、唤醒、取消、关闭、重载和重启（[事件驱动流程 §3](../../../architecture/rust-agent/event-driven-flows.md)）。持久化的 `collaboration/*` 数据不变 |
 | 由 ExternalAgent 拥有、带自己的 detached-work 事件的 `external_agent` 工具 | 第二个 request/result/wake/cancel 所有者和第二个子 agent 工具 | 拒绝：重复 Collaboration 的所有者规则 |
-| 由外部 agent 运行其轮次的成员 Session（#182 框架） | Provider 条目、model kind 以及 ModelHost/ModelProvider 改动，使 agent 的工作表现为 dim 模型输出 | 维护者拒绝：外部 agent 是子 agent，不是模型 |
+| 由外部 agent 运行其轮次的成员 Session（#182 框架） | Provider 条目、model kind 以及 ModelHost/ModelProvider 改动，使 agent 的工作表现为 Lacus 模型输出 | 维护者拒绝：外部 agent 是子 agent，不是模型 |
 
 相对 #182 的变化（本设计取代它）：
 
@@ -20,10 +20,10 @@ ExternalAgent 是 Collaboration（dim 既有的子 agent 机制，[collaboration
 | --- | --- |
 | Provider 条目 `external-agent:<node>:<agent>`、`modelKind:external-agent`、`ModelConnection::Kind`、`ModelCallScope`、ModelHost 查找 | 删除。没有 Provider、Aimux、ModelProvider 或 chunk 映射补充 |
 | 由 ExternalAgent 写入的、带外部模型的 Agents profile | 删除。Collaboration 从 ExternalAgent 的目录列出外部 agent |
-| 从调用分支 Timeline 做投递决定（记录、cursor、对话初始化） | 删除。成员只收到自己的任务和团队消息，与 dim 成员相同 |
+| 从调用分支 Timeline 做投递决定（记录、cursor、对话初始化） | 删除。成员只收到自己的任务和团队消息，与 Lacus 成员相同 |
 | `external_agent_allow` / `external_agent_reject` 工具、Session 部分和客户端路径 | 删除。询问走 Collaboration 的成员审批路径（§3.2）；ExternalAgent 没有 Session 部分 |
 | SessionTitle 和 AuxiliaryModel 对 `external-agent:*` 模型的排除 | 删除，设计和 SessionTitle 包中都已删除 |
-| 仅内存的对话记录 | 成员只持久化 `{leaderSessionId, agentId, extSessionId, cwd}`，在 ExternalAgent 重载或 dim 重启后用 ACP `session/load` 或 CLI resume 重新打开（§2、§3.5、D5）。对话内容属于外部 agent |
+| 仅内存的对话记录 | 成员只持久化 `{leaderSessionId, agentId, extSessionId, cwd}`，在 ExternalAgent 重载或 Lacus 重启后用 ACP `session/load` 或 CLI resume 重新打开（§2、§3.5、D5）。对话内容属于外部 agent |
 | 保留 | 挂接到 ExternalAgent 的每节点桥接 loader 行、ExternalAgent 自己发出的通知、Settings 中的业务配置、共享 ACP schema |
 
 ## 1. 结构
@@ -72,7 +72,7 @@ Collaboration 是原生实现，每次调用按名称查找 `collaborationMember
 | `ExternalAgentBridge` | 进程行，每个运行 agent 的节点一个 | `externalAgentNodes`；该节点的 HostPlatform exec-argv 辅助 | 不按名称提供；通过 `attach` 按引用提供 `BridgeHandle` |
 | Collaboration（变更，§9.2） | 既有进程、Session 和分支部分 | 每次调用查找成员提供方 | 把非 Session 成员的操作路由到其 kind 的提供方 |
 
-**依赖的契约。** [`pluginFiles`](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)（存储信封版本 1，安装器预置目录 `external-agent/` 下的一个文件）；Collaboration 的 `agent` 工具、`collaboration/*` 事件和 detached-work 行为，以及 §9.2 的变更和 §9.3 的成员审批路径；Settings 的类型化写入和 `settings.changed`；Session 广播通知及 §9.1 的 TypeScript 绑定；通过 #4 提供的进程行和管理方法（[process TypeScript](../../../design/process-typescript.md)）；每个节点的 HostPlatform exec-argv 辅助和隔离（overview 附录 B，P3）；`SessionConfig.resourceNode`（P3）；向链接节点导出 `externalAgentNodes` 的 rutis 链路。
+**依赖的契约。** [`pluginFiles`](../../../../crates/lacus-app-server/README.md#trusted-plugin-storage)（存储信封版本 1，安装器预置目录 `external-agent/` 下的一个文件）；Collaboration 的 `agent` 工具、`collaboration/*` 事件和 detached-work 行为，以及 §9.2 的变更和 §9.3 的成员审批路径；Settings 的类型化写入和 `settings.changed`；Session 广播通知及 §9.1 的 TypeScript 绑定；通过 #4 提供的进程行和管理方法（[process TypeScript](../../../design/process-typescript.md)）；每个节点的 HostPlatform exec-argv 辅助和隔离（overview 附录 B，P3）；`SessionConfig.resourceNode`（P3）；向链接节点导出 `externalAgentNodes` 的 rutis 链路。
 
 **这里定义的契约。** 成员提供方契约 `collaborationMembers:<kind>`（与 Collaboration 共同定义，§9.2）及其 `external-agent` 实现；成员存储 payload 格式 1（§2）；`externalAgentNodes` 和 `BridgeHandle`；`externalAgent.activity` 通知；业务配置和方法 `external_agents.*`；与 [AcpGateway](AcpGateway.md) 共享的 ACP schema 和一致性套件（客户端侧）。
 
@@ -118,7 +118,7 @@ LiveMember {                    // 仅内存，进程存在期间
 
 如果 `accepted` 后的写入失败，ExternalAgent 取消该轮，`run` 以存储错误码拒绝 `member_create_failed`；不存在成员。`started` sink 调用本身失败（Collaboration 丢弃了调用）时同样处理：ExternalAgent 取消该轮并删除新记录。
 
-**Timeline。** ExternalAgent 不写任何 Timeline，也不声明事件。Leader 分支只得到 Collaboration 的普通事实：`collaboration/request`、`collaboration/delivered`、`collaboration/message`、`collaboration/cancel`、`collaboration/close`、`collaboration/result`、`dim-agent-report` 输入，以及询问所需的成员审批路径的输入、工具调用和审批事实。它们的数据格式不变：外部成员创建时是 `CollaborationTarget::Agent { agent_id: "external-agent:<node>:<agent>" }`，之后是 `Member { agent_id, session_id: <extSessionId> }`。
+**Timeline。** ExternalAgent 不写任何 Timeline，也不声明事件。Leader 分支只得到 Collaboration 的普通事实：`collaboration/request`、`collaboration/delivered`、`collaboration/message`、`collaboration/cancel`、`collaboration/close`、`collaboration/result`、`lacus-agent-report` 输入，以及询问所需的成员审批路径的输入、工具调用和审批事实。它们的数据格式不变：外部成员创建时是 `CollaborationTarget::Agent { agent_id: "external-agent:<node>:<agent>" }`，之后是 `Member { agent_id, session_id: <extSessionId> }`。
 
 **不在 Timeline 中**（原则 §4 规则 9）：配置、挂接、成员记录（在成员存储中）、活动、进程。客户端通过通知看到活动。
 
@@ -143,20 +143,20 @@ sequenceDiagram
   B-->>X: text、thought、activity（同时发通知）
   B-->>X: turn 解析为 end_turn
   X-->>C: run 解析为 {outcome: completed, text}
-  C->>L: collaboration/result，然后 dim-agent-report 输入（Steer）
+  C->>L: collaboration/result，然后 lacus-agent-report 输入（Steer）
 ```
 
 1. Leader 的模型用外部 `agentId` 调用 `agent` `request`（新成员），或用已有外部成员的 `agentId` + `extSessionId`（下一个任务）。Collaboration 照旧写 `collaboration/request`。
 2. Collaboration 按 agent id 的 kind 查找提供方并调用 `run`，一直等待它结算。ExternalAgent 检查条目（已启用、节点已挂接、节点等于 leader 的资源节点、存储可用），创建或复用成员，并用任务文本启动外部轮次。收到 `accepted` 后写记录并发 `started {extSessionId}`，Collaboration 写 `collaboration/delivered`；工具调用返回。`started` 前的拒绝变成 `collaboration/delivered Error`，携带 Collaboration 的错误码和 ExternalAgent 的 detail。`started` 前的停止调用 `cancel {requestId}`；ExternalAgent 停止启动，不写记录。
 3. 请求是 Collaboration 拥有的 detached work：它持有 leader Session，leader 的轮次中断不会停止它，它的结果会唤醒 leader。
 4. 运行期间，`append` 消息保存在内存中，当前 prompt 结束时作为同一对话的后续 prompt 发送；`steer` 消息让 ExternalAgent 调用 handle 的 `cancel`，等该轮结束后再用消息重新 prompt。prompt 结束且没有待发消息时，请求完成。
-5. `run` 以 outcome 和最终文本解析（A3）。Collaboration 完全按 Session 成员的方式写 `collaboration/result` 和 `dim-agent-report` 输入。
+5. `run` 以 outcome 和最终文本解析（A3）。Collaboration 完全按 Session 成员的方式写 `collaboration/result` 和 `lacus-agent-report` 输入。
 
 成员在 leader 的 cwd 和 leader 的资源节点上工作，与 Collaboration 的 Session 成员相同。一个成员同一时间只做一个任务：对运行中的成员调用 `run` 会以 `busy` 拒绝。
 
 ### 3.2 权限询问
 
-Agent 自己的动作不是 dim 工具调用，所以 dim 的 Approval 不接纳它（[ADR 003](../../adr/003-approval-scope.md) D1）。它是成员的工作，#19 已决定成员审批去向：作为输入进入 leader 分支，由 leader 的模型用 Collaboration 工具决定，该调用经过 leader 自己的 Approval 和 Permission（[overview 附录 B](../overview.md#附录-b-现有插件的补充)，Collaboration）。外部成员的询问使用同一路径（D2）。
+Agent 自己的动作不是 Lacus 工具调用，所以 Lacus 的 Approval 不接纳它（[ADR 003](../../adr/003-approval-scope.md) D1）。它是成员的工作，#19 已决定成员审批去向：作为输入进入 leader 分支，由 leader 的模型用 Collaboration 工具决定，该调用经过 leader 自己的 Approval 和 Permission（[overview 附录 B](../overview.md#附录-b-现有插件的补充)，Collaboration）。外部成员的询问使用同一路径（D2）。
 
 ```mermaid
 sequenceDiagram
@@ -253,7 +253,7 @@ Collaboration 的事实决定到达 leader 的一切顺序；ExternalAgent 的�
 | 询问等待 leader 决定时取消 | — | 询问以 `cancelled` 结束；未应用的询问输入撤回；之后的决定 `not_pending`；报告 `cancelled` | ExternalAgent、Collaboration |
 | 决定在取消前已准入 | — | 先投递给 agent，再取消 | ExternalAgent |
 | Leader 处于 ReadOnly | — | `agent` 工具未分类，ReadOnly 不能调用；不能委派 | Permission |
-| 询问长时间待决 | — | 没有 dim 超时；leader 可以取消（A7） | Leader |
+| 询问长时间待决 | — | 没有 Lacus 超时；leader 可以取消（A7） | Leader |
 | 运行时追加消息 | `collaboration/message` | 保存在内存；作为同一请求的下一个 prompt 发送 | ExternalAgent |
 | 运行时 steer 消息 | `collaboration/message` steer | 调用 handle `cancel`；轮次结束后该消息作为下一个 prompt；已产生的文本留在 activity 中 | ExternalAgent |
 | `cancel {requestId}` 在 steer 等待重新 prompt 时到达 | cancel < re-prompt | `run` 解析为 `cancelled`；持有的 steer 消息丢弃 | ExternalAgent |
@@ -282,14 +282,14 @@ Collaboration 的事实决定到达 leader 的一切顺序；ExternalAgent 的�
 | `request` 被拒绝 | Collaboration 的拒绝文本，例如 `member_create_failed: codex is not enabled on build-box`、`member_create_failed: node build-box is unavailable`、`member_create_failed: codex needs its own login (run "codex login" on build-box)`、`busy: ...`、`team_member_not_found: ...` |
 | 进度 | 不推入上下文。`read` 返回成员当前或最近一次请求的 activity，`{entries: [{seq, kind: "text" \| "thought" \| "tool" \| "ask", ...}], nextCursor}`；进程结束后，更早的活动不保留 |
 | 权限询问 | Collaboration 的成员审批输入（§3.2），包含 agent、成员、动作 title、kind 和 detail |
-| 最终报告 | `dim-agent-report` 输入：`Status: completed\|failed\|cancelled.`、最终文本预览，以及如何用 `result` 读取完整结果 |
+| 最终报告 | `lacus-agent-report` 输入：`Status: completed\|failed\|cancelled.`、最终文本预览，以及如何用 `result` 读取完整结果 |
 | `result` | 来自 leader 自己的 `collaboration/result` 的 `{"resultId", "result": {agentId, extSessionId, text, outcome}}` |
 | 取消 | 工具返回 `{"status": "cancelled", ...}`，然后 `cancelled` 报告 |
 | 启动后的错误 | `failed` 报告，原因写明（`external agent exited`、`node build-box disconnected`、`external agent reloaded; the member can take a new task`、`refusal`、`max_turn_requests`） |
 | Restore 失败 | `restore_failed: could not restore the conversation of Codex (build-box): ...; the member record is kept` |
 | Provider 或节点不可用 | `closed: member provider external-agent is unavailable; try again later`（Collaboration 的通用文本）或 `closed: node build-box is unavailable; try again later`（提供方的 detail） |
 
-外部 agent 只看到自己的任务文本、团队消息（每条带发送者前缀：leader，或按名字的队友，§9.2）和自己的对话。它从不看到 leader 的历史、dim prompt、工具声明或其他插件数据。Leader 的上下文只在报告和询问输入被应用后持有它们，撤回的询问输入从不进入。
+外部 agent 只看到自己的任务文本、团队消息（每条带发送者前缀：leader，或按名字的队友，§9.2）和自己的对话。它从不看到 leader 的历史、Lacus prompt、工具声明或其他插件数据。Leader 的上下文只在报告和询问输入被应用后持有它们，撤回的询问输入从不进入。
 
 ## 6. 接口（摘要）
 
@@ -304,7 +304,7 @@ Collaboration 的事实决定到达 leader 的一切顺序；ExternalAgent 的�
 
 **流式调用。** `run` 和 `BridgeHandle.turn` 产生项目序列。在 rutis-bridge 0.16.0 上，它们是 `async` 方法，请求按引用携带 sink 函数（`onEvent`、`onUpdate`）：被调方每个项目调用一次 sink，并在下一次前 await 每次调用；序列结束时调用解析，出错时以结束它的错误拒绝。它们不接受 AbortSignal：abort 会连同迟到回复一起丢弃调用，所以取消是单独的 `cancel` 方法，调用一直 await 到结束。已关闭的引用使调用失败。
 
-**客户端。** `agentId` 含 `:` 的成员是提供方成员（`<kind>:<rest>`）；Agents 的 id 是 UUID（[agents.rs](../../../../crates/dim-app-server/src/agents.rs) `create`），从不含 `:`。dim 成员的 id 是它的 `sessionId`；外部成员的 id 是 `extSessionId`，它不是 dim Session。Collaboration 持久化的 `sessionId` 字段承载外部 `extSessionId`；`agent` 工具结果把它命名为 `extSessionId`。客户端不用 `extSessionId` 调用 `session.attach`、`session.history` 或 `session.stop`。它的视图是 leader 自己的 `collaboration/*` 事实，加上客户端挂接 leader 时收到的 `externalAgent.activity` 通知。与任何 detached work 一样，用户没有按成员停止的操作：`session.stop` 是轮次作用域，已投递的 Collaboration 工作会存活。用户的选择是在 leader 打开时让 leader 的模型 `cancel` 或 `close` 该成员。关闭 leader 不会关闭它的成员。
+**客户端。** `agentId` 含 `:` 的成员是提供方成员（`<kind>:<rest>`）；Agents 的 id 是 UUID（[agents.rs](../../../../crates/lacus-app-server/src/agents.rs) `create`），从不含 `:`。Lacus 成员的 id 是它的 `sessionId`；外部成员的 id 是 `extSessionId`，它不是 Lacus Session。Collaboration 持久化的 `sessionId` 字段承载外部 `extSessionId`；`agent` 工具结果把它命名为 `extSessionId`。客户端不用 `extSessionId` 调用 `session.attach`、`session.history` 或 `session.stop`。它的视图是 leader 自己的 `collaboration/*` 事实，加上客户端挂接 leader 时收到的 `externalAgent.activity` 通知。与任何 detached work 一样，用户没有按成员停止的操作：`session.stop` 是轮次作用域，已投递的 Collaboration 工作会存活。用户的选择是在 leader 打开时让 leader 的模型 `cancel` 或 `close` 该成员。关闭 leader 不会关闭它的成员。
 
 ## 7. 安全
 
@@ -348,16 +348,16 @@ Collaboration 的事实决定到达 leader 的一切顺序；ExternalAgent 的�
 | 考虑过的机制 | Collaboration 转发 activity：它不拥有状态；Timeline 事件：只用于显示的数据，被原则 §4 规则 9 禁止；只有 `read`：客户端没有实时显示 |
 | 需要 | 供 TypeScript 进程行使用的 `notify(sessionId, {source, kind, data})`，原生契约不变：同步、无依赖、无人监听时丢弃、不重放 |
 | 对顺序、批次、中断、重载的影响 | 无：通知不是事件 |
-| 所有者 | Session 通知 / #4 TypeScript 绑定（dim runtime） |
+| 所有者 | Session 通知 / #4 TypeScript 绑定（Lacus runtime） |
 
 ### 9.2 Collaboration 成员提供方
 
-Collaboration 的成员目前是 dim Session：每个操作都经过成员的 `Session`（input、idle、stop、history）。变更增加由其他插件提供的成员，按 kind 区分：
+Collaboration 的成员目前是 Lacus Session：每个操作都经过成员的 `Session`（input、idle、stop、history）。变更增加由其他插件提供的成员，按 kind 区分：
 
 - 形如 `<kind>:<rest>` 的 `agentId`，其 kind 有提供方（`collaborationMembers:<kind>`，每次调用按名称查找，无依赖）时，是提供方成员。Agents 的 id 是 UUID，从不含 `:`。
 - `list` / `inspect` 增加提供方的 `catalog()` 和 `members()` 条目；`request`、`message`、`cancel`、`close` 和 `read` 调用提供方（A.2）；`result` 不变（读 leader 自己的事实）。
 - `collaboration/delivered` 在提供方的 `started` 时写；`collaboration/result` 在 `run` 解析或拒绝时写。Collaboration 停止或中断 Session 成员的地方改为作用于提供方：`delivered` 前的轮次中断、`cancel` 和分支停止都调用 `cancel`，按传给 `run` 的 `requestId` 寻址，所以 run 可以在 `started` 前取消；重载调用 `cancel` 并不等待地结算为 `failed (reloading)`。Leader 关闭、空闲卸载或删除不调用提供方清理：Collaboration 按既有 detached-work 规则结算打开的 run，并保留成员记录和进程。Leader hold、唤醒输入和 rebuild 结算不变。覆盖新成员操作且在 `started` 前的停止调用 `cancel {requestId}`；ExternalAgent 停止启动，不写记录。
-- **记录所有者持有关系。** Collaboration 不为提供方成员保留关系。ExternalAgent 存储的 `leaderSessionId` 就是关系，每次提供方调用都携带 Collaboration 为调用方解析出的 leader：调用方自己领导时就是它，dim 成员联系外部队友（`message`、`read`）时是该成员团队的 leader，`from` 标明发送者。提供方按该 leader id 回答；另一个 leader、fork 或未知 id 得到 `not_in_team`，报告为 Collaboration 既有的 `team_member_not_found`，不泄露成员是否存在。这足够了，因为授权和枚举是提供方已经拥有并持久化的记录的纯函数；注册或对账协议会把这些记录复制到第二个所有者，并在每次重启后需要重建。
+- **记录所有者持有关系。** Collaboration 不为提供方成员保留关系。ExternalAgent 存储的 `leaderSessionId` 就是关系，每次提供方调用都携带 Collaboration 为调用方解析出的 leader：调用方自己领导时就是它，Lacus 成员联系外部队友（`message`、`read`）时是该成员团队的 leader，`from` 标明发送者。提供方按该 leader id 回答；另一个 leader、fork 或未知 id 得到 `not_in_team`，报告为 Collaboration 既有的 `team_member_not_found`，不泄露成员是否存在。这足够了，因为授权和枚举是提供方已经拥有并持久化的记录的纯函数；注册或对账协议会把这些记录复制到第二个所有者，并在每次重启后需要重建。
 - **Kinds。** Collaboration 从装配获得配置的 kinds：装配读取各行声明的 `collaborationMembers:<kind>` 服务，并把名称传给 Collaboration。Collaboration 不提及任何插件。`list` 对每个找到提供方的已配置 kind 调用 `catalog` 和 `members`。这需要 §9.5 的装配项。
 - **提供方不可用。** 某个 kind 没有找到提供方时，对它的操作以 Collaboration 既有的 `closed` 和通用 detail `member provider <kind> is unavailable; try again later` 拒绝；不写任何东西，`list` 省略该 kind，提供方恢复后同一个 `extSessionId` 又可工作。
 - **不新增风险类别。** `agent` 工具保持现有分类，不能调用它的 leader 不能委派。本设计不包含 Workflow 变更。Leader 关闭不调用提供方清理：Collaboration 结算打开的 run 并丢弃调用；记录和进程保留。
@@ -375,7 +375,7 @@ leader 侧的转交、决策工具和用户展示要求见 [Collaboration 成员
 
 | 项 | 内容 |
 | --- | --- |
-| 受阻于 | Collaboration（原生）每次调用 `MemberProvider`，并需要配置的 kinds。ExternalAgent 的进程行是 TypeScript。装配不把 TypeScript 行声明的任何服务投影为原生类型：工具和方法命名空间注册到各自的所有者（`toolRegistry`、`sessionMethods`、`managementMethods`；[session_typescript.rs](../../../../crates/dim-app-server/src/session_typescript.rs)），其他声明服务只注册为裸共享 `HostDispatch`，而 `CollaborationPlugin::new` 不接收 kinds |
+| 受阻于 | Collaboration（原生）每次调用 `MemberProvider`，并需要配置的 kinds。ExternalAgent 的进程行是 TypeScript。装配不把 TypeScript 行声明的任何服务投影为原生类型：工具和方法命名空间注册到各自的所有者（`toolRegistry`、`sessionMethods`、`managementMethods`；[session_typescript.rs](../../../../crates/lacus-app-server/src/session_typescript.rs)），其他声明服务只注册为裸共享 `HostDispatch`，而 `CollaborationPlugin::new` 不接收 kinds |
 | 考虑过的机制 | 从 Collaboration 调用裸 `HostDispatch`：没有类型化契约、没有 method-mode 检查，流式 `run` 需要按引用传入原生 sink；用 Collaboration 的 Settings 来源列出 kinds：重复行已声明的内容，且可能与行漂移 |
 | 需要 | 装配在进程行（TypeScript 或原生）上接受 `collaborationMembers:<kind>` 族：在配置边界检查声明的方法模式，把 TypeScript 提供方投影为原生 `MemberProvider`（附录 G；`run` 按引用传 sink，其他方法 `async`），并把配置的 kinds 传给 `CollaborationPlugin::new` |
 | 对顺序、批次、中断、重载的影响 | 对 Timeline 无影响。提供方行的重载按可选提供方的常规方式逐调用处理：Collaboration 找不到提供方并以 `closed` 拒绝 |
@@ -388,8 +388,8 @@ leader 侧的转交、决策工具和用户展示要求见 [Collaboration 成员
 | 接受 §9.2：成员提供方、提供方侧关系、按 `requestId` 取消、配置的 kinds；leader 关闭不做提供方清理 | Collaboration 所有者 |
 | 接受 §9.5：把 TypeScript 进程行的 `collaborationMembers:*` 原生投影，并把配置的 kinds 传给 Collaboration | App Server 装配所有者（#4 绑定） |
 | 按 §9.3 接入[成员审批路径](../../../design/subagent-tool-approval.md)（#19）；原生成员的权限继承不配置外部提供方 | Collaboration 所有者 |
-| 接受 §9.1（TypeScript `notify` 绑定） | Session 通知所有者（dim runtime） |
-| 客户端按 `agentId` 识别外部成员，只在提供方视图中使用 `extSessionId`，绝不把它当 dim Session（[§6](#6-接口摘要)，“客户端”） | 客户端所有者 |
+| 接受 §9.1（TypeScript `notify` 绑定） | Session 通知所有者（Lacus runtime） |
+| 客户端按 `agentId` 识别外部成员，只在提供方视图中使用 `extSessionId`，绝不把它当 Lacus Session（[§6](#6-接口摘要)，“客户端”） | 客户端所有者 |
 | 每个受支持的接入都实现 ACP `session/load` 或 CLI resume；不做运行时能力检查 | ExternalAgent 接入所有者 |
 | P3 前置：`SessionConfig.resourceNode`、HostPlatform exec-argv 辅助和隔离、`externalAgentNodes` 的链路导出 | P3 所有者 |
 
@@ -494,7 +494,7 @@ ExternalAgent 进程行注册到 `managementMethods` 的命名空间 `external_a
 | 重复 `set_enabled` | — | 幂等 | ExternalAgent |
 | 给没有进程的成员发消息 | — | `member_not_running` | ExternalAgent |
 | `close` 没有进程的成员 | — | 删除记录；不 spawn | ExternalAgent |
-| dim 成员给外部队友发消息 | — | 投递，`from` 写明队友 | Collaboration、ExternalAgent |
+| Lacus 成员给外部队友发消息 | — | 投递，`from` 写明队友 | Collaboration、ExternalAgent |
 | 被 fork 的 leader 或其他 Session 寻址成员 | — | `team_member_not_found` | ExternalAgent |
 | 没有加载提供方时操作 | — | `closed` 加通用 detail；记录不动；提供方恢复后可工作 | Collaboration |
 | Leader 关闭（业务 close 或 delete 的 close） | leader close | Collaboration 取消、结算打开的 run 为 `cancelled (leader closed)` 并丢弃调用；ExternalAgent 不做任何事；记录和进程保留 | Collaboration |
@@ -529,9 +529,9 @@ ExternalAgent 进程行注册到 `managementMethods` 的命名空间 `external_a
 
 在真实 Node 运行时中通过公开接口、用脚本化 ACP agent 和脚本化 CLI，在一次性 home 中执行流程测试：
 
-1. `list` 显示 leader 节点已启用的外部 agent；`request` 返回 `running` 和 `extSessionId`；最终文本作为一条 `dim-agent-report` 输入到达，`result` 返回它。
+1. `list` 显示 leader 节点已启用的外部 agent；`request` 返回 `running` 和 `extSessionId`；最终文本作为一条 `lacus-agent-report` 输入到达，`result` 返回它。
 2. 对同一成员的第二个 `request` 继续其对话；对运行中成员的请求是 `busy`。
-3. Append 和 steer 消息按 §3.1 第 4 步工作；dim 成员发给外部队友的消息带发送者到达；给没有进程的成员发消息是 `member_not_running`。
+3. Append 和 steer 消息按 §3.1 第 4 步工作；Lacus 成员发给外部队友的消息带发送者到达；给没有进程的成员发消息是 `member_not_running`。
 4. `started` 前（慢启动）和之后的取消，通过提供方按 `requestId` 寻址的 `cancel`（不是 aborted call）只结算一次；`close` 删除成员并结束其进程；leader 轮次中断不停止任务；leader 分支停止会停止。
 5. 权限询问通过 Collaboration 的成员审批路径到达 leader；WorkspaceWrite 询问用户；allow → `allow_once`；reject → `reject_once`；等待期间取消会撤回未应用输入，之后的决定是 `not_pending`；没有 `allow_once` 选项 → `cancelled`。ReadOnly 不能调用未分类的 `agent` 工具。
 6. `started` 前的拒绝（禁用、未安装、错误节点、节点不可用）产生带 detail 的 `member_create_failed`；`started` 后的失败产生 `failed` 报告。
@@ -553,10 +553,10 @@ ExternalAgent 进程行注册到 `managementMethods` 的命名空间 `external_a
 | A2 | 检测到的 agent 在启用前禁用 | 它们使用用户账号 | 默认启用 |
 | A3 | 结果文本是最后一个 prompt 中最后一次工具活动后的 agent 最终消息 | 与 Collaboration 对 Session 成员的“最后一轮文本”一致 | 整个 transcript |
 | A5 | ACP 工具 kind 作为粗略类别展示；决定的 risk 固定 | Permission risk 是每工具静态的 | 按 kind 的决定 |
-| A6 | Agent 以自己的最常询问模式启动；CLI 适配器不能询问 dim，改为拒绝 | CLI 没有请求通道 | 每 CLI 的权限桥 |
+| A6 | Agent 以自己的最常询问模式启动；CLI 适配器不能询问 Lacus，改为拒绝 | CLI 没有请求通道 | 每 CLI 的权限桥 |
 | A7 | 询问无超时 | Approval 没有超时 | 超时回答 reject |
 | A8 | 成员只在显式 `close` 时结束；被删除 leader 的记录保留；leader 关闭不结束进程或记录；restore 失败保留记录 | 维护者决定：Session 关闭不意味着关闭关联 Session | 成员会随 leader 结束，违背决定 |
-| A9 | 每个受支持的接入都实现 ACP `session/load` 或 CLI resume；dim 不做能力检测 | 维护者对接入外部 agent 的要求 | 不能 restore 的 agent 不能受支持 |
+| A9 | 每个受支持的接入都实现 ACP `session/load` 或 CLI resume；Lacus 不做能力检测 | 维护者对接入外部 agent 的要求 | 不能 restore 的 agent 不能受支持 |
 
 ## 附录 F. 已记录的决定
 
@@ -568,11 +568,11 @@ ExternalAgent 进程行注册到 `managementMethods` 的命名空间 `external_a
 | D2 | 审批面 | Collaboration 的成员审批路径（#19，§3.2）；ExternalAgent 没有决定工具 |
 | D3 | 成员 id 字段 | 外部成员的 id 是其 `extSessionId`（ACP session id 或 CLI conversation id）。Collaboration 的 `sessionId` 字段承载它；没有单独的 id 字段；schema 不变 |
 | D4 | 委派风险 | 不新增风险类别。`agent` 工具保持现有分类，不能调用它的 leader 不能委派 |
-| D5 | 持久成员 | 在 ExternalAgent 的 `pluginFiles` 存储中持久化 `{leaderSessionId, agentId, extSessionId, cwd}`，在 ExternalAgent 重载或 dim 重启后用 ACP `session/load` 或 CLI resume 重开。Restore 失败保留记录并返回 `restore_failed`。成员只在显式 `close` 时结束；leader 关闭、空闲卸载或删除不级联、不清理 |
+| D5 | 持久成员 | 在 ExternalAgent 的 `pluginFiles` 存储中持久化 `{leaderSessionId, agentId, extSessionId, cwd}`，在 ExternalAgent 重载或 Lacus 重启后用 ACP `session/load` 或 CLI resume 重开。Restore 失败保留记录并返回 `restore_failed`。成员只在显式 `close` 时结束；leader 关闭、空闲卸载或删除不级联、不清理 |
 | D6 | 桥接行 | 结构性行，由 PluginManager 修改（ADR 002 D4） |
-| D7 | Restore 支持 | 每个受支持的接入必须恢复自己的 session；dim 不检查能力标志。失败是错误，绝不新建对话 |
+| D7 | Restore 支持 | 每个受支持的接入必须恢复自己的 session；Lacus 不检查能力标志。失败是错误，绝不新建对话 |
 
-**非目标：并发成员的工作区隔离。** 外部成员在 leader 的 cwd 中工作，与 Collaboration 的 Session 成员相同，所以两个成员（外部或非外部）可能编辑同一批文件。隔离它们（例如每个成员一个 worktree）不属于本设计：那是影响 dim 成员在内的 Collaboration 全局变更，需要自己的结果合并决定。
+**非目标：并发成员的工作区隔离。** 外部成员在 leader 的 cwd 中工作，与 Collaboration 的 Session 成员相同，所以两个成员（外部或非外部）可能编辑同一批文件。隔离它们（例如每个成员一个 worktree）不属于本设计：那是影响 Lacus 成员在内的 Collaboration 全局变更，需要自己的结果合并决定。
 
 ## 附录 G. Rust 绑定
 

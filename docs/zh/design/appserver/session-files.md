@@ -9,7 +9,7 @@
 
 SessionStore 为 Session 保存不可变文件。调用方为某个 Session 交给它一个文件名和字节；SessionStore 在该 Session 的资源节点上只写一次、以只读方式保存，并返回一个模型可以 `read` 的绝对路径。文件存续期间路径不变，因为 Session 历史会引用它，而历史从不改变。
 
-- **位置。** 文件位于原生数据库 `<db>`（默认 `dimcode.sqlite`）旁边的 `<db>.session-files/<fileId>/<name>`。这个目录属于该数据库，不属于任何单个 Session。
+- **位置。** 文件位于原生数据库 `<db>`（默认 `lacus.sqlite`）旁边的 `<db>.session-files/<fileId>/<name>`。这个目录属于该数据库，不属于任何单个 Session。
 - **所有权。** 所有权是控制节点原生存储中的一组行。分叉只增加行，不复制字节；删除 Session 就删除它的行。
 - **移除。** 后台清扫移除最后一个所有者行已消失的文件，以及目录中没有任何行记录的东西。
 - **FileStorage。** S5a 只新增一个操作 `create_directory`。共享不需要建链接的操作。
@@ -41,26 +41,26 @@ SessionStore 为 Session 保存不可变文件。调用方为某个 Session 交�
    Attachments（Deps: SessionIdentity, sessionFiles）-- put(自身 sessionId, name, text)
 ```
 
-SessionStore 仍只依赖 SqliteStorage，不依赖 FileStorage：它在每次调用时读取 Session 资源节点上的 FileStorage。这是总体设计 [§6.3](../overview.md#63-多节点) 对节点服务的要求，做法与 Rpc 读取管理方法提供方相同（[methods.rs](../../../../crates/dim-app-server/src/methods.rs) 的 `ctx.get_as`）。因此 FileStorage 重载不会让 SessionStore 以及其上的 Agents 和 Session 重载。Attachments 依赖核心部件 SessionStore；SessionStore 不指名任何使用方。
+SessionStore 仍只依赖 SqliteStorage，不依赖 FileStorage：它在每次调用时读取 Session 资源节点上的 FileStorage。这是总体设计 [§6.3](../overview.md#63-多节点) 对节点服务的要求，做法与 Rpc 读取管理方法提供方相同（[methods.rs](../../../../crates/lacus-app-server/src/methods.rs) 的 `ctx.get_as`）。因此 FileStorage 重载不会让 SessionStore 以及其上的 Agents 和 Session 重载。Attachments 依赖核心部件 SessionStore；SessionStore 不指名任何使用方。
 
 ## 3. 布局与所有权
 
 ### 3.1 磁盘布局
 
 ```
-<数据库目录>/                       FileStorage 根（产品配置：~/.dimcode/rust）
-  dimcode.sqlite                    原生存储，含 session_files 与 session_file_owners
-  dimcode.sqlite.session-files/     该数据库的 SessionStore 目录，0700
-    .dim-file-storage-locks/        FileStorage 自己的资源，列目录时隐藏
+<数据库目录>/                       FileStorage 根（产品配置：~/.lacus/rust）
+  lacus.sqlite                    原生存储，含 session_files 与 session_file_owners
+  lacus.sqlite.session-files/     该数据库的 SessionStore 目录，0700
+    .lacus-file-storage-locks/        FileStorage 自己的资源，列目录时隐藏
     3f2a…-uuid/                     一个 Session 文件；fileId 为随机 UUID v4，0700
-      .dim-file-storage-locks/
+      .lacus-file-storage-locks/
       paste.txt                     内容，只写一次，只读（0400）
     9c41…-uuid/
       notes.md
 ```
 
 - 目录位于拥有它的那个数据库旁边，并以数据库文件命名，就像 SQLite 的 `-wal` 和 FileStorage 的 `.lock` 伴随文件一样。因此每个数据库都有自己的目录，即使两个数据库位于同一目录（两个 `--database` 文件）。复制数据库文件不会复制它的 Session 文件。
-- 控制节点上，数据库目录是 `--home` 目录，或 `--database` 所在的目录。产品配置中它是 `~/.dimcode/rust`，而不是 `native_home` 指向的产品 home `~/.dimcode`（[lib.rs](../../../../crates/dim-app-server/src/lib.rs)）。数据库目录还不是 FileStorage 根时，由 `serve` 注册（使用 `--home` 时已经是），并把索引交给 `SessionStorePlugin`。只要 SessionStore 已加载就提供 `sessionFiles`；没有原生存储的宿主没有 SessionStore，也就没有 Session 文件。
+- 控制节点上，数据库目录是 `--home` 目录，或 `--database` 所在的目录。产品配置中它是 `~/.lacus/rust`，而不是 `native_home` 指向的产品 home `~/.lacus`（[lib.rs](../../../../crates/lacus-app-server/src/lib.rs)）。数据库目录还不是 FileStorage 根时，由 `serve` 注册（使用 `--home` 时已经是），并把索引交给 `SessionStorePlugin`。只要 SessionStore 已加载就提供 `sessionFiles`；没有原生存储的宿主没有 SessionStore，也就没有 Session 文件。
 - 返回的路径是 `root_path(root)/<db>.session-files/<fileId>/<name>`。根都是规范化的绝对路径，所以 `read` 解析到同一个文件。
 - 在 P3 的资源节点上，目录以同样的名字位于该节点 FileStorage 注册的 home 根下。按节点查找属于 P3（#38）。一个资源节点只服务一个控制节点，因为总体设计 §6.3 不设计跨控制节点的使用。S5a 只实现控制节点，因为 P3 之前没有 `SessionConfig.resourceNode`；但每个文件都记下节点，P3 不需要再改格式。
 
@@ -230,7 +230,7 @@ put 作为 SessionStore 自己的任务运行：调用方不再等待就会取�
 | 规则 | 内容 |
 | --- | --- |
 | 父目录 | 除最后一个之外的每个组成部分都按 `open_directory` 的方式打开：不跟随链接到达的已有目录，且不是保留目录。父目录缺失时以 `Io` `NotFound` 失败；不递归创建，调用方按层依次创建 |
-| 保留名 | `path` 已经按名字拒绝保留前缀 `.dim-file-storage-` 和 `auth.json.lock`（`InvalidPath`） |
+| 保留名 | `path` 已经按名字拒绝保留前缀 `.lacus-file-storage-` 和 `auth.json.lock`（`InvalidPath`） |
 | 别名 | 在创建任何东西之前，按 `lock` 的方式检查别名。先确保父目录中的保留目录存在，这样文件系统视为等同的任何拼写都已存在。然后确保该保留目录中有 `auth.json.lock` 的锁键，并在最后一个组成部分的锁键存在时打开它；二者是同一个文件时，名字就是账户标记的别名，调用以 `InvalidPath` 失败 |
 | 创建 | 最后一个组成部分不存在时，相对已持有的父目录句柄创建：Unix 用 `mkdirat`，模式 `0700`；Windows 用 `NtCreateFile` 加 `FILE_CREATE` 和 `FILE_DIRECTORY_FILE`，继承父目录的 DACL |
 | 已存在 | 已存在的目录按 `open_directory` 的方式打开，所以保留目录的别名以 `InvalidPath` 失败。已存在的业务目录视为创建成功，正如 S6 的 `remove` 把不存在的条目视为已删除。其他已存在的条目（文件、链接、重解析点、特殊文件）以 `Io` 失败且不被改动；从不跟随链接 |
@@ -239,7 +239,7 @@ put 作为 SessionStore 自己的任务运行：调用方不再等待就会取�
 | 取消 | 一直检查到创建为止，创建就是提交边界；创建之后报告同步结果 |
 | 错误 | `InvalidPath`、`Io`（父目录 `NotFound`、已存在的非目录条目、其他 I/O）、`Unsynced`、`Closed`、`Cancelled`、`Worker` |
 
-别名检查从不为新目录的名字创建锁键，所以 put 不会在永不删除的 `<db>.session-files/.dim-file-storage-locks` 中留下锁键（设计变更 D1）。该操作位于 FileStorage 自己的模块内，与 `list`、`remove` 并列，使用相同的代次准入。FileStorage 的插件页记录了它。
+别名检查从不为新目录的名字创建锁键，所以 put 不会在永不删除的 `<db>.session-files/.lacus-file-storage-locks` 中留下锁键（设计变更 D1）。该操作位于 FileStorage 自己的模块内，与 `list`、`remove` 并列，使用相同的代次准入。FileStorage 的插件页记录了它。
 
 ## 8. 存储格式
 
@@ -262,7 +262,7 @@ CREATE INDEX session_file_owners_by_file ON session_file_owners(file_id)
 
 行里不记文件名、大小和时间戳：没有决定要用到它们，磁盘上的文件本身也有这些信息。
 
-**为什么不能留在 v13。** 启动要求精确的 SQL 结构（[sqlite.rs](../../../../crates/dim-app-server/src/storage/sqlite.rs)），v13 守护进程会拒绝多出表的库。格式文档只在旧读取器能解释新数据、旧写入器不会丢掉新数据、且不变量成立时保持版本；打不开库的旧守护进程不满足第一条。C2 和 S8a 留在 v13，是因为它们只在现有表内增加 JSON 字段和行。S5a 需要与 Session 行原子提交的关系（§4），没有哪张现有表拥有它们。
+**为什么不能留在 v13。** 启动要求精确的 SQL 结构（[sqlite.rs](../../../../crates/lacus-app-server/src/storage/sqlite.rs)），v13 守护进程会拒绝多出表的库。格式文档只在旧读取器能解释新数据、旧写入器不会丢掉新数据、且不变量成立时保持版本；打不开库的旧守护进程不满足第一条。C2 和 S8a 留在 v13，是因为它们只在现有表内增加 JSON 字段和行。S5a 需要与 Session 行原子提交的关系（§4），没有哪张现有表拥有它们。
 
 **为什么是 15 而不是 14。** 分支专用的 v14（`user_configuration`）曾在 e41ceaf 提交，后在 fb3748e 移除。带 14 标记的开发库可能存在，格式文档写明它们永远不会被当作 v13 解释。把 14 给另一种结构，就是给不兼容的已提交格式复用版本号，AGENTS.md 禁止这样做。
 
@@ -277,7 +277,7 @@ CREATE INDEX session_file_owners_by_file ON session_file_owners(file_id)
 
 升级是单向的。v13 守护进程以现有的"unsupported SQLite schema … preserved"错误拒绝升级后的库。这是可以接受的：改动是增量的，而另一种做法，即拒绝所有 v13 库，会丢失用户的 Session。之后的格式各自追加从前一版本出发的一步。测试用 v13 结构的冻结副本构建一次性 v13 库，从不打开用户的库（AGENTS.md）。
 
-**升级日志。** 打开存储时告诉调用方它做了升级，守护进程随后向 stderr 写一行：`Upgraded native store <path> from format v13 to v15; earlier dimcode versions cannot open it.`。这一行在升级提交之后写，所以不会声称一次已经回滚的升级；也只有执行升级的那次启动写它。它直接写 stderr，不作为 `tracing` 事件，因为守护进程默认的日志过滤只保留错误（[main.rs](../../../../crates/dim-app-server/src/main.rs)）。CLI 启动的守护进程的 stderr 就是数据库目录下私有的 `daemon.log`，回退旧版本的用户能在旧守护进程的拒绝信息旁找到原因。
+**升级日志。** 打开存储时告诉调用方它做了升级，守护进程随后向 stderr 写一行：`Upgraded native store <path> from format v13 to v15; earlier lacus versions cannot open it.`。这一行在升级提交之后写，所以不会声称一次已经回滚的升级；也只有执行升级的那次启动写它。它直接写 stderr，不作为 `tracing` 事件，因为守护进程默认的日志过滤只保留错误（[main.rs](../../../../crates/lacus-app-server/src/main.rs)）。CLI 启动的守护进程的 stderr 就是数据库目录下私有的 `daemon.log`，回退旧版本的用户能在旧守护进程的拒绝信息旁找到原因。
 
 **S5c 不需要为 Session 文件再改格式。** 它的分叉步骤只插入 `session_file_owners` 行（§4），删除步骤只删除这些行（§5.3），清扫读取 `session_files`；这些步骤读写的内容 v15 都已具备。v16 只可能来自 S5c 对它自己的 Session 记录的改动，不会来自 Session 文件。
 
@@ -366,25 +366,25 @@ Attachments（[A.2](../plugins/Attachments.md#a2-attachmentput)）在 `Deps` 中
  WorkspaceTools read: the same canonical target, refuses binary files
 ```
 
-准入合同由 [permission.rs](../../../../crates/dim-agent-capabilities/src/permission.rs) 的 `decide`、[file_access.rs](../../../../crates/dim-agent-capabilities/src/file_access.rs) 和 [approval.rs](../../../../crates/dim-agent-capabilities/src/approval.rs) 的 `admit` 拥有：
+准入合同由 [permission.rs](../../../../crates/lacus-agent-capabilities/src/permission.rs) 的 `decide`、[file_access.rs](../../../../crates/lacus-agent-capabilities/src/file_access.rs) 和 [approval.rs](../../../../crates/lacus-agent-capabilities/src/approval.rs) 的 `admit` 拥有：
 
 - **自有文件不需要范围询问。** `SessionFiles.owns` 读出本 Session 的附件行和 ADR 013 的输出行，所以 `put` 返回的路径和登记的输出路径在事实中 `owned` 为真。在 `read-only` 和 `workspace-read-write` 文件访问下它位于事实之内。读取不记录授权；工具准入仍遵循预设和工具列表。§11.2 的两条性质对 `owns` 读出的行成立。
 - **事实之外的读取需要询问。** 解析后的路径既不是工作区、系统目录、Session 自有文件，也没有授权覆盖时，Read only 和 Workspace read/write 文件访问下需要范围询问（[ADR 014 D2/D4](../../../adr/014-file-access-facts.md#d2-read-and-write)）。CLI 提供 `Allow for this session`，为解析后的路径写入 read 授权；`exec` 以普通拒绝作答、停止回合并以 3 退出。Unrestricted 通过读取范围检查，不回答工具闸门。路径检查在工具列表和 `allowedTools` 之前，显式允许的工具不能绕过路径事实。`grep` 或 `glob` 没有 `path` 时搜索 Session cwd，也就是工作区。
 - **授权。** 覆盖解析后路径的 read 或 write 授权满足读取范围，不能绕过工具准入，也不能把 read 授权变成写入权限。策略变更（`session.permission.update`，写成 `permission/changed`）包含策略值，从不包含路径。FileStorage 根和记住的决定都不授予读取权限。
 - **FileStorage 根不授予任何东西。** 把数据库目录登记为 FileStorage 根（§3.1），只是让 SessionStore 能通过 FileStorage 在那里写入。`read` 从不查询 FileStorage 根；Session 自有事实来自 `sessionFiles.owns`，不是文件根授权。
-- **不是新情况。** WorkspaceTools 已经把超长的 `read` 结果和 `exec` 输出写到 `<数据库目录>/command-output/<sessionId>/`，并把路径交给模型（[read.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/files/read.rs) 的 `offload`）。在产品配置下，这两个目录都紧挨着 `dimcode.sqlite`。ADR 013 在结果把路径交给模型之前，把这些路径和持久 shell 的 `.dim/exec/<sessionId>/<branchId>/` 日志登记进 `session_output_owners`。登记是可信部件之间的防护，不是读取规则：`read` 仍然不为这些路径询问。
+- **不是新情况。** WorkspaceTools 已经把超长的 `read` 结果和 `exec` 输出写到 `<数据库目录>/command-output/<sessionId>/`，并把路径交给模型（[read.rs](../../../../crates/lacus-agent-capabilities/src/workspace_tools/files/read.rs) 的 `offload`）。在产品配置下，这两个目录都紧挨着 `lacus.sqlite`。ADR 013 在结果把路径交给模型之前，把这些路径和持久 shell 的 `.lacus/exec/<sessionId>/<branchId>/` 日志登记进 `session_output_owners`。登记是可信部件之间的防护，不是读取规则：`read` 仍然不为这些路径询问。
 
 ```
- ~/.dimcode/                            product home: auth.json and others
+ ~/.lacus/                            product home: auth.json and others
    rust/                                database directory, a FileStorage root
-     dimcode.sqlite                     native store; read refuses .sqlite as binary
+     lacus.sqlite                     native store; read refuses .sqlite as binary
      command-output/<sessionId>/        WorkspaceTools output; owned by this Session
-     dimcode.sqlite.session-files/
+     lacus.sqlite.session-files/
        <fileId S owns>/paste.txt        path returned by a put for S
        <fileId T owns>/notes.md         Session T's file, unowned here
 ```
 
-**Permission 不做什么。** 事实决定的是工具准入，不是隔离（[Permission](../../../architecture/rust-agent/plugins/Permission.md)，ADR 001 的 "Trust and cross-language calls" 一节）。它们不限定进程挂载（由 ADR 010 和 ADR 012 拥有），也不阻止路径解析之后的并发文件系统变更。S 的模型仍可以通过请求读取 T 的文件并由用户批准、使用用户写入的授权、在 `full-access` 下，或通过挂载允许的进程读到它。`read` 拒绝 `dimcode.sqlite`，只是因为它的二进制防护拒绝 `.sqlite` 扩展名，与这些事实无关。S5a 不扩大这个边界，也不为自己的目录开例外去收窄它：通用所有权事实已经覆盖 `put` 返回的路径。S5a 在构造上保证的是：
+**Permission 不做什么。** 事实决定的是工具准入，不是隔离（[Permission](../../../architecture/rust-agent/plugins/Permission.md)，ADR 001 的 "Trust and cross-language calls" 一节）。它们不限定进程挂载（由 ADR 010 和 ADR 012 拥有），也不阻止路径解析之后的并发文件系统变更。S 的模型仍可以通过请求读取 T 的文件并由用户批准、使用用户写入的授权、在 `full-access` 下，或通过挂载允许的进程读到它。`read` 拒绝 `lacus.sqlite`，只是因为它的二进制防护拒绝 `.sqlite` 扩展名，与这些事实无关。S5a 不扩大这个边界，也不为自己的目录开例外去收窄它：通用所有权事实已经覆盖 `put` 返回的路径。S5a 在构造上保证的是：
 
 - `put` 返回的每个路径都是 `<db>.session-files/<fileId>/<name>`，其中 `fileId` 是随机 UUID v4，`name` 是一个经过校验的组成部分。返回的路径不会指向数据库、它的伴随文件或数据库目录中的其他条目。
 - SessionStore 只把路径返回给一次 `put`，该文件随即归这次 `put` 所针对的 Session 所有；分叉拥有源拥有的每个文件，所以它继承的历史中来自 `put` 的路径仍归它所有（§4）。
@@ -405,7 +405,7 @@ SessionStore 从两张所有权表回答"S 拥有哪些文件"（ADR 013）：Se
 | 把 Session 文件目录登记为 `read` 接受的只读根 | `read` 不查询任何根，今天什么都不会改变；文件根授权也不得授予工具权限（ADR 003 D5，AGENTS.md 第 11 条）。而且一个根覆盖整个目录，即所有 Session 的文件 |
 | Attachments 把文本放进上下文，或用专门的工具按 `fileId` 读取 | 内联会在提交时把最多 10 MiB 放进上下文，而 Attachments 正是为避免这一点而存在。第二个读取工具重复 `read`（偏移、编码、卸载），路径仍然可以被 `read` 读取 |
 | 现在就给 Permission 加一条"Session 可以读取自己的文件"规则 | 它会成为路径无关的 Permission 里的 Session 文件特例，豁免不了其他同类数据。它的通用形式就是 §11.2 的自有事实，由 [ADR 014](../../../adr/014-file-access-facts.md) 实现 |
-| `read` 拒绝数据库目录，Session 文件除外 | 在 WorkspaceTools 里为一个 App Server 目录开例外。它覆盖 `dimcode.sqlite`（已经作为二进制被拒绝），却覆盖不到 `auth.json` 和产品目录的其余部分 |
+| `read` 拒绝数据库目录，Session 文件除外 | 在 WorkspaceTools 里为一个 App Server 目录开例外。它覆盖 `lacus.sqlite`（已经作为二进制被拒绝），却覆盖不到 `auth.json` 和产品目录的其余部分 |
 
 ## 12. 时序与冲突
 
@@ -478,7 +478,7 @@ S5c 在 §5.2、§5.3 和 §5.4 的基础上实现 `session.fork` 和 `session.d
 8. FileStorage 流程：`create_directory` 以 `0700` 创建并同步父目录；已存在的目录成功；父目录缺失以 `NotFound` 失败。保留名、保留目录的大小写别名，以及（在大小写不敏感的文件系统上）`auth.json.lock` 的大小写别名，都以 `InvalidPath` 失败且不创建任何东西。已存在的文件或链接被拒绝且不改动。创建前取消则什么都不创建。
 9. 读取准入，经由 Session 的工具路径：`put` 之后，在产品默认的 `workspace-write` 和 `read-only` 下，该 Session 对返回路径的 `read` 返回内容；分支不写 `approval/request`，它的权限状态（版本和策略）不变。拒绝读取另一个 Session 的文件或数据库目录属于 §11.1 事实之外读取询问的验收：两者都不在该 Session 的事实中。
 
-测试：第 1、3（未知 Session）、5、6（名字、大小、已取消的调用）、4、9 项是经由 `sessionFiles` 的流程测试，位于 [session_files_flow.rs](../../../../crates/dim-app-server/tests/session_files_flow.rs)；第 2 项，以及写入与 txn 2 之间的第 3、6 项，在 [files/tests.rs](../../../../crates/dim-app-server/src/storage/files/tests.rs) 中运行 S5c 的分叉步骤和该处的钩子；第 7 项是 [storage_flow.rs](../../../../crates/dim-app-server/tests/storage_flow.rs) 中的 `a_v13_store_upgrades_in_place_once`、`the_daemon_reports_a_v13_upgrade_on_stderr_once` 和拒绝用例；第 8 项是 [file_storage_flow.rs](../../../../crates/dim-agent-capabilities/tests/file_storage_flow.rs) 中的 `directory_creation_stays_inside_the_authorized_root`。
+测试：第 1、3（未知 Session）、5、6（名字、大小、已取消的调用）、4、9 项是经由 `sessionFiles` 的流程测试，位于 [session_files_flow.rs](../../../../crates/lacus-app-server/tests/session_files_flow.rs)；第 2 项，以及写入与 txn 2 之间的第 3、6 项，在 [files/tests.rs](../../../../crates/lacus-app-server/src/storage/files/tests.rs) 中运行 S5c 的分叉步骤和该处的钩子；第 7 项是 [storage_flow.rs](../../../../crates/lacus-app-server/tests/storage_flow.rs) 中的 `a_v13_store_upgrades_in_place_once`、`the_daemon_reports_a_v13_upgrade_on_stderr_once` 和拒绝用例；第 8 项是 [file_storage_flow.rs](../../../../crates/lacus-agent-capabilities/tests/file_storage_flow.rs) 中的 `directory_creation_stays_inside_the_authorized_root`。
 
 验证：`./dev check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`，以及先 `cargo run --locked -p xtask -- graph` 再 `check`，因为 SessionStore 提供了新服务。
 
@@ -494,7 +494,7 @@ S5c 在 §5.2、§5.3 和 §5.4 的基础上实现 `session.fork` 和 `session.d
 
 ## 附录 A. Rust 绑定
 
-放在 `dim-agent-capabilities::host`，与其他宿主端口并列，这样 Attachments 不依赖任何 App Server 类型：
+放在 `lacus-agent-capabilities::host`，与其他宿主端口并列，这样 Attachments 不依赖任何 App Server 类型：
 
 ```rust
 pub struct StoredSessionFile { pub file_id: String, pub path: PathBuf, pub bytes: u64 }

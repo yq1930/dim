@@ -39,7 +39,7 @@ const connection = useConnectionStore()
 const git = useGitStore()
 const planning = ref(false)
 /** Where the preset last chosen here is kept, so the next new Session starts with it. */
-const PRESET_KEY = "dim.newSession.preset"
+const PRESET_KEY = "lacus.newSession.preset"
 const preset = ref<PermissionPreset>(storedPreset() ?? "workspace-write")
 const permissionControl = computed(() => connection.supports("session.permission.get") && connection.supports("session.permission.update")
   ? { policy: { preset: preset.value, allowedTools: [], disallowedTools: [] }, select: async (next: PermissionPreset) => { choosePreset(next) } }

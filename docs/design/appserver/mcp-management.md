@@ -196,7 +196,7 @@ that failed.
   reports one terminal outcome. It attaches no Session, publishes no tool, registers no
   connection and writes no configuration, so it says nothing about what runs.
 - A server no Session uses has no inspect connection; a probe leaves the inspect reply unchanged.
-- What Dim holds stays the credential authority's: the catalog's `auth` field and `mcp.auth.*`
+- What Lacus holds stays the credential authority's: the catalog's `auth` field and `mcp.auth.*`
   report it. The probe reports what its attempt met, and shares the authority's behavior for one
   thing: an OAuth entry may refresh its credential, and a `403` records its challenge and scopes,
   as it does for any connection.
@@ -242,7 +242,7 @@ project resolution applies at run time. Into user the source's effective configu
 written, so a resolved workspace `cwd` survives the move. The declared configuration merges the
 overlay before the effective resolution; the overlay is never returned to a client and is a
 user-scope document under Settings' own storage and access rules. A moved project entry is a
-Dim-managed skeleton, not a complete standalone configuration for another tool; the user keeps
+Lacus-managed skeleton, not a complete standalone configuration for another tool; the user keeps
 the entry in user scope if that portability is needed.
 
 ### D14. Secret fields of a moved project entry are edited in user scope
@@ -332,7 +332,7 @@ id list two rows and no server.
 `$generation` is a reserved entry member. It names the secret overlay record's generation (D13),
 and an entry that carried it would collide with that record when the entry is split, so an entry
 that has it does not decode. This includes a stored entry written before the member was reserved:
-on upgrade it reads as broken, only that entry, and its error names the field. A member dim does
+on upgrade it reads as broken, only that entry, and its error names the field. A member Lacus does
 not read, such as `transport`, is unknown instead: the entry loads, a read and an edit of another
 member keep it as written, and nothing interprets it; `type` alone names the transport.
 
@@ -351,7 +351,7 @@ deletes the record at the generation it read, so withheld values written for the
 enter the new one; a record that changed after that read is kept. A move reads its source entry as
 usual: a broken source id answers its error, and a broken destination id is `mcp_move_conflict`.
 Plugin content keeps its existing contract: a plugin registers its MCP document as one unit, and
-a document with a broken entry is refused for that plugin with the entry's error, because dim
+a document with a broken entry is refused for that plugin with the entry's error, because Lacus
 does not manage a plugin entry on its own. The registration is stored in a wrapper document that
 owns `dir` and the file's shape, so a plugin document's own top-level members are dropped at
 registration rather than written beside it. The stored plugin document decodes entry by entry like
@@ -407,8 +407,8 @@ authority; the guard covers what a remote entry sends.
 
 The protected names are a fixed list in `config.rs` plus the daemon's live credential variables.
 The fixed list covers the model provider, cloud, proxy, code hosting and package registry
-variables the daemon knows by name; its prefixes are `DIM_` and `DIMCODE_` plus the exact names
-`DIM` and `DIMCODE`, so an unrelated name such as `DIMENSION` is not caught, and matching ignores
+variables the daemon knows by name; it also protects the `LACUS_` prefix and the exact name
+`LACUS`, so an unrelated name such as `DIMENSION` is not caught, and matching ignores
 case. The live set arrives through the process port `CredentialVariables` in the capabilities host,
 whose `CredentialVariablesHost` is registered next to `ModelSelectionHost`, and whose owner is the
 assembly root in `serve`. The model-config profile serves `AimuxModels::api_key_envs()`; the product
@@ -464,7 +464,7 @@ A timeout fails the call with an error that names the limit and where it came fr
 the error code are unchanged; only the message carries the limit. The limit is one deadline
 measured from the call's start and shared by the session-expiry retry, so the call fails at its
 limit whichever attempt is running; connecting counts against it, and a call whose limit has
-passed before its request leaves fails with the same timeout and sends nothing. dim sends
+passed before its request leaves fails with the same timeout and sends nothing. Lacus sends
 `notifications/cancelled` for that request id with the same sentence as its reason, so a server
 knows the work it is still doing is unwanted. A user's interrupt cancels at once, as before, and
 sends the same notice; that path already sent it, and a test now pins it.
@@ -477,7 +477,7 @@ entry's own members.
 
 The management read shows `timeout` when the entry states one, and `mcp.update` sets it or clears
 it with `null` (§4.2, §4.3). The line and Web clients take it as a document member with no new
-flag: `dimcode mcp add` passes the definition through, `mcp set` and `mcp edit` write it in the
+flag: `lacus mcp add` passes the definition through, `mcp set` and `mcp edit` write it in the
 patch, the `/mcp` editor seeds a stated value, and the Web settings form has one field for it. The
 legacy import copies `timeout` as written, with no unit conversion, under the same per-entry rule;
 an invalid value makes that entry an import error and the other entries still import (§10).
@@ -510,7 +510,7 @@ These are the methods that read or write one entry's configuration, or exercise 
 creates or replaces that source's entry, not a merged one. The namespace's other methods are
 listed in §6 and keep their references: `mcp.catalog`, `mcp.inspect`, `mcp.remove`,
 `mcp.set_enabled` and `mcp.disconnect` in the App Server's
-[MCP configuration reference](../../../crates/dim-app-server/README.md#mcp-configuration-management),
+[MCP configuration reference](../../../crates/lacus-app-server/README.md#mcp-configuration-management),
 `mcp.auth.*` in [MCP OAuth §9.1](mcp-oauth.md#91-management-methods-namespace-mcp-local-transports-only),
 and `mcp.temporary.capabilities` in [TemporaryMcp](../plugins/TemporaryMcp.md). §3 D5 states the
 revision every write takes.
@@ -659,7 +659,7 @@ The reply is a `Probe`:
 | `status` | `"connected"` \| `"authRequired"` \| `"failed"` | The terminal outcome: the connection initialized and every tool page was listed; the server refused the attempt for lack of a usable credential; anything else (D8) |
 | `latencyMs` | integer ≥ 0 | Daemon-measured time from opening the disposable connection to the terminal outcome, excluding cleanup |
 | `tools` | `Tool[]` or `null` | Every discovered tool with `name`, `description` and `inputSchema`; `null` unless `connected`. The count is this list's length |
-| `expired` | boolean, with `authRequired` | Dim held a credential and the authorization server rejected it, rather than Dim holding none |
+| `expired` | boolean, with `authRequired` | Lacus held a credential and the authorization server rejected it, rather than Lacus holding none |
 | `missingScopes` | string[], with `authRequired` | The scopes a `403 insufficient_scope` named while discovering |
 | `reason` | `"timeout"` \| `"unavailable"` \| `"response"` \| `"cleanup"`, with `failed` | The deadline passed; the connection, a request or the server failed; the server's answer was refused; the disposable connection did not close cleanly |
 | `message` | string, with `failed` | The detail the same failure carried as an error before; it never carries a configuration value, a credential or a callback URL |
@@ -882,7 +882,7 @@ name or adds a version rather than silently reusing this one.
   `{revision?, enabled, secretsInUserScope, configuration}`. That is a breaking change on
   protocol v3 for any client that decodes the old reply: the projection is now under
   `configuration` and the new boolean is additive. This repository's Web settings page changes
-  in the same implementation; the native CLI adopts this read and patch: `dimcode mcp edit`/`set`
+  in the same implementation; the native CLI adopts this read and patch: `lacus mcp edit`/`set`
   and the `/mcp` panel read `mcp.configuration` and write `mcp.update`, and every other native
   verb keeps its reply; every other client sees the projection replaced by the wrapper.
 - An empty `id` on the entry read answers `mcp_invalid_config`, the code `mcp.save` already
@@ -891,7 +891,7 @@ name or adds a version rather than silently reusing this one.
   that fails is a reply rather than an RPC error. That is also a breaking change on protocol v3:
   a client that read `{tools}` must read `tools` under the report and take the outcome from
   `status`. The Web settings page changes in the same implementation; the native CLI adopts the
-  report in `dimcode mcp test`; every other client sees the wrapper replace the old reply.
+  report in `lacus mcp test`; every other client sees the wrapper replace the old reply.
 - The edit flow is `mcp.configuration` then `mcp.update` with the returned `revision`; creating an
   entry takes the token from `mcp.catalog`'s source revision (D1).
 - `mcp.catalog` gains an additive `invalid` list of entries that did not decode. A client shows
@@ -1007,17 +1007,17 @@ Flow level, reusing the existing MCP flows:
 
 | File | What it protects |
 | --- | --- |
-| `crates/dim-app-server/tests/transport_flow/product_protocol.rs` | The wire contract on local v3: the read returns the revision the catalog reports for the same source; creating an entry with the catalog's source revision succeeds and a stale revision is `mcp_settings_conflict`; a plugin entry's read has no revision and a write to it is `invalid_params`; a project entry patched on one unrelated field leaves `.mcp.json` without a resolved `cwd` and without an `enabled` key (`project_entry_edits_keep_the_declared_configuration`); no withheld value appears in the read, including after an edit (`mcp_editor_preserves_redacts_and_removes_credentials_with_source_cas`); `mcp_scope_move_preserves_withheld_values_and_enablement` moves one entry in each direction, keeps its withheld values out of `.mcp.json`, refuses `mcp.save` and withheld patches with `mcp_credentials_are_user_scoped`, and leaves a removed entry saved clean; `mcp_save_refuses_a_leftover_overlay_and_remove_cleans_it` refuses a save over a withheld record whose entry an external edit deleted with `mcp_stale_secret_record`, proves `mcp.remove` deletes the record, and saves again into a working workspace catalog across transports; `mcp_update_refuses_oauth_over_an_overlay_static_credential` refuses both OAuth actions while the overlay holds the token and completes the move-to-user recovery; and a probe reports `connected` with a latency and every tool, or `failed` with `reason`/`message` and no tools, without changing the source revision or creating a Session connection |
-| `crates/dim-app-server/tests/transport_flow/web_entry.rs` | The authenticated Web entry advertises and reaches the MCP namespace including `mcp.move`, and a bare connection is refused |
-| `crates/dim-app-server/tests/mcp_flow.rs` | The service level: a source's read returns its declared entry with the source revision, and a project entry's enablement comes from the user's record, while the effective entry a Session runs resolves the workspace `cwd` (`editing_reads_the_declared_entry_while_running_resolves_it`); `scope_move_partial_is_recoverable_and_remove_cleans_the_overlay` and `scope_move_back_to_user_keeps_the_merged_entry_and_its_enablement` cover a move in each direction, the withheld part, the destination's enablement, the overlay deletion and the cleared record; `scope_move_checks_the_destination_id_and_both_revisions` covers `mcp_move_conflict` and a stale revision on either side; `a_conflicting_remove_keeps_the_project_entry_and_its_overlay` covers the same-revision race and the removal order; `remove_keeps_a_replacement_moves_overlay` captures a removal's record, commits the removal, lets a replacement move with the same id and identical withheld values write a new generation, and proves the earlier cleanup keeps the replacement's record while a later removal deletes it; `a_save_racing_a_move_keeps_the_moves_overlay` walks the reads a racing save makes — the id absent with no record, a move into the project, the record read returning the move's record, and the entry read returning the entry with `secretsInUserScope`, the state D17 requires `mcp_credentials_are_user_scoped` for rather than the stale refusal — and asserts the move's overlay and credential survive and the racing save's revision-checked write loses; the handler's re-read itself has no injection point in a flow test, and the scoped answer is asserted through `mcp.save` on an overlay entry in `mcp_scope_move_preserves_withheld_values_and_enablement`; `an_into_project_partial_is_finished_after_a_restart` restarts on the same home after an injected overlay write failure and finishes the move by the documented recovery without credential loss; `a_stored_plugin_document_decodes_entry_by_entry` keeps a broken stored plugin entry invalid on its own, answers its own error on a path that contacts the server, and heals it on re-registration; and `a_plugin_document_cannot_set_the_wrappers_members` registers a document with a top-level `dir` and another extension member, reads the stored file back with one `dir` and its entries intact, and registers a second plugin |
-| `crates/dim-app-server/tests/mcp_oauth_flow.rs` | `scope_moves_keep_the_oauth_record_and_the_sign_in_state` moves a signed-in OAuth entry in each direction: the `mcp-oauth.json` record and the `authorized` state survive, no token appears in `.mcp.json`, and `mcp.configuration`, `mcp.inspect` and `mcp.update` keep their replies for the moved entry; a probe of an unauthorized entry reports `authRequired`, with `expired` where Dim's stored credential was rejected and `missingScopes` where the server answered `403 insufficient_scope` |
-| `crates/dim-app-server/tests/mcp_http_flow.rs` | A tool call under an entry's `timeout` fails after about that long with an error naming the millisecond limit and the entry, and the fixture receives `notifications/cancelled` for that call's id with the same sentence; the same tool without a `timeout` answers after two seconds under the ten-minute default; a call whose limit passes while the connection is starting fails with the same error and sends neither the call nor a cancellation; an interrupt sends the same notice. |
-| `crates/dim-app-server/tests/mcp_session_flow.rs` | The management read omits `timeout` until `mcp.update` sets it, then shows it, and removes it after a `null` patch; an out-of-range value is `mcp_invalid_config` naming the field and never the value. |
-| `crates/dim-app-server/src/mcp/config.rs` (unit) | An entry that does not decode is held out of `mcp_servers` and reported with its field and expected kind while the rest load; an error never repeats a token-like value; an untouched entry, including `streamable-http` and unknown members, is written back in the order it was read, and only an edited entry is serialised from its typed value; only a non-JSON file or a non-object `mcpServers` fails the document; a `timeout` from 1000 to 86400000 loads and any other value, including `null`, is that entry's error; an overlay `timeout` is not the limit and is dropped from a write |
-| `crates/dimcode/tests/cli_flow/mcp.rs` | `mcp add` passes a `timeout` member through unchanged, `mcp set` writes one and clears it with `null`, and `mcp inspect` shows a stated one in milliseconds. |
+| `crates/lacus-app-server/tests/transport_flow/product_protocol.rs` | The wire contract on local v3: the read returns the revision the catalog reports for the same source; creating an entry with the catalog's source revision succeeds and a stale revision is `mcp_settings_conflict`; a plugin entry's read has no revision and a write to it is `invalid_params`; a project entry patched on one unrelated field leaves `.mcp.json` without a resolved `cwd` and without an `enabled` key (`project_entry_edits_keep_the_declared_configuration`); no withheld value appears in the read, including after an edit (`mcp_editor_preserves_redacts_and_removes_credentials_with_source_cas`); `mcp_scope_move_preserves_withheld_values_and_enablement` moves one entry in each direction, keeps its withheld values out of `.mcp.json`, refuses `mcp.save` and withheld patches with `mcp_credentials_are_user_scoped`, and leaves a removed entry saved clean; `mcp_save_refuses_a_leftover_overlay_and_remove_cleans_it` refuses a save over a withheld record whose entry an external edit deleted with `mcp_stale_secret_record`, proves `mcp.remove` deletes the record, and saves again into a working workspace catalog across transports; `mcp_update_refuses_oauth_over_an_overlay_static_credential` refuses both OAuth actions while the overlay holds the token and completes the move-to-user recovery; and a probe reports `connected` with a latency and every tool, or `failed` with `reason`/`message` and no tools, without changing the source revision or creating a Session connection |
+| `crates/lacus-app-server/tests/transport_flow/web_entry.rs` | The authenticated Web entry advertises and reaches the MCP namespace including `mcp.move`, and a bare connection is refused |
+| `crates/lacus-app-server/tests/mcp_flow.rs` | The service level: a source's read returns its declared entry with the source revision, and a project entry's enablement comes from the user's record, while the effective entry a Session runs resolves the workspace `cwd` (`editing_reads_the_declared_entry_while_running_resolves_it`); `scope_move_partial_is_recoverable_and_remove_cleans_the_overlay` and `scope_move_back_to_user_keeps_the_merged_entry_and_its_enablement` cover a move in each direction, the withheld part, the destination's enablement, the overlay deletion and the cleared record; `scope_move_checks_the_destination_id_and_both_revisions` covers `mcp_move_conflict` and a stale revision on either side; `a_conflicting_remove_keeps_the_project_entry_and_its_overlay` covers the same-revision race and the removal order; `remove_keeps_a_replacement_moves_overlay` captures a removal's record, commits the removal, lets a replacement move with the same id and identical withheld values write a new generation, and proves the earlier cleanup keeps the replacement's record while a later removal deletes it; `a_save_racing_a_move_keeps_the_moves_overlay` walks the reads a racing save makes — the id absent with no record, a move into the project, the record read returning the move's record, and the entry read returning the entry with `secretsInUserScope`, the state D17 requires `mcp_credentials_are_user_scoped` for rather than the stale refusal — and asserts the move's overlay and credential survive and the racing save's revision-checked write loses; the handler's re-read itself has no injection point in a flow test, and the scoped answer is asserted through `mcp.save` on an overlay entry in `mcp_scope_move_preserves_withheld_values_and_enablement`; `an_into_project_partial_is_finished_after_a_restart` restarts on the same home after an injected overlay write failure and finishes the move by the documented recovery without credential loss; `a_stored_plugin_document_decodes_entry_by_entry` keeps a broken stored plugin entry invalid on its own, answers its own error on a path that contacts the server, and heals it on re-registration; and `a_plugin_document_cannot_set_the_wrappers_members` registers a document with a top-level `dir` and another extension member, reads the stored file back with one `dir` and its entries intact, and registers a second plugin |
+| `crates/lacus-app-server/tests/mcp_oauth_flow.rs` | `scope_moves_keep_the_oauth_record_and_the_sign_in_state` moves a signed-in OAuth entry in each direction: the `mcp-oauth.json` record and the `authorized` state survive, no token appears in `.mcp.json`, and `mcp.configuration`, `mcp.inspect` and `mcp.update` keep their replies for the moved entry; a probe of an unauthorized entry reports `authRequired`, with `expired` where Lacus's stored credential was rejected and `missingScopes` where the server answered `403 insufficient_scope` |
+| `crates/lacus-app-server/tests/mcp_http_flow.rs` | A tool call under an entry's `timeout` fails after about that long with an error naming the millisecond limit and the entry, and the fixture receives `notifications/cancelled` for that call's id with the same sentence; the same tool without a `timeout` answers after two seconds under the ten-minute default; a call whose limit passes while the connection is starting fails with the same error and sends neither the call nor a cancellation; an interrupt sends the same notice. |
+| `crates/lacus-app-server/tests/mcp_session_flow.rs` | The management read omits `timeout` until `mcp.update` sets it, then shows it, and removes it after a `null` patch; an out-of-range value is `mcp_invalid_config` naming the field and never the value. |
+| `crates/lacus-app-server/src/mcp/config.rs` (unit) | An entry that does not decode is held out of `mcp_servers` and reported with its field and expected kind while the rest load; an error never repeats a token-like value; an untouched entry, including `streamable-http` and unknown members, is written back in the order it was read, and only an edited entry is serialised from its typed value; only a non-JSON file or a non-object `mcpServers` fails the document; a `timeout` from 1000 to 86400000 loads and any other value, including `null`, is that entry's error; an overlay `timeout` is not the limit and is dropped from a write |
+| `crates/lacus/tests/cli_flow/mcp.rs` | `mcp add` passes a `timeout` member through unchanged, `mcp set` writes one and clears it with `null`, and `mcp inspect` shows a stated one in milliseconds. |
 
 Environment expansion (D19) has its own coverage. The `config.rs` unit tests pin the syntax, every
-walked field, the guard rules by origin, the protected list including `DIMENSION_X` and `DIM_X`,
+walked field, the guard rules by origin, the protected list including `LACUSTRINE_X` and `LACUS_X`,
 the reference-aware `public_url`, and the rule that a stored document keeps its text. The session
 flow covers a daemon variable at connect, the probe with a complete configuration and with a
 patch, a temporary binding, the guard of a configured credential variable, the overlay's unguarded

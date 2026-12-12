@@ -1,6 +1,6 @@
 # Memory
 
-Status: Implemented as a built-in Rust plugin in `dim-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session). Reference: Claude Code's auto memory (one file per memory with front matter, a `MEMORY.md` index read at session start); DeepSeek Harness's secret mask.
+Status: Implemented as a built-in Rust plugin in `lacus-app-server`. Language: Rust. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session). Reference: Claude Code's auto memory (one file per memory with front matter, a `MEMORY.md` index read at session start); DeepSeek Harness's secret mask.
 
 Memory keeps facts that last across Sessions on this computer: who the user is, how they want the agent to work, what a project is doing and where outside resources are. Each memory is one Markdown file; a user folder holds memories that apply in every project and a project folder those of one project. A Session reads both folders' indexes when it starts and offers the model one tool, `memory`, to list, read, write and delete memories. Memory writes no Timeline event: the indexes enter context through prompt sources, and every tool call and result is already a tool call fact. Memory stays on this computer; nothing is sent anywhere but in the model requests that carry the context.
 
@@ -11,7 +11,7 @@ The same row owns the secret masking rule (§6): a pure function that masks keys
 | Part | Scope | Depends on | Provides |
 | --- | --- | --- | --- |
 | `memory` | Process | `settings`, `managementMethods`, `partRegistry` | The `memory` Settings source; the methods `memory.list`, `memory.read`, `memory.write`, `memory.delete` and `memory.clear`; the store under `<product home>/memory`; registers the Session part `Memory` |
-| `Memory` | Session | `settings`, `toolRegistry`, `promptRegistry`, `sessionConfig` | The prompt sources `dim/memory/instructions` and `dim/memory/index`; the `memory` tool source: the tool while the source enables it |
+| `Memory` | Session | `settings`, `toolRegistry`, `promptRegistry`, `sessionConfig` | The prompt sources `lacus/memory/instructions` and `lacus/memory/index`; the `memory` tool source: the tool while the source enables it |
 
 Memory is a built-in process row in the App Server, registered when the process has a product home. Without one there is no store, and neither the methods nor the Session part exist.
 
@@ -65,8 +65,8 @@ The Settings page writes `enabled`. Each Session's `Memory` part reads the sourc
 
 | Source | Delivery | Order | Body |
 | --- | --- | --- | --- |
-| `dim/memory/instructions` | System | 40 | The memory guide (§5.1); a member Session gets the reading guide |
-| `dim/memory/index` | State | 310 | `User memory:` and the user index, then `Project memory (<root>):` and the project index, each cut at 200 lines or 25,000 bytes with `… N more; list them with the memory tool.`; escaped as context text. No entry when both folders are empty |
+| `lacus/memory/instructions` | System | 40 | The memory guide (§5.1); a member Session gets the reading guide |
+| `lacus/memory/index` | State | 310 | `User memory:` and the user index, then `Project memory (<root>):` and the project index, each cut at 200 lines or 25,000 bytes with `… N more; list them with the memory tool.`; escaped as context text. No entry when both folders are empty |
 
 The index of a running Session is not refreshed after a write: the model knows what it wrote, and the next Session or resume reads the new index.
 
@@ -105,7 +105,7 @@ The Web workspace's Memory page ([Web workspace §4.3](../web-workspace.md#43-se
 | The model sees | Form | Position |
 | --- | --- | --- |
 | The memory guide | Part of the System prompt, order 40 | Adopted with the System when the main branch opens |
-| The indexes | `<dim-state source="dim/memory/index">` | Adopted state, after the Skill list |
+| The indexes | `<lacus-state source="lacus/memory/index">` | Adopted state, after the Skill list |
 | `memory` name, description and input schema | Tool declaration | Adopted `context/configured.tools` while the source is on |
 | Lists, memory files, confirmations and errors | `ToolResult.content` text | Tool result position of the call |
 
@@ -143,7 +143,7 @@ Uses:
 | Interface | Kind | Purpose |
 | --- | --- | --- |
 | `memory` | Tool in the `memory` tool source (Session), risk `session` | `{action: "list" \| "read" \| "write" \| "delete", scope?: "user" \| "project", name?, description?, type?: "user" \| "feedback" \| "project" \| "reference", content?}`; a member's schema offers `list` and `read` only |
-| `dim/memory/instructions`, `dim/memory/index` | Prompt sources (Session) | §3.2 |
+| `lacus/memory/instructions`, `lacus/memory/index` | Prompt sources (Session) | §3.2 |
 | `memory` | Settings source, user file `memory.json` | §2 |
 | `memory.list` | Management method, read | `{cwd?}` → `{user: [{name, description, type?}], project?: {root, entries}}`; `project` is absent without `cwd` or when `cwd` has no project |
 | `memory.read` | Management method, read | `{scope, cwd?, name}` → `{name, description, type?, content}` |

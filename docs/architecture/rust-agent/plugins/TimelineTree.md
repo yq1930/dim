@@ -4,7 +4,7 @@ The TimelineTree plugin registers TimelineTree in every Session and TreeTimeline
 
 ## TimelineTree
 
-Owner: [timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs).
+Owner: [timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs).
 Owns Session branches, reservations and asynchronous creation/restore/close,
 and a line's end: the identity block in every child's opening input, the parent
 block a nested line is told at open, the `info.source` a line was opened with,
@@ -23,7 +23,7 @@ block and the branch markers — with their classes are listed on
 | `S:TimelineFactory` | Build branch capability scopes. |
 | `S:SessionIdentity` | Identify the persisted Session. |
 | `S:dyn TimelineStore` | Persist/load branch directories and timeline facts. |
-| `S:GuideEntries` | Register the `<dim-branch-line>` and `<dim-branch-parent>` entries for the Session, until this part unloads. |
+| `S:GuideEntries` | Register the `<lacus-branch-line>` and `<lacus-branch-parent>` entries for the Session, until this part unloads. |
 
 ### Events and lifetime
 
@@ -65,7 +65,7 @@ Session close, and closing is not deletion of persisted history.
 
 ### Tests
 
-[branch_flow.rs](../../../../crates/dim-agent-capabilities/tests/branch_flow.rs):
+[branch_flow.rs](../../../../crates/lacus-agent-capabilities/tests/branch_flow.rs):
 `delayed_create_uses_its_anchor_and_survives_an_abandoned_waiter`,
 `candidates_remain_private_until_the_initial_input_is_accepted`,
 `session_close_cancels_an_active_build_and_waits_for_rollback`,
@@ -85,7 +85,7 @@ Session close, and closing is not deletion of persisted history.
 
 ## TreeTimeline
 
-Owner: [timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs).
+Owner: [timeline_tree.rs](../../../../crates/lacus-agent-capabilities/src/timeline_tree.rs).
 Routes branch-local creation facts to the Session tree using the actual parent
 identity, and releases pending child reservations when the parent unloads.
 
@@ -111,7 +111,7 @@ An accepted creation need not survive parent or Session close.
 
 ### Tests
 
-[branch_flow.rs](../../../../crates/dim-agent-capabilities/tests/branch_flow.rs):
+[branch_flow.rs](../../../../crates/lacus-agent-capabilities/tests/branch_flow.rs):
 `parent_close_waits_for_dispatch_before_releasing_branch_reservations`,
 `close_releases_an_unconsumed_create_without_waiting_for_dispatch`.
 

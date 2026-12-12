@@ -74,7 +74,7 @@
 //! judge as a second provider entry beside it: the same `baseUrl` and
 //! `apiKeyEnv`, its own provider id, and the model's real window and output
 //! limit. The catalog keys its models by provider and model id
-//! (`crates/dim-agent-aimux/src/models.rs`), so one upstream model can be
+//! (`crates/lacus-agent-aimux/src/models.rs`), so one upstream model can be
 //! declared under two providers:
 //!
 //! ```json
@@ -102,12 +102,12 @@
 //! one in this repository), through the App Server's own default plugin
 //! configuration, so the TypeScript plugins run in every scenario. Their
 //! rows need Node, the `@arcships/rutis-runtime` packages and each default
-//! plugin's own packages: the runner reads `DIM_TEST_NODE` and
-//! `DIM_TEST_JS_RUNTIME` from the environment. For example:
+//! plugin's own packages: the runner reads `LACUS_TEST_NODE` and
+//! `LACUS_TEST_JS_RUNTIME` from the environment. For example:
 //!
 //! ```text
-//! DIM_TEST_NODE="$(command -v node)" \
-//! DIM_TEST_JS_RUNTIME="$PWD/runtime/node_modules/@arcships/rutis-runtime" \
+//! LACUS_TEST_NODE="$(command -v node)" \
+//! LACUS_TEST_JS_RUNTIME="$PWD/runtime/node_modules/@arcships/rutis-runtime" \
 //! cargo run --locked -p xtask -- scenario-eval ...
 //! ```
 //!
@@ -226,20 +226,20 @@ use crate::rule::{self, Comparison, Counts, Worse};
 use crate::summary_eval::{
     Completion, Configuration, Judgement, Verdict, complete_detailed, parse_judgements,
 };
-use dim_agent_capabilities::{
+use futures_util::StreamExt;
+use lacus_agent_capabilities::{
     context_model::window_facts,
     host::{
         ModelHost, ModelSelectionHost, ModelStopReason, ProviderConnectionResolver,
         ResolveContextModel,
     },
 };
-use dim_agent_runtime::AgentBuilder;
-use dim_agent_types::{
+use lacus_agent_runtime::AgentBuilder;
+use lacus_agent_types::{
     InputMode, Message, ModelConfig, ModelId, ModelRequest, ModelSelection, Role, SystemPrompt,
 };
-use dim_app_server::RunningServer;
-use dim_client::{Client, ConnectionConfig, Message as WireMessage, Server as WireServer};
-use futures_util::StreamExt;
+use lacus_app_server::RunningServer;
+use lacus_client::{Client, ConnectionConfig, Message as WireMessage, Server as WireServer};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -341,10 +341,10 @@ pub async fn run() -> Result<()> {
 async fn evaluate(options: &Options, observe: impl Fn(&mut AgentBuilder)) -> Result<String> {
     if options.defaults.is_some() {
         if options.node.is_none() {
-            return Err("set DIM_TEST_NODE: the default plugins run in Node".into());
+            return Err("set LACUS_TEST_NODE: the default plugins run in Node".into());
         }
         if options.js_runtime.is_none() {
-            return Err("set DIM_TEST_JS_RUNTIME: the default plugins import it".into());
+            return Err("set LACUS_TEST_JS_RUNTIME: the default plugins import it".into());
         }
     }
     let candidate = overrides(&options.texts)?;
@@ -352,7 +352,7 @@ async fn evaluate(options: &Options, observe: impl Fn(&mut AgentBuilder)) -> Res
     let scenarios = read_scenarios(&options.scenarios)?;
     let home = isolated_home(&options.home)?;
     if let Some(path) = &options.model_config {
-        dim_app_server::cli::model_profile(path)
+        lacus_app_server::cli::model_profile(path)
             .map_err(|error| format!("--model-config {}: {error}", path.display()))?;
     }
     let cancel = CancellationToken::new();
@@ -1074,8 +1074,8 @@ impl Options {
             home,
             model_config,
             defaults,
-            node: env_path("DIM_TEST_NODE"),
-            js_runtime: env_path("DIM_TEST_JS_RUNTIME"),
+            node: env_path("LACUS_TEST_NODE"),
+            js_runtime: env_path("LACUS_TEST_JS_RUNTIME"),
             rejudge,
             select,
             pool,
@@ -1084,7 +1084,7 @@ impl Options {
 }
 
 /// A path from the environment: the TypeScript plugin rows run in Node,
-/// which the runner reads from `DIM_TEST_NODE` and `DIM_TEST_JS_RUNTIME`.
+/// which the runner reads from `LACUS_TEST_NODE` and `LACUS_TEST_JS_RUNTIME`.
 fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
         .filter(|value| !value.is_empty())
@@ -1276,10 +1276,10 @@ fn isolated_home(path: &Path) -> Result<PathBuf> {
         .map_err(|error| format!("--home {}: {error}", path.display()))?;
     let mut products = Vec::new();
     if let Some(user) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
-        products.push(PathBuf::from(&user).join(".dimcode-alpha"));
-        products.push(PathBuf::from(user).join(".dimcode"));
+        products.push(PathBuf::from(&user).join(".lacus-alpha"));
+        products.push(PathBuf::from(user).join(".lacus"));
     }
-    if let Some(path) = std::env::var_os("DIMCODE_HOME") {
+    if let Some(path) = std::env::var_os("LACUS_HOME") {
         products.push(PathBuf::from(path));
     }
     for product in products {
@@ -1815,7 +1815,7 @@ async fn drive_once(
         .await;
     drop(client);
     let mut export = Vec::new();
-    let export = match dim_app_server::storage::export_timeline(
+    let export = match lacus_app_server::storage::export_timeline(
         settings.database(run_home),
         &driven.session,
         &mut export,
@@ -2374,27 +2374,27 @@ async fn decline_once(
         )
         .await;
     // The product's Questions client classifies this reply the same way
-    // (`dim_client::question::reply`); a transport error that is no RPC reply
+    // (`lacus_client::question::reply`); a transport error that is no RPC reply
     // can only be a failure.
     let reply = match result {
-        Ok(value) => dim_client::question::reply(&Ok(value)),
-        Err(error) => match error.downcast::<dim_client::RpcError>() {
-            Ok(error) => dim_client::question::reply(&Err(*error)),
-            Err(error) => dim_client::question::Reply::Failed(error.to_string()),
+        Ok(value) => lacus_client::question::reply(&Ok(value)),
+        Err(error) => match error.downcast::<lacus_client::RpcError>() {
+            Ok(error) => lacus_client::question::reply(&Err(*error)),
+            Err(error) => lacus_client::question::Reply::Failed(error.to_string()),
         },
     };
     match reply {
-        dim_client::question::Reply::Accepted => Ok(true),
-        dim_client::question::Reply::NotPending => Ok(false),
+        lacus_client::question::Reply::Accepted => Ok(true),
+        lacus_client::question::Reply::NotPending => Ok(false),
         // The line keeps a reply it could not take, and lets the user send
         // the answer again; a run has no user to resend, and the call would
         // wait out the budget, so the run ends on the error where the CLI
         // keeps the prompt.
-        dim_client::question::Reply::Rejected(reason) => Err(format!(
+        lacus_client::question::Reply::Rejected(reason) => Err(format!(
             "{}: the decline of {} failed: {reason}",
             decline.branch, decline.call
         )),
-        dim_client::question::Reply::Failed(error) => Err(format!(
+        lacus_client::question::Reply::Failed(error) => Err(format!(
             "{}: the decline of {} failed: {error}",
             decline.branch, decline.call
         )),
@@ -2551,7 +2551,7 @@ impl IdleCalls {
     pub(crate) fn reply(
         &mut self,
         branch: &str,
-        result: dim_client::Result<Value>,
+        result: lacus_client::Result<Value>,
     ) -> std::result::Result<bool, String> {
         let line = self.lines.entry(branch.to_owned()).or_default();
         line.request = None;
@@ -2562,7 +2562,7 @@ impl IdleCalls {
                 .ok_or_else(|| "session.idle replied with no sequence".to_owned())
                 .map(|sequence| sequence >= line.read),
             // An ended line has no turn to wait for.
-            Err(error) if dim_client::app_error(&error) == Some("branch_ended") => Ok(true),
+            Err(error) if lacus_client::app_error(&error) == Some("branch_ended") => Ok(true),
             Err(error) => Err(error.to_string()),
         }
     }
@@ -2713,7 +2713,7 @@ async fn judge_window(
         });
     }
     if let Some(path) = model_config {
-        let (models, _) = dim_app_server::cli::model_profile(path)
+        let (models, _) = lacus_app_server::cli::model_profile(path)
             .map_err(|error| format!("--model-config {}: {error}", path.display()))?;
         let request = ModelRequest::new(&judge.provider_id, &judge.model_id, vec![]);
         if let Ok(facts) = models.resolve(Arc::new(request), cancel.clone()).await {
@@ -3379,7 +3379,7 @@ impl Sockets {
     pub(crate) fn new() -> Result<Self> {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-{}-{}",
+            "lacus-scenario-eval-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -3438,11 +3438,11 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 #[cfg(all(test, feature = "eval-tests"))]
 mod tests {
     use super::*;
-    use dim_agent_capabilities::host::{
+    use lacus_agent_capabilities::host::{
         HostFuture, ModelConnection, ModelDriver, ModelStopReason, ResolveModelConnection,
         ResolvedModelConnection,
     };
-    use dim_agent_capabilities::host_platform::{HostPlatform, resolve_shell};
+    use lacus_agent_capabilities::host_platform::{HostPlatform, resolve_shell};
     use std::sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -3596,12 +3596,12 @@ mod tests {
     fn a_steer_is_submitted_in_steer_mode_and_the_message_without_one() {
         let params = submit_params("session", "go", None);
         assert!(params.get("mode").is_none(), "{params}");
-        let message: dim_app_server::protocol::Submit =
+        let message: lacus_app_server::protocol::Submit =
             serde_json::from_value(params).expect("the first message is a Submit");
         assert_eq!(message.text.as_deref(), Some("go"));
         assert_eq!(message.mode, None);
         let params = submit_params("session", "also", Some(InputMode::Steer));
-        let steer: dim_app_server::protocol::Submit =
+        let steer: lacus_app_server::protocol::Submit =
             serde_json::from_value(params).expect("a steer is a Submit");
         assert_eq!(steer.text.as_deref(), Some("also"));
         assert_eq!(steer.mode, Some(InputMode::Steer));
@@ -3670,7 +3670,7 @@ mod tests {
     #[test]
     fn a_saved_run_read_refuses_the_flags_it_does_not_read() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-saved-parse-{}",
+            "lacus-scenario-eval-saved-parse-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(&directory).unwrap();
@@ -3717,7 +3717,7 @@ mod tests {
     #[test]
     fn a_run_selected_twice_is_refused() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-run-twice-{}",
+            "lacus-scenario-eval-run-twice-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -3765,7 +3765,7 @@ mod tests {
     #[test]
     fn a_run_without_a_rejudge_source_is_refused() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-run-parse-{}",
+            "lacus-scenario-eval-run-parse-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -3836,7 +3836,7 @@ mod tests {
     #[test]
     fn a_finished_read_refuses_an_out_inside_its_source() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-inside-source-{}",
+            "lacus-scenario-eval-inside-source-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -3915,7 +3915,7 @@ mod tests {
     #[test]
     fn a_finished_read_creates_the_path_it_resolved() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-out-resolution-{}",
+            "lacus-scenario-eval-out-resolution-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -3958,7 +3958,7 @@ mod tests {
     #[test]
     fn a_finished_read_refuses_an_out_through_a_dangling_link() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-dangling-link-{}",
+            "lacus-scenario-eval-dangling-link-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -4010,7 +4010,7 @@ mod tests {
     #[test]
     fn a_text_named_twice_is_refused() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-parse-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-parse-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let candidate = directory.join("candidate.md");
         std::fs::write(&candidate, "candidate").unwrap();
@@ -4053,7 +4053,7 @@ mod tests {
     #[test]
     fn a_pair_reads_in_either_order() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-order-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-order-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let candidate = directory.join("candidate.md");
         std::fs::write(&candidate, "candidate").unwrap();
@@ -4855,22 +4855,22 @@ mod tests {
             _: Arc<ModelRequest>,
             _: ModelConnection,
             _: CancellationToken,
-        ) -> HostFuture<'_, dim_agent_capabilities::host::ModelStream> {
+        ) -> HostFuture<'_, lacus_agent_capabilities::host::ModelStream> {
             self.0.fetch_add(1, Ordering::Relaxed);
             Box::pin(async move {
                 Ok(Box::pin(futures_util::stream::iter(vec![
-                    Ok(dim_agent_capabilities::host::ModelChunk::MessageStart {
+                    Ok(lacus_agent_capabilities::host::ModelChunk::MessageStart {
                         message_id: "reply".into(),
                     }),
-                    Ok(dim_agent_capabilities::host::ModelChunk::Text(
+                    Ok(lacus_agent_capabilities::host::ModelChunk::Text(
                         "the run looks fine to me".into(),
                     )),
-                    Ok(dim_agent_capabilities::host::ModelChunk::MessageStop {
+                    Ok(lacus_agent_capabilities::host::ModelChunk::MessageStop {
                         message_id: "reply".into(),
                         reason: ModelStopReason::EndTurn,
                     }),
                 ]))
-                    as dim_agent_capabilities::host::ModelStream)
+                    as lacus_agent_capabilities::host::ModelStream)
             })
         }
     }
@@ -4966,18 +4966,18 @@ mod tests {
             _: Arc<ModelRequest>,
             _: ModelConnection,
             _: CancellationToken,
-        ) -> HostFuture<'_, dim_agent_capabilities::host::ModelStream> {
+        ) -> HostFuture<'_, lacus_agent_capabilities::host::ModelStream> {
             self.0.fetch_add(1, Ordering::Relaxed);
             Box::pin(async move {
                 Ok(Box::pin(futures_util::stream::iter(vec![
-                    Ok(dim_agent_capabilities::host::ModelChunk::MessageStart {
+                    Ok(lacus_agent_capabilities::host::ModelChunk::MessageStart {
                         message_id: "reply".into(),
                     }),
-                    Ok(dim_agent_capabilities::host::ModelChunk::Thinking(
+                    Ok(lacus_agent_capabilities::host::ModelChunk::Thinking(
                         "weighing the timeline".into(),
                     )),
-                    Ok(dim_agent_capabilities::host::ModelChunk::Usage(
-                        dim_agent_types::Usage {
+                    Ok(lacus_agent_capabilities::host::ModelChunk::Usage(
+                        lacus_agent_types::Usage {
                             prompt_tokens: 1_000.,
                             completion_tokens: 384_000.,
                             total_tokens: 385_000.,
@@ -4988,12 +4988,12 @@ mod tests {
                             currency: None,
                         },
                     )),
-                    Ok(dim_agent_capabilities::host::ModelChunk::MessageStop {
+                    Ok(lacus_agent_capabilities::host::ModelChunk::MessageStop {
                         message_id: "reply".into(),
                         reason: ModelStopReason::MaxTokens,
                     }),
                 ]))
-                    as dim_agent_capabilities::host::ModelStream)
+                    as lacus_agent_capabilities::host::ModelStream)
             })
         }
     }
@@ -5097,12 +5097,12 @@ mod tests {
             model_id: "unknown".into(),
         };
         let declared = ModelSelection {
-            capability_snapshot: Some(dim_agent_types::ModelCapabilitySnapshot {
+            capability_snapshot: Some(lacus_agent_types::ModelCapabilitySnapshot {
                 target,
-                capabilities: dim_agent_types::ModelCapabilities {
+                capabilities: lacus_agent_types::ModelCapabilities {
                     context_window: 64_000,
                     max_output_tokens: 200,
-                    ..dim_agent_types::ModelCapabilities::with_limits(64_000, 200)
+                    ..lacus_agent_types::ModelCapabilities::with_limits(64_000, 200)
                 },
                 reasoning: None,
                 service_tier: None,
@@ -5552,7 +5552,7 @@ mod tests {
     #[test]
     fn a_pool_report_counts_runs_that_did_not_record_decline_retries() {
         let directory = std::env::temp_dir().join(format!(
-            "dim-scenario-eval-decline-retries-{}",
+            "lacus-scenario-eval-decline-retries-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);
@@ -5982,8 +5982,10 @@ mod tests {
                 .route("/v1/chat/completions", axum::routing::post(completion))
                 .with_state(provider.clone());
             let http = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-            let directory = std::env::temp_dir()
-                .join(format!("dim-scenario-eval-{label}-{}", std::process::id()));
+            let directory = std::env::temp_dir().join(format!(
+                "lacus-scenario-eval-{label}-{}",
+                std::process::id()
+            ));
             let _ = std::fs::remove_dir_all(&directory);
             let home = directory.join("home");
             std::fs::create_dir_all(&home).unwrap();
@@ -6042,7 +6044,7 @@ mod tests {
             let mut platform = HostPlatform::current(shell)
                 .unwrap()
                 .with_execution_settings(
-                    dim_agent_capabilities::execution_settings::ExecutionSettingsHost::fixed(
+                    lacus_agent_capabilities::execution_settings::ExecutionSettingsHost::fixed(
                         Default::default(),
                     ),
                 );
@@ -6162,13 +6164,13 @@ mod tests {
             let mut options = self.options(out);
             options.defaults = Some(defaults);
             options.node = Some(
-                std::env::var_os("DIM_TEST_NODE")
-                    .expect("DIM_TEST_NODE")
+                std::env::var_os("LACUS_TEST_NODE")
+                    .expect("LACUS_TEST_NODE")
                     .into(),
             );
             options.js_runtime = Some(
-                std::env::var_os("DIM_TEST_JS_RUNTIME")
-                    .expect("DIM_TEST_JS_RUNTIME")
+                std::env::var_os("LACUS_TEST_JS_RUNTIME")
+                    .expect("LACUS_TEST_JS_RUNTIME")
                     .into(),
             );
             options
@@ -6230,7 +6232,7 @@ mod tests {
 
     /// A message whose serialized size is `bytes`: the product counts a
     /// request's messages by their serialized JSON at four bytes per token
-    /// (`crates/dim-agent-capabilities/src/context_model.rs`, the window
+    /// (`crates/lacus-agent-capabilities/src/context_model.rs`, the window
     /// facts' `BYTES_PER_TOKEN`), and a message's own envelope takes the rest.
     fn compaction_message(bytes: usize) -> String {
         let opening = "first ";
@@ -6330,7 +6332,7 @@ mod tests {
         // threshold, and its cut replaces this run's whole history, so each
         // arm's summarizer sees the message and the request after the change
         // carries the compacted list. The sizes follow the compaction rule
-        // (`crates/dim-agent-capabilities/src/context_model.rs` and
+        // (`crates/lacus-agent-capabilities/src/context_model.rs` and
         // `context_policy.rs`) and the fixed request the assembly builds here,
         // so a longer system prompt or tool catalog moves them with it.
         //
@@ -6954,7 +6956,7 @@ mod tests {
         let mut calls = IdleCalls::default();
         calls.read("main", 7);
         calls.sent("main", 1);
-        let ended = Box::new(dim_client::RpcError {
+        let ended = Box::new(lacus_client::RpcError {
             code: -32000,
             message: "main has ended".to_owned(),
             data: Some(json!({"appError": "branch_ended"})),
@@ -6970,7 +6972,7 @@ mod tests {
         for code in ["connection_busy", "service_reloading"] {
             let mut calls = IdleCalls::default();
             calls.sent("main", 1);
-            let refused = Box::new(dim_client::RpcError {
+            let refused = Box::new(lacus_client::RpcError {
                 code: -32000,
                 message: "Connection request limit reached".to_owned(),
                 data: Some(json!({"appError": code})),
@@ -7374,8 +7376,10 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn another_question_error_ends_the_run() {
-        let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-scripted-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "lacus-scenario-eval-scripted-{}",
+            std::process::id()
+        ));
         let (socket, _) = scripted_peer(
             &directory,
             8_000,
@@ -7409,7 +7413,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_busy_line_sends_the_decline_again_once() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-busy-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-busy-{}", std::process::id()));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::Late).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7437,7 +7441,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_kept_decline_is_dropped_at_its_calls_result() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-kept-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-kept-{}", std::process::id()));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::Refused).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7469,7 +7473,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_later_request_reusing_the_call_id_keeps_its_own_decline() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-reused-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-reused-{}", std::process::id()));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::ReusedCallId).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7500,8 +7504,10 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_call_with_no_request_id_ends_the_run() {
-        let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-unkeyed-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "lacus-scenario-eval-unkeyed-{}",
+            std::process::id()
+        ));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::Unkeyed).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7532,7 +7538,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_failed_resend_keeps_the_resends_sent_before_it() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-retry-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-retry-{}", std::process::id()));
         let (socket, _) = scripted_peer(&directory, 8_000, PeerScript::RetryFails).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7558,7 +7564,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_call_with_no_id_ends_the_run() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-no-id-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-no-id-{}", std::process::id()));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::CallWithoutId).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7587,7 +7593,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_busy_line_holds_one_idle_request_across_many_checks() {
         let directory =
-            std::env::temp_dir().join(format!("dim-scenario-eval-held-{}", std::process::id()));
+            std::env::temp_dir().join(format!("lacus-scenario-eval-held-{}", std::process::id()));
         let (socket, reads) = scripted_peer(&directory, 8_000, PeerScript::HeldIdle).await;
         let mut client = driver_client(socket).await;
         let mut scenario = scenario(Vec::new());
@@ -7727,7 +7733,7 @@ mod tests {
     /// the scenario's `calls` answers on its Session, so the run reaches its
     /// turn instead of failing the call (issue #612, acceptance 1).
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "requires DIM_TEST_NODE and DIM_TEST_JS_RUNTIME"]
+    #[ignore = "requires LACUS_TEST_NODE and LACUS_TEST_JS_RUNTIME"]
     async fn node_default_plugins_load_and_a_goal_method_answers() {
         let fixture = Fixture::start(
             "goal-plugin",
@@ -7749,7 +7755,7 @@ mod tests {
     /// A scenario's `calls` run before its message: the goal it sets is in
     /// the first request of both arms (issue #612, acceptance 2).
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "requires DIM_TEST_NODE and DIM_TEST_JS_RUNTIME"]
+    #[ignore = "requires LACUS_TEST_NODE and LACUS_TEST_JS_RUNTIME"]
     async fn node_a_calls_step_sets_a_goal_before_the_message() {
         let fixture = Fixture::start(
             "goal-calls",
@@ -7766,7 +7772,7 @@ mod tests {
             let requests = fixture.arm(arm);
             assert!(!requests.is_empty(), "{arm}: the turn made a request");
             assert!(
-                requests[0].contains("dim-goal") && requests[0].contains("Keep the suite green."),
+                requests[0].contains("lacus-goal") && requests[0].contains("Keep the suite green."),
                 "{arm}: the first request carries the goal the call set"
             );
         }
@@ -7776,7 +7782,7 @@ mod tests {
     /// the driver: Goal's continuation, written at that turn's end, drives a
     /// turn of its own in the same run, and the budget counts it (issue #643).
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "requires DIM_TEST_NODE and DIM_TEST_JS_RUNTIME"]
+    #[ignore = "requires LACUS_TEST_NODE and LACUS_TEST_JS_RUNTIME"]
     async fn node_a_continuation_after_a_held_turn_runs_in_the_same_run() {
         // QUIET plus half of IDLE_WAIT: a held turn ends inside the driver's
         // `session.idle` call, whose deadline it beats.
@@ -7856,7 +7862,7 @@ mod tests {
     /// carries it, and the current arm carries the shipped text (issue #612,
     /// acceptance 3).
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    #[ignore = "requires DIM_TEST_NODE and DIM_TEST_JS_RUNTIME"]
+    #[ignore = "requires LACUS_TEST_NODE and LACUS_TEST_JS_RUNTIME"]
     async fn node_a_plugin_candidate_reaches_the_request() {
         const SHIPPED: &str = "text-injector fixture: the shipped description";
         const CANDIDATE: &str = "CANDIDATE PLUGIN TEXT";

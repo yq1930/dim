@@ -55,10 +55,10 @@ protocol version.
 
 | Part | Scope | Change |
 | --- | --- | --- |
-| SessionStore ([timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs), [metadata.rs](../../../crates/dim-app-server/src/storage/metadata.rs)) | Process | `metadata` and `set_title`, the title writer, the `sessionMetadata` service; delete and creation rollback remove the title row; the catalog query reads it |
-| SqliteStorage ([sqlite.rs](../../../crates/dim-app-server/src/storage/sqlite.rs)) | Process | v16 schema and its upgrade step |
-| Rpc ([protocol.rs](../../../crates/dim-app-server/src/protocol.rs), [connection.rs](../../../crates/dim-app-server/src/connection.rs)) | Process | The v3 list fields |
-| Service catalog ([lib.rs](../../../crates/dim-app-server/src/lib.rs)) | Process | `register_shared("sessionMetadata")`, one line, as S2 did for `sessions` |
+| SessionStore ([timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs), [metadata.rs](../../../crates/lacus-app-server/src/storage/metadata.rs)) | Process | `metadata` and `set_title`, the title writer, the `sessionMetadata` service; delete and creation rollback remove the title row; the catalog query reads it |
+| SqliteStorage ([sqlite.rs](../../../crates/lacus-app-server/src/storage/sqlite.rs)) | Process | v16 schema and its upgrade step |
+| Rpc ([protocol.rs](../../../crates/lacus-app-server/src/protocol.rs), [connection.rs](../../../crates/lacus-app-server/src/connection.rs)) | Process | The v3 list fields |
+| Service catalog ([lib.rs](../../../crates/lacus-app-server/src/lib.rs)) | Process | `register_shared("sessionMetadata")`, one line, as S2 did for `sessions` |
 | Session broadcast, Rpc notice forwarding | Session, process | Unchanged (C6) |
 
 ## 3. Data and revisions
@@ -132,7 +132,7 @@ The named service decodes requests, calls them and encodes replies; it adds no r
 
 `notify` runs after the commit and before the next write takes its turn, so the notices of one Session reach its
 channel in commit order. It never runs under the SQLite connection lock: listener code does not run under the database
-lock (the rule in [timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs)).
+lock (the rule in [timeline.rs](../../../crates/lacus-app-server/src/storage/timeline.rs)).
 
 ## 6. Handover, cancellation and settlement
 
@@ -243,7 +243,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 ```
 
 - **Why a new version.** Startup requires the exact SQL schema
-  ([sqlite.rs](../../../crates/dim-app-server/src/storage/sqlite.rs)), so a v15 daemon refuses a store with an
+  ([sqlite.rs](../../../crates/lacus-app-server/src/storage/sqlite.rs)), so a v15 daemon refuses a store with an
   extra table. The format document keeps a version only when old readers interpret the new data; an old daemon that
   cannot open the store fails that condition.
 - **Why a table and not existing rows.** `agent_sessions.config` is the immutable creation `SessionConfig`, which a
@@ -263,7 +263,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 
 The upgrade is one-way and takes no backup, as decided for S5a during development. A v15 daemon refuses an upgraded
 store with the existing "unsupported SQLite schema … preserved" error. The daemon writes
-`Upgraded native store <path> from format v15 to v16; earlier dimcode versions cannot open it.` to stderr, once,
+`Upgraded native store <path> from format v15 to v16; earlier lacus versions cannot open it.` to stderr, once,
 after the upgrade commits (S5a's log line, with the version the store came from).
 
 ## 12. TypeScript binding
@@ -342,12 +342,12 @@ None. S5b uses C6's `notify`, the existing service catalog and `HostDispatch`, a
     reply with their revisions while shutdown waits for them; a call after closing starts fails `storage` at once and
     is not in the store after a restart (§6).
 
-Tests: items 1 to 8, 10 and 12 are in [titles.rs](../../../crates/dim-app-server/tests/transport_flow/titles.rs), through
+Tests: items 1 to 8, 10 and 12 are in [titles.rs](../../../crates/lacus-app-server/tests/transport_flow/titles.rs), through
 the `sessionMetadata` service as a Session part injects it and the [session-metadata
 fixture](../../../runtime/fixtures/session-metadata.ts); items 6 and 12 hold the write with
 `storage::testing::hold_title_write` (feature `testing`); item 9 is `a_v15_store_upgrades_in_place_once`,
 `a_v13_store_upgrades_in_place_once`, `the_daemon_reports_a_v13_upgrade_on_stderr_once` and the refusal cases in
-[storage_flow.rs](../../../crates/dim-app-server/tests/storage_flow.rs); item 11 is the malformed calls in titles.rs and
+[storage_flow.rs](../../../crates/lacus-app-server/tests/storage_flow.rs); item 11 is the malformed calls in titles.rs and
 [plugin-sdk.test.mjs](../../../runtime/plugin-sdk.test.mjs). S5c's delete tests count the `session_metadata` rows.
 
 ## 17. Decisions
@@ -371,7 +371,7 @@ fixture](../../../runtime/fixtures/session-metadata.ts); items 6 and 12 hold the
 
 ## Appendix A. Rust binding
 
-In `dim_app_server::storage`:
+In `lacus_app_server::storage`:
 
 ```rust
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

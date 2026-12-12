@@ -128,7 +128,9 @@ answers from its loaded Sessions as before, with the same `closed` fact from the
 the first 256 `main` events, and it is batch-complete as today's read is: the batch that holds sequence 256 is read
 whole, so a user input just past 256 in that batch is inside it. The first `input/message` that carries a user part
 among the window's events decides the preview: that part's text blocks joined with newlines, cut to 120 characters and
-ending in `…` when the text is longer. The decision is final — a first user message whose text is empty (an image-only
+ending in `…` when the text is longer. A scheduled run's input is the exception: its text is the job name in its
+`scheduled-run` marker, so a run's Session is listed by its job rather than by the prompt saved for it
+([Scheduler §5.2](../plugins/Scheduler.md#52-the-guide-entry)). The decision is final — a first user message whose text is empty (an image-only
 message, for example) leaves `preview` NULL and no later message fills it, and a Session with no such message in the
 window keeps NULL. The projection applies the same rule live as in the backfill: a batch may set `preview` only while
 the row's preview is still undecided and the deciding message lies in the window, and once decided it never changes.

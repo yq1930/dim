@@ -23,6 +23,7 @@ import { useTerminalsStore } from "../stores/terminals"
 import { useToastStore } from "../stores/toast"
 import { useUiStore, type Pane } from "../stores/ui"
 import { useKeepAwake } from "./keep-awake"
+import { useBackgroundRuns } from "./background-runs"
 import SessionSwitcher from "./SessionSwitcher.vue"
 import ShortcutsDialog from "./ShortcutsDialog.vue"
 import { matchShortcut, shortcutContext, withKeys, type ShortcutCommand } from "./shortcuts"
@@ -60,6 +61,7 @@ watch(splitId, (id) => { if (id === undefined) ui.activePane = "main" })
 // Background work runs once, in the main window.
 if (!soloWindow) {
   useKeepAwake()
+  useBackgroundRuns()
   useAutoArchive(() => [sessionId.value, splitId.value])
   useAutoFix()
 }

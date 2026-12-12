@@ -312,7 +312,7 @@ onMounted(() => load())
         </footer>
       </form>
       <form v-else class="settings-form" @submit.prevent="installPackage">
-        <p class="ui-dialog-description">{{ s('A Dim skill package declares its skills folder in dim-plugin.json and may carry plugin code. Turn it on under Skill packages after installing.', 'Dim 技能包在 dim-plugin.json 里声明技能目录，也可能带有插件代码。安装后在「技能包」里启用。') }}</p>
+        <p class="ui-dialog-description">{{ s('A Lacus skill package declares its skills folder in dim-plugin.json and may carry plugin code. Turn it on under Skill packages after installing.', 'Lacus 技能包在 dim-plugin.json 里声明技能目录，也可能带有插件代码。安装后在「技能包」里启用。') }}</p>
         <fieldset class="settings-fieldset" :disabled="busy">
           <InstallSourceFields :source="packageSource" path-placeholder="/path/to/skill-package" git-placeholder="https://github.com/owner/skills.git" />
         </fieldset>

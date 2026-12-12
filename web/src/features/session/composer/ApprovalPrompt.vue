@@ -11,6 +11,7 @@ import { memberTask } from "../../panes/members/member-state"
 import { diffLines, resolveToolDisplay } from "../transcript/tool-display"
 import { useComposerDrafts } from "./composer-drafts"
 import { takeFocus } from "./prompt-focus"
+import { approvalReason } from "../backend-text"
 
 /**
  * The tool approval prompt: it takes the composer's place, names the action,
@@ -31,6 +32,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ openMember: [requestId: string] }>()
 const { t } = useI18n()
+/** Why it asks, in the interface's language; none when it would only name the mode. */
+const reason = computed(() => approvalReason(t, props.request.reason))
 const card = ref<HTMLElement>()
 const titleId = useId()
 const chat = useChatStore()
@@ -199,7 +202,7 @@ watch(() => props.keyboard, () => props.keyboard === false ? detach() : attach()
     </header>
     <p v-if="isMember && !member" class="prompt-subtitle">{{ loading ? t("prompt.memberLoading") : t("prompt.memberUnavailable") }}</p>
     <p v-else-if="computerApp" class="prompt-subtitle">{{ t("prompt.computerApp", { app: computerApp }) }}</p>
-    <p v-else-if="!isMember && request.reason" class="prompt-subtitle">{{ request.reason }}</p>
+    <p v-else-if="!isMember && reason" class="prompt-subtitle">{{ reason }}</p>
 
     <!-- A member's action shows as the member's own call would: its command, diff or input. -->
     <template v-if="!isMember || member">

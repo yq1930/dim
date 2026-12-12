@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import { useI18n } from "vue-i18n"
 import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import { useSettingsText } from "../../i18n/settings-general"
 import { readModalitySnapshot, type ModalityOperation, type ModalitySnapshot } from "../../rpc/general-settings"
@@ -9,8 +10,10 @@ import { useConnectionStore } from "../../stores/connection"
 import { useModelsStore } from "../../stores/models"
 import GeneralSettingsStatus from "./GeneralSettingsStatus.vue"
 import { bindSettingsDirty, messageFrom, reloadSettingsOnReconnect } from "./context"
+import { localizeBackendText } from "../session/backend-text"
 
 const s = useSettingsText()
+const { t } = useI18n()
 const connection = useConnectionStore()
 const models = useModelsStore()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
@@ -43,7 +46,7 @@ function title(operation: string): string {
   }
 }
 function reasons(operation: ModalityOperation): string {
-  return operation.reasons.map((reason) => reason.detail).join("; ")
+  return operation.reasons.map((reason) => localizeBackendText(t, reason.detail)).join("; ")
 }
 function effective(operation: ModalityOperation): string {
   if (!operation.effective) {
@@ -118,7 +121,7 @@ onMounted(load)
             <h3 :id="`modality-${row.operation}`">{{ title(row.operation) }}</h3>
             <p :id="`modality-${row.operation}-effective`">{{ s('Currently effective', '当前生效') }}: {{ effective(row) }}</p>
             <p v-if="row.reasons.length" class="ui-field-hint" data-tone="warning">{{ reasons(row) }}</p>
-            <p v-if="row.default && !row.default.available" class="ui-field-hint" data-tone="danger">{{ row.default.reason?.detail }}</p>
+            <p v-if="row.default && !row.default.available" class="ui-field-hint" data-tone="danger">{{ row.default.reason && localizeBackendText(t, row.default.reason.detail) }}</p>
             <p v-if="row.operation === 'understand'">{{ s('Selection only for now: the Session image-understanding path does not read this default yet, so it does not change the model a Session uses.', '此设置仅保存默认值。会话目前独立选择图像理解模型。') }}</p>
           </div>
           <select :value="drafts[row.key!] ?? ''" class="ui-field" data-size="md" :aria-labelledby="`modality-${row.operation}`" :aria-describedby="`modality-${row.operation}-effective`" :disabled="busy || conflict || !connection.supports('modality.configure')" @change="choose(row.key!, $event)">

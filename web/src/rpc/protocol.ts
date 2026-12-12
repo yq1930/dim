@@ -115,6 +115,9 @@ export type ToolResult = {
   /** The files the call declared writing (`fileWritten` effects). */
   filesWritten?: string[]
   deliveredFiles?: DeliveredFile[]
+  /** An `ask_user` call's answers, in question order (`structuredContent.answers`), and whether the user declined. */
+  answers?: Array<{ selected: string[]; custom?: string }>
+  declined?: boolean
 }
 
 export type ExecStatus = "completed" | "failed" | "cancelled"

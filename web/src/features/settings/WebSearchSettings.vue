@@ -106,7 +106,7 @@ onMounted(load)
           <section class="settings-control-line" aria-labelledby="web-search-service">
             <div class="settings-control-label"><h3 id="web-search-service">{{ s('Search service', '搜索服务') }}</h3></div>
             <select v-model="kind" class="ui-field" data-size="md" aria-labelledby="web-search-service">
-              <option :value="ACCOUNT">{{ s('Dim account', 'Dim 账号') }}</option>
+              <option :value="ACCOUNT">{{ s('Lacus account', 'Lacus 账号') }}</option>
               <option v-for="service in services" :key="service.kind" :value="service.kind">{{ service.label }}</option>
               <option v-if="storedKind !== ACCOUNT && !services.some((service) => service.kind === storedKind)" :value="storedKind">{{ storedKind }}</option>
             </select>

@@ -94,7 +94,10 @@ const groups = computed(() => {
       .map((item) => sessionRow(item)))
   }
   if (searchesMessages.value) {
-    add("messages", t("switcher.messages"), matches.value.flatMap((hit) => {
+    // One row per Session: hits come best first, so its first hit is the one it opens at.
+    const best = new Map<string, SessionSearchHit>()
+    for (const hit of matches.value) if (!best.has(hit.sessionId)) best.set(hit.sessionId, hit)
+    add("messages", t("switcher.messages"), [...best.values()].flatMap((hit) => {
       const known = sessionsById.value.get(hit.sessionId)
       return known === undefined ? [] : [sessionRow(known, hit)]
     }))

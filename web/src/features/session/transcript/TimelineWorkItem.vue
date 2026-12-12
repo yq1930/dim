@@ -9,6 +9,7 @@ import { useSecretMask } from "../../../secret-mask"
 import { diffLines, resolveToolDisplay, type DiffLine } from "./tool-display"
 import { formatElapsedSeconds, TIMELINE_NOW } from "./timeline-time"
 import { thinkingPreview, type WorkItem } from "./work"
+import { localizeBackendText } from "../backend-text"
 
 // Panels scroll at 240px; the cap only keeps a huge result from flooding the DOM.
 const MAX_PANEL_CHARS = 20_000
@@ -46,8 +47,13 @@ function inputString(key: string): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
 }
 
-const output = computed(() => clip((tool.value?.result?.text ?? "").replace(/\s+$/u, "")))
 const isError = computed(() => tool.value?.status === "error")
+/** A denial or a blocked call reads in the interface's language; other output stays as the tool wrote it. */
+const output = computed(() => {
+  const text = (tool.value?.result?.text ?? "").replace(/\s+$/u, "")
+  return clip(isError.value ? localizeBackendText(t, text) : text)
+})
+const reviewReason = computed(() => tool.value?.review === undefined ? "" : localizeBackendText(t, tool.value.review.reason))
 const name = computed(() => tool.value?.name.trim().toLowerCase() ?? "")
 /** An edit's diff, or a write's when it replaced a file and reported one. */
 const diff = computed(() => name.value === "edit" || (name.value === "write" && tool.value?.result?.diff !== undefined) ? diffLines(tool.value?.input ?? {}, tool.value?.result?.diff) : [])
@@ -65,7 +71,21 @@ const stats = computed(() => {
   return undefined
 })
 
-type PanelSection = { id: string; label: string; copy: string; body: "command" | "search" | "diff" | "lines" | "pre" }
+type PanelSection = { id: string; label: string; copy: string; body: "command" | "search" | "diff" | "lines" | "qa" | "pre" }
+
+/** An `ask_user` call's questions beside what the user chose. */
+const qa = computed(() => {
+  const current = tool.value
+  if (current === undefined || display.value?.renderer !== "question" || !Array.isArray(current.input.questions)) return []
+  const result = current.result
+  return current.input.questions.flatMap((item, index) => {
+    const question = typeof item === "object" && item !== null ? (item as Record<string, unknown>).question : undefined
+    if (typeof question !== "string") return []
+    const answer = result?.answers?.[index]
+    const chosen = answer === undefined ? [] : [...answer.selected, ...(answer.custom === undefined ? [] : [answer.custom])]
+    return [{ question, answer: result?.declined === true ? t("work.declined") : chosen.join(t("work.answerSeparator")) }]
+  })
+})
 
 /** The code panel's sections, each under a label bar with its own copy action. */
 const sections = computed<PanelSection[]>(() => {
@@ -80,6 +100,11 @@ const sections = computed<PanelSection[]>(() => {
     case "search": {
       const pattern = inputString("pattern") ?? inputString("path")
       return [...(pattern === undefined ? [] : [{ id: "input", label: t("prompt.input"), copy: pattern, body: "search" as const }]), ...outputSection]
+    }
+    case "question": {
+      const pairs = qa.value
+      const copy = pairs.map((pair) => pair.answer === "" ? pair.question : `${pair.question}\n→ ${pair.answer}`).join("\n\n")
+      return [...(pairs.length === 0 ? [] : [{ id: "answers", label: t("work.answers"), copy, body: "qa" as const }]), ...(isError.value ? outputSection : [])]
     }
     case "file": {
       // A read opens nothing inline but its error.
@@ -129,7 +154,7 @@ async function copy(section: PanelSection): Promise<void> {
         <span v-if="stats.removed" class="timeline-work-stat" data-tone="danger">−{{ stats.removed }}</span>
       </template>
     </button>
-    <p v-if="tool?.review" class="timeline-work-review" :title="tool.review.reason">{{ t(tool.review.blocked ? "work.autoBlocked" : "work.autoApproved", { reason: tool.review.reason }) }}</p>
+    <p v-if="tool?.review" class="timeline-work-review" :title="reviewReason">{{ t(tool.review.blocked ? "work.autoBlocked" : "work.autoApproved", { reason: reviewReason }) }}</p>
 
     <div v-if="expanded && hasDetails" class="timeline-work-item-details">
       <div v-if="item.kind === 'thinking'" class="timeline-thinking-quote"><ChatMarkdown :content="thinkingText" :final="!item.running" :message-id="item.id" /></div>
@@ -155,6 +180,9 @@ async function copy(section: PanelSection): Promise<void> {
               <span class="tool-panel-line-number" aria-hidden="true">{{ index + 1 }}</span><span class="tool-panel-line">{{ line }}</span>
             </template>
           </div>
+          <dl v-else-if="section.body === 'qa'" class="tool-panel-qa">
+            <template v-for="(pair, index) in qa" :key="index"><dt>{{ shown(pair.question) }}</dt><dd v-if="pair.answer">{{ shown(pair.answer) }}</dd></template>
+          </dl>
           <pre v-else class="tool-panel-pre" :class="{ 'is-error': isError && section.id === 'output' }">{{ shown(section.copy) }}</pre>
         </template>
       </div>
@@ -176,6 +204,10 @@ async function copy(section: PanelSection): Promise<void> {
 .tool-panel-code, .tool-panel-pre { margin: 0; padding: var(--space-2) var(--space-3); font: var(--text-sm)/var(--leading-mono) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool-panel-code .is-strong { color: color-mix(in oklab, var(--foreground) 90%, transparent); }
 .tool-panel-code .is-muted { color: var(--muted-foreground); }
+.tool-panel-qa { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); line-height: var(--leading-relaxed); }
+.tool-panel-qa dt { color: var(--muted-foreground); }
+.tool-panel-qa dd { margin: 0 0 var(--space-1); color: var(--foreground); }
+.tool-panel-qa dd:last-child { margin-bottom: 0; }
 .tool-panel-code .is-faint { color: color-mix(in oklab, var(--muted-foreground) 70%, transparent); }
 .tool-panel-pre { color: color-mix(in oklab, var(--foreground) 80%, transparent); }
 .tool-panel-pre.is-error { color: var(--danger); }

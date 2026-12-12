@@ -1131,21 +1131,22 @@ impl AgentIndex {
                 let EventKind::InputMessage(data) = &event.kind else {
                     return None;
                 };
-                data.user.as_ref()
+                data.user.as_ref().map(|user| (data, user))
             })
-            .and_then(|user| {
-                let text = user
-                    .content
-                    .iter()
-                    .filter_map(|block| {
-                        if let ContentBlock::Text { text } = block {
-                            Some(text.as_str())
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
+            .and_then(|(data, user)| {
+                let text = crate::storage::scheduled_run_name(&data.blocks).unwrap_or_else(|| {
+                    user.content
+                        .iter()
+                        .filter_map(|block| {
+                            if let ContentBlock::Text { text } = block {
+                                Some(text.as_str())
+                            } else {
+                                None
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                });
                 (!text.is_empty())
                     .then(|| crate::storage::truncate_preview(&text, Self::SUMMARY_PREVIEW_CHARS))
             });

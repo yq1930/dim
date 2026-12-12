@@ -196,7 +196,7 @@ const { matches, commandMode, open: menuOpen, active: activeIndex, move: moveCom
   ],
   listSkills: () => props.listSkills,
 })
-/** As Claude Code's composer: a ring filling with the window, its numbers in the tooltip. */
+/** As Claude Code's composer: a dial filling with the window, its numbers in the tooltip. A wedge in a thin circle, so it never reads as a spinner. */
 const contextMeter = computed(() => {
   const reading = props.contextUsage
   if (reading === undefined || reading.contextWindow <= 0) return undefined
@@ -637,7 +637,7 @@ defineExpose({
         <ComposerModelMenu v-if="variant !== 'panel'" ref="modelMenu" :model="model" :selectable="modelSelectable" :disabled="changingModel || changingEffort" :effort="reasoningEffort" :effort-selectable="selectEffort !== undefined" @select="onModel" @effort="onEffort" />
         <ComposerModeMenu v-if="workModes.length && variant !== 'panel'" ref="modeMenu" :modes="workModes" :current="workMode" :policy="permission?.policy" :disabled="changingMode" @select="onMode" />
         <button v-if="contextMeter" type="button" class="ui-icon-button composer-context" data-variant="ghost" data-size="sm" :data-near="contextNearLimit ? '' : undefined" :aria-label="contextMeter.label" v-tooltip="contextMeter.label" :disabled="showContext === undefined" @click="showContext?.()">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="context-track" /><circle cx="8" cy="8" r="6" class="context-fill" :stroke-dasharray="`${contextMeter.ratio * 37.7} 37.7`" transform="rotate(-90 8 8)" /></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" class="context-track" /><circle v-if="contextMeter.ratio > 0" cx="8" cy="8" r="2.75" class="context-fill" :stroke-dasharray="`${contextMeter.ratio * 17.28} 17.28`" transform="rotate(-90 8 8)" /></svg>
         </button>
       </div>
     </div>
@@ -651,9 +651,9 @@ defineExpose({
 .attachment-status { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
 .composer-context { color: var(--muted-foreground); }
 .composer-context:disabled { opacity: 1; cursor: default; }
-.composer-context svg { width: 16px; height: 16px; fill: none; stroke-width: 2; }
-.composer-context .context-track { stroke: var(--border-strong); }
-.composer-context .context-fill { stroke: var(--info); stroke-linecap: round; }
+.composer-context svg { width: 16px; height: 16px; fill: none; }
+.composer-context .context-track { stroke: var(--border-strong); stroke-width: 1; }
+.composer-context .context-fill { stroke: currentColor; stroke-width: 5.5; }
 .composer-context[data-near] .context-fill { stroke: var(--danger); }
 .composer-input { display: block; width: 100%; min-width: 0; flex: 1; min-height: 24px; max-height: 300px; resize: none; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); outline: none; }
 .composer-input::placeholder { color: var(--muted-foreground); }

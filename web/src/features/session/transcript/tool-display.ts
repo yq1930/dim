@@ -4,7 +4,7 @@ import type { TranslationKey } from "../../../i18n"
  * Which input panel a tool call shows (in an approval prompt or an expanded
  * timeline row) and the action label it reads. The first match wins.
  */
-export type ToolRenderer = "command" | "search" | "file" | "web" | "generic"
+export type ToolRenderer = "command" | "search" | "file" | "web" | "question" | "generic"
 
 const NAME_LABELS: Record<string, TranslationKey> = {
   read: "tool.read",
@@ -40,6 +40,7 @@ export function resolveToolDisplay(toolName: string, input: Record<string, unkno
   }
   if (name === "todo_write") return { renderer: "generic", labelKey: "tool.todo" }
   if (name === "exit_plan_mode") return { renderer: "generic", labelKey: "tool.plan" }
+  if (name === "ask_user") return { renderer: "question", labelKey: "tool.askUser" }
   if (raw.includes("web_search") || name === "websearch") return { renderer: "web", labelKey: "tool.webSearch" }
   if (raw.includes("web_fetch") || name === "webfetch") return { renderer: "web", labelKey: "tool.webFetch" }
   if (name === "browser") return { renderer: "web", labelKey: "tool.browser" }

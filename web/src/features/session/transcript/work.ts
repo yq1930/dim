@@ -11,7 +11,7 @@ import type { TranscriptView } from "../../../stores/preferences"
 import { resolveToolDisplay } from "./tool-display"
 
 /** What a work group's summary counts a tool call as. */
-export type ToolCategory = "read" | "edit" | "command" | "search" | "web_search" | "web_fetch" | "delegate" | "unknown"
+export type ToolCategory = "read" | "edit" | "command" | "search" | "web_search" | "web_fetch" | "delegate" | "question" | "unknown"
 
 export type WorkItem =
   /** `startedAt` is when the request began; `durationMs` is how long the written thought took from it. */
@@ -115,6 +115,7 @@ function toolCategory(name: string, input: Record<string, unknown>): ToolCategor
     case "search": return "search"
     case "file": return labelKey === "tool.read" ? "read" : "edit"
     case "web": return labelKey === "tool.webSearch" ? "web_search" : "web_fetch"
+    case "question": return "question"
     case "generic": return "unknown"
   }
 }
@@ -122,6 +123,10 @@ function toolCategory(name: string, input: Record<string, unknown>): ToolCategor
 function toolPrimary(category: ToolCategory, input: Record<string, unknown>): string | undefined {
   const paths = readPaths(input)
   if (category === "read" && paths.length > 0) return clip(paths.map(fileName).join(", "))
+  if (category === "question") {
+    const first = Array.isArray(input.questions) ? input.questions[0] as Record<string, unknown> | undefined : undefined
+    return typeof first?.question === "string" && first.question.trim() !== "" ? clip(first.question.trim()) : undefined
+  }
   const keys = category === "command" ? ["command"]
     : category === "web_search" ? ["query"]
       : category === "web_fetch" ? ["url", "target", "selector", "action"]

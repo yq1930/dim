@@ -76,6 +76,13 @@ function toolResult(value: unknown, at: string): ToolResult {
   const structured = source.structuredContent === undefined || source.structuredContent === null ? undefined : obj(source.structuredContent, `${at}.structuredContent`)
   const diff = typeof structured?.diff === "string" ? structured.diff : undefined
   const approved = typeof structured?.approved === "boolean" ? structured.approved : undefined
+  // `ask_user`'s answers in question order; read loosely, since any tool's result may carry fields of these names.
+  const declined = Array.isArray(structured?.answers) && typeof structured?.declined === "boolean" ? structured.declined : undefined
+  const answers = declined === undefined ? undefined : (structured!.answers as unknown[]).map((item) => {
+    const answer: Record<string, unknown> = typeof item === "object" && item !== null ? item as Record<string, unknown> : {}
+    const selected = Array.isArray(answer.selected) ? answer.selected.filter((label): label is string => typeof label === "string") : []
+    return { selected, ...(typeof answer.custom === "string" ? { custom: answer.custom } : {}) }
+  })
   const deliveredFiles = structured?.dimDeliveredFiles === undefined ? undefined
     : arr(structured.dimDeliveredFiles, `${at}.structuredContent.dimDeliveredFiles`).map((item, index) => {
       const where = `${at}.structuredContent.dimDeliveredFiles[${index}]`
@@ -88,7 +95,7 @@ function toolResult(value: unknown, at: string): ToolResult {
     const effect = obj(item, `${at}.effects[${index}]`)
     return effect.kind === "fileWritten" ? [str(effect, "path", `${at}.effects[${index}]`)] : []
   })
-  return { text, isError: source.isError === true, ...(diff === undefined ? {} : { diff }), ...(approved === undefined ? {} : { approved }), ...(filesWritten.length === 0 ? {} : { filesWritten }), ...(deliveredFiles === undefined ? {} : { deliveredFiles }) }
+  return { text, isError: source.isError === true, ...(diff === undefined ? {} : { diff }), ...(approved === undefined ? {} : { approved }), ...(filesWritten.length === 0 ? {} : { filesWritten }), ...(deliveredFiles === undefined ? {} : { deliveredFiles }), ...(answers === undefined ? {} : { answers, declined }) }
 }
 
 function rawBlocks(blocks: unknown, at: string): RawBlock[] {

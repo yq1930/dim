@@ -6,7 +6,7 @@ use super::{
 use crate::protocol::{Catalog, CatalogResult, SessionInfo, SessionSummary};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use dim_agent_runtime::{AgentError, Result};
-use dim_agent_types::{ContentBlock, EventKind, InputMessageData, ModelId};
+use dim_agent_types::{ContentBlock, EventKind, InputBlock, InputMessageData, ModelId};
 use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
@@ -150,15 +150,16 @@ pub(super) fn refresh(connection: &Connection, session: &str) -> Result<()> {
         let input: InputMessageData =
             serde_json::from_value(record.event["data"].clone()).map_err(error)?;
         if let Some(user) = input.user {
-            let text = user
-                .content
-                .iter()
-                .filter_map(|block| match block {
-                    ContentBlock::Text { text } => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
+            let text = scheduled_run_name(&input.blocks).unwrap_or_else(|| {
+                user.content
+                    .iter()
+                    .filter_map(|block| match block {
+                        ContentBlock::Text { text } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            });
             let preview = (!text.is_empty()).then(|| truncate_preview(&text, 120));
             connection
                 .execute(
@@ -170,6 +171,26 @@ pub(super) fn refresh(connection: &Connection, session: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The job name in a scheduled run's input: the body of its `scheduled-run`
+/// marker ([Scheduler design §5.2](../../../../docs/design/plugins/Scheduler.md#52-the-guide-entry)).
+/// A run's Session is listed by the job's name, not the prompt saved for it.
+pub(crate) fn scheduled_run_name(blocks: &[InputBlock]) -> Option<String> {
+    blocks.iter().find_map(|block| {
+        let InputBlock::Raw { text, .. } = block;
+        let marker = text
+            .strip_prefix("<dim-scheduler kind=\"scheduled-run\" ")?
+            .strip_suffix("</dim-scheduler>")?;
+        let (_, name) = marker.split_once('>')?;
+        let name = name
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&amp;", "&");
+        (!name.trim().is_empty()).then_some(name)
+    })
 }
 
 pub(super) fn backfill(connection: &Connection) -> Result<()> {

@@ -54,7 +54,7 @@ function removal(): Promise<boolean> {
 function reasonText(reason: string | undefined): string {
   switch (reason) {
     case "timeout": return s('The server did not answer before the deadline.', '服务器在时限内未响应。')
-    case "response": return s('The server answered something Dim cannot use.', '服务器的返回无法被 Dim 使用。')
+    case "response": return s('The server answered something Lacus cannot use.', '服务器的返回无法被 Lacus 使用。')
     case "cleanup": return s('The temporary connection did not close cleanly.', '临时连接未能正常关闭。')
     default: return s('The connection or a request failed.', '连接或请求失败。')
   }
@@ -252,7 +252,7 @@ async function move(server: McpEntry): Promise<void> {
   if (to === "project" && !loadedCwd.value) { error.value = s('Load a project directory before moving a server into it.', '移入项目前请先加载项目目录。'); return }
   if (dirty.value && !await discard()) return
   const moved = to === "project"
-    ? await ask(s('Move this server to the project?', '把这个服务器移入项目？'), s('Move', '移动'), s('Withheld values stay in your local Dim configuration, the workspace file gets only the public configuration, and the entry starts disabled.', '隐藏值保留在本地 Dim 配置中，工作区文件只写入公开配置，且条目默认禁用。'))
+    ? await ask(s('Move this server to the project?', '把这个服务器移入项目？'), s('Move', '移动'), s('Withheld values stay in your local Lacus configuration, the workspace file gets only the public configuration, and the entry starts disabled.', '隐藏值保留在本地 Lacus 配置中，工作区文件只写入公开配置，且条目默认禁用。'))
     : await ask(s('Move this server to user scope?', '把这个服务器移到用户范围？'), s('Move', '移动'), s('It keeps its current enabled state, and its withheld values move to your local configuration.', '它保留当前的启用状态，隐藏值会移到本地配置。'))
   if (!moved) return
   const user = catalog.value?.userRevision

@@ -138,10 +138,9 @@ Home / End          滚动（fullscreen，草稿为空） 滚动（fullscreen，
 
 ## 用量报告
 
-两种 TUI 模式下，`/usage` 都输出主分支的上下文用量。当前模型使用 Dim OAuth 时，
-还通过现有[账号用量合同](../../../crates/dim-oauth/docs/runtime-contract.md)查询并输出账号的
-套餐、积分、滚动窗口和功能额度。其他模型提供方只显示上下文用量；仅登录 Dim 账号不会启用
-账号用量报告。`/login` 中的账号视图保持可用。
+两种 TUI 模式下，`/usage` 都输出主分支的上下文用量。当模型提供方与 `account.providers`
+报告的托管账户提供方一致时，客户端还会调用 `account.usage`，显示可用的套餐、积分、滚动窗口和功能额度。
+仅登录 Lacus 账户不会触发这份报告。用户可以随时通过 `/login` 查看账户。
 
 上下文和账号查询失败时分别报告：上下文用量不可用不会隐藏账号用量，账号查询失败也不会丢弃
 上下文报告。账号未返回的可选字段不显示。下图为虚构示例，不代表账号一定具有 5h 窗口。
@@ -150,7 +149,7 @@ Home / End          滚动（fullscreen，草稿为空） 滚动（fullscreen，
 /usage
   Context: 1,849 / 256,000 tokens (...) ...
 
-  DimAgent OAuth
+  Lacus 账户
   Pro · active · expires 2026-11-30
 
   Credits     25,000 / 300,000  8%
@@ -277,19 +276,18 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 ## 提供方账号
 
 原生客户端为每个在 `provider.management` 里带 [`account` 描述符](appserver/provider-management.md#31-读取模型)
-的提供方签到。描述符是唯一来源：客户端不保存按提供方维护的列表，除了识别 Dim 账号的面板，也不比较任何提供方 id。
-被描述的账号就是签到列表；描述符的 `loginMethods` 决定每个账号走哪种流程（`browser` 或
+的提供方签到。客户端根据返回的描述符生成登录列表。
+描述符的 `loginMethods` 决定每个账号走哪种流程（`browser` 或
 `device`）；调用是描述符命名空间下的方法——`<namespace>.login.begin`（设备）、
 `<namespace>.login.browser.begin`、`<namespace>.login.browser.complete`、
 `<namespace>.login.status`、`<namespace>.login.cancel` 和 `<namespace>.logout`。
 守护进程没有公布的方法按「不支持」报告，而不是启动一个无法完成的流程。
 
-`account` 命名空间是托管账号：Dim 账号，或在指定了账号服务的构建里的
-[Lacus 账户](../../../crates/lacus-account/docs/design.md)；一个进程只绑定其中一个。它的调用还带
-`providerId` 和账号目录；`/login` 保留其账号面板（身份、套餐与用量），因为描述符既不带身份也不带用量。
-`/login` 打开 `account.providers` 报告的那个提供方的面板。Dim 的面板按提供方 id 识别，另有企业邮箱
-入口、`/models` 和套餐页；其他托管账号按登录方式各给一个入口，已登录时只提供 `Sign out`，登录完成后
-回到面板显示账号。其他命名空间都是单一账号，调用只带 attempt id。
+`account` 命名空间服务于 `account.providers` 报告的托管账户提供方。启用
+[Lacus 账户](../../../crates/lacus-account/docs/design.md) 的构建使用 `lacus-account`。
+调用携带 `providerId`，只在明确指定时传递 `directory`。`/login` 按声明的登录方式各提供一个入口。
+登录成功后，面板显示身份、套餐和用量，仅提供 `Sign out` 操作。无法获取提供方时，面板提示账户不可用。
+其他命名空间都是单一账号，调用只带 attempt id。
 
 设备签到把 attempt 的 `verificationUriComplete` 画成二维码（不论配色方案，都是浅底深色），前提是
 面板放得下二维码和至少一行链接：截断的二维码扫不出来。微信二维码（`weixin.qq.com`）是扫的而不是
@@ -379,7 +377,7 @@ fullscreen 把同一元素画在输入框的下边框，位于运行状态旁：
 输出是终端时先把设备签到的完整 URL 打印成二维码；
 不给 PROVIDER 时列出被描述的账号。`dimcode logout PROVIDER` 让其中一个账号退出；
 `dimcode account PROVIDER` 打印它的非机密状态。`--help` 列出这些形式，且从不连接守护进程。
-没有 Dim 账号提供方的构建会从这些命令里说明这一点，并指出 API-key 提供方这一替代方式。
+没有 Lacus 账户提供方的构建会从这些命令里说明这一点，并指出 API-key 提供方这一替代方式。
 
 ## 插件运行时
 
@@ -1207,22 +1205,6 @@ current directory; ~ is literal; use an absolute path for another base`。调用
 其他目标命令依赖各自的功能。F6 不实现全屏界面、常驻 RPC/ACP 服务、验证/修复循环、Provider
 编辑器或 Session 删除/分叉。`dimcode export` 是 [Timeline 导出](appserver/timeline-export.md)（ADR 005 D3）：每个最终模型请求都是其中的一行 `model/call`；功能清单中请求快照的过滤项尚未实现。
 
-## 更新对话框
-
-既有更新对话框在 fullscreen 和 scrollback 中使用相同的动作，并适应可用列数和行数。
-较长的版本、命令和错误文字换行，必要时用 Up/Down 滚动。标题和动作行保持可见。
-所有动作无法放在同一行时，只显示当前聚焦的动作及其序号；Left/Right 和 Tab/BackTab 仍循环
-切换所有动作，Enter 确认，Esc 关闭。宽屏空间足够时保留既有确认布局。
-
-```text
-+- Update available --------+
-| Version 0.12.0-alpha.124  |
-| is available (you have   |
-| > Later 3/3              |
-| Left/Right Tab Enter Esc |
-+----------- Up/Down 1-2/7-+
-```
-
 ## 终端交互
 
 ```text
@@ -1626,10 +1608,10 @@ ACP、Hooks 和 Web 使用同一预设策略合同；进程隔离属于 executio
   `SessionConfig` 在创建时就已固定。
 - 序号、批次、中断、重载：无影响；只在创建时读取一次，不是事件。
 - 所有者：App Server（Sessions 服务和 `permission` Settings 所有者）；跟踪于
-  [#257](https://github.com/arcships/dim/issues/257)。
+  #257。
 
 **R2. Agent 成员跟随领导者分支的当前策略。**
-- 所有者：Collaboration；跟踪于 [#257](https://github.com/arcships/dim/issues/257)。
+- 所有者：Collaboration；跟踪于 #257。
 - 合同、采样顺序、失败和复用行为由[权限继承设计](../../design/subagent-tool-approval.md#2-permission-inheritance)拥有。
 - CLI 只更新目标分支，不枚举成员或传播策略；确认文案须说明对新成员和已有成员的不同影响。
 
@@ -1764,7 +1746,7 @@ Unix 文件私密性。只使用隔离的 home。实现需要通过相关的 CLI
 读取/更新、参数错误、`/permissions` 列表、旧别名与确认、冲突报告、添加和删除规则并在每次之后打印新的编号
 列表、连续两次删除时第二个编号针对第一次打印的列表、带前缀规则的"总是"提示、冲突重试、写入失败后回退
 为允许一次、已存在的规则不再写入、写入期间 Ctrl+C 放弃规则，以及含分隔符的命令不提供"总是"。
-针对构建出的 App Server 的流程（CI 通过 `DIM_TEST_APP_SERVER` 运行）应检查：
+针对构建出的 App Server 的流程（设置 `DIM_TEST_APP_SERVER`）应检查：
 `exec --permission full-access` 不询问就运行进程工具；默认的 `exec` 仍以 3 退出；`exec resume
 --permission` 修改恢复的分支；"总是"写入精确规则，之后相同的调用不再询问，直到 `/permissions remove`
 删除该规则。

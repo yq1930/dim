@@ -288,7 +288,6 @@ impl Home {
             .env("DIMCODE_HOME", &self.home)
             .env("DIMCODE_WEB_ASSETS", &self.assets)
             .env("DIMCODE_OAUTH_MANUAL", "1")
-            .env("DIMCODE_UPDATE_CHECK", "0")
             .env("LC_ALL", "C")
             .env("TERM", "xterm-256color")
             .stdin(stdio())

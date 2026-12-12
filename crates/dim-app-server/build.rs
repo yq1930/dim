@@ -1,6 +1,6 @@
 //! With the `embedded-web` feature, builds the Web workspace (`web/`) and
-//! embeds it, gzip-compressed, in the App Server binary; without it the
-//! frontend is the separate dimcode-web artifact and `web/` is not touched.
+//! embeds it, gzip-compressed, in the App Server binary. Otherwise this
+//! script leaves `web/` alone. Lacus.app bundles the frontend in `Resources/web`.
 //! See docs/design/web-workspace.md §2.4.
 
 use flate2::{Compression, write::GzEncoder};

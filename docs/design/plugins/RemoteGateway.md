@@ -1,6 +1,6 @@
 # RemoteGateway
 
-Status: Draft. Overall design: [overview §4 Plugin catalog](../overview.md#4-plugin-catalog), [Transport, Connection changes](../overview.md#b2-app-server-process-plugins), [multiple nodes](../overview.md#63-multiple-nodes), [common constraints](../overview.md#62-constraints), [ADR 002](../../adr/002-plugin-scope.md). Phase: P3 (authentication, disconnection and TLS trade-offs with [#5](https://github.com/arcships/dim/issues/5)). Language: Rust.
+Status: Draft. Overall design: [overview §4 Plugin catalog](../overview.md#4-plugin-catalog), [Transport, Connection changes](../overview.md#b2-app-server-process-plugins), [multiple nodes](../overview.md#63-multiple-nodes), [common constraints](../overview.md#62-constraints), [ADR 002](../../adr/002-plugin-scope.md). Phase: P3 (authentication, disconnection and TLS trade-offs with #5). Language: Rust.
 
 > **P3: redesign with rutis' existing capabilities.** rutis is an external dependency; the requirements this document raises to rutis are withdrawn ([principles §4 rule 8](../../architecture/rust-agent/principles.md)).
 
@@ -187,7 +187,7 @@ Details: [Appendix A](#appendix-a-interface-details).
 
 ## 7. Security
 
-Every paired device can call every Session method on every Session of the host: submitting input, answering approvals and questions, stopping turns, `session.permission.update`, `session.exec.stop`, `session.model.update`, `session.mcp*` and creating Sessions in any authorized directory (decision E3, A12). This widens today's local-only execution Session methods and is recorded in the [compatibility table](#a3-protocol-and-compatibility-on-the-remote-entry). The permission preset changed remotely is Session configuration (decision E4): a Timeline fact inherited by child branches and copied with the facts on fork ([#26](https://github.com/arcships/dim/issues/26)). The entry never grants management: pairing, revocation and configuration are management methods, and `daemon.shutdown` is an Rpc built-in; none of them is served to paired devices. Authentication stays minimal ([overview multiple nodes](../overview.md#63-multiple-nodes)): one bearer token per device, hashed at rest, rotated by the device, revoked locally; pairing codes are short-lived, single-use and rate-limited. Cookies are `HttpOnly`, `Secure`, `SameSite=Strict` with a same-origin `Origin` check. Tokens never appear in URLs, logs, diagnostics or Timeline. The entry never accepts rutis link frames or exports services.
+Every paired device can call every Session method on every Session of the host: submitting input, answering approvals and questions, stopping turns, `session.permission.update`, `session.exec.stop`, `session.model.update`, `session.mcp*` and creating Sessions in any authorized directory (decision E3, A12). This widens today's local-only execution Session methods and is recorded in the [compatibility table](#a3-protocol-and-compatibility-on-the-remote-entry). The permission preset changed remotely is Session configuration (decision E4): a Timeline fact inherited by child branches and copied with the facts on fork (#26). The entry never grants management: pairing, revocation and configuration are management methods, and `daemon.shutdown` is an Rpc built-in; none of them is served to paired devices. Authentication stays minimal ([overview multiple nodes](../overview.md#63-multiple-nodes)): one bearer token per device, hashed at rest, rotated by the device, revoked locally; pairing codes are short-lived, single-use and rate-limited. Cookies are `HttpOnly`, `Secure`, `SameSite=Strict` with a same-origin `Origin` check. Tokens never appear in URLs, logs, diagnostics or Timeline. The entry never accepts rutis link frames or exports services.
 
 ## 8. Rule check
 
@@ -229,7 +229,7 @@ Withdrawn: rutis is an external dependency, so no requirement is raised to it. R
 
 | Requirement | Owner | Five items |
 | --- | --- | --- |
-| **Withdrawn ([ADR 007](../../adr/007-plugin-configuration.md)).** Typed operations on the loader editable layer to write RemoteGateway's `enabled` field: the entry's open state is the business field `open` of the source `remote` | rutis-loader, [#3](https://github.com/arcships/dim/issues/3) | [PluginManager](PluginManager.md) |
+| **Withdrawn ([ADR 007](../../adr/007-plugin-configuration.md)).** Typed operations on the loader editable layer to write RemoteGateway's `enabled` field: the entry's open state is the business field `open` of the source `remote` | rutis-loader, #3 | [PluginManager](PluginManager.md) |
 
 `entryHost`, `ConnectionEntry {name, deviceId}` and Rpc serving no management method to device connections are changes to Transport, Connection and Rpc, listed in [overview Appendix B.2](../overview.md#b2-app-server-process-plugins).
 
@@ -270,7 +270,7 @@ Tokens: 32 random bytes, base64url; SHA-256 hashes compared in constant time. Pa
 | Methods | Rpc Session built-ins and every namespace registered with `sessionMethods`, on every Session of the host (E3, A12); management methods (`managementMethods` and Rpc's management built-ins) and the Rpc built-in `daemon.shutdown` → `-32601 unknown_method` |
 | `hello.features` | Session features only |
 | Identity | `ConnectionEntry.deviceId` for diagnostics and revocation; grants nothing beyond the entry's method set |
-| Reverse requests | None: client requests, server notifies ([#5](https://github.com/arcships/dim/issues/5)) |
+| Reverse requests | None: client requests, server notifies (#5) |
 
 Compatibility (sources: `LOCAL_EXECUTION_METHODS`, `Call::is_management` in [protocol.rs](../../../crates/dim-app-server/src/protocol.rs); `validate_call` in [connection.rs](../../../crates/dim-app-server/src/connection.rs)):
 
@@ -385,7 +385,7 @@ Flow tests in the App Server suite over a real WebSocket entry:
 
 | Question | Description |
 | --- | --- |
-| [#5](https://github.com/arcships/dim/issues/5) and overview open questions "Remote access" | Relation of product device identity to peer tokens, link disconnection, TLS deployment |
+| #5 and overview open questions "Remote access" | Relation of product device identity to peer tokens, link disconnection, TLS deployment |
 | Per-device scope | Whether devices may later be limited to workspaces or Sessions (not required by E3) |
 | Transport/Connection change | `entryHost` with its call-scoped `authenticate` and `handle` requests is proposed here and needs the Transport change document; the neutral protocol support is the requirement in [§9.1](#91-call-scoped-requests-from-provider-to-caller) |
 

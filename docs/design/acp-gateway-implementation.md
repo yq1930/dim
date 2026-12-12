@@ -1,6 +1,6 @@
 # AcpGateway 首版实施计划
 
-状态：合同明确支持的首版子集已实现于 [PR #441](https://github.com/arcships/dim/pull/441)，未发布。需求入口：[ACP #436](https://github.com/arcships/dim/issues/436)。设计合同：[AcpGateway](plugins/AcpGateway.md)。本文定义方法映射、接线、生命周期和不支持项；实际验收及未通过项见[验收记录](acp-gateway-acceptance.md)。
+状态：合同明确支持的首版子集已实现于 PR #441，未发布。需求入口：ACP #436。设计合同：[AcpGateway](plugins/AcpGateway.md)。本文定义方法映射、接线、生命周期和不支持项；实际验收及未通过项见[验收记录](acp-gateway-acceptance.md)。
 
 ## 1. 目标和固定边界
 
@@ -84,14 +84,14 @@ parse CLI options (including isolated --home / --cwd / --server / --agent)
 
 `--agent` 只选择 `session.create.agentId`；不创建 Agent、不改变默认 Agent 配置。插件不得拿走 Desktop/TUI 正在使用的 RPC connection。一个 ACP connection 拥有一个独立 RPC connection，多 Session 在该连接上按 Session id 分发。
 
-Zed 保持原有启动入口：npm 包的 `dim` 与 `dimcode` 别名指向同一原生 CLI，`command:"dim"`、`args:["acp"]` 无需调整。`ACP_STICKY_SESSION` 可作为旧环境配置保留，不改变协议行为：同一 Session id 的连续 prompt 保留上下文；`session/new` 始终创建独立 Session；继续已有 Session 使用 load/resume。它不自动选择最近会话，也不把同目录的新会话合并。此移植未添加环境变量分支；上述行为来自现有 Session 语义与公开流程测试。
+Zed 通过原生 CLI 启动 ACP。下例假设 `lacus` 在 `PATH` 中，也可填写 `Lacus.app/Contents/MacOS/lacus-cli` 的绝对路径。`ACP_STICKY_SESSION` 可作为旧环境配置保留，不改变协议行为：同一 Session id 的连续 prompt 保留上下文；`session/new` 始终创建独立 Session；继续已有 Session 使用 load/resume。它不自动选择最近会话，也不把同目录的新会话合并。此移植未添加环境变量分支；上述行为来自现有 Session 语义与公开流程测试。
 
 ```json
 {
   "agent_servers": {
-    "dim": {
+    "lacus": {
       "type": "custom",
-      "command": "dim",
+      "command": "lacus",
       "args": ["acp"],
       "env": { "ACP_STICKY_SESSION": "true" }
     }
@@ -171,14 +171,14 @@ attachment 上传成功而后续 submit 失败时，文件仍归原生 Session�
 
 本地 socket/pipe 的身份校验决定谁能连接 daemon；模型账户登录决定对应 managed provider 能否取得凭据。两者不是同一认证，前者成功不能推出后者已登录。
 
-现有公开接线已经完整：[ManagedProvider](../../crates/dim-app-server/src/managed_provider.rs) → [account methods](../../crates/dim-app-server/src/managed_provider/management.rs) → 插件的 browser/device/login attempt 实现。账户插件 `crates/dim-oauth` 通过现有 `run_with` 安装；Gateway 只使用公开 RPC，不导入账户实现、client ID、token 或存储格式。浏览器发起/完成调用见 [CLI login](../../crates/dim-cli/src/login.rs)，自动 callback capture 和结算见 [SessionHost](../../crates/dim-cli/src/session_host.rs)；复用 [Capture](../../crates/dim-cli/src/mcp.rs) 的纯 loopback I/O 部分，不复制 HTTP parser 或 OAuth 实现。
+现有公开接线已经完整：[ManagedProvider](../../crates/dim-app-server/src/managed_provider.rs) → [account methods](../../crates/dim-app-server/src/managed_provider/management.rs) → 插件的 browser/device/login attempt 实现。启用 `LACUS_ACCOUNT_URL` 的构建通过 `run_with` 安装 `crates/lacus-account`。Gateway 只使用公开 RPC，不导入账户实现、client ID、token 或存储格式。浏览器发起/完成调用见 [CLI login](../../crates/dim-cli/src/login.rs)，自动 callback capture 和结算见 [SessionHost](../../crates/dim-cli/src/session_host.rs)；复用 [Capture](../../crates/dim-cli/src/mcp.rs) 的纯 loopback I/O 部分，不复制 HTTP parser 或 OAuth 实现。
 
 #### Discovery 和认证方法
 
 1. `account.providers {}` 返回 `providerId/displayName/loginMethods`；`account.status {providerId}` 返回 AccountSnapshot。只有方法明确不存在或 providers 为空时，才视为没有此接入；网络、存储、配置错误不能吞成“无须认证”。
 2. auth method id 从发现的 provider/method/flow 确定性编码，按本连接已发布 id 查表，不从客户端 methodId 解析任意 provider、realm 或 callback。provider id 来自原生响应，public build 不硬编码某个私有账户。独立 terminal helper 重新 discovery 并生成同一 id 表，再校验传入 id，不依赖父进程的内存映射。
 3. 当 provider 声明 browser，且宿主可打开浏览器并捕获其已配置 loopback redirect 时，发布 agent-type browser method；它才使用 `authenticate`。已登录时调用 authenticate 只核对状态并成功，不重启登录。
-4. client 声明 `clientCapabilities.auth.terminal=true` 或 Registry 的 `clientCapabilities._meta["terminal-auth"]=true` 时，可发布 terminal-type method。args **替换**默认启动参数，完整包含 `acp`、宿主的绝对 `--home`、显式 `--server` / `--model-config`、登录 directory / redirect URI，以及 `--auth-setup METHOD_ID`；不得依赖被替换参数中的配置。新交互进程复用既有 CLI login 的 browser/device 流程与相同 executable、home 和 profile。客户端等待交互进程退出后再试请求；按照 ACP，**不能**把 terminal methodId 发给 authenticate。
+4. client 声明 `clientCapabilities.auth.terminal=true` 或 Registry 的 `clientCapabilities._meta["terminal-auth"]=true` 时，可发布 terminal-type method。args **替换**默认启动参数，完整包含 `acp`、宿主的绝对 `--home`、显式 `--server` / `--model-config`、已显式设置的登录 directory / redirect URI，以及 `--auth-setup METHOD_ID`；不得依赖被替换参数中的配置。新交互进程复用既有 CLI login 的 browser/device 流程与相同 executable、home 和 profile。客户端等待交互进程退出后再试请求；按照 ACP，**不能**把 terminal methodId 发给 authenticate。
 5. 无可交付 UI/终端的 headless 宿主不发布不可执行的方法。device 已有原生接口，但首版通过上述交互 helper 提供，不另造 ACP user-code/form 流程。终端 helper 是独立交互进程，其文本输出不进入 ACP 连接 stdout。复用 Gateway 的宿主通过 `Login.terminal_args` 提供完整启动前缀；`None` 表示没有终端入口。
 
 ```text
@@ -205,16 +205,16 @@ authenticate(advertised agent methodId)
   -> authenticate response {}
 ```
 
-directory/redirectUri 来自宿主现有登录配置和入口选择，不来自 ACP 任意元数据；只有插件决定授权端点、PKCE、state、token 交换、刷新和持久化。callbackUrl 仅在本地捕获后交还同一个 native attempt，不进入 form elicitation、model context、ACP 消息或日志。
+directory 和 redirectUri 只来自宿主配置。未指定 directory 时，客户端省略该字段，服务端按空字符串处理。只有插件决定授权端点、PKCE、state、token 交换、刷新和持久化。callbackUrl 仅在本地捕获后交还同一个 native attempt，不进入 form elicitation、model context、ACP 消息或日志。
 
 | 原生方法 | Gateway 使用范围 |
 | --- | --- |
 | `account.providers`、`account.status` | discovery、确认所选 provider 的账户状态；不向 ACP 暴露完整账户身份或 credentialEpoch |
-| `account.login.browser.begin {providerId,directory,redirectUri,email?}` | 发起本连接主动 authenticate；首版不从 ACP 收集 email，沿用宿主已有配置 |
+| `account.login.browser.begin {providerId,directory?,redirectUri,email?}` | 发起本连接主动 authenticate；首版不从 ACP 收集 email，沿用宿主已有配置 |
 | `account.login.browser.complete {providerId,attemptId,callbackUrl}` | 只完成当前连接自己捕获的 attempt；返回 AccountSnapshot，不返回 token |
 | `account.login.status {providerId,attemptId}` | 以已有 pending/completed/failed/cancelled/expired 判断等待结果；只在本连接认证等待期间按现有 CLI 一秒节奏查询，不建立常驻账户 poller |
 | `account.login.cancel {providerId,attemptId}` | 只取消本连接尚在等待的 attempt；不能按任意客户端字段取消其他客户端登录 |
-| `account.login.begin {providerId,directory,email?}` | 已有 device flow，首版仅独立 terminal helper 复用既有 CLI login 调用；不宣称支持 ACP 内的 device UI |
+| `account.login.begin {providerId,directory?,email?}` | 已有 device flow，首版仅独立 terminal helper 复用既有 CLI login 调用；不宣称支持 ACP 内的 device UI |
 
 浏览器启动、callback capture 失败或端口被占用时，结束本次认证并尽力取消自己已创建的 attempt，返回真实错误；不自动改 redirect 端口或跳到新登录。确认所选 managed provider 缺账户时可以返回 ACP `auth_required`（-32000）；仅知道 native `provider_failed` 时不能解析文案冒充这个结论。登入成功是 native 账户状态，不保证每个后续模型请求不会发生网络或凭据拒绝。
 
@@ -534,21 +534,21 @@ acpx --agent "$ACP_TEST_COMMAND" --cwd "$ACP_TEST_ROOT/workspace" \
 
 | Issue | 与首版的关系 / 本计划的处理 |
 | --- | --- |
-| [#436](https://github.com/arcships/dim/issues/436) ACP requirements | 主跟踪。目标 Lody/acpx、ACP v1；标准 prompt/cancel/approvals/modes/images/questions 优先；main 消息/all-branch 审批；无 client label；§10 定义 done |
-| [#434](https://github.com/arcships/dim/issues/434) migration leftovers，U3 | 直接相关的 binding 问题；客户端树的 named dependencies 在 A 单元确认，不以 daemon 内部 raw key 作为可复用合同 |
-| [#437](https://github.com/arcships/dim/issues/437) Desktop | 复用 Gateway 包/命令和原有 RPC Session，不开发 Desktop 网关或 UI；Desktop 自身验收归其仓库 |
-| [#276](https://github.com/arcships/dim/issues/276)、[#278 裁定](https://github.com/arcships/dim/issues/278#issuecomment-6320361569)、[#281 裁定](https://github.com/arcships/dim/issues/281#issuecomment-6320397540) | 既有裁定要求少改 App Server：turn/question 从 history 推导；审批消费 resolved/cancelled；用量来自事实且标明不足；不新增客户端专用读 API |
-| [#47](https://github.com/arcships/dim/issues/47)、[#48](https://github.com/arcships/dim/issues/48)、[#49](https://github.com/arcships/dim/issues/49)、[#58](https://github.com/arcships/dim/issues/58) | 已有方法贡献、interactive、notice 和撤回合同；复用，不重做 |
-| [#329](https://github.com/arcships/dim/issues/329)、[#349](https://github.com/arcships/dim/pull/349) | Provider 管理插件、版本化安全视图、局部更新及 CLI 迁移已存在；ACP 的全量配置和进程作用域另见 §4.5，不把原生持久化编辑直接宣称为临时路由覆盖 |
-| [#61](https://github.com/arcships/dim/issues/61)、[#26](https://github.com/arcships/dim/issues/26)、[#279](https://github.com/arcships/dim/issues/279) | native fork/delete 与 cut 的边界；fork 不重置 Permission，不等于文件撤销，附件读取/归档不在此新增 |
-| [#277](https://github.com/arcships/dim/issues/277)、[#384](https://github.com/arcships/dim/issues/384)、[#432](https://github.com/arcships/dim/issues/432)、[#3](https://github.com/arcships/dim/issues/3) | daemon 可选插件的实际安装/启用另归产品机制；Gateway 不安装业务插件，不因 first-party client plugin 必须等待 marketplace 或结构管理实现 |
-| [#403](https://github.com/arcships/dim/issues/403)、[#405](https://github.com/arcships/dim/issues/405) | 外语插件部件定义与 rutis 机制；main 已接入 rutis 0.19.3。Gateway 为 native client plugin，TemporaryMcp 为 native Session part，均直接使用现有机制，不构成外语运行时依赖 |
-| [#145](https://github.com/arcships/dim/issues/145)、[#5](https://github.com/arcships/dim/issues/5) | 反向 ACP client 和远程节点不是此交付；共享协议 schema/一致性场景即可，不拉入运行时生命周期 |
-| [#263](https://github.com/arcships/dim/issues/263)、[#264](https://github.com/arcships/dim/issues/264) | 复用已有 collaboration facts 投影最小执行状态；查询、输出和 addressed stop 另按每执行归属接入，不能因 snapshot 可读就宣称完整 Lody subagent/task 支持 |
-| [#143](https://github.com/arcships/dim/issues/143)、[#422](https://github.com/arcships/dim/issues/422) | Hooks/Pursuit 各自交付；Gateway 不实现 prompt hooks、Goal evaluator 或 Goal 的续轮结算 |
-| [#427](https://github.com/arcships/dim/issues/427)、[#428](https://github.com/arcships/dim/issues/428)、[#429](https://github.com/arcships/dim/issues/429) | branches/compaction/prompt 的新要求由原所有者决定；本版本只投影已有 main 与压缩事实，不改变 context 输入路径 |
-| [#387](https://github.com/arcships/dim/issues/387) | daemon startup 无进展超时仍归原所有者；Gateway 不修改其策略，30 秒仅为已经断开的 RPC 恢复窗口 |
-| [#114](https://github.com/arcships/dim/issues/114) | 交付顺序与评审流程；本 PR 进入代码评审，实施和验证按 §10 记录，不自动合并 |
+| #436 ACP requirements | 主跟踪。目标 Lody/acpx、ACP v1；标准 prompt/cancel/approvals/modes/images/questions 优先；main 消息/all-branch 审批；无 client label；§10 定义 done |
+| #434 migration leftovers，U3 | 直接相关的 binding 问题；客户端树的 named dependencies 在 A 单元确认，不以 daemon 内部 raw key 作为可复用合同 |
+| #437 Desktop | 复用 Gateway 包/命令和原有 RPC Session，不开发 Desktop 网关或 UI；Desktop 自身验收归其仓库 |
+| #276、#278 裁定、#281 裁定 | 既有裁定要求少改 App Server：turn/question 从 history 推导；审批消费 resolved/cancelled；用量来自事实且标明不足；不新增客户端专用读 API |
+| #47、#48、#49、#58 | 已有方法贡献、interactive、notice 和撤回合同；复用，不重做 |
+| #329、#349 | Provider 管理插件、版本化安全视图、局部更新及 CLI 迁移已存在；ACP 的全量配置和进程作用域另见 §4.5，不把原生持久化编辑直接宣称为临时路由覆盖 |
+| #61、#26、#279 | native fork/delete 与 cut 的边界；fork 不重置 Permission，不等于文件撤销，附件读取/归档不在此新增 |
+| #277、#384、#432、#3 | daemon 可选插件的实际安装/启用另归产品机制；Gateway 不安装业务插件，不因 first-party client plugin 必须等待 marketplace 或结构管理实现 |
+| #403、#405 | 外语插件部件定义与 rutis 机制；main 已接入 rutis 0.19.3。Gateway 为 native client plugin，TemporaryMcp 为 native Session part，均直接使用现有机制，不构成外语运行时依赖 |
+| #145、#5 | 反向 ACP client 和远程节点不是此交付；共享协议 schema/一致性场景即可，不拉入运行时生命周期 |
+| #263、#264 | 复用已有 collaboration facts 投影最小执行状态；查询、输出和 addressed stop 另按每执行归属接入，不能因 snapshot 可读就宣称完整 Lody subagent/task 支持 |
+| #143、#422 | Hooks/Pursuit 各自交付；Gateway 不实现 prompt hooks、Goal evaluator 或 Goal 的续轮结算 |
+| #427、#428、#429 | branches/compaction/prompt 的新要求由原所有者决定；本版本只投影已有 main 与压缩事实，不改变 context 输入路径 |
+| #387 | daemon startup 无进展超时仍归原所有者；Gateway 不修改其策略，30 秒仅为已经断开的 RPC 恢复窗口 |
+| #114 | 交付顺序与评审流程；本 PR 进入代码评审，实施和验证按 §10 记录，不自动合并 |
 
 其余开放项涉及发布、性能预算、CI 或无关功能，不因 ACP 计划扩大范围。#386 的 UI leaf events 不是 ACP transport，不作为接线依赖；#438–#440 的发布验收不在此宣称完成。
 

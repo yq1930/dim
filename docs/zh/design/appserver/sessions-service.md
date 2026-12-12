@@ -1,6 +1,6 @@
 # Agents `sessions` 服务
 
-状态：已在 S2 实现（[#98](https://github.com/arcships/dim/pull/98)）；`sessions.delete`（§6.8）在 S5c（[#97](https://github.com/arcships/dim/pull/97)）合入后加入。依据 spike 结论（§2）；实现过程中的设计变更见 §17。路线图工作项 S2（[#62](https://github.com/arcships/dim/issues/62)），在 C2（[#48](https://github.com/arcships/dim/issues/48)，已合入）与 S1（[#58](https://github.com/arcships/dim/issues/58)，已在 [#94](https://github.com/arcships/dim/pull/94) 合入）之后。合同：[Session 访问 A.1](../contracts/session-access.md#a1-sessions-服务)。总览：[附录 B.2](../overview.md#b2-app-server-进程插件) Agents 行。作用域：[ADR 002](../../adr/002-plugin-scope.md) 的进程作用域，放在现有的 Agents 插件内。使用方：[Scheduler](../plugins/Scheduler.md)（P6）与 [Workflow](../plugins/Workflow.md)（P7），都用 TypeScript。
+状态：已在 S2 实现（#98）；`sessions.delete`（§6.8）在 S5c（#97）合入后加入。依据 spike 结论（§2）；实现过程中的设计变更见 §17。路线图工作项 S2（#62），在 C2（#48，已合入）与 S1（#58，已在 #94 合入）之后。合同：[Session 访问 A.1](../contracts/session-access.md#a1-sessions-服务)。总览：[附录 B.2](../overview.md#b2-app-server-进程插件) Agents 行。作用域：[ADR 002](../../adr/002-plugin-scope.md) 的进程作用域，放在现有的 Agents 插件内。使用方：[Scheduler](../plugins/Scheduler.md)（P6）与 [Workflow](../plugins/Workflow.md)（P7），都用 TypeScript。
 
 Agents 的稳定目录还提供生成的只读服务 `sessionPermissions`：`permission({sessionId, branchId})` 返回当前分发后的 `PermissionState`，`permissionDefaults({})` 返回宿主当前权限上限。这些调用直接返回值或抛出生成的 `RustError`；`sessions` 保留现有回复信封。见[原生访问 §2](../../../design/p6-p7-bindings.md#2-read-only-permission-access)。
 
@@ -15,7 +15,7 @@ Agents 提供进程服务 `sessions`，让任何语言的进程插件都能像 C
 - **输入。** `input` 经 `Session::input` 写入 `input/message`，事件发布后才回复。分支对每个 `submissionId` 只接受一次：重复提交不写入，回复第一条输入的回执。按 `submissionId` 的 `lookup` 读同一个索引，不写入。
 - **空闲。** `idle` 就是门面的 `Session::idle`：Loop 没有未结束的 turn，没有等待发布的事件，分发已追到尾部。待处理的审批或提问会让 turn 保持未结束，因此调用方用 `stop` 给等待设上限。
 - **撤回。** `withdraw` 转交给 S1 的分支撤回服务，语义归 S1；删除成功时，与 `input` 一样等 `input/deleted` 发布后才回复。
-- **生命周期。** Agents 像拥有其他 Session 一样拥有启动的 Session；`sessions` 既不关闭也不卸载它们。已装载的 Session 曾会累积（§2 第 6 条），空闲卸载（[#126](https://github.com/arcships/dim/issues/126)）之后，Agents 卸载在宽限期内没有被任何租约持有的 Session，下一次调用恢复它（§8.6）。存储中的 Session 同样会累积，因此使用方在删掉一次运行的记录时删除该次运行的 Session，经由转交给 S5c 删除的 `sessions.delete`（§6.8、§8.7）。
+- **生命周期。** Agents 像拥有其他 Session 一样拥有启动的 Session；`sessions` 既不关闭也不卸载它们。已装载的 Session 曾会累积（§2 第 6 条），空闲卸载（#126）之后，Agents 卸载在宽限期内没有被任何租约持有的 Session，下一次调用恢复它（§8.6）。存储中的 Session 同样会累积，因此使用方在删掉一次运行的记录时删除该次运行的 Session，经由转交给 S5c 删除的 `sessions.delete`（§6.8、§8.7）。
 
 不新增插件、Timeline 事件，不改存储格式、运行时或门面，不向 rutis 提需求。
 
@@ -30,7 +30,7 @@ S2 是 L 级工作项，因此先做 spike（[路线图 §5.4](../../../design/r
 | 3 | 刚写入的输入还没运行时，`idle` 会返回吗？ | 代码：`TimelineContext::idle` 等待 Loop `Idle`、没有待发布事件、分发追到尾部。InputQueue 采纳输入、Loop 启动 turn，都发生在前一个事件的分发过程中。测试，运行 40 次：三条 Queue 输入后调用 `idle` | 不会。每条输入都在截止点或之前被消费，随后有 `turn/end`。分支空闲时调用 `idle` 立即返回同一个截止点。Append 输入在截止点已被采纳但未被消费 | `idle` 就是门面调用，只与关闭和重载竞争（§6.4） |
 | 4 | 待处理的审批对 `idle` 有什么影响？ | 测试：非交互的 workspace-write Session，模型调用 `exec` | 写入了 `approval/request`，500 ms 后 `idle` 仍未返回。`stop` 结束 turn 后 `idle` 返回；`exec` 从未运行。没有任何部件为审批读取 `interactive` | 审批让 `idle` 保持等待；调用方用 `stop` 给运行设上限（§6.4） |
 | 5 | TypeScript 使用方怎样访问 Rust 服务？ | `pluginFiles` 先例与 rutis 0.10 源码 | `host_key(name)` 上的 `dyn HostDispatch` 加上 `ServiceCatalog::register_shared(name)`，JavaScript 行就能看到它。`HostDispatch::invoke(method, args)` 不携带调用方身份。JavaScript 插件 API 只有 `inject`，是硬依赖，没有按次查找。rutis 0.10 不会把 JavaScript 的 `AbortSignal` 带进 Rust 调用（[App Server README](../../../../crates/dim-app-server/README.md#trusted-plugin-storage)） | `sessions` 由目录部分提供（§5）；A.1 删去“由 Agents 确定来源”；JavaScript 侧的取消提给 C4（§14） |
-| 6 | 一个已装载的 Session 成本多少？ | `xtask measure`，release 构建，mock 模型，Apple M4 | 每个已装载的空闲 Session 约 300 KB Rust 分配、43 个 Tokio 任务。已装载 10 个时平均创建耗时 1.5 ms，100 个时 4.0 ms，1000 个时 57 ms。App Server 从不卸载空闲 Session（[#57](https://github.com/arcships/dim/issues/57)） | 启动的 Session 会累积到重启为止；空闲卸载作为后续项提出（§8.6） |
+| 6 | 一个已装载的 Session 成本多少？ | `xtask measure`，release 构建，mock 模型，Apple M4 | 每个已装载的空闲 Session 约 300 KB Rust 分配、43 个 Tokio 任务。已装载 10 个时平均创建耗时 1.5 ms，100 个时 4.0 ms，1000 个时 57 ms。App Server 从不卸载空闲 Session（#57） | 启动的 Session 会累积到重启为止；空闲卸载作为后续项提出（§8.6） |
 | 7 | 读者何时能看到一条输入？ | 代码：`Session::input` 在提交时返回，早于发布；协议 v3 的 `session.submit` 会等待发布 | `Session::input` 一返回就读，调用方可能读不到自己的输入 | `input` 在发布后回复；`lookup` 先等待待发布事件（§6.2、§6.3） |
 | 8 | 按 `submissionId` 查找在哪里？ | 代码 | 只在 Rpc：`session.input_lookup` 扫描已发布的页，O(n) | 由 Agents 持有唯一的查找实现，Rpc 调用它（§6.3） |
 
@@ -52,7 +52,7 @@ spike 改变了三处设计：服务由谁提供（第 5 条）、生命周期�
 | D10 | `idle` 就是门面的 `Session::idle`，S2 沿用现状：审批待处理时 `idle` 一直等待，调用方用 `stop` 结束等待。它不带超时 | 返回“阻塞”状态、由 S2 决定非交互 Session 中的询问怎么处理（例如直接拒绝），或 `idle {timeoutMs}` | 非交互 Session 中的询问怎么处理由 Approval 决定，也和 Questions 的重新设计相关。它还没有设计，S2 不预设结论：无论 Approval 怎样处理，`idle` 都跟随 turn。调用方本来就有自己的截止时间，并用 `stop` 结束运行 |
 | D11 | `history` 用 `after`、`limit` 和固定的 `through` 分页读取该分支自己的事件，返回 `AgentEvent` 记录 | 一次回复包含祖先在内的全部历史 | 这样的回复跨桥接时没有大小上限。每个分支各自编号，一个游标无法跨祖先分页。启动的 Session 都在 `main` 上读取，`main` 没有祖先 |
 | D12 | `sessions` 没有 `close` 或 `release`；Agents 拥有启动的 Session | 调用方用完时关闭该次运行的 Session；对释放计数 | 关闭会为该 Session 的所有使用者结束它（设计规则 §4 第 8 条：断开不是关闭）。卸载是宿主的决定，并且必须同样覆盖客户端 Session（§8.6） |
-| D13 | 不提供 `sessions.fork` | 随 S2 一起加入 | 没有使用方。从切点创建归 S5c（`AgentIndex::fork`，[#97](https://github.com/arcships/dim/pull/97)） |
+| D13 | 不提供 `sessions.fork` | 随 S2 一起加入 | 没有使用方。从切点创建归 S5c（`AgentIndex::fork`，#97） |
 | D14 | 启动 Session 的使用方在删掉最后一条指向它的记录时删除它，经由 `sessions.delete`，它转交给 S5c 的 `AgentIndex::delete`（§8.7） | 由用户手动清理；运行结束时就删除其 Session | 每五分钟一个任务，一天就往每个客户端的列表里加约 288 个 Session，而运行记录过期后，没有任何东西再把它的 Session 和任务联系起来。运行记录还在时，这次运行必须仍可查看。使用方的运行保留规则（Scheduler A8、Workflow A9）已经决定了保留多久，因此 Session 数量受它约束，也不会留下没有记录指向的 Session |
 
 ## 4. 结构
@@ -203,7 +203,7 @@ Agents 取得该分支的发布观察器，调用 `Session::input`；它像对�
 
 #### 提交标识存放在哪里
 
-状态：[#32](https://github.com/arcships/dim/issues/32) 已决定：`submission_id` 仍是 `input/message` 的字段，不在别处另作记录。按 main `bb4028d` 核对。原生格式保持 v18（[格式决定](../../../design/appserver/native-storage-format.md#32-格式决定)）。
+状态：#32 已决定：`submission_id` 仍是 `input/message` 的字段，不在别处另作记录。按 main `bb4028d` 核对。原生格式保持 v18（[格式决定](../../../design/appserver/native-storage-format.md#32-格式决定)）。
 
 #32 把该字段描述为没有运行时能力使用的客户端协议数据，要求由 Rpc 或 SessionStore 持有一条与输入原子写入的幂等记录。此后 S2 让每次 `sessions.input` 都必须带它，Goal 经 `Branch::input` 写入它，Workflow（以及 draft 中的 Scheduler）据它决定恢复：
 
@@ -214,8 +214,8 @@ Agents 取得该分支的发布观察器，调用 `Session::input`；它像对�
 | 分支 Timeline（[core/timeline.rs](../../../../crates/dim-agent-runtime/src/core/timeline.rs)），经 `Session::input` 与 `Session::lookup`（`sessions.input`、`sessions.lookup`、Rpc 的 `session.submit` 与 `session.input_lookup`） | — | 每个分支对每个标识只接受一次；查找回答 `accepted`、`unknown` 或 `ambiguous` |
 | Goal 的部件（[crates/dim-goal](../../../../crates/dim-goal)） | 经 `TreeCommands::input` 写 `goal:<uuid>` | 不读取 |
 | Workflow（[engine.ts](../../../../runtime/plugins/workflow/engine.ts)） | 每个阶段输入和报告写 `workflow:<uuid>`，写入前先存入运行文件 | 同一代或替换代重试时以同一标识重新提交，按回复结算 |
-| Scheduler（[A.5](../plugins/Scheduler.md#a5-timeline-与-capability-机制)；运行时在 draft [#317](https://github.com/arcships/dim/pull/317)） | `scheduler:<run_id>` 与 `scheduler-report:<run_id>` | `submitted` 或 `lost`，从不重写；报告从不写两次 |
-| `dimcode` 与 Rust TUI（[#312](https://github.com/arcships/dim/pull/312)） | 每次提交新生成一个 UUID | 目前不读取：不确定的提交只报告给用户，不查找 |
+| Scheduler（[A.5](../plugins/Scheduler.md#a5-timeline-与-capability-机制)；运行时在 draft #317） | `scheduler:<run_id>` 与 `scheduler-report:<run_id>` | `submitted` 或 `lost`，从不重写；报告从不写两次 |
+| `dimcode` 与 Rust TUI（#312） | 每次提交新生成一个 UUID | 目前不读取：不确定的提交只报告给用户，不查找 |
 | S5c 分叉（[§6.6](session-deletion-and-fork.md#66-身份来源与路径)） | 随事件复制 | —（在分叉上查找能找到复制来的输入） |
 | InputQueue、Loop、历史投影、Goal 的折叠、模型 | — | 从不读取 |
 
@@ -348,7 +348,7 @@ AgentScope 与各 Session 继续运行，`sessions` 服务也保留。旧索引�
 
 ### 8.5 删除（S5c）
 
-删除（[#97](https://github.com/arcships/dim/pull/97)，客户端经 `session.delete`，进程插件经 `sessions.delete`，§6.8）取得该 Session 的准入闸门并关闭它。该 Session 上进行中的调用（包括 `idle`）以 `session_closed` 结束，之后的调用也一样。启动方已被删除的启动以 `session_closed` 失败。启动方被删除后，已启动的 Session 继续运行。
+删除（#97，客户端经 `session.delete`，进程插件经 `sessions.delete`，§6.8）取得该 Session 的准入闸门并关闭它。该 Session 上进行中的调用（包括 `idle`）以 `session_closed` 结束，之后的调用也一样。启动方已被删除的启动以 `session_closed` 失败。启动方被删除后，已启动的 Session 继续运行。
 
 ### 8.6 目标：空闲卸载（后续项）
 
@@ -357,11 +357,11 @@ AgentScope 与各 Session 继续运行，`sessions` 服务也保留。旧索引�
 - **卸载。** 当每个分支都空闲、且没有任何 `SessionUse` 持有它时，Agents 卸载这个已装载的 Session。“没有持有”指：没有 attach 的客户端或订阅，没有 Collaboration 成员关系，没有进行中的 Rpc 或 `sessions` 调用。`Session::unload_if_idle` 在各分支的提交锁下检查空闲。下一次 `acquire` 恢复该 Session。
 - **范围。** 适用于所有 Session，不只是启动的 Session。
 - **它负责的开放问题。** 即 #57 留下的问题：脱离工作是否阻止卸载，以及何时检查（最后一个租约释放时，以及没有租约的 Session 变为空闲时）。
-- **依赖顺序。** 先 S2，再空闲卸载（Agents 负责线，[#126](https://github.com/arcships/dim/issues/126)；以本次测量重新打开 S3/#57），然后才是规模化的 Scheduler `create` 模式任务（P6）。
+- **依赖顺序。** 先 S2，再空闲卸载（Agents 负责线，#126；以本次测量重新打开 S3/#57），然后才是规模化的 Scheduler `create` 模式任务（P6）。
 
 S2 不需要为此改动。每次调用都持有租约，`sessions` 不在已装载的 Session 中保存状态，`idle` 等待在第一个空闲点结束，因此过期的等待不会让 Session 在那之后仍被占用。
 
-设计见[空闲 Session 卸载](idle-unload.md)，已在 [#331](https://github.com/arcships/dim/pull/331) 实现。它收窄了上面关于成员关系的一条：持有成员的是未结束的 Collaboration 请求，单有关系并不持有（其 D2）。
+设计见[空闲 Session 卸载](idle-unload.md)，已在 #331 实现。它收窄了上面关于成员关系的一条：持有成员的是未结束的 Collaboration 请求，单有关系并不持有（其 D2）。
 
 ### 8.7 删除运行用的 Session
 
@@ -371,9 +371,9 @@ S2 不需要为此改动。每次调用都持有租约，`sessions` 不在已装
 - **只删已结束的运行。** 删除会关闭 Session，从而停止它的 turn。使用方只在运行到达终态后才删除其 Session；任务被删除后仍在进行的运行（Scheduler A14），在它结束时删除其 Session。
 - **顺序。** 使用方先删除 Session，再删掉记录。删除失败时记录保留，下一轮重试；删除一个已经不存在的 Session 也会成功，因此在两步之间崩溃不会造成损害。
 - **保留某次运行。** 想保留某次运行对话的用户可以 fork 它（S5c 的 `session.fork`）。没有记录指向 fork 出的 Session，它会一直保留到用户删除。
-- **留给用户的部分。** `launch` 回复丢失时留下的 Session（§6.1）没有记录指向。用户用 CLI 按时间或数量的清理删除它，该清理由 `session.summaries` 与 `session.delete` 组合而成（S5c §5.1；F6，[#77](https://github.com/arcships/dim/issues/77)）。
-- **方法。** `sessions.delete {sessionId}` → `{}`，转交给 S5c 的 `AgentIndex::delete`（[#97](https://github.com/arcships/dim/pull/97)）：准入闸门、关闭，然后删除该 Session 的行与文件（§6.8）。S5c 的 `session.delete` 是 Rpc 内建方法，进程插件调用不到。它和每个 `sessions` 方法一样不携带调用方身份，因此不检查调用方是否启动过该 Session（§11）。
-- **依赖顺序。** 先有 S5c 的 `AgentIndex::delete`，再由 Agents 负责线加入 `sessions.delete`（§6.8）：S5c 与 S2 都合入后，连同其 A.1 行一起加入（没有打桩，路线图 §3.6）。接下来是使用方的删除（P6 [#70](https://github.com/arcships/dim/issues/70)、P7 [#71](https://github.com/arcships/dim/issues/71)）。
+- **留给用户的部分。** `launch` 回复丢失时留下的 Session（§6.1）没有记录指向。用户用 CLI 按时间或数量的清理删除它，该清理由 `session.summaries` 与 `session.delete` 组合而成（S5c §5.1；F6，#77）。
+- **方法。** `sessions.delete {sessionId}` → `{}`，转交给 S5c 的 `AgentIndex::delete`（#97）：准入闸门、关闭，然后删除该 Session 的行与文件（§6.8）。S5c 的 `session.delete` 是 Rpc 内建方法，进程插件调用不到。它和每个 `sessions` 方法一样不携带调用方身份，因此不检查调用方是否启动过该 Session（§11）。
+- **依赖顺序。** 先有 S5c 的 `AgentIndex::delete`，再由 Agents 负责线加入 `sessions.delete`（§6.8）：S5c 与 S2 都合入后，连同其 A.1 行一起加入（没有打桩，路线图 §3.6）。接下来是使用方的删除（P6 #70、P7 #71）。
 
 ## 9. 错误
 
@@ -465,9 +465,9 @@ S1 的撤回合同（A.4）、输入约定（A.2）与 `interactive`（A.3）不
 
 ## 14. 向机制所有者提出的需求
 
-### 14.1 S1，InputQueue 撤回（eric8810，[#58](https://github.com/arcships/dim/issues/58)）
+### 14.1 S1，InputQueue 撤回（eric8810，#58）
 
-已在 [#94](https://github.com/arcships/dim/pull/94) 交付：`InputQueue::withdraw(InputWithdrawData { input_id, reason }, steer: Option<InputMessageData>) -> Result<(Withdrawal, Option<Arc<AgentEvent>>)>`，其中 `Withdrawal::{Deleted { sequence }, NotHeld}`。它在决定写入后回复，以 `InvalidInput`（自身的校验）或 `Reloading`（追加后 InputQueue 卸载）失败。`sessions` 不传 `steer`。下表是当初提出的需求；S2 的相应调整见 §17。
+已在 #94 交付：`InputQueue::withdraw(InputWithdrawData { input_id, reason }, steer: Option<InputMessageData>) -> Result<(Withdrawal, Option<Arc<AgentEvent>>)>`，其中 `Withdrawal::{Deleted { sequence }, NotHeld}`。它在决定写入后回复，以 `InvalidInput`（自身的校验）或 `Reloading`（追加后 InputQueue 卸载）失败。`sessions` 不传 `steer`。下表是当初提出的需求；S2 的相应调整见 §17。
 
 | 项 | 内容 |
 | --- | --- |
@@ -475,9 +475,9 @@ S1 的撤回合同（A.4）、输入约定（A.2）与 `interactive`（A.3）不
 | 考虑过的现有机制 | 由 Agents 写入 `input/withdraw`：Agents 就得等待并解释 InputQueue 的结果（§4 第 1、7 条）。经 `sessionMethods` 的 `session.input.withdraw`：它是客户端方法，进程插件没有连接就用不到 |
 | 需要的通用能力 | 一个分支作用域的公开服务（名字注册在分支组中的 `PublicService`），可在分支外经 `Session::service` 取得，方法为 `withdraw(input_id, reason: Option<String>) -> Result<WithdrawOutcome, AgentError>`。它追加 `input/withdraw`，只以 InputQueue 对这条指令的决定作答：`input/deleted` 分发后为 `Deleted { sequence }`，或不写任何内容的 `NotHeld`。失败为 `Closed`、`UnknownBranch`、`Reloading`（追加后 InputQueue 重载；后继实例按历史决定）或 `InvalidInput`（它自己的检查，包括 `reason` 长度上限，与事件一起只定义一次）。在恢复的 Session 上，它按从历史重建的持有集合正确决定 |
 | 对序号、批次、中断、重载的影响 | 不超出 A.4：一条指令事件，按序号顺序决定 |
-| 负责方与 issue | S1，[#58](https://github.com/arcships/dim/issues/58)。`input/withdraw`/`input/deleted` 的格式决定归 S1；S2 不需要格式决定 |
+| 负责方与 issue | S1，#58。`input/withdraw`/`input/deleted` 的格式决定归 S1；S2 不需要格式决定 |
 
-### 14.2 C4，TypeScript 桥接（zerob13，[#63](https://github.com/arcships/dim/issues/63)）
+### 14.2 C4，TypeScript 桥接（zerob13，#63）
 
 | 项 | 内容 |
 | --- | --- |
@@ -485,7 +485,7 @@ S1 的撤回合同（A.4）、输入约定（A.2）与 `interactive`（A.3）不
 | 考虑过的现有机制 | `pluginFiles` 额外的取消 Promise 参数：是单个服务的约定，不是绑定规则。`stop` 或 `withdraw`：它们在结束等待的同时也结束了运行 |
 | 需要的通用能力 | 在语言中立绑定中，TypeScript 调用方放弃对 Rust 提供的共享服务的调用时，丢弃对应的 Rust future。绑定对进程服务也沿用 App Server 的信封（§5），使 `SessionsError` 以数据形式到达 |
 | 对序号、批次、中断、重载的影响 | 无：放弃等待不写入任何内容 |
-| 负责方与 issue | C4，[#63](https://github.com/arcships/dim/issues/63) / [#4](https://github.com/arcships/dim/issues/4)。不阻塞 S2：没有它时，等待按 §8.4 结束 |
+| 负责方与 issue | C4，#63 / #4。不阻塞 S2：没有它时，等待按 §8.4 结束 |
 
 ### 14.3 Agents 负责线：空闲卸载（后续项）
 
@@ -495,7 +495,7 @@ S1 的撤回合同（A.4）、输入约定（A.2）与 `interactive`（A.3）不
 | 考虑过的现有机制 | 关闭运行：为该 Session 的所有使用者结束它（D12）。`Session::unload_if_idle`：已存在，但没有调用方 |
 | 需要的通用能力 | §8.6：已装载的 Session 空闲且没有租约持有时，宿主卸载它；`acquire` 恢复它 |
 | 对序号、批次、中断、重载的影响 | 对 Timeline 无影响：空闲释放不记录事件，下一次使用时恢复 |
-| 负责方与 issue | Agents 负责线（yyhhyyyyyy），[#126](https://github.com/arcships/dim/issues/126)，重新打开 S3（[#57](https://github.com/arcships/dim/issues/57)）；应在 Scheduler 的 create 模式任务上线前完成 |
+| 负责方与 issue | Agents 负责线（yyhhyyyyyy），#126，重新打开 S3（#57）；应在 Scheduler 的 create 模式任务上线前完成 |
 
 不向 rutis 提需求。
 
@@ -509,19 +509,19 @@ S1 的撤回合同（A.4）、输入约定（A.2）与 `interactive`（A.3）不
 - **策略读取。** `sessions` 没有读取策略的方法。启动会取上限并回复生效策略（D6）。保存时记录的上限（Scheduler A15）或 Workflow 启动时的检查，需要从调用方 Session 自己的部分取得启动方策略，或在它们的评审中提出一个读取方法。Scheduler 的 reuse 检查也一样。
 - **历史。** `sessions.history` 用 `after` 与 `limit` 分页。
 - **重载。** `inject: ['sessions']` 不随 Agents 索引重载（D1），因此 Agents 重载时运行不必以 `interrupted` 结束；进行中的调用以 `reloading` 失败，已受理的 `launch` 与 `delete` 除外，它们回复自己的结果（§8.3）。
-- **已装载的 Session。** 运行用的 Session 在宽限期内没有被任何租约持有时，Agents 卸载它，下一次调用恢复它（§8.6，[#126](https://github.com/arcships/dim/issues/126)）。`launch` 不是幂等的（§6.1）。
+- **已装载的 Session。** 运行用的 Session 在宽限期内没有被任何租约持有时，Agents 卸载它，下一次调用恢复它（§8.6，#126）。`launch` 不是幂等的（§6.1）。
 - **删除运行用的 Session。** 这是对两份设计的需求（§8.7）：Scheduler 与 Workflow 在删掉最后一条指向某个自己启动的 Session 的记录时删除它（Scheduler：一次运行移出该任务最近 100 次，或任务被删除；Workflow：一次运行移出最近 100 次），且只在运行到达终态后，先删 Session 再删记录，经由 `sessions.delete`。用户通过 fork 保留某次运行，并用 CLI 的清理删除 `launch` 回复丢失时留下的 Session。
 - **再次等待。** “尚未消费，再等一次”不能在 `idle` 上循环：分支空闲时它立即返回。截止点时两种结果都没有的输入处于被持有状态（§6.4 第 2 项）。
 
 ## 16. 实现与验收
 
-S1 合入后在 [#98](https://github.com/arcships/dim/pull/98) 上实现，`sessions.delete` 在 S5c 之后加入；没有打桩（路线图 §3.6）。
+S1 合入后在 #98 上实现，`sessions.delete` 在 S5c 之后加入；没有打桩（路线图 §3.6）。
 
 1. 完成。在 Agents 负责线中实现类型与七个 `AgentIndex` 方法（附录 A）。
 2. 完成。目录部分提供 `sessions`；App Server `lib.rs` 注册 `register_shared("sessions")`（装配负责线中的一行）。
 3. 完成。查找属于分支（`Session::lookup`，§6.3）；`sessions.lookup` 与 Rpc 的 `session.input_lookup` 都调用它。
 4. 完成。`xtask graph` 记录了新模块与 `sessions` 绑定；`xtask check` 通过。
-5. 完成。`sessions.delete` 转交给 S5c 的 `AgentIndex::delete`（[#97](https://github.com/arcships/dim/pull/97)），A.1 中有它的行（§6.8）。
+5. 完成。`sessions.delete` 转交给 S5c 的 `AgentIndex::delete`（#97），A.1 中有它的行（§6.8）。
 
 流程测试在 [transport_flow/sessions.rs](../../../../crates/dim-app-server/tests/transport_flow/sessions.rs)。`serve` 不接受额外的进程行，因此由一个测试 Session 部分按名称注入 `sessions`（`Keyed<dyn HostDispatch>`，与 `plugin_files_flow` 相同），测试再调用它，从而走语言中立路径。计划中的用例对应如下：
 
@@ -556,7 +556,7 @@ S1 合入后在 [#98](https://github.com/arcships/dim/pull/98) 上实现，`sess
 
 ### 17.1 先装载持久所有权，再发布索引
 
-状态：已在 [#327](https://github.com/arcships/dim/pull/327) 实现，修正 [#318](https://github.com/arcships/dim/issues/318)。
+状态：已在 #327 实现，修正 #318。
 此前的实现先发布 AgentIndex，再由 serve 或 restart 调用 install_default。
 这个窗口允许进程 owner 在所属 Agent 与协议版本映射尚未装载时查询正常的持久 Session，
 acquire 会返回不可重试的存储失败，使 Scheduler 恢复错误地结算为 lost。

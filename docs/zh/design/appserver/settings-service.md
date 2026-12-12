@@ -3,9 +3,9 @@
 状态：设计已通过评审；已实现。Rust 侧（S8b 第 1 部分，§12）、TypeScript 所有者路径（第 2 部分）、
 向 TypeScript 部分投递事件（第 3 部分）、由所有者在运行时登记来源（第 4 部分，
 [PluginManager §9 R1](../plugins/PluginManager.md#9-向机制所有者提出的需求)）。共享的 `credentials` 服务已撤销
-（§1.2）。路线图项 S8b（[#118](https://github.com/arcships/dim/issues/118)）。
-基于 S8a（[#54](https://github.com/arcships/dim/issues/54)，PR [#90](https://github.com/arcships/dim/pull/90)）；
-实现依赖 C4（[#63](https://github.com/arcships/dim/issues/63)）。
+（§1.2）。路线图项 S8b（#118）。
+基于 S8a（#54，PR #90）；
+实现依赖 C4（#63）。
 总体设计：[§6.4 配置](../overview.md#64-约定)。作用域：
 [ADR 002](../../adr/002-plugin-scope.md) D4 与 D5（进程级，放在现有的 Settings 插件内）；
 [ADR 004](../../../adr/004-loader-plugin-management.md) D4。

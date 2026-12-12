@@ -1,10 +1,10 @@
 # ExternalAgent
 
-Status: Draft（第二次重设计，[#145](https://github.com/arcships/dim/issues/145)）。它取代 [#182](https://github.com/arcships/dim/pull/182) 的模型框架。维护者的决定记录在[附录 F](#附录-f-已记录的决定)；Ready 前仍缺的内容列在 [§10](#10-ready-状态)。总体设计：[overview §4](../overview.md#4-插件目录)；范围：[ADR 002](../../adr/002-plugin-scope.md)（进程，每节点一个桥接行）。阶段：P3。语言：TypeScript 优先（[overview 附录 C](../overview.md#附录-c-实现语言)）。
+Status: Draft（第二次重设计，#145）。它取代 #182 的模型框架。维护者的决定记录在[附录 F](#附录-f-已记录的决定)；Ready 前仍缺的内容列在 [§10](#10-ready-状态)。总体设计：[overview §4](../overview.md#4-插件目录)；范围：[ADR 002](../../adr/002-plugin-scope.md)（进程，每节点一个桥接行）。阶段：P3。语言：TypeScript 优先（[overview 附录 C](../overview.md#附录-c-实现语言)）。
 
 ExternalAgent 让 Session 的模型把工作委派给本机安装的编码 agent（Claude Code、Codex、Cursor、OpenCode、ZCode 等），方式与委派给子 agent 相同。外部 agent 是**子 agent，不是模型**：委派的 Session 保留自己的模型，通过 Collaboration 的 `agent` 工具把任务交给外部 agent，之后以成员结果的形式收到它的最终报告。外部 agent 在自己的对话和自己的工具中工作；dim 从不把它的输出当作 dim 的模型输出。
 
-ExternalAgent 是 Collaboration（dim 既有的子 agent 机制，[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)）的又一种**成员 kind**，不是并行的另一套机制。Collaboration 继续拥有委派：`agent` 工具、leader 的 `collaboration/*` 事实、`dim-agent-report` 唤醒输入、取消、重载结算和 leader 的 Session hold。ExternalAgent 提供成员：启动外部对话、把任务和消息带给它、上报活动和权限询问、返回最终文本，并拥有保存外部 session id 的成员记录。外部 agent 为自己的动作请求权限时，询问走 Collaboration 的成员审批路径（[#29](https://github.com/arcships/dim/issues/29)，由 #19 决定）到达 leader 的模型；leader 的决定是一次普通工具调用，受 leader 自己的 Approval 和 Permission 约束。Agent 进程位于 loader 管理的每节点桥接行中。所有契约都是语言中立的命名服务（[ADR 002 D5](../../adr/002-plugin-scope.md#d5-合同语言中立)）；Rust 形式见[附录 G](#附录-g-rust-绑定)。
+ExternalAgent 是 Collaboration（dim 既有的子 agent 机制，[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)）的又一种**成员 kind**，不是并行的另一套机制。Collaboration 继续拥有委派：`agent` 工具、leader 的 `collaboration/*` 事实、`dim-agent-report` 唤醒输入、取消、重载结算和 leader 的 Session hold。ExternalAgent 提供成员：启动外部对话、把任务和消息带给它、上报活动和权限询问、返回最终文本，并拥有保存外部 session id 的成员记录。外部 agent 为自己的动作请求权限时，询问走 Collaboration 的成员审批路径（#29，由 #19 决定）到达 leader 的模型；leader 的决定是一次普通工具调用，受 leader 自己的 Approval 和 Permission 约束。Agent 进程位于 loader 管理的每节点桥接行中。所有契约都是语言中立的命名服务（[ADR 002 D5](../../adr/002-plugin-scope.md#d5-合同语言中立)）；Rust 形式见[附录 G](#附录-g-rust-绑定)。
 
 ## 0. 为什么是 Collaboration 成员
 
@@ -266,7 +266,7 @@ Collaboration 的事实决定到达 leader 的一切顺序；ExternalAgent 的�
 | 崩溃发生在 run 中 | — | 桥接进程随旧进程结束；Collaboration 的 rebuild 写打开的请求为 `failed`；记录加载且无进程 | Collaboration、ExternalAgent |
 | Leader 被删除 | delete 的 close < delete | 不级联：记录保留，没有 Session 能寻址它（§2） | ExternalAgent |
 | 桥接行在 run 中停止 | — | `run` 以 `external_agent_exited` 拒绝；结果 failed；记录保留 | 桥接、Collaboration |
-| Leader Session 被 fork | — | fork 有另一个 Session id，按 not in the team 拒绝，与 Collaboration 的 fork 规则一致（[#127](https://github.com/arcships/dim/issues/127)） | ExternalAgent |
+| Leader Session 被 fork | — | fork 有另一个 Session id，按 not in the team 拒绝，与 Collaboration 的 fork 规则一致（#127） | ExternalAgent |
 
 其余行见[附录 B](#附录-b-完整冲突表)。
 
@@ -393,7 +393,7 @@ leader 侧的转交、决策工具和用户展示要求见 [Collaboration 成员
 | 每个受支持的接入都实现 ACP `session/load` 或 CLI resume；不做运行时能力检查 | ExternalAgent 接入所有者 |
 | P3 前置：`SessionConfig.resourceNode`、HostPlatform exec-argv 辅助和隔离、`externalAgentNodes` 的链路导出 | P3 所有者 |
 
-[#241](https://github.com/arcships/dim/issues/241) 不再适用：ExternalAgent 不贡献工具。
+#241 不再适用：ExternalAgent 不贡献工具。
 
 ## 附录 A. 接口细节
 

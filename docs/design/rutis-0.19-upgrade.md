@@ -2,7 +2,7 @@
 
 Status: Ready.
 
-Issue: [#681](https://github.com/arcships/dim/issues/681).
+Issue: #681.
 
 Rules: [design rules](../architecture/rust-agent/principles.md), [ADR 002](../adr/002-plugin-scope.md),
 [ADR 006](../adr/006-plugin-contract.md), [How Dim uses rutis](rutis-usage.md).
@@ -27,7 +27,7 @@ no wrapper that rebuilds the old one.
 | `npm/package.json` peer dependency | `@arcships/rutis` `~0.17.0` | `~0.19.0` |
 | `runtime/python-requirements.txt` | `rutis==0.17.1` with its hash | `rutis==0.19.3` with its hash |
 | Authoring pin | [authoring guide](../typescript-plugin-authoring.md) | 0.19.3 |
-| `.github/workflows/ci.yml` | The Node bindings step runs the plugin tests on 0.17.1's test tool | It exports `RUTIS_HOST` for 0.19's test tool (M10) |
+| Node bindings | The Node bindings step runs the plugin tests on 0.17.1's test tool | It exports `RUTIS_HOST` for 0.19's test tool (M10) |
 
 0.19 speaks session protocol 4 and refuses 0.18 and older ends at the handshake, in both directions.
 The App Server, the Node runtime, the Python runtime and the interactive `dimcode` process (a UI leaf,
@@ -39,7 +39,7 @@ into 0.19 unchanged, while the APIs Dim would have adapted to on 0.18 (links, `L
 `RuntimeResolver`) are removed by 0.19. The pins are 0.19.3. 0.19.1, released on 2026-10-30 on
 crates.io, npm and PyPI, adds the synchronous waterfall M2 needs
 ([rutis#947](https://github.com/arcships/rutis/pull/947)) and the public `mark_scope` that
-[#684](https://github.com/arcships/dim/pull/684) builds on
+#684 builds on
 ([rutis#948](https://github.com/arcships/rutis/issues/948)). It speaks the same protocol as 0.19.0,
 so the `npm` peer range stays `~0.19.0`. 0.19.2 fixes bugs only and adds no API; the upgrade takes
 it for the linear close peak of [rutis#978](https://github.com/arcships/rutis/pull/978) (#714).
@@ -59,7 +59,7 @@ of them. `rutis-migrate` stops at 0.18 and is not used.
 | --- | --- |
 | 0.17.2 | No API change. A bad value fails only its call; a runtime exit blames no other row; `StillWaiting` after 10 s |
 | 0.18 | Error texts carry codes (`session::Error::Binding`); the default error sink writes to standard error; configurations are validated against their schema and filled with defaults; `reconcile` no longer waits for a runtime still starting; objects with methods cross to every language |
-| 0.19 | A local runtime is the far end of a session; the link, peer, transport and identity layer is gone; the catalog shares every unregistered name; runtime rows honour `isolate`; every runtime emit goes through the host; `LoaderPlugin` provides the service `loader`; one `rutis/row` listener per loader instead of one per row ([rutis#808](https://github.com/arcships/rutis/pull/808), the fix [#518](https://github.com/arcships/dim/issues/518) waits for); the SDK test tools run on a real `rutis-host`; Python 3.12 or later; `CordisError` is `Error` on the wire |
+| 0.19 | A local runtime is the far end of a session; the link, peer, transport and identity layer is gone; the catalog shares every unregistered name; runtime rows honour `isolate`; every runtime emit goes through the host; `LoaderPlugin` provides the service `loader`; one `rutis/row` listener per loader instead of one per row ([rutis#808](https://github.com/arcships/rutis/pull/808), the fix #518 waits for); the SDK test tools run on a real `rutis-host`; Python 3.12 or later; `CordisError` is `Error` on the wire |
 | 0.19.1 | The synchronous waterfall is back as `waterfall(event).sync(terminal)` (M2); foreign definition copies resolve in a host's own instances, and `mark_scope` is public (rutis#948, used by #684); `Loader::instance_rows`; a `reconcile` after a runtime's `ready()` loads its rows; rutis-host's runtime plugin is Starting from when it is made (rutis#964; Dim does not use it, M4) |
 | 0.19.2 | Bug fixes, no API: the close peak of many instances is linear (rutis#978); a loading plugin the driver cancels returns to Pending, and its cleanup errors go to the error sink only (rutis#969, see §8); an abandoned `reconcile` no longer holds later operations; the TypeScript test tool unloads at the end of each test |
 | 0.19.3 | The breaking rename of rutis's own services: `loader` becomes `rutis/loader`, `sessions` becomes `rutis/sessions`, and only code that injects or uses them changes (rutis#986); a construction a dispose or a subtree shutdown cancels unloads to `Disposed` and that dispose or shutdown returns its cleanup errors again (rutis#983); the TypeScript test tool returns when a callback and a fake call interleave (rutis#987), and a failed fake provide ends only its `load` (rutis#988) |
@@ -149,14 +149,14 @@ the build on its own base before it starts.
 
 **Open work that meets the upgrade.**
 
-- [#518](https://github.com/arcships/dim/issues/518) waits for rutis#808, which 0.19 ships. The
+- #518 waits for rutis#808, which 0.19 ships. The
   upgrade closes it on the measurement of §6.
-- [#645](https://github.com/arcships/dim/pull/645) serves [#594](https://github.com/arcships/dim/issues/594)
+- #645 serves #594
   with `Loader::instance_rows`, which 0.19.1 publishes (rutis#941) after rutis#920 was closed
   unmerged. It landed on 0.19.2 as a follow-up: the assembly reads its current row handles through
   that API and no behavior changes. That is not how #594 goes: Sessions and branches become plugins
   that mark their scope with the public `mark_scope`, so no instance rows are left to query.
-  [#684](https://github.com/arcships/dim/pull/684) carries that design (landed, 79fbb1b3), and its
+  #684 carries that design (landed, 79fbb1b3), and its
   implementation follows this upgrade.
 
 ## 4. Decisions
@@ -502,8 +502,7 @@ daemon root (LocalId dim-daemon)                 dimcode leaf root
 - `runtime/package.json` adds `@arcships/rutis-host` as a development dependency.
   - The SDK looks for it at `RUTIS_HOST`, then in the working directory's `node_modules/.bin`, then
     on `PATH`.
-  - CI runs the plugin tests from the repository root, where neither of the last two finds it.
-  - So the Node bindings step in `.github/workflows/ci.yml` exports
+  - Before running plugin tests at the repository root, export
     `RUTIS_HOST="$PWD/runtime/node_modules/.bin/rutis-host"`.
 - SessionTitle's test loads the `part` named export. That part moves to a module of its own, and both
   `index.ts` and the test import its default export. The other plugin tests already load default
@@ -548,12 +547,12 @@ in one pull request. Each step is its own commit.
 | 2 | Kernel and catalog: M2, M3 | The tests of the crates below `dim-app-server` and of `tests/integration` (`extensions.rs` follows in step 3); the Timeline `before` checks of §6 |
 | 3 | Runtimes: M4, M5, M9 | Node- and Python-backed flow tests of the App Server and `tests/integration` |
 | 4 | Leaf: M7, M8 | `cargo test -p dimcode --test ui_leaf`; `transport_flow ui_host::` |
-| 5 | TypeScript packages and tooling: M10, `xtask types`, `RUTIS_HOST` in `.github/workflows/ci.yml` | Plugin tests in `runtime/plugins/*`; `runtime/plugin-sdk.test.mjs`; `xtask check` |
+| 5 | TypeScript packages and tooling: M10, `xtask types`, `RUTIS_HOST` for plugin tests | Plugin tests in `runtime/plugins/*`; `runtime/plugin-sdk.test.mjs`; `xtask check` |
 | 6 | Documentation (§7) | `node scripts/adr-check.mjs`; `node --test scripts/*.test.mjs` |
 
 ## 6. Verification
 
-The checks `.github/workflows/ci.yml` runs, at the workspace root, in its order:
+Run the applicable checks at the workspace root.
 
 1. `cargo deny --locked check advisories licenses` (the dependencies job)
 2. `cargo build --workspace --locked`, `cargo fmt --all -- --check`,
@@ -572,7 +571,7 @@ The checks `.github/workflows/ci.yml` runs, at the workspace root, in its order:
    Each pull request records its measured diff and explains every change against this list.
 4. `node --test scripts/*.test.mjs`
 5. The actual CLI profiles: `cargo test --locked -p dimcode --test cli_flow -- --ignored`, with
-   `DIM_TEST_APP_SERVER` and `DIM_TEST_NPM_WRAPPER`
+   `DIM_TEST_APP_SERVER`
 6. The public Node bindings:
    - `runtime/plugin-sdk.test.mjs`;
    - the goal and session-title plugin tests, the scheduler and workflow `tsc` checks, now with
@@ -581,7 +580,6 @@ The checks `.github/workflows/ci.yml` runs, at the workspace root, in its order:
 7. The Node- and Python-backed Rust flows, with `DIM_TEST_NODE`, `DIM_TEST_JS_RUNTIME`,
    `DIM_TEST_RUTIS_SDK` and `DIM_TEST_PYTHON`:
    - `cargo test --locked -p dim-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`;
-   - `cargo test --locked -p dim-migration --test migration_flow node_ -- --ignored`;
    - `cargo test --locked -p xtask node_ -- --ignored`.
 
 Flow checks the suite must cover; extend existing tests only where the contract moved:

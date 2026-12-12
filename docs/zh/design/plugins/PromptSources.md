@@ -1,6 +1,6 @@
 # PromptSources
 
-状态：草案（[#548](https://github.com/arcships/dim/issues/548)）。需求：[面向模型的提示词 §7 与 §9.1](../model-prompts.md#7-语言)。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4 与 §5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：Session。语言：Rust。当前能力见 [PromptSources](../../../architecture/rust-agent/plugins/PromptSources.md) 的能力页。English: [English](../../../design/plugins/PromptSources.md)。
+状态：草案（#548）。需求：[面向模型的提示词 §7 与 §9.1](../model-prompts.md#7-语言)。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4 与 §5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：Session。语言：Rust。当前能力见 [PromptSources](../../../architecture/rust-agent/plugins/PromptSources.md) 的能力页。English: [English](../../../design/plugins/PromptSources.md)。
 
 PromptSources 提供 Session 的具名提示词来源和 Session 的提示词注册表。它拥有自己撰写的来源的措辞——base 提示词和 shell 指引——而承载但不拥有宿主的 system prompt 以及用户与项目的 `AGENTS.md`。它把运行时环境和日期作为事实陈述。它不贡献任何输入指南条目：它投递的标记是 Prompt 的，由 Prompt 写出并解释（[Prompt §4](Prompt.md#4-内建条目及其写入者)）。
 
@@ -62,7 +62,7 @@ shell 指引也是策略。它是环境来源为操作者的 shell 携带的那�
 
 **没有选择就没有块。** 操作者没有选过语言时——跟随系统默认——来源不产生条目，base 那句话的规则成立。
 
-**值的载体缺失。** 操作者用 `/language` 选择语言，它把界面语言保存在产品的设置文件里；那份文件属于客户端，daemon 和它的能力都不读它，`SessionConfig` 也没有语言字段。因此没有任何东西告诉一个 Session，它的操作者选了哪种语言，而本 issue 不增加配置（[#548](https://github.com/arcships/dim/issues/548) 的"不改变"）。缺的是一个宿主事实：这个 Session 的操作者语言，来自拥有该设置的客户端。在它出现之前，来源已完成设计但不产生条目；`/language` 的选择沿用 base 规则，和今天一样。
+**值的载体缺失。** 操作者用 `/language` 选择语言，它把界面语言保存在产品的设置文件里；那份文件属于客户端，daemon 和它的能力都不读它，`SessionConfig` 也没有语言字段。因此没有任何东西告诉一个 Session，它的操作者选了哪种语言，而本 issue 不增加配置（#548 的"不改变"）。缺的是一个宿主事实：这个 Session 的操作者语言，来自拥有该设置的客户端。在它出现之前，来源已完成设计但不产生条目；`/language` 的选择沿用 base 规则，和今天一样。
 
 ## 4. 依赖
 

@@ -27,11 +27,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "未接続",
         "Add custom provider" => "カスタムプロバイダー追加",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "このバージョンでは Lacus アカウントにログインできません。API キーを使用するプロバイダーを設定してください。"
+        }
+        "Lacus account" => "Lacus アカウント",
         "Checking account…" => "アカウント確認中…",
         "Not signed in" => "未サインイン",
         "Signed in as {account}" => "{account} でサインイン中",
-        "Open models" => "モデル一覧を開く",
-        "View plan" => "プランを表示",
         "Sign out" => "サインアウト",
         "Checking usage…" => "使用量確認中…",
         "Usage: {reason}" => "使用量：{reason}",
@@ -45,12 +47,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ 移動 · enter 実行 · ctrl+r 更新 · esc 閉じる"
         }
-        "Login with DimAgent" => "DimAgent でログイン",
         "Login with {name}" => "{name} でログイン",
-        "Enterprise login" => "企業ログイン",
         "Device login" => "デバイスログイン",
-        "Email" => "メール",
-        "Continue" => "続行",
         "Browser login" => "ブラウザログイン",
         "Restart device login" => "デバイスログインをやり直し",
         "Select to copy · Enter opens link" => "選択してコピー · Enter でリンクを開く",
@@ -69,7 +67,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "サーバー減速要求で待機中",
         "OAuth login cancelled" => "OAuth ログインをキャンセル",
-        "Enter your work email" => "仕事用メールを入力",
         "Invalid OAuth state - possible CSRF attempt" => "無効な OAuth state - CSRF の可能性",
         "Preparing login... · esc cancel" => "ログイン準備中… · esc キャンセル",
         "Completing login... · esc cancel" => "ログイン処理中… · esc キャンセル",

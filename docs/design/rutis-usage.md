@@ -134,9 +134,9 @@ name-bound (#391, #392, #396–#398, #400).
   minimal host starts its plugins when it starts.
 - Tools, tool sources and prompt sources register with ToolRegistry and PromptRegistry, and Session
   and management method namespaces with the Session's `sessionMethods` and the process's
-  `managementMethods`, which Rpc reads per call (R6, [#382](https://github.com/arcships/dim/issues/382)).
+  `managementMethods`, which Rpc reads per call (R6, #382).
 - `partRegistry` crosses languages: a TypeScript or Python plugin is one process row and registers its
-  parts with `registerDefinition` (appendix B, [#403](https://github.com/arcships/dim/issues/403));
+  parts with `registerDefinition` (appendix B, #403);
   the App Server rejects a row that declares a group.
 
 ## 3. Services by name
@@ -281,7 +281,7 @@ These requirements concern how Dim uses rutis. They follow
   methods) and marks which parts are Capabilities, from the names they inject (`dispatcher`,
   `timeline`).
 - **Effect:** none at runtime.
-- **Owner:** `xtask`. Delivered ([#381](https://github.com/arcships/dim/issues/381)): `xtask graph`
+- **Owner:** `xtask`. Delivered (#381): `xtask graph`
   writes the [generated catalog](../architecture/rust-agent/generated/catalog.md) from the App Server
   product profile with one Session, and `xtask check` fails when it is stale.
 
@@ -289,7 +289,7 @@ These requirements concern how Dim uses rutis. They follow
 
 - **Blocked:** §2. A foreign feature with Session and branch parts is one configured row per part, each
   carrying its group. That form of R5 (foreign rows declare their group instead of the App Server
-  inferring it from `inject`) was delivered in phase 4 ([#376](https://github.com/arcships/dim/issues/376));
+  inferring it from `inject`) was delivered in phase 4 (#376);
   the plugin is still not one row.
 - **Existing mechanisms considered:** the runtime resolver already builds a copy of a module for the
   instances it runs in (`Resolved::scoped`), and the catalog rejects misplaced names.
@@ -300,7 +300,7 @@ These requirements concern how Dim uses rutis. They follow
   What remains, the names its parts provide in their instances, stays in the plugin's row (§2).
 - **Effect:** none on the Timeline.
 - **Owner:** App Server and the SDKs, with the repository's plugins
-  ([#403](https://github.com/arcships/dim/issues/403)). Delivered.
+  (#403). Delivered.
 
 ### R6. Contributions register with their owner
 
@@ -333,7 +333,7 @@ These requirements concern how Dim uses rutis. They follow
     made, and a call in flight while it is withdrawn reports that it may already have taken effect,
     as today, without the token.
   - A Session without a mount list (`SessionConfig.tools`) declares every registered tool, so a
-    plugin's tools need no configuration edit ([#364](https://github.com/arcships/dim/issues/364));
+    plugin's tools need no configuration edit (#364);
     a Session with one declares those it names. Session creation does not refuse a named tool that
     nothing has registered; ToolRegistry reports it when the tools are read.
   - Pre-registration, the `toolContribution:*`, `sessionMethods:*` and `managementMethods:*` names,
@@ -341,7 +341,7 @@ These requirements concern how Dim uses rutis. They follow
     designed `collaborationMembers:<kind>` registers with Collaboration the same way when it is built.
 - **Effect:** none on the Timeline. Tool sampling keeps ToolBinding's existing per-turn rule.
 - **Owner:** Dim runtime (ToolRegistry, PromptRegistry) and App Server (Rpc),
-  [#382](https://github.com/arcships/dim/issues/382). Implemented: tools, tool sources and prompt
+  #382. Implemented: tools, tool sources and prompt
   sources register with ToolRegistry and PromptRegistry, and method namespaces with two method
   tables Rpc reads per call, the Session service `sessionMethods` and the process service
   `managementMethods`. Each table checks a namespace when it registers and keeps the row of a
@@ -366,13 +366,13 @@ These requirements concern how Dim uses rutis. They follow
   a copy for `ctx.plugin`; a definition belongs to the row that handed it over, and its copies end
   before that row's own cleanups run. A definition is a value, not a generator function, so the
   per-instance choice a Rust generator makes by returning nothing moves into the copy (§2).
-  [#405](https://github.com/arcships/dim/issues/405) records the upgrade.
+  #405 records the upgrade.
 
 ## Appendix A: Rust binding
 
 ### A.1 The old forms and their replacements
 
-P3 deleted the old forms ([#375](https://github.com/arcships/dim/issues/375)); this table maps each to its replacement.
+P3 deleted the old forms (#375); this table maps each to its replacement.
 
 | Old form | Replacement |
 | --- | --- |
@@ -484,7 +484,7 @@ name collide with it. The host places that row in its loader, whose catalog is t
 
 ### A.3 Settled questions
 
-Carried from [#6](https://github.com/arcships/dim/issues/6):
+Carried from #6:
 
 - **A lost dependency.** When the provider of a name goes away, rutis returns the dependent to Pending
   and loads it again when the provider is back. The new generation is a restart from the Timeline

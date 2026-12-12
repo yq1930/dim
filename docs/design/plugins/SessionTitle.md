@@ -9,7 +9,7 @@ SessionTitle is a Session plugin that gives an interactive leader Session a titl
 The base CLI provides `session-title` from the independent `dim-session-title` Rust crate.
 The `dimcode` product profile installs it through `AgentBuilder::plugin`; the App Server
 provides only its generic CLI profile callback and existing owner services. The plugin owns
-its public generation contract. DimOAuth imports that contract from this crate. Its process row registers
+its public generation contract. Its process row registers
 the Settings source and the Session part through the existing part registry; every Session
 mounts one copy. Availability does not depend on `--defaults`, a staged TypeScript package,
 Node/Python installation or language-runtime acquisition. The owner of model selection in the
@@ -97,7 +97,7 @@ flowchart LR
   ST -->|"listen: input/applied on main"| SB
   ST -->|"read fixed prefix T >= N"| TT
   ST --> CFG
-  ST -->|"optional generate(providerId, text)"| GEN["sessionTitleGenerator (DimOAuth)"]
+  ST -->|"optional generate(providerId, text)"| GEN["sessionTitleGenerator"]
   ST -->|"complete(model, text)"| AUX
   ST -->|"setTitle with revision"| META
   META -->|"title notice"| SB
@@ -217,8 +217,8 @@ the three failed attempts that cannot complete a metadata write. Session closing
 The deadline includes both generation paths; timing out cancels and joins the active call before
 the fallback write. Whitespace-only text has no title and is treated as no text.
 
-DimOAuth implements this optional service for its own provider; its endpoint, authentication,
-refresh and rejection classification belong to its [runtime contract](../../../crates/dim-oauth/docs/runtime-contract.md).
+A plugin implementing the optional service owns its endpoint, authentication,
+refresh and rejection classification. Lacus uses the adopted model when the service is absent.
 SessionTitle receives neither credentials nor an issuer. The model-selection owner, AuxiliaryModel,
 model execution, Timeline and Dispatcher have no title routing policy. No additional registry or wiring plugin is used.
 
@@ -306,13 +306,11 @@ post-commit title notices. SessionTitle consumes these delivered contracts.
 | Existing mechanisms considered | A `session/titled` Timeline event (puts process state on the Timeline; rejected in overview §7); client polling of `session.summaries` (no live update); a title-specific channel (a business-specific port, rule 8). |
 | Generic capability | A notice record `{source, kind, data}` on a Session's broadcast channel, emitted by the owner of process-level state about that Session after a committed change; no business meaning. The title notice is this record with `source: "SessionStore"`, `kind: "title"`, `data: {title, titleSource, titleRevision}` ([S5b §7](../appserver/session-title-metadata.md#7-the-title-notice)). Rpc forwards that record unchanged as `session.notice`, adding the channel's `sessionId` ([C6 D4](../appserver/session-notices.md#10-decisions)), so `data` does not repeat it. |
 | Effect on sequence, batch, interrupt, reload | No sequence number and no batch; not replayed: a client that resubscribes reads current state through the owner's query (`session.summaries`); interrupts do not apply; a reload of the emitter only stops notices. |
-| Owner and issue | Runtime C6 [#49](https://github.com/arcships/dim/issues/49), implemented in [#85](https://github.com/arcships/dim/pull/85): the record, `session_broadcast::notify` and Rpc's `session.notice` ([Session broadcast notices](../appserver/session-notices.md)). SessionStore emits the title notice ([S5b](../appserver/session-title-metadata.md), the supplement in [overview Appendix B.2](../overview.md#b2-app-server-process-plugins)). |
+| Owner and issue | Runtime C6 #49, implemented in #85: the record, `session_broadcast::notify` and Rpc's `session.notice` ([Session broadcast notices](../appserver/session-notices.md)). SessionStore emits the title notice ([S5b](../appserver/session-title-metadata.md), the supplement in [overview Appendix B.2](../overview.md#b2-app-server-process-plugins)). |
 
 **#4: None.** Observation uses the Session services and the Session channel; history, Settings, `sessionMetadata` and the auxiliary model are process services. SessionTitle injects no branch service.
 
 **The model-selection owner (S4): the named `auxiliaryModel` binding.** Provider (product) and ConfiguredModels (model-config) bind their existing `AuxiliaryModelHost` operation for C4 injection ([S4 §4.3](../appserver/auxiliary-model.md#43-named-binding)). A profile without such an owner keeps SessionTitle's row Pending through its ordinary required dependency. No core mechanism is needed.
-
-**DimOAuth:** implement the optional generation service defined in §3.3; account requests and settlement remain in its runtime contract. No Provider or Core mechanism change is required.
 
 ## Appendix A. Interface details
 

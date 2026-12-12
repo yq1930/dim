@@ -3,9 +3,9 @@
 Status: Design approved; implemented. Rust side (S8b part 1, §12), the TypeScript owner path
 (part 2), event delivery to TypeScript parts (part 3), sources registered at run time by their
 owners (part 4, [PluginManager §9 R1](../plugins/PluginManager.md#9-requirements-raised-to-mechanism-owners)).
-The shared `credentials` service is withdrawn (§1.2). Roadmap item S8b ([#118](https://github.com/arcships/dim/issues/118)).
-Builds on S8a ([#54](https://github.com/arcships/dim/issues/54), PR [#90](https://github.com/arcships/dim/pull/90));
-implementation depends on C4 ([#63](https://github.com/arcships/dim/issues/63)).
+The shared `credentials` service is withdrawn (§1.2). Roadmap item S8b (#118).
+Builds on S8a (#54, PR #90);
+implementation depends on C4 (#63).
 Overview: [§6.4 Configuration](../overview.md#64-conventions). Scope:
 [ADR 002](../../adr/002-plugin-scope.md) D4 and D5 (process, inside the existing Settings plugin);
 [ADR 004](../../adr/004-loader-plugin-management.md) D4.

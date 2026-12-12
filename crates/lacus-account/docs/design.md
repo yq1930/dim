@@ -1,6 +1,6 @@
 # LacusAccount design
 
-Status: implemented. The Lacus account (`lacus-account`) as a Rust process plugin of the App Server: sign-in with an emailed code on the Lacus account service's login page, the account's identity, plan and credits, and usage reports, the token count of each model call made while signed in. It binds the same managed provider seam as the Dim account ([DimOAuth design](../../dim-oauth/docs/design.md)); a process binds one of the two.
+Status: implemented. The Lacus account (`lacus-account`) as a Rust process plugin of the App Server: sign-in with an emailed code on the Lacus account service's login page, the account's identity, plan and credits, and usage reports, the token count of each model call made while signed in. A process binds one managed provider.
 
 ## 1. Structure
 
@@ -25,7 +25,7 @@ dim-app-server process tree (`dimcode` built with LACUS_ACCOUNT_URL, product hom
 | `LacusAccount` (this crate, process) | Device login attempts and their polling, the `lacusAccount` record of `auth.json`, access-token refresh under the file lease, usage requests, the usage reporter and its outbox `lacus-usage.json`; its accepted work |
 | `LacusUsage` (this crate, branch) | Handing the branch's new `model/usage` facts to the reporter |
 | Lacus account service (a separate deployment) | The login page, the sending mailbox and the codes it emails, accounts, sessions, plans, credits and usage totals |
-| `ManagedProvider`, `ManagedProviderBinding`, `ManagedProviders` | As for the Dim account ([DimOAuth design §1](../../dim-oauth/docs/design.md#1-structure)) |
+| `ManagedProvider`, `ManagedProviderBinding`, `ManagedProviders` | [App Server managed provider contract](../../dim-app-server/README.md#managed-provider-plugins) |
 
 ### 1.1 Sign-in
 
@@ -109,7 +109,7 @@ any branch                 LacusAccount (process)                      account s
 - **The email code stays on the service's page.** The page is the device flow's verification page, so clients reuse the managed provider's device login and its attempt states unchanged and never see the emailed code. One email address is one account, and the account's name is that address by default.
 - **The page shows the user code.** Finishing the link of someone else's attempt would sign their client in to your account, so the page asks you to check that the code matches the one your own client shows.
 - **The service holds the mailbox's credentials.** The sending mailbox's SMTP account and password live only in the service's deployment; the client holds its own session tokens and nothing of the mailbox.
-- **A build-time URL, not a secret.** `LACUS_ACCOUNT_URL` is a deployment address compiled into `dimcode`; it is not committed, as other build inputs. The Dim account wins when both are built in, since a process binds one managed provider.
+- **A build-time URL, not a secret.** `LACUS_ACCOUNT_URL` is a deployment address compiled into `dimcode`; it is not committed, as other build inputs.
 - **Sign-out is local first.** The record is cleared before the service is told; a service that cannot be reached lets the old session expire on its own.
 - **A rejected token recovers once.** A usage request or report that the service rejects refreshes once; a rejected refresh signs the account out, so a session the service ended shows as signed out.
 - **The client counts usage.** The service cannot see calls made with the user's own keys, so the client reports counts, never content. Totals are kept per account, so every device signed in to it adds to the same page. Calls made while signed out, and history from before this version, are not counted.

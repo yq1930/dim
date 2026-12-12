@@ -1,8 +1,8 @@
 # RuntimeManager
 
-RuntimeManager 提供插件代码运行所需的 Node 与 Python rutis 运行时（[#476](https://github.com/arcships/dim/issues/476)）。它是 App Server 的一个进程插件，占一行 loader 行。它获取每个开启的运行时（下载固定版本到 home，按官方校验文件校验，或使用机器上已安装的），把装了什么记在自己的文件里，然后提供运行时的启动命令。命令一到，运行时的连接行就启动进程；插件行按 rutis 的规则等待这个运行时的会话。
+RuntimeManager 提供插件代码运行所需的 Node 与 Python rutis 运行时（#476）。它是 App Server 的一个进程插件，占一行 loader 行。它获取每个开启的运行时（下载固定版本到 home，按官方校验文件校验，或使用机器上已安装的），把装了什么记在自己的文件里，然后提供运行时的启动命令。命令一到，运行时的连接行就启动进程；插件行按 rutis 的规则等待这个运行时的会话。
 
-发布包带可执行文件、默认配置文件和默认插件，不带运行时（[发布打包](../../../release/README.md#local-packaging)）。
+Lacus.app 随附可执行文件、默认配置文件和默认插件。语言运行时由 RuntimeManager 单独获取。
 
 ## 0. 实现范围
 
@@ -14,7 +14,7 @@ RuntimeManager 提供插件代码运行所需的 Node 与 Python rutis 运行时
 | 下载源列表：官方源在前，镜像在后（§2.1） | 是 | |
 | `runtime.list`、`runtime.install`、`runtime.configure`、`/runtime` 面板与 `dimcode runtime` 各形态（§5） | 是 | 状态变化通知客户端 |
 | 发布包带默认插件和默认配置文件（§6） | 是 | |
-| Python 通过 PluginManager 的链接目录导入插件（§4） | 运行时一侧在这里；链接由 PluginManager 建（[#3](https://github.com/arcships/dim/issues/3)） | |
+| Python 通过 PluginManager 的链接目录导入插件（§4） | 运行时一侧在这里；链接由 PluginManager 建（#3） | |
 | 删除本版 Dim 不再使用的运行时目录 | | 是 |
 
 ## 1. 结构
@@ -67,7 +67,7 @@ session-node / py：启动进程、握手、挂载会话、维护 RuntimeStatus
 
 - Dim 固定版本号和每个平台的压缩包文件名（`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64`、`windows-x64`、`windows-arm64`）。压缩包的 SHA-256 在获取时从 `checksums` 读取，即发布方自己的校验文件（nodejs.org 的 `SHASUMS256.txt`，python-build-standalone Release 的 `SHA256SUMS`），通过 HTTPS 从这个固定地址取。Dim 信任官方发布方；环境变量和镜像都不能替换这个地址。拦截这个地址的网络是用户自己的网络。
 - 运行时的包沿用已有的固定位置：`runtime/package.json` 和 `runtime/package-lock.json`（`@arcships/rutis-runtime`，与宿主的 rutis 版本一致，每个包都有 npm `integrity`），以及 `runtime/python-requirements.txt`（`rutis`，带 `--hash`）。它们都编译进 Dim；升级宿主的 rutis 版本时在同一个提交里一起改。
-- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。某个源 20 秒内下不到 2 MiB（约 100 KiB/s）就让给下一个源；最后一个源再慢也下完，后面的源都失败时回到第一个慢源下完。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`DIMCODE_NODE_MIRROR` 和 `DIMCODE_PYTHON_MIRROR`（基础 URL，后面接文件名），`DIMCODE_NPM_REGISTRY`（CLI 已在用）和 `DIMCODE_PYTHON_INDEX`。
+- 下载源按顺序尝试，用第一个与官方 SHA-256 一致的文件。某个源 20 秒内下不到 2 MiB（约 100 KiB/s）就让给下一个源；最后一个源再慢也下完，后面的源都失败时回到第一个慢源下完。镜像只提供文件内容，不增加信任。环境变量把用户自己的源放在最前：`DIMCODE_NODE_MIRROR` 和 `DIMCODE_PYTHON_MIRROR`（基础 URL，后面接文件名），`DIMCODE_NPM_REGISTRY`和 `DIMCODE_PYTHON_INDEX`。
 
 ### 2.2 配置：默认配置文件的 `runtimes` 一节
 
@@ -179,7 +179,7 @@ plugins/<name>/             # plugin-authoring，没有生产依赖的 node_modu
 LICENSE  NOTICE  release-manifest.json
 ```
 
-`scripts/stage-plugins.mjs` 复制 `runtime/default-plugins.json` 和每个默认插件的目录（不含测试、`tsconfig.json`、`node_modules`），在每个有 `package.json` 的目录里按它固定的 lock 执行 `npm ci --omit=dev --ignore-scripts --no-bin-links`；`stage-release.mjs --plugins DIR` 把结果放在 `bin/` 旁边。默认插件从自己的 `node_modules` 解析 `@arcships/rutis`；它不能解析出自己的一份 Cordis，因为 rutis-runtime 拒绝 Cordis 与运行时不同的插件。插件入口是 TypeScript，放在 npm 包的 `node_modules` 下也可以：Node 运行时通过 tsx 加载它们，不用 Node 自带的去类型。查找这个文件（`<prefix>/default-plugins.json`，即 `bin/` 的上一级，或 `DIMCODE_DEFAULT_PLUGINS`）和 App Server 的 `--defaults` 参数归 PluginManager（[#485](https://github.com/arcships/dim/pull/485)）；RuntimeManager 读这个文件的 `runtimes` 一节。有 `--defaults` 且没有 `--node` 时，App Server 在运行时的 `auto` 开启或它已被记录为安装过时，用 RuntimeManager 获取它；否则行为与现在相同（显式的 `--node`、`--js-runtime`、`--python` 继续用于开发和测试）。
+`scripts/stage-plugins.mjs` 复制 `runtime/default-plugins.json` 和每个默认插件的目录（不含测试、`tsconfig.json`、`node_modules`），在每个有 `package.json` 的目录里按它固定的 lock 执行 `npm ci --omit=dev --ignore-scripts --no-bin-links`；`scripts/build-macos-app.mjs` 把结果放在 `Contents/Resources/plugins-payload`。默认插件从自己的 `node_modules` 解析 `@arcships/rutis`；它不能解析出自己的一份 Cordis，因为 rutis-runtime 拒绝 Cordis 与运行时不同的插件。插件入口是 TypeScript，放在 npm 包的 `node_modules` 下也可以：Node 运行时通过 tsx 加载它们，不用 Node 自带的去类型。查找这个文件（`<prefix>/default-plugins.json`，即 `bin/` 的上一级，或 `DIMCODE_DEFAULT_PLUGINS`）和 App Server 的 `--defaults` 参数归 PluginManager（#485）；RuntimeManager 读这个文件的 `runtimes` 一节。有 `--defaults` 且没有 `--node` 时，App Server 在运行时的 `auto` 开启或它已被记录为安装过时，用 RuntimeManager 获取它；否则行为与现在相同（显式的 `--node`、`--js-runtime`、`--python` 继续用于开发和测试）。
 
 ## 7. 安全
 
@@ -222,4 +222,4 @@ RuntimeManager 不是 Capability：它没有 Timeline 状态，不写 Timeline �
 | 考虑过的已有机制 | 把每个目录加到 `PYTHONPATH`、每次安装重启 Python 运行时（所有 Python 行都要重启；两个插件的同名模块会冲突）。 |
 | 通用能力 | PluginManager 维护 `<home>/plugins/.python/<包名>` 链接，Python 行命名为 `py:<包名>.<入口>`（§4）；开启 Python 插件而 Python 关闭时调用 `RuntimeService::install("python")`。 |
 | 对序列、批次、中断、reload 的影响 | 对 Timeline 没有影响。 |
-| 所有者与 issue | PluginManager，[#3](https://github.com/arcships/dim/issues/3)。 |
+| 所有者与 issue | PluginManager，#3。 |

@@ -37,7 +37,7 @@ flowchart LR
   class WF,MM,Tool new
 ```
 
-A run spans Sessions, so runs belong to the process ([ADR 002](../../adr/002-plugin-scope.md) D1); the tool belongs to the Session (D2). The process declares the existing `sessions`, `settings`, `pluginFiles`, `workflowFiles` and `managementMethods` services. Agents' stable directory provides `sessions` and finds the current index on each call, so index reload fails calls with `reloading` without reloading Workflow or Sessions ([S2 D1](../appserver/sessions-service.md#3-decisions), [#35](https://github.com/arcships/dim/issues/35)). Agents also resolves the requested stage/profile/default model; Workflow needs no separate Provider dependency. The Session tool declares its `workflowRuns` dependency through the accepted binding (§1.1); undeclared `ctx.use` is not a generic optional native lookup. C3 keeps core consumers independent of optional rows. Definition edits are business data read at use, never structural reload.
+A run spans Sessions, so runs belong to the process ([ADR 002](../../adr/002-plugin-scope.md) D1); the tool belongs to the Session (D2). The process declares the existing `sessions`, `settings`, `pluginFiles`, `workflowFiles` and `managementMethods` services. Agents' stable directory provides `sessions` and finds the current index on each call, so index reload fails calls with `reloading` without reloading Workflow or Sessions ([S2 D1](../appserver/sessions-service.md#3-decisions), #35). Agents also resolves the requested stage/profile/default model; Workflow needs no separate Provider dependency. The Session tool declares its `workflowRuns` dependency through the accepted binding (§1.1); undeclared `ctx.use` is not a generic optional native lookup. C3 keeps core consumers independent of optional rows. Definition edits are business data read at use, never structural reload.
 
 | Part | Scope | Depends on | Provides |
 | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ verified bindings.
 | Storage | The [public binding](../process-typescript.md#52-public-pluginfiles-binding) supplies pluginFiles at the authorized product root. The embedding host provisions `workflow/` before enabling the row; a missing parent returns `io` before the transaction callback. The run store and its change token, unchanged-byte v1 rejection and deferred migration remain A.4. |
 | Sessions | Use existing `{ok:true,value}` / `{ok:false,error:{code,message,retryable}}` envelopes. `launch` returns `{sessionId,policy}`, `input` returns `{inputId,sequence}`, and the branch accepts each `submissionId` once; `lookup` finds committed inputs without writing. |
 | Authority | S2 caps policy at actual stage admission. §3.3 uses its returned policy for the run's later stages (confirmed A17), rather than inventing a policy-query service or reading creation config as live Permission. |
-| Lifetime | Per-call S2 leases do not close a Session when dropped. Existing [#126](https://github.com/arcships/dim/issues/126) is required before shipping repeated stage creation; retention uses existing `sessions.delete` under confirmed ownership. |
+| Lifetime | Per-call S2 leases do not close a Session when dropped. Existing #126 is required before shipping repeated stage creation; retention uses existing `sessions.delete` under confirmed ownership. |
 
 A17 is confirmed: capture the cap at first stage admission. Permission changes between tool start and that admission affect the first launch bound. The remaining package work and its acceptance follow Appendix D.
 
@@ -94,7 +94,7 @@ documents and run records remain untouched. An installed copy retains the user's
 explicit selection and enablement. The base CLI no longer acquires the Node
 runtime on its first start, so an installed Workflow needs `runtime.install`
 (`dimcode runtime install node`) before it runs. External packaging and distribution are
-tracked in [#1091](https://github.com/arcships/dim/issues/1091). The desktop app's macOS
+tracked in #1091. The desktop app's macOS
 payload is the exception: `build-macos-app.mjs` stages it with `stage-plugins.mjs --with workflow`,
 so it is a default plugin there and stays pending until the Node runtime is installed, which the
 web workspace's Workflows page offers ([Web workspace §4.12](../web-workspace.md#412-workflows)). An embedding host
@@ -145,7 +145,7 @@ Tool results put actionable ids and diagnostics in `ToolResult.content`.
 
 A17 keeps the first actual launch reply as the authority capture point; Workflow
 does not add a `sessionPermissions` dependency. Report recovery requires the
-native input lifetime in [#267](https://github.com/arcships/dim/pull/267) and the
+native input lifetime in #267 and the
 persisted-attempt/host-restart probes in §3.4. These establish the selected binding;
 The package acceptance mapping is in its README.
 

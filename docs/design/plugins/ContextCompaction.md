@@ -1,15 +1,15 @@
 # ContextCompaction
 
-Status: Implemented on the F1 branch (approved design; implementation notes in §12). Roadmap item F1 ([#72](https://github.com/arcships/dim/issues/72)).
+Status: Implemented on the F1 branch (approved design; implementation notes in §12). Roadmap item F1 (#72).
 Overview: [Appendix B.1 ContextPreparation row](../overview.md#b1-session-and-branch-capabilities).
 Scope: [ADR 002](../../adr/002-plugin-scope.md): Session parts plus supplements to the existing
 branch capabilities Loop and ContextPreparation. §12 records where the implementation refines this text.
 The retention and recovery rules follow the
-[#128](https://github.com/arcships/dim/issues/128) research
+#128 research
 ([compaction-trigger](../research/compaction-trigger.md)); its retention share is a provisional
 heuristic. The trigger leaves a fixed 16.9 % of the window instead of the research's reserve
 (§5.1). §13 is the approved design for the summary evaluation, the summarizer's reasoning and a
-target length ([#170](https://github.com/arcships/dim/issues/170)); the defaults
+target length (#170); the defaults
 are decided by running the evaluation (§13.4). §14 maps the compaction-quality requirements of
 [#428 §7.1](../compaction-quality.md#71-contextcompaction) to the sections that answer them.
 
@@ -65,7 +65,7 @@ unreleased.
 
 - **Not AuxiliaryModel.** S4's `auxiliaryModel.complete` returns text only. Compaction needs the
   window facts of the model whose context it compacts
-  ([auxiliary-model §1.1](https://github.com/arcships/dim/blob/roadmap/s4-provider-purpose-policy-and-auxiliarymod/docs/design/appserver/auxiliary-model.md)).
+  ([auxiliary-model §1.1](../appserver/auxiliary-model.md)).
 - **Not inside Provider.** The capability snapshot travels on the `ModelRequest`. Credentials are
   resolved by `ProviderConnectionResolver`, as ModelProvider resolves them for every turn.
   Execution is `ModelHost`.
@@ -1313,7 +1313,7 @@ Internal Rust changes:
 | Diagnostics | Strategy-neutral: common counts, the summarizer's summed usage and the insufficient-space mark, plus a strategy-owned object (breaking) |
 | Compaction state | Facts: pending = command without start, running = start without result, done = result (§5.7) |
 | Half-finished compaction | Never resumed; settled as `cancelled` (§5.8) |
-| Summarizer reasoning (#170) | `off` (§13.2). The evaluation ([research note](../research/summary-eval.md)) passes `off` on the OpenAI-compatible class, with no other arm's `F` more than `δ` above it, so the value is a strategy constant and `compaction.json` is removed. Decided on the class that ran; provisional for OpenAI Responses and Anthropic budget thinking (§13.4 Coverage), evaluated under [#565](https://github.com/arcships/dim/issues/565) |
+| Summarizer reasoning (#170) | `off` (§13.2). The evaluation ([research note](../research/summary-eval.md)) passes `off` on the OpenAI-compatible class, with no other arm's `F` more than `δ` above it, so the value is a strategy constant and `compaction.json` is removed. Decided on the class that ran; provisional for OpenAI Responses and Anthropic budget thinking (§13.4 Coverage), evaluated under #565 |
 | Target summary length (#170) | No instruction (§13.3). Every phase-2 arm passed; the no-instruction arm's cut-offs and failures were no higher than any target arm's, so none is kept. The planning size uses α = 0.5 and β = 0.10 |
 | Window limits | The window facts are the model's catalog values with their overrides; `B`, `0.5 × B`, `0.25 × B` and `S` scale with capacity. Startup may separately cap the automatic trigger window while reserving the existing output allowance (§5.1) |
 | The `0.5 × B` bound | The tail budget is `min(0.25 × B, 0.5 × B − resident)` with the replacement planned at `replacement_size` (§13.3's `S` at the provisional α = 0.5, β = 0.10); when no kept tail fits, the limit is the cut that replaces everything; a completed result still above the bound is re-planned once at the replacement's actual size before anything is committed, and only that re-plan's outcome is written; the mark is measured from the written result's total, so a result above the bound always carries it (§5.3). The `0.5` share is provisional (#428) |
@@ -1540,7 +1540,7 @@ fix, the smallest choice was made and is recorded here.
 
 ## 13. Summary quality: reasoning and target length (#170)
 
-Status: approved design for [#170](https://github.com/arcships/dim/issues/170). It designed the
+Status: approved design for #170. It designed the
 evaluation and the two knobs; the evaluation has run on the classes it could (§13.4 Coverage)
 and its result is the [research note](../research/summary-eval.md). §10 records the decisions and
 §13 is their contract: the summarizer's reasoning is `off`, decided on the class that ran and
@@ -1718,7 +1718,7 @@ cargo run --locked -p xtask -- summary-eval --home DIR --model PROVIDER/MODEL --
   request building, chunking, cut-off handling and reasoning mapping; only the knobs differ.
 - Output (JSON per run plus a Markdown table) goes to `--out`, outside the repository. The
   result and its table are the [research note](../research/summary-eval.md) (EN + zh).
-- Two defects in this runner were fixed in [#545](https://github.com/arcships/dim/pull/545): the
+- Two defects in this runner were fixed in #545: the
   conversation and judge configs had ignored the model's saved preferences, and `exact` probes
   were compared with the escaped summary. The evaluation was measured on the fixed runner.
 
@@ -1900,7 +1900,7 @@ and one model without reasoning as a control.
 **Scope.** The default is `off`: decided on the OpenAI-compatible class, which ran, and
 provisional for OpenAI Responses and Anthropic budget thinking. The non-reasoning control ran
 in phase 1 and has no reasoning default to decide. ContextCompaction reruns the rule for the two
-provisional classes under [#565](https://github.com/arcships/dim/issues/565); a class whose result
+provisional classes under #565; a class whose result
 fails the rule changes the default there.
 
 **Decision criteria** ([model-facing prompts §8.1](../model-prompts.md#81-the-rule)'s test, with
@@ -1928,8 +1928,8 @@ arm):
   Otherwise the passing target arm with the fewest `C` plus failures is kept, ties broken by the
   smaller median `T`. A kept target must be followed: the 90th percentile of `T / S` is at most
   1.5; if not, the instruction does not control length and is not kept.
-- The decisions recorded under [#170](https://github.com/arcships/dim/issues/170) stand as
-  recorded and are not re-derived; [#565](https://github.com/arcships/dim/issues/565), the rerun
+- The decisions recorded under #170 stand as
+  recorded and are not re-derived; #565, the rerun
   for the provisional classes, is evaluated under this rule.
 - The result, the arms' table and any hand corrections are in the
   [research note](../research/summary-eval.md); §10 records the decisions and §13 is their

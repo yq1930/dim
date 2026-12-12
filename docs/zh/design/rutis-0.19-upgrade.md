@@ -4,7 +4,7 @@
 
 状态：Ready。
 
-Issue：[#681](https://github.com/arcships/dim/issues/681)。
+Issue：#681。
 
 规则：[设计规则](../../architecture/rust-agent/principles.md)、[ADR 002](../adr/002-plugin-scope.md)、
 [ADR 006](../adr/006-plugin-contract.md)、[Dim 如何使用 rutis](rutis-usage.md)。
@@ -26,7 +26,7 @@ rutis 删掉的 API，Dim 一律改用 rutis 规定的新写法，不加重建�
 | `npm/package.json` 的 peer 依赖 | `@arcships/rutis` `~0.17.0` | `~0.19.0` |
 | `runtime/python-requirements.txt` | `rutis==0.17.1` 及其哈希 | `rutis==0.19.3` 及其哈希 |
 | 作者指南的固定版本 | [作者指南](../../typescript-plugin-authoring.md) | 0.19.3 |
-| `.github/workflows/ci.yml` | Node 绑定一步用 0.17.1 的测试工具跑插件测试 | 为 0.19 的测试工具导出 `RUTIS_HOST`（M10） |
+| Node 绑定 | Node 绑定一步用 0.17.1 的测试工具跑插件测试 | 为 0.19 的测试工具导出 `RUTIS_HOST`（M10） |
 
 0.19 使用会话协议 4，握手时会拒绝 0.18 及更早的对端，两个方向都是如此。因此 App Server、Node 运行时、
 Python 运行时和交互式 `dimcode` 进程（UI leaf，M8）必须一起升级。只升级 Rust 侧会让所有 TypeScript 和
@@ -35,7 +35,7 @@ Python 行都无法连接。
 目标是 0.19，而不是 0.18。0.18 的大部分不兼容变化（诊断、配置校验）原样延续到 0.19；而如果先升到 0.18，
 要适配的那些 API（链接、`LocalRuntime`、`RuntimeResolver`）在 0.19 里又都被删掉了。固定版本是 0.19.3。0.19.1
 已于 2026-10-30 发布到 crates.io、npm 和 PyPI，它补回了 M2 需要的同步 waterfall（[rutis#947](https://github.com/arcships/rutis/pull/947)），并公开了
-[#684](https://github.com/arcships/dim/pull/684) 依赖的 `mark_scope`（[rutis#948](https://github.com/arcships/rutis/issues/948)）。
+#684 依赖的 `mark_scope`（[rutis#948](https://github.com/arcships/rutis/issues/948)）。
 它和 0.19.0 使用同一个协议，所以 `npm` 的 peer 范围仍是 `~0.19.0`。0.19.2 只修 bug、不增减 API；本次升级用它是为了
 [rutis#978](https://github.com/arcships/rutis/pull/978) 让大量实例一起关闭时的峰值变成线性（#714）。0.19.3 把 rutis
 自己的两个服务 `loader` 和 `sessions` 改名为 `rutis/loader` 和 `rutis/sessions`
@@ -51,7 +51,7 @@ shutdown 取消的构造的清理错误放回结果（[rutis#983](https://github
 | --- | --- |
 | 0.17.2 | 无 API 变化。坏值只让这一次调用失败；运行时退出不再连累其他行；10 秒后报告 `StillWaiting` |
 | 0.18 | 错误文案带错误码（`session::Error::Binding`）；默认错误 sink 写标准错误；配置按 schema 校验并填入默认值；`reconcile` 不再等待仍在启动的运行时；带方法的对象可以传给每种语言 |
-| 0.19 | 本地运行时是一个会话的对端；链接、peer、传输和身份这一层整个删除；服务目录共享所有未登记的名字；运行时的行遵守 `isolate`；运行时的每次 emit 都经过宿主；`LoaderPlugin` 提供服务 `loader`；每个 loader 只用一个 `rutis/row` 监听器，而不是每行一个（[rutis#808](https://github.com/arcships/rutis/pull/808)，即 [#518](https://github.com/arcships/dim/issues/518) 在等的修复）；SDK 测试工具运行在真实的 `rutis-host` 上；要求 Python 3.12 及以上；线上错误名 `CordisError` 改为 `Error` |
+| 0.19 | 本地运行时是一个会话的对端；链接、peer、传输和身份这一层整个删除；服务目录共享所有未登记的名字；运行时的行遵守 `isolate`；运行时的每次 emit 都经过宿主；`LoaderPlugin` 提供服务 `loader`；每个 loader 只用一个 `rutis/row` 监听器，而不是每行一个（[rutis#808](https://github.com/arcships/rutis/pull/808)，即 #518 在等的修复）；SDK 测试工具运行在真实的 `rutis-host` 上；要求 Python 3.12 及以上；线上错误名 `CordisError` 改为 `Error` |
 | 0.19.1 | 同步 waterfall 以 `waterfall(event).sync(terminal)` 的形式补回（M2）；外语插件定义的副本可以挂在宿主自己的实例里，`mark_scope` 公开（rutis#948，#684 使用）；`Loader::instance_rows`；运行时 `ready()` 之后的 `reconcile` 一定装载它的行；rutis-host 的运行时插件从创建起就是 Starting（rutis#964；Dim 不用它，M4） |
 | 0.19.2 | 只修 bug、不增减 API：大量实例一起关闭时的峰值变成线性（rutis#978）；被驱动取消的加载中插件回到 Pending，它的清理错误只进 error sink（rutis#969，见 §8）；放弃的 `reconcile` 不再卡住后续操作；TypeScript 测试工具在每个测试结束时卸载插件 |
 | 0.19.3 | rutis 自己的服务破坏性改名：`loader` 变成 `rutis/loader`，`sessions` 变成 `rutis/sessions`，只有注入或调用它们的代码需要改（rutis#986）；被 dispose 或子树 shutdown 取消的构造卸载到 `Disposed`，那次 dispose 或 shutdown 重新返回它的清理错误（rutis#983）；测试调用的回调与插件调用的假服务交错时 TypeScript 测试工具会返回（rutis#987），一次假服务 provide 失败只让那一次 `load` 失败（rutis#988） |
@@ -133,11 +133,11 @@ crate 靠搜索定位。此前在 70ad3835 上对 0.19.0 做的同样试编译�
 
 **与本次升级相关的未完成工作。**
 
-- [#518](https://github.com/arcships/dim/issues/518) 在等 rutis#808，0.19 带上了它。本次升级凭 §6 的测量结果关闭它。
-- [#645](https://github.com/arcships/dim/pull/645) 为 [#594](https://github.com/arcships/dim/issues/594) 使用 `Loader::instance_rows`，0.19.1 发布了它（rutis#941），
+- #518 在等 rutis#808，0.19 带上了它。本次升级凭 §6 的测量结果关闭它。
+- #645 为 #594 使用 `Loader::instance_rows`，0.19.1 发布了它（rutis#941），
   rutis#920 则已关闭、没有合并。#645 随后以 0.19.2 上的后续改动合入：装配通过这个 API 读取当前的
   行句柄，行为不变。但 #594 不是这样解决的：Session 和分支变成用公开的 `mark_scope` 标记自己的插件，
-  不再有实例行可查。[#684](https://github.com/arcships/dim/pull/684) 承载这个设计（已合入，79fbb1b3），
+  不再有实例行可查。#684 承载这个设计（已合入，79fbb1b3），
   它的实现在本次升级之后进行。
 
 ## 4. 决策
@@ -416,8 +416,7 @@ daemon 根（LocalId dim-daemon）                   dimcode leaf 根
 
 - `runtime/package.json` 加开发依赖 `@arcships/rutis-host`。
   - SDK 依次在 `RUTIS_HOST`、工作目录的 `node_modules/.bin`、`PATH` 里找它。
-  - CI 在仓库根目录跑插件测试，后两处都找不到它。
-  - 所以 `.github/workflows/ci.yml` 的 Node 绑定一步导出
+  - 在仓库根目录运行插件测试前，导出
     `RUTIS_HOST="$PWD/runtime/node_modules/.bin/rutis-host"`。
 - SessionTitle 的测试加载的是具名导出 `part`。这个部件移到单独的模块，`index.ts` 和测试都导入它的默认导出。
   其他插件的测试本来就加载默认导出。
@@ -453,12 +452,12 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 | 2 | 内核与服务目录：M2、M3 | `dim-app-server` 以下各 crate 和 `tests/integration` 的测试（`extensions.rs` 在步骤 3 跟上）；§6 中 Timeline `before` 的检查 |
 | 3 | 运行时：M4、M5、M9 | App Server 和 `tests/integration` 中由 Node、Python 驱动的流程测试 |
 | 4 | leaf：M7、M8 | `cargo test -p dimcode --test ui_leaf`；`transport_flow ui_host::` |
-| 5 | TypeScript 包与工具：M10、`xtask types`、`.github/workflows/ci.yml` 里的 `RUTIS_HOST` | `runtime/plugins/*` 的插件测试；`runtime/plugin-sdk.test.mjs`；`xtask check` |
+| 5 | TypeScript 包与工具：M10、`xtask types`、插件测试所用的 `RUTIS_HOST` | `runtime/plugins/*` 的插件测试；`runtime/plugin-sdk.test.mjs`；`xtask check` |
 | 6 | 文档（§7） | `node scripts/adr-check.mjs`；`node --test scripts/*.test.mjs` |
 
 ## 6. 验证
 
-`.github/workflows/ci.yml` 运行的检查，在工作区根目录按它的顺序：
+在工作区根目录按需执行以下检查。
 
 1. `cargo deny --locked check advisories licenses`（dependencies 任务）
 2. `cargo build --workspace --locked`、`cargo fmt --all -- --check`、
@@ -474,8 +473,7 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 
    每个 pull request 都记录实际测得的 diff，并对照这份清单解释每一处变化。
 4. `node --test scripts/*.test.mjs`
-5. 实际的 CLI profile：`cargo test --locked -p dimcode --test cli_flow -- --ignored`，带 `DIM_TEST_APP_SERVER` 和
-   `DIM_TEST_NPM_WRAPPER`
+5. 实际的 CLI profile：`cargo test --locked -p dimcode --test cli_flow -- --ignored`，带 `DIM_TEST_APP_SERVER`
 6. 公开的 Node 绑定：
    - `runtime/plugin-sdk.test.mjs`；
    - goal、session-title 两个插件的测试，scheduler、workflow 的 `tsc` 检查，现在带上 `RUTIS_HOST`（M10）；
@@ -483,7 +481,6 @@ M6 先行合入，作为一个单独的 pull request，基于 0.17.1。它不改
 7. 由 Node 和 Python 驱动的 Rust 流程，带 `DIM_TEST_NODE`、`DIM_TEST_JS_RUNTIME`、`DIM_TEST_RUTIS_SDK` 和
    `DIM_TEST_PYTHON`：
    - `cargo test --locked -p dim-app-server --test transport_flow --test mcp_http_flow node_ -- --ignored`；
-   - `cargo test --locked -p dim-migration --test migration_flow node_ -- --ignored`；
    - `cargo test --locked -p xtask node_ -- --ignored`。
 
 测试套件必须覆盖的流程检查；只在契约变化处扩展现有测试：

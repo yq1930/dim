@@ -59,7 +59,7 @@ pub(super) async fn web_client(address: &str, cookie: &str) -> Client {
     client
 }
 
-/// A frontend directory as `scripts/stage-web.mjs` lays it out.
+/// A frontend directory as `scripts/build-macos-app.mjs` lays it out.
 pub(super) fn frontend_fixture() -> std::path::PathBuf {
     let assets = std::env::temp_dir().join(format!("dim-web-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(assets.join("assets")).unwrap();

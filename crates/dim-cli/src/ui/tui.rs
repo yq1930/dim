@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use crate::management::{self, editor};
 use crate::model::session::{
-    Area, Command, CompactReply, ContextReading, DIM_OAUTH_ID, DraftPart, ManagedAccount,
-    ManagementAction, ManagementRefusal, ManagementRequest, ManagementResult, RenameReply,
-    SessionPort, SubmitMode, SuggestionSetting, SwitchKind, Update,
+    Area, Command, CompactReply, ContextReading, DraftPart, ManagedAccount, ManagementAction,
+    ManagementRefusal, ManagementRequest, ManagementResult, RenameReply, SessionPort, SubmitMode,
+    SuggestionSetting, SwitchKind, Update,
 };
 #[cfg(test)]
 use crate::model::shell::Outcome as ShellOutcome;
@@ -67,7 +67,6 @@ use crate::ui::transcript::stream::{StreamPlanner, TextBlock, render_open};
 use crate::ui::transcript::tool_group::{
     Detail, action_at, card_actions, card_rows, project_group, render_group,
 };
-use crate::ui::upgrade_dialog::UpgradeDialog;
 use crate::usage::format_tokens;
 use crate::wire::Configuration;
 
@@ -160,28 +159,10 @@ pub fn is_interactive() -> bool {
     std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
 }
 
-/// How the interface ended.
-pub enum Leave {
-    Exit(i32),
-    /// "Restart now" after an update: start the updated CLI on the session.
-    Restart(Restart),
-}
-
-/// What starts the updated CLI where this one leaves off.
-pub struct Restart {
-    pub relaunch: PathBuf,
-    pub session_id: Option<String>,
-    pub fullscreen: bool,
-}
-
-pub fn run(host: Box<dyn SessionPort>, surroundings: Env) -> Leave {
-    let mut restart = None;
-    let code = run_terminal(host, surroundings, &mut restart);
+pub fn run(host: Box<dyn SessionPort>, surroundings: Env) -> i32 {
+    let code = run_terminal(host, surroundings);
     history::flush();
-    match restart {
-        Some(restart) => Leave::Restart(restart),
-        None => Leave::Exit(code),
-    }
+    code
 }
 
 /// Where the Web workspace is, as `dimcode web` reports it.
@@ -216,11 +197,7 @@ pub fn print_web_panel(opened: &WebOpened) {
     }
 }
 
-fn run_terminal(
-    host: Box<dyn SessionPort>,
-    surroundings: Env,
-    restart: &mut Option<Restart>,
-) -> i32 {
+fn run_terminal(host: Box<dyn SessionPort>, surroundings: Env) -> i32 {
     let mut terminal = match Terminal::enter() {
         Ok(terminal) => terminal,
         Err(TerminalError::NotATerminal) => {
@@ -670,14 +647,6 @@ fn run_terminal(
                     app.host.send(Command::ToggleWeb);
                     dirty = true;
                 }
-                Outcome::Restart(relaunch) => {
-                    *restart = Some(Restart {
-                        relaunch,
-                        session_id: app.session_active().then(|| app.session_id.clone()),
-                        fullscreen: app.fullscreen,
-                    });
-                    break 0;
-                }
             },
         }
     };
@@ -689,11 +658,9 @@ fn run_terminal(
         }
         None => screen.leave(),
     };
-    if restart.is_none() {
-        let resume =
-            (app.session_active() && !app.session_id.is_empty()).then_some(app.session_id.as_str());
-        bytes.extend(format!("\r\n{}\r\n", goodbye_panel(resume).join("\r\n")).into_bytes());
-    }
+    let resume =
+        (app.session_active() && !app.session_id.is_empty()).then_some(app.session_id.as_str());
+    bytes.extend(format!("\r\n{}\r\n", goodbye_panel(resume).join("\r\n")).into_bytes());
     let _ = terminal.write(&bytes);
     terminal.leave();
     app.host.shutdown();
@@ -729,8 +696,6 @@ enum Outcome {
     },
     /// `/web`: flip the daemon-owned Web entry switch without leaving.
     Web,
-    /// Start the updated CLI from this path on the session.
-    Restart(PathBuf),
     Exit(i32),
 }
 
@@ -929,9 +894,7 @@ struct App {
     fullscreen: bool,
     /// The managed account is signed in (the host's last report).
     signed_in: bool,
-    /// The provider bound to the account namespace, once the host reports
-    /// it: `/login` opens its panel. Until then `/login` asks the host again
-    /// and opens Dim's, which the report replaces with the bound provider's.
+    /// The managed provider reported by the host for `/login` and `/usage`.
     account_provider: Option<ManagedAccount>,
     /// The session's model offers `/fast`'s service tiers.
     service_tiers: bool,
@@ -988,9 +951,6 @@ struct App {
     /// The output detail currently registered with the session worker.
     output_target: Option<(u64, TaskTarget)>,
     member_target: Option<(u64, String)>,
-    /// The update dialog while another prompt has the screen; it comes
-    /// back once that one closes.
-    upgrade: Option<UpgradeDialog>,
     /// A line about to open on the shown line: the next submit is its
     /// opening input (timeline UI §4.2).
     line_draft: Option<LineDraft>,
@@ -1203,7 +1163,6 @@ enum Prompt {
     Settings(SettingsPanel),
     Isolation(Box<crate::ui::isolation_panel::IsolationPanel>),
     Exit(ExitConfirm),
-    Upgrade(UpgradeDialog),
     Permission(PermissionPrompt),
     Ask(AskUserPrompt),
     Effort(EffortPrompt),
@@ -1309,7 +1268,6 @@ impl App {
             shell_runs: Vec::new(),
             output_target: None,
             member_target: None,
-            upgrade: None,
             line_draft: None,
             fork_draft: None,
             management_edits: Vec::new(),
@@ -1645,16 +1603,12 @@ impl App {
             | Some(Prompt::Timeline(_))
             | Some(Prompt::Fork(_)) => {}
             Some(Prompt::Tasks(_)) if approval.is_none() && question.is_none() => {}
-            Some(Prompt::Upgrade(_)) if approval.is_none() && question.is_none() => {}
             Some(Prompt::Permission(p))
                 if approval.is_some_and(|a| {
                     a.request_id == p.request_id && a.branch_id == p.branch_id
                 }) => {}
             Some(Prompt::Ask(p)) if question.is_some_and(|q| q == &p.call) => {}
             _ => {
-                if let Some(Prompt::Upgrade(dialog)) = self.prompt.take() {
-                    self.upgrade = Some(dialog);
-                }
                 self.prompt = if let Some(a) = approval {
                     let mut prompt = PermissionPrompt::new(
                         a.request_id.clone(),
@@ -1679,17 +1633,7 @@ impl App {
         {
             prompt.set_member(approval.member.clone());
         }
-        self.reopen_upgrade();
-    }
-
-    /// Puts back what another prompt took the screen from: the question
-    /// first, since a pending question outranks the update dialog, then the
-    /// dialog.
-    fn reopen_upgrade(&mut self) {
         self.restore_question();
-        if self.prompt.is_none() {
-            self.prompt = self.upgrade.take().map(Prompt::Upgrade);
-        }
     }
 
     /// Time-driven changes: the pulse of a running turn, notice and arm
@@ -2209,14 +2153,7 @@ impl App {
                     self.set_notice(management_notice(&line, Some(read_error)));
                 }
             }
-            Update::AccountProvider(provider) => {
-                if let (Some(Prompt::Login(view)), Some(account)) = (&mut self.prompt, &provider)
-                    && view.provider_id() != account.provider_id
-                {
-                    **view = OauthView::managed(account, self.login_attempts);
-                }
-                self.account_provider = provider;
-            }
+            Update::AccountProvider(provider) => self.account_provider = provider,
             Update::Login(account) => {
                 let signed_in = matches!(account, Ok(Some(_)));
                 self.signed_in = signed_in;
@@ -2245,7 +2182,7 @@ impl App {
                 Err(reason) => Block::Status {
                     text: format!(
                         "{} · {}",
-                        t("DimAgent OAuth"),
+                        t("Lacus account"),
                         tf("Usage: {reason}", &[("reason", &reason)])
                     ),
                     tone: Tone::Warning,
@@ -2398,18 +2335,6 @@ impl App {
             Update::Notice(text) => {
                 self.notices.push(text);
             }
-            Update::Upgrade(offer) => {
-                self.upgrade = Some(UpgradeDialog::new(offer));
-                self.reopen_upgrade();
-            }
-            Update::UpgradeInstalled { version, result } => {
-                match (&mut self.prompt, &mut self.upgrade) {
-                    (Some(Prompt::Upgrade(dialog)), _) | (_, Some(dialog)) => {
-                        dialog.installed(result)
-                    }
-                    _ => self.notices.push(UpgradeDialog::outcome(&version, &result)),
-                }
-            }
             Update::ApprovalPending {
                 branch_id,
                 request_id,
@@ -2555,7 +2480,6 @@ impl App {
                 Prompt::Settings(p) => p.handle_key(key),
                 Prompt::Isolation(p) => p.handle_key(key),
                 Prompt::Exit(p) => p.handle_key(key),
-                Prompt::Upgrade(p) => p.handle_key(key),
                 Prompt::Permission(p) => p.handle_key(key),
                 Prompt::Ask(p) => p.handle_key(key),
                 Prompt::Effort(p) => p.handle_key(key),
@@ -3083,26 +3007,6 @@ impl App {
                 }
             }
             Effect::Exit => return Outcome::Exit(130),
-            Effect::Restart { confirmed } => {
-                if let Some(Prompt::Upgrade(dialog)) = self.prompt.take() {
-                    self.upgrade = Some(dialog);
-                }
-                if !confirmed && let Some(reason) = self.busy_reason() {
-                    self.prompt = Some(Prompt::Exit(ExitConfirm::restart(reason)));
-                    return Outcome::Continue;
-                }
-                if let Some(install) = self.upgrade.take().and_then(|dialog| dialog.offer.install) {
-                    return Outcome::Restart(install.relaunch);
-                }
-            }
-            Effect::UpgradeInstall(install) => self.host.send(Command::UpgradeInstall(install)),
-            Effect::UpgradeSkip(version) => {
-                self.prompt = None;
-                match crate::update::skip(&self.home, &version) {
-                    Ok(()) => self.set_notice(tf("Skipped {version}.", &[("version", &version)])),
-                    Err(error) => self.notices.push(error.to_string()),
-                }
-            }
             Effect::RetryApproval {
                 request_id,
                 branch_id,
@@ -3320,13 +3224,6 @@ impl App {
             Effect::OauthPaste(url) => self.host.send(Command::OauthPaste(url)),
             Effect::Connected(provider_id) => {
                 self.set_notice(tf("Connected {provider}", &[("provider", &provider_id)]));
-                if provider_id == DIM_OAUTH_ID {
-                    self.signed_in = true;
-                }
-                self.prompt = Some(Prompt::Models(ModelsPanel::new()));
-                self.host.send(Command::ListModels);
-            }
-            Effect::OpenModels => {
                 self.prompt = Some(Prompt::Models(ModelsPanel::new()));
                 self.host.send(Command::ListModels);
             }
@@ -3411,7 +3308,6 @@ impl App {
         }
         if self.prompt.is_none() {
             self.sync_prompt();
-            self.reopen_upgrade();
         }
         Outcome::Continue
     }
@@ -4054,7 +3950,12 @@ impl App {
                 Outcome::Continue
             }
             "usage" => {
-                self.host.send(Command::Usage);
+                self.host.send(Command::Usage {
+                    account_provider: self
+                        .account_provider
+                        .as_ref()
+                        .map(|account| account.provider_id.clone()),
+                });
                 Outcome::Continue
             }
             "compact" => {
@@ -4222,19 +4123,16 @@ impl App {
                 Outcome::Continue
             }
             "login" => {
-                self.login_attempts += 1_000;
-                let (view, command) = match &self.account_provider {
-                    Some(account) => (
-                        OauthView::managed(account, self.login_attempts),
-                        Command::LoginStatus(account.provider_id.clone()),
-                    ),
-                    None => (
-                        OauthView::dim(DIM_OAUTH_ID, "DimAgent", self.login_attempts),
-                        Command::AccountProvider,
-                    ),
+                let Some(account) = &self.account_provider else {
+                    self.set_notice(t(crate::login::ACCOUNT_UNAVAILABLE));
+                    self.host.send(Command::AccountProvider);
+                    return Outcome::Continue;
                 };
+                self.login_attempts += 1_000;
+                let view = OauthView::managed(account, self.login_attempts);
+                self.host
+                    .send(Command::LoginStatus(account.provider_id.clone()));
                 self.open_prompt(Prompt::Login(Box::new(view)));
-                self.host.send(command);
                 Outcome::Continue
             }
             "models" => {
@@ -4718,7 +4616,6 @@ impl App {
                         | Prompt::Ask(_)
                         | Prompt::Effort(_)
                         | Prompt::Exit(_)
-                        | Prompt::Upgrade(_)
                         | Prompt::Fork(_)
                         | Prompt::Timeline(_)
                 )
@@ -4844,7 +4741,6 @@ impl App {
             Some(Prompt::Settings(prompt)) => Some(prompt.render(outer, panel_rows, p)),
             Some(Prompt::Isolation(prompt)) => Some(prompt.render(outer, panel_rows, p)),
             Some(Prompt::Exit(prompt)) => Some(prompt.render(outer, p)),
-            Some(Prompt::Upgrade(prompt)) => Some(prompt.render(outer, panel_rows, p)),
             Some(Prompt::Permission(prompt)) => Some(prompt.render_sized(outer, panel_rows, p)),
             Some(Prompt::Ask(prompt)) => Some(prompt.render(outer, panel_rows, p)),
             Some(Prompt::Effort(prompt)) => Some(prompt.render(outer, panel_rows, p)),
@@ -6970,183 +6866,6 @@ mod tests {
     }
 
     #[test]
-    fn narrow_update_dialogs_keep_actions_and_full_details_accessible() {
-        use crate::ui::render::panel::visible_width;
-
-        let shown = |drawn: &mut Drawn| {
-            let size = drawn.size;
-            let frame = drawn.app.frame(size);
-            assert!(
-                frame
-                    .live
-                    .iter()
-                    .all(|row| visible_width(row) <= size.0 as usize)
-            );
-            let bytes = if drawn.app.fullscreen {
-                FullScreen::new(size, true).render(&frame, size, &drawn.app.palette, &drawn.app)
-            } else {
-                Screen::new(size, true).render(&frame, size)
-            };
-            let mut emu = crate::ui::render::testterm::Emu::new(size.0 as usize, size.1 as usize);
-            emu.feed(&bytes);
-            let text = emu.rows_text().join("\n").replace('\0', "");
-            for expected in [t("Update available"), "Enter", "Esc", "╰"] {
-                assert!(
-                    text.contains(expected),
-                    "{size:?}: {expected:?} missing: {text}"
-                );
-            }
-            text
-        };
-        for locale in [i18n::Locale::En, i18n::Locale::ZhCn] {
-            i18n::set(locale);
-            for fullscreen in [false, true] {
-                for size in [
-                    (32, 8),
-                    (40, 10),
-                    (32, 12),
-                    (40, 12),
-                    (40, 24),
-                    (48, 24),
-                    (80, 24),
-                ] {
-                    let mut drawn = Drawn::new(size, None, true);
-                    drawn.app.fullscreen = fullscreen;
-                    let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-                    drawn.app.host = Box::new(Recorder(sent.clone()));
-                    let offer = crate::update::Offer {
-                        current: "0.12.0-alpha.123".into(),
-                        version: "0.12.0-alpha.124".into(),
-                        manual: "npm install -g --prefer-online dimcode-alpha@0.12.0-alpha.124"
-                            .into(),
-                        install: Some(crate::update::Install {
-                            version: "0.12.0-alpha.124".into(),
-                            program: "npm".into(),
-                            args: vec![
-                                "install".into(),
-                                "-g".into(),
-                                "dimcode-alpha@0.12.0-alpha.124".into(),
-                            ],
-                            relaunch: "dima".into(),
-                        }),
-                    };
-                    drawn.app.apply(Update::Upgrade(offer.clone()));
-                    for label in ["Update now", "Skip this version", "Later"] {
-                        assert!(shown(&mut drawn).contains(&format!("› {}", t(label))));
-                        drawn.key(KeyCode::Tab);
-                    }
-                    drawn.key(KeyCode::Enter);
-                    assert!(
-                        matches!(sent.borrow().last(), Some(Command::UpgradeInstall(install)) if Some(install) == offer.install.as_ref())
-                    );
-                    assert!(shown(&mut drawn).contains(t("Close")));
-                    drawn.app.apply(Update::UpgradeInstalled {
-                        version: offer.version.clone(),
-                        result: Err("npm EACCES: permission denied in /usr/local/lib/node_modules/dimcode-alpha\n请检查安装目录权限，然后重新尝试 END-OF-ERROR".into()),
-                    });
-                    assert!(
-                        shown(&mut drawn).contains(&tf("Update failed: {error}", &[("error", "")]))
-                    );
-                    for _ in 0..30 {
-                        drawn.key(KeyCode::Down);
-                        shown(&mut drawn);
-                    }
-                    assert!(shown(&mut drawn).contains("END-OF-ERROR"));
-                    drawn.app.apply(Update::UpgradeInstalled {
-                        version: offer.version.clone(),
-                        result: Ok(()),
-                    });
-                    assert!(shown(&mut drawn).contains(&format!("› {}", t("Restart now"))));
-                    drawn.key(KeyCode::Right);
-                    assert!(shown(&mut drawn).contains(&format!("› {}", t("Close"))));
-                    drawn.key(KeyCode::Enter);
-                    assert!(drawn.app.prompt.is_none());
-
-                    drawn.app.apply(Update::Upgrade(crate::update::Offer {
-                        install: None,
-                        ..offer.clone()
-                    }));
-                    let mut details = String::new();
-                    for _ in 0..30 {
-                        details.push_str(&shown(&mut drawn));
-                        drawn.key(KeyCode::Down);
-                    }
-                    let details: String = details
-                        .chars()
-                        .filter(|c| !c.is_whitespace() && *c != '│')
-                        .collect();
-                    assert!(details.contains(&offer.current));
-                    assert!(details.contains("dimcode-alpha@0.12.0-alpha.124"));
-                    drawn.size = (80, 24);
-                    assert!(shown(&mut drawn).contains(&offer.current));
-                    drawn.size = size;
-                    drawn.key(KeyCode::Enter);
-                    assert_eq!(sent.borrow().len(), 1, "only the explicit install is sent");
-                    assert_eq!(
-                        drawn.app.notice.as_ref().unwrap().0,
-                        tf("Skipped {version}.", &[("version", &offer.version)])
-                    );
-                    assert!(drawn.app.prompt.is_none());
-                }
-            }
-        }
-        i18n::set(i18n::Locale::En);
-    }
-
-    #[test]
-    fn localized_update_dialogs_fit_very_narrow_terminals() {
-        use crate::ui::render::panel::visible_width;
-
-        for (locale, _, _) in i18n::LOCALES {
-            i18n::set(locale);
-            for fullscreen in [false, true] {
-                for cols in [24, 28, 32] {
-                    let size = (cols, 12);
-                    let mut drawn = Drawn::new(size, None, true);
-                    drawn.app.fullscreen = fullscreen;
-                    drawn.app.apply(Update::Upgrade(crate::update::Offer {
-                        current: "1.0.0".into(),
-                        version: "2.0.0".into(),
-                        install: None,
-                        manual: "npm install -g dimcode@2.0.0".into(),
-                    }));
-                    let frame = drawn.app.frame(size);
-                    assert!(
-                        frame
-                            .live
-                            .iter()
-                            .all(|row| visible_width(row) <= cols as usize)
-                    );
-                    let bytes = if fullscreen {
-                        FullScreen::new(size, true).render(
-                            &frame,
-                            size,
-                            &drawn.app.palette,
-                            &drawn.app,
-                        )
-                    } else {
-                        Screen::new(size, true).render(&frame, size)
-                    };
-                    let mut emu = crate::ui::render::testterm::Emu::new(cols as usize, 12);
-                    emu.feed(&bytes);
-                    let rows = emu.rows_text();
-                    let title: String = t("Update available").chars().take(4).collect();
-                    assert!(
-                        rows.iter().any(|row| row.trim_start().starts_with("╭─ ")
-                            && row.replace('\0', "").contains(&title)),
-                        "{locale:?} {size:?}: {rows:?}"
-                    );
-                    let text = rows.join("\n");
-                    assert!(text.contains("Enter") && text.contains("Esc"), "{text}");
-                    drawn.key(KeyCode::Esc);
-                    assert!(drawn.app.prompt.is_none());
-                }
-            }
-        }
-        i18n::set(i18n::Locale::En);
-    }
-
-    #[test]
     fn short_composers_keep_the_caret_and_the_complete_draft() {
         for fullscreen in [false, true] {
             let mut drawn = Drawn::new((80, 24), None, true);
@@ -7600,9 +7319,15 @@ mod tests {
             plan.price_amount = Some(100.0);
             plan.price_currency = Some("\u{1b}]2;injected-title\u{7}custom".into());
             plan.price_interval = Some("\u{1b}[2Jperiod".into());
-            let mut view = OauthView::dim(DIM_OAUTH_ID, "DimAgent", 0);
+            let mut view = OauthView::managed(
+                &ManagedAccount {
+                    provider_id: "lacus-account".into(),
+                    name: "Lacus 账户".into(),
+                    login_methods: vec!["device".into()],
+                },
+                0,
+            );
             view.set_account(Ok(Some(crate::model::session::Account {
-                issuer: "fixture".into(),
                 subject: "signed-in".into(),
                 name: None,
                 email: None,
@@ -8467,7 +8192,7 @@ mod tests {
         use crate::model::session::OauthEvent;
         use crate::ui::render::panel::strip_escapes;
 
-        let url = "https://dimagent.cn/oauth/authorize?state=sample&redirect_uri=http%3A%2F%2Flocalhost%3A54321%2Fauth%2Fcallback&code_challenge=abcdefghijklmnopqrstuvwxyz0123456789";
+        let url = "https://id.example/oauth/authorize?state=sample&redirect_uri=http%3A%2F%2Flocalhost%3A54321%2Fauth%2Fcallback&code_challenge=abcdefghijklmnopqrstuvwxyz0123456789";
         let typical = format!("{url}&scope={}", "a".repeat(339 - url.len() - 7));
         let long = format!("{url}&scope={}", "a".repeat(602 - url.len() - 7));
         for fullscreen in [true, false] {
@@ -8480,19 +8205,25 @@ mod tests {
                 for mode in ["opened", "manual", "device", "device_complete"] {
                     let mut drawn = Drawn::new(size, None, true);
                     drawn.app.fullscreen = fullscreen;
+                    drawn
+                        .app
+                        .apply(Update::AccountProvider(Some(ManagedAccount {
+                            provider_id: "fixture".into(),
+                            name: "Fixture".into(),
+                            login_methods: vec!["browser".into(), "device".into()],
+                        })));
                     drawn.app.run_command("login", "");
                     if mode.starts_with("device") {
-                        drawn.key(KeyCode::Down);
                         drawn.key(KeyCode::Down);
                     }
                     drawn.key(KeyCode::Enter);
                     let (event, expected) = if mode.starts_with("device") {
                         let complete = (mode == "device_complete")
-                            .then(|| "https://dimagent.cn/device?code=ABCD-EFGH".to_owned());
-                        let target = complete.as_deref().unwrap_or("https://dimagent.cn/device");
+                            .then(|| "https://id.example/device?code=ABCD-EFGH".to_owned());
+                        let target = complete.as_deref().unwrap_or("https://id.example/device");
                         (
                             OauthEvent::Device {
-                                verification_uri: "https://dimagent.cn/device".into(),
+                                verification_uri: "https://id.example/device".into(),
                                 verification_uri_complete: complete.clone(),
                                 user_code: "ABCD-EFGH".into(),
                             },
@@ -8529,7 +8260,7 @@ mod tests {
                     let rows = text.lines().collect::<Vec<_>>();
                     let start = rows
                         .iter()
-                        .position(|row| row.contains("https://dimagent.cn/"))
+                        .position(|row| row.contains("https://id.example/"))
                         .unwrap();
                     let selected = rows[start..]
                         .iter()
@@ -10352,7 +10083,12 @@ mod tests {
         );
         press(&mut app, KeyCode::Enter);
         assert!(
-            matches!(sent.borrow().last(), Some(Command::Usage)),
+            matches!(
+                sent.borrow().last(),
+                Some(Command::Usage {
+                    account_provider: None
+                })
+            ),
             "the palette ran /usage"
         );
         assert_eq!(

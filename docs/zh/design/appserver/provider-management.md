@@ -1,7 +1,7 @@
 # Provider 管理
 
 状态：**已实现**。进程 Provider 管理服务
-[#329](https://github.com/arcships/dim/issues/329) 的 Desktop/CLI 流程。
+#329 的 Desktop/CLI 流程。
 [English](../../../design/appserver/provider-management.md)。
 [S4 auxiliaryModel](auxiliary-model.md) 合同保持不变。
 
@@ -40,7 +40,7 @@ Provider 拥有进程配置、目录、覆盖、偏好、校验、安全投影�
 | 表面 | 消费者与改动 |
 | --- | --- |
 | `managementMethods`，process，命名空间 `provider` | 本地 v3 Desktop/CLI 和受信任进程调用者；§3 沿既有命名空间扩展 |
-| Provider 模块边界 `stored_selection`（Rust） | Migration 等原生数据边界消费方；§3.7 增加一个基于已准入记录的无副作用函数，不是 RPC、host 端口或管理方法 |
+| Provider 模块边界 `stored_selection`（Rust） | 原生数据边界消费方；§3.7 增加一个基于已准入记录的无副作用函数，不是 RPC、host 端口或管理方法 |
 | Provider host 端口 `SelectableModelsHost`（core `dim-agent-capabilities`），由该配置的模型拥有方提供（Provider，或配置式模型文件） | 按模型能力路由的进程内 owner（Modality）与 `agent` 工具的 `models` 动作；§3.6 增加一次读取，不是管理方法或 RPC 方法 |
 | `account`、`account.codex`、`account.grok` | 复用账号调用，不新增账号方法、事件或 managed host capability |
 | `ProviderConnectionResolver`、`ModelSelectionHost` | Provider 沿现有类型处理目录和路由，不增加 core 端口 |
@@ -258,7 +258,7 @@ Rpc 沿用 service_reloading/service_unavailable 和准入；调用由 owner 追
 | --- | --- | --- |
 | Provider 描述 | 存储描述上的 `capabilityOverrideFields`；描述中的非正值视为未声明 | 该描述所述的模型 |
 | 捆绑目录 | `metadataSource` 指向匹配的捆绑 Provider：条目仅在其 `metadata.raw` 声明处才有上限，其余取值在捆绑加载时删除；该 Provider 的 `contextWindowOverride`、`contextWindowFallback` 元数据仍是声明 | 匹配到的模型，或该 Provider 的全部模型 |
-| 用户 | 同一 `capabilityOverrideFields` 字段，写在描述覆盖或用户模型上：`models.edit` 为它编辑的每项上限写入，两个旧版导入器为导入时保留的每项值写入 | 覆盖所指的模型 |
+| 用户 | 同一 `capabilityOverrideFields` 字段，写在描述覆盖或用户模型上：`models.edit` 为它编辑的每项上限写入，旧版提供方导入器为导入时保留的每项值写入 | 覆盖所指的模型 |
 
 缺失是类型上的值，不是数字。目录侧使用 `CatalogCapabilities`：两项上限都是可选的，没有来源
 声明时缺省；存储描述、其覆盖、用户模型、投影结果和托管目录的模型都用它。面向 Session 的
@@ -293,19 +293,19 @@ Rpc 沿用 service_reloading/service_unavailable 和准入；调用由 owner 追
 让模型回到发现结果，发现结果没有声明时它重新变为未声明。
 
 格式 v24 保存客户端给出的上限却不写标记，其探测也为每个缺失字段补上假定值（窗口 128000、输出
-16384）。因此格式升级与两个旧版导入器都通过同一个函数，对用户模型、静态记录的描述覆盖与自建
+16384）。因此格式升级与旧版提供方导入器都通过同一个函数，对用户模型、静态记录的描述覆盖与自建
 Provider 自有模型的每项上限单独判定：已列入 `capabilityOverrideFields` 或由 `metadata.raw` 声明的
 上限是声明；未标记且恰等于假定值的上限删除，因为它可能是探测填充；其余数值只可能来自输入或
 清单，保留并补上标记。该规则宁可再次询问，也不保留可能的假定值：用户若恰好输入 128000 或
 16384，升级后该项显示为未声明，用 `--set-missing-limits` 或 `/models` 重新声明即可。
 
-这些写入者会写标记：`models.edit` 为它编辑的每项上限写；两个旧版导入器为导入时保留的每项值写，
+这些写入者会写标记：`models.edit` 为它编辑的每项上限写；旧版提供方导入器为导入时保留的每项值写，
 描述覆盖同样写。`provider.create`、`provider.models.create` 与旧版探测都不写。静态记录的描述覆盖
-按逐字段规则，因为两个旧版导入器把旧库的 `modelConfigOverrides` 原样复制、不写标记，其中的值是
+按逐字段规则，因为旧版提供方导入器把旧库的 `modelConfigOverrides` 原样复制、不写标记，其中的值是
 用户输入；托管记录的描述覆盖按严格规则，因为它只由 `models.edit` 写入，而后者为它编辑的每项上限
 写标记。
 
-两个旧版导入器沿用同一划分：旧记录中 `bundled`/`remote` 行的 `models` 属于投影输出，按严格
+旧版提供方导入器沿用同一划分：旧记录中 `bundled`/`remote` 行的 `models` 属于投影输出，按严格
 规则处理；用户模型与该行的描述覆盖按逐字段规则处理。`modelsSource` 为 `user` 的行的 `models`
 不是该行的输入，而是记录起步的种子（既有记录的 models，或没有目标时捆绑定义），导入保持它的
 原样，不加标记也不删除；捆绑定义的种子在捆绑加载处就已按严格规则处理。
@@ -314,11 +314,10 @@ Session 保留已采用的能力快照。模型变为未声明的 Session 仍可
 解析器处失败，错误指出缺失的上限，且发生在凭据或网络 I/O 之前。两项都声明后再选择该模型
 即采用新值；在此之前 `/usage` 报告已采用快照，与其他描述修改相同（§6）。
 
-托管账号目录遵循同一规则：中继与捆绑目录都未声明上限的模型按缺失投影，并保留其
-`unavailableReason`（托管目录投影）；其自有家族规则仍然声明窗口。宿主只在模型带原因时接受
-缺失的上限。[模型文件配置](../../../../crates/dim-cli/README.md#api-key-configuration)
+托管账户目录遵循同一规则。宿主只在模型带有 `unavailableReason` 时接受缺失的上限。Lacus 账户本身不提供模型。
+[模型文件配置](../../../../crates/dim-cli/README.md#api-key-configuration)
 不变：它仍在加载时拒绝缺少任一项的条目并指出该条目
-（[#517](https://github.com/arcships/dim/issues/517)）。
+（#517）。
 
 存储记录以缺省键表示缺失。[#522 格式决定](../../../design/appserver/native-storage-format.md#522-v26-格式决定)
 是引入它的格式决定，§6 说明升级对既有记录做了什么：清单投影的模型在 `metadata.raw` 中保留它来自的清单项目，
@@ -364,7 +363,7 @@ Provider，由后者重新检查。
 能力给出。这个配置没有账号、路由、停用或偏好输入，读取也不加这类测试：文件的校验与它的规则
 都归它自己的页面（[aimux](../../../crates/dim-agent-aimux/README.md)）。
 
-这次读取不是 [#560](https://github.com/arcships/dim/issues/560) 的校验合同。后者的合同在
+这次读取不是 #560 的校验合同。后者的合同在
 §3.7：它接收已准入的持久化静态记录和显式模型 ID，回答该选择能否执行；本次读取没有输入，
 只枚举当前可用项。两者定义在同一目录和同一可选性谓词上，因此对同一个模型不会给出不同答案。
 
@@ -395,7 +394,7 @@ Dispatcher、before 回调、Session 与分支部件；driver、路由和非 cha
 
 **Rust 绑定。** 端口定义在 `crates/dim-agent-capabilities/src/host.rs`，`ModelSelectionHost`
 旁。Provider 在 `ProviderPlugin::apply` 中提供该端口，App Server 的 catalog 以 Rust-only 名字
-`selectableModelsHost` 注册它（[#4](https://github.com/arcships/dim/issues/4) 之前没有跨语言绑定）：
+`selectableModelsHost` 注册它（#4 之前没有跨语言绑定）：
 
 ```rust
 pub trait SelectableModels: Send + Sync + 'static {
@@ -412,14 +411,13 @@ owner 实现是 `ProviderService::selectable_models`，`ProductResolver` 转调�
 `Keyed<SelectableModelsHost>` 并以它作为加载门槛（Modality）；必须在没有该读取时也能加载的消费方
 在提供时按名读取、不设门槛（Collaboration 的 `models` 动作），并在加载时取得快照，因此提供方
 重载不会重载它。消费方不直接读取 `ProviderService`。非 Rust 消费方在
-运行时按名暴露服务的要求（[#4](https://github.com/arcships/dim/issues/4)）交付后按名访问；
+运行时按名暴露服务的要求（#4）交付后按名访问；
 该要求已在 [Modality §9](../plugins/Modality.md#9-向机制所有者提出的需求) 提出，这里不重复提出。
 
 ### 3.7 已存选择的离线校验
 
 读取 Provider 持久化原生记录的数据边界消费方，需要在不启动 Provider、不发起实时请求的
-情况下判断一个明确的 provider/model 选择能否执行。Migration 的 Provider 步骤是第一个这样的
-消费方。Provider 对已准入的静态记录拥有该判断，并以一次无副作用投影公开它，而不是让消费方
+情况下判断一个明确的 provider/model 选择能否执行。Provider 对已准入的静态记录拥有该判断，并以一次无副作用投影公开它，而不是让消费方
 重建路由、描述或可用性规则。合同接收原生记录，不导入旧格式行、迁移回执或任务状态，也不读取
 存储、账号状态或网络。
 
@@ -460,11 +458,7 @@ owner，且不包含在持久化静态记录中；执行它需要该 owner 的�
 回复中当且仅当本合同接受它。二者的区别在范围而不在规则：§3.6 回答“现在有哪些可用”，本合同
 回答“这条已存选择能否执行”。二者都不是管理方法或 RPC。
 
-**消费方与 Migration。** Migration 用 Provider 的解析器读取目标记录，并通过 Provider 冻结的
-选择转换导入旧的 provider 选择。该转换是唯一的离线判断，目前使用 Provider 私有的目录谓词；
-本合同是它的公开形式，转换调用本合同。Migration 保留自己的旧格式解码、转换、写入和回执，
-不拥有路由匹配器、可用性谓词或目录构建。因此本合同服务任何原生记录消费方，不增加迁移专用
-owner API、回调或 RPC。
+`provider.import_legacy` 的选择转换通过该合同离线校验目标记录，复用相同的可用性规则。
 
 **兼容性。** 本合同是建立在已准入类型上的 Rust 模块边界，不是 rutis 服务、RPC 或管理方法。
 它不增加服务名、生成图条目、crate 依赖、持久化或 `PROTOCOL_VERSION` 变更。旧配置导入的结果和
@@ -647,8 +641,7 @@ inherit 复制已经采用的选择，不在创建时重新解析。标记存在
 
 旧 TS 配置继续显式只读导入，逐条 imported/already_imported/rejected；冻结映射由
 Provider 以单次纯转换持有：输入旧行字段、既有目标记录与捆绑目录，输出原生记录与省略
-的源字段，或拒绝原因。provider.import_legacy 与 Migration 的 Provider 步骤都调用它；
-Migration 保留自己的快照、回执、账本与报告。明确映射连接、默认、用户覆盖/新增、禁用、
+的源字段，或拒绝原因。`provider.import_legacy` 明确映射连接、默认、用户覆盖/新增、禁用、
 偏好及 scoped 选择。activeModelId 仅作提示，不覆盖已有选择。无原生对应物的字段丢弃并
 报告为省略，该项照常导入：非空静态用量设置、retryConfig、capabilityDefaults，以及映射
 之外的 metadata 键。未知描述字段与启用/禁用列表冲突会改变模型本身，仍拒绝该项。不覆盖
@@ -670,13 +663,11 @@ Migration 保留自己的快照、回执、账本与报告。明确映射连接�
 
 旧行 source 为 builtin 时映射到该 ID 的内置项。没有目标时导入从该内置项的捆绑定义
 开始，与在已播种目标上的导入完全相同，因此 ID 没有捆绑定义的 builtin 行会被拒绝；已有
-目标必须是未改动的播种记录。custom 行的 ID 属于捆绑目录时拒绝。两个入口用同一解析器
-解析并校验既有目标记录，校验不通过则拒绝该项。Migration 在转换之前把不是未改动播种记录的
-目标归为 Conflict 且不带原因；其余情况下转换的拒绝原因同时到达两个入口。
+目标必须是未改动的播种记录。custom 行的 ID 属于捆绑目录时拒绝。导入器在转换前校验既有目标记录，校验不通过则拒绝该项。
 
 provider_selections 同样共用一次转换：工作区作用域是已存在目录的规范路径，所选模型
 必须在 Provider 目录中对该记录可用。目录已不存在的选择按该原因拒绝，它本就无法匹配。
-较早导入过的 Provider 行仍可供其选择使用：两个入口都从导入账本读取该记录，已存记录
+较早导入过的 Provider 行仍可供其选择使用：导入器从导入账本读取该记录，已存记录
 无法读取时选择按该读取错误拒绝。provider.import_legacy 的回复在已导入项上增加 omitted
 （转换丢弃的源字段名），导入的选择项不带该字段；该字段为增量，协议 v3 不变。
 
@@ -694,7 +685,7 @@ provider_selections 同样共用一次转换：工作区作用域是已存在目
 | 偏好 | 独立 set/clear、重启，空 patch/不支持值为业务错误，格式错误为边界错误；参数与准确目标一起采用，不可用不回退，无目标 F3 和消费方选择不变 |
 | 模型上限 | 描述未声明上限的探测模型带 missingLimits 列出，被选择、采用和偏好拒绝；CLI 声明两项后变为可选，已采用快照带上声明的窗口；捆绑目录匹配保持已声明；托管模型缺上限时保留原因而不是替代窗口；模型文件配置仍拒绝缺任一项的条目 |
 | 可选读取 | 同一快照下，读取结果与 `select`/`configuration` 对同一批 provider 接受的集合一致；禁用模型、禁用 Provider、不可用模型、未声明 `text` modality、其他 driver 上的非 chat 模型、无路由模型和已登出账号不出现，而其 Provider 仍可应答；每个返回项的 `capabilities.modalities` 与目录模型的声明集合一致；缺上限的模型不出现，读取不因此报错；托管与静态 provider 都出现；mock 端点未收到请求；写入改变下一次读取而不改变更早的回复；取消传入 token 与 Provider 关闭使用既有错误 |
-| 已存选择 | 对同一条已准入静态记录和捆绑目录，`stored_selection` 接受的模型 ID 与 `select`/`configuration` 完全一致，并返回相同协议和已采用能力；固定 driver 以及 New API 显式、推断、不支持、歧义路由；缺失、禁用、不可用、非文本、禁用 Provider、缺凭据和未声明上限的模型均被拒绝；`account_owned` 记录被拒绝；mock 端点未收到请求；Migration 的 provider/选择流程和 `provider.import_legacy` 经共享合同给出相同结果 |
+| 已存选择 | 对同一条已准入静态记录和捆绑目录，`stored_selection` 接受的模型 ID 与 `select`/`configuration` 完全一致，并返回相同协议和已采用能力；固定 driver 以及 New API 显式、推断、不支持、歧义路由；缺失、禁用、不可用、非文本、禁用 Provider、缺凭据和未声明上限的模型均被拒绝；`account_owned` 记录被拒绝；mock 端点未收到请求 |
 | 账号 | 既有登录/登出/用量；托管目录同账号 refresh 保留偏好、descriptor 覆盖和禁用项，换账号则一起清空；方法已公布但包缺实现的实际错误；Usage 不变，无静态用量配置 |
 | 并发/恢复 | 新旧写方法双客户端类型化冲突；丢 create 回复按规范 UUID 恢复；拒绝非规范 create ID，其他方法仍支持已有非 UUID ID；重复 create 冲突；坏条目/草稿保留 |
 | 存储/导入 | 旧 v19 读取并重写新记录含 reseed；bundled 升级与内置 Provider 的用户新增模型冲突时 Provider 激活，该记录/定义/fingerprint/version 不变，其他记录更新，管理返回冲突；显式删除后保留需重启提示，启动再采用新定义；删除禁用用户模型时清理遗留禁用项，新内置项为启用状态；用已消失默认模型的 ID 新建用户模型时，新项启用且不继承原默认项的 descriptor 覆盖、偏好或端点覆盖；有效/非法/重复导入及源保留，均用一次性数据库 |
@@ -716,8 +707,8 @@ RPC 流程覆盖 CAS 与丢失 create 回复后的恢复。Desktop UI 验收归�
 | §4.4 | core/Rpc/Dispatcher 不加 Provider 分支 |
 | §4.5 | 自有模型/选择/偏好/路由同事务；既有采用原子性不变 |
 | §4.6 | 管理数据不进模型上下文，配置只沿现有采用路径 |
-| §4.7 | 账号沿公开方法，Modality 经 §3.6 的 core host 端口读取可选模型，Migration 使用 §3.7 由 Provider 拥有的判断，不跨写其他 owner 引用 |
-| §4.8 | §5 无机制需求，复用 metadata 和 v19 顶层 JSON；§3.6、§3.7 不增加需求，非 Rust 消费方使用 Modality 已提出的 [#4](https://github.com/arcships/dim/issues/4) |
+| §4.7 | 账号沿公开方法，Modality 经 §3.6 的 core host 端口读取可选模型，`provider.import_legacy` 使用 §3.7 由 Provider 拥有的判断，不跨写其他 owner 引用 |
+| §4.8 | §5 无机制需求，复用 metadata 和 v19 顶层 JSON；§3.6、§3.7 不增加需求，非 Rust 消费方使用 Modality 已提出的 #4 |
 | §4.9 | 不加 Timeline 事件或进程推送通知 |
 | §1 | 扩展现有进程 Provider，不增 Capability/接线插件 |
 | ADR 002 D1 | 进程记录归 Provider，已采用分支状态归原 owner，草稿归客户端 |
@@ -738,6 +729,6 @@ identity、保留秘密的局部写和未保存网络探测；Disconnect 复用 
 谓词或平行目录。
 已存选择合同同样不增加状态、存储或账号读取、缓存或谓词：它构建既有目录、应用既有谓词，
 并返回既有已采用快照和执行已经派生的路由。需要一个命名的回复类型，因为路由与快照就是
-公开形状；返回整个目录或客户端 DTO 会暴露更多，且仍需同一判断。Migration 侧不增加谓词或
+公开形状；返回整个目录或客户端 DTO 会暴露更多，且仍需同一判断。导入器不增加谓词或
 目录构建，选择转换调用本合同，而不是保留一份只服务旧格式的私有判断。
 不需要通知、跨删除版本服务、模板实体、凭据抽象或第二份客户端配置。

@@ -1,8 +1,8 @@
 # RuntimeManager
 
-RuntimeManager supplies the Node and Python rutis runtimes that plugin code runs in ([#476](https://github.com/arcships/dim/issues/476)). It is a process plugin of the App Server, one loader row. It acquires each runtime that is on (a download of a fixed version into the home, verified against its official checksum, or one already installed on the machine), keeps what it installed in its own file, and provides the runtime's launch command. The runtime's connection row starts the process once the command is there, and plugin rows wait for that runtime's session under rutis' rules.
+RuntimeManager supplies the Node and Python rutis runtimes that plugin code runs in (#476). It is a process plugin of the App Server, one loader row. It acquires each runtime that is on (a download of a fixed version into the home, verified against its official checksum, or one already installed on the machine), keeps what it installed in its own file, and provides the runtime's launch command. The runtime's connection row starts the process once the command is there, and plugin rows wait for that runtime's session under rutis' rules.
 
-The release ships the executable, the default configuration file and the default plugins, not the runtimes ([release packaging](../../release/README.md#local-packaging)).
+Lacus.app ships the executable, the default configuration file and the default plugins. RuntimeManager acquires language runtimes separately.
 
 ## 0. Implementation boundary
 
@@ -14,7 +14,7 @@ The release ships the executable, the default configuration file and the default
 | Source lists with official sources first and mirrors after (§2.1) | yes | |
 | `runtime.list`, `runtime.install`, `runtime.configure`, the `/runtime` panel and the `dimcode runtime` forms (§5) | yes | client notifications of changes |
 | Default plugins and the default configuration file in the release (§6) | yes | |
-| Python import through PluginManager's link directory (§4) | the runtime side here; links are PluginManager's ([#3](https://github.com/arcships/dim/issues/3)) | |
+| Python import through PluginManager's link directory (§4) | the runtime side here; links are PluginManager's (#3) | |
 | Removing runtime versions this Dim no longer uses | | yes |
 
 ## 1. Structure
@@ -67,7 +67,7 @@ plugin rows session-node:… / py:…: Pending → Active
 
 - Dim fixes the version and one archive per platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64`). The archive's SHA-256 is read at acquisition from `checksums`, the publisher's own checksum file (nodejs.org's `SHASUMS256.txt`, the python-build-standalone release's `SHA256SUMS`), fetched over HTTPS from that fixed address. Dim trusts the official publisher; no environment variable or mirror replaces that address. A network that intercepts it is the user's network.
 - The runtime packages are pinned where they already are: `runtime/package.json` and `runtime/package-lock.json` (`@arcships/rutis-runtime`, matching the host's rutis, with npm `integrity` for every package), and `runtime/python-requirements.txt` (`rutis`, with `--hash`). Both are compiled into Dim; changing the host's rutis version changes them in the same commit.
-- Sources are tried in order; the first whose file matches the official SHA-256 is used. A source that delivers under 2 MiB in 20 seconds (about 100 KiB/s) gives way to the next one; the last source is kept however slow it is, and when every later source fails the first slow one is fetched again to the end. A mirror only serves bytes, so it adds no trust. The environment puts the user's own source first: `DIMCODE_NODE_MIRROR` and `DIMCODE_PYTHON_MIRROR` (a base URL the file name is appended to), `DIMCODE_NPM_REGISTRY` (already used by the CLI) and `DIMCODE_PYTHON_INDEX`.
+- Sources are tried in order; the first whose file matches the official SHA-256 is used. A source that delivers under 2 MiB in 20 seconds (about 100 KiB/s) gives way to the next one; the last source is kept however slow it is, and when every later source fails the first slow one is fetched again to the end. A mirror only serves bytes, so it adds no trust. The environment puts the user's own source first: `DIMCODE_NODE_MIRROR` and `DIMCODE_PYTHON_MIRROR` (a base URL the file name is appended to), `DIMCODE_NPM_REGISTRY` and `DIMCODE_PYTHON_INDEX`.
 
 ### 2.2 Configuration: the `runtimes` section of the default configuration file
 
@@ -179,7 +179,7 @@ plugins/<name>/             # plugin-authoring; no production node_modules
 LICENSE  NOTICE  release-manifest.json
 ```
 
-`scripts/stage-plugins.mjs` copies `runtime/default-plugins.json` and each default plugin's directory (without tests, `tsconfig.json` or `node_modules`) and runs `npm ci --omit=dev --ignore-scripts --no-bin-links`, from its pinned lock, in each one with a `package.json`; `stage-release.mjs --plugins DIR` puts the result beside `bin/`. A default plugin resolves `@arcships/rutis` from its own `node_modules`; it must not resolve a Cordis of its own, since rutis-runtime refuses a plugin whose Cordis differs from the runtime's. The plugin entries are TypeScript, also under an npm package's `node_modules`: the Node runtime loads them through tsx, not Node's own type stripping. Finding the file (`<prefix>/default-plugins.json`, the parent of `bin/`, or `DIMCODE_DEFAULT_PLUGINS`) and the App Server's `--defaults` flag are PluginManager's ([#485](https://github.com/arcships/dim/pull/485)); RuntimeManager reads the `runtimes` section of that file. With `--defaults` and without `--node`, the App Server acquires a runtime with RuntimeManager when its `auto` is on or it is recorded as installed; otherwise it behaves as today (explicit `--node`, `--js-runtime` and `--python` remain for development and tests).
+`scripts/stage-plugins.mjs` copies `runtime/default-plugins.json` and each default plugin's directory (without tests, `tsconfig.json` or `node_modules`) and runs `npm ci --omit=dev --ignore-scripts --no-bin-links`, from its pinned lock, in each one with a `package.json`; `scripts/build-macos-app.mjs` places the result in `Contents/Resources/plugins-payload`. A default plugin resolves `@arcships/rutis` from its own `node_modules`; it must not resolve a Cordis of its own, since rutis-runtime refuses a plugin whose Cordis differs from the runtime's. The plugin entries are TypeScript, also under an npm package's `node_modules`: the Node runtime loads them through tsx, not Node's own type stripping. Finding the file (`<prefix>/default-plugins.json`, the parent of `bin/`, or `DIMCODE_DEFAULT_PLUGINS`) and the App Server's `--defaults` flag are PluginManager's (#485); RuntimeManager reads the `runtimes` section of that file. With `--defaults` and without `--node`, the App Server acquires a runtime with RuntimeManager when its `auto` is on or it is recorded as installed; otherwise it behaves as today (explicit `--node`, `--js-runtime` and `--python` remain for development and tests).
 
 ## 7. Security
 
@@ -222,4 +222,4 @@ None to rutis: a connection row starts its process only once its launch command 
 | Existing mechanisms considered | Adding each directory to `PYTHONPATH` and restarting the Python runtime per install (restarts every Python row; same-named modules of two plugins collide). |
 | Generic capability | PluginManager keeps `<home>/plugins/.python/<package>` links and names Python rows `py:<package>.<entry>` (§4), and calls `RuntimeService::install("python")` when it turns on a Python plugin while Python is off. |
 | Effect on sequence, batch, interrupt, reload | None on the Timeline. |
-| Owner and issue | PluginManager, [#3](https://github.com/arcships/dim/issues/3). |
+| Owner and issue | PluginManager, #3. |

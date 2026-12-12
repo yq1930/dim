@@ -1,6 +1,6 @@
 # SessionStore 标题元数据
 
-状态：已在路线图 S5b 实现（[#60](https://github.com/arcships/dim/issues/60)，[#96](https://github.com/arcships/dim/pull/96)），在 C6（[#49](https://github.com/arcships/dim/issues/49)，[#85](https://github.com/arcships/dim/pull/85)）之后；实现与本设计一致。评审细化了写入何时被接纳、卸载如何了结它（§6、D14）。需求：[SessionTitle](../plugins/SessionTitle.md) §2、§4 与 [A.2](../plugins/SessionTitle.md#a2-依赖的形状由所有者定义)。总览：[附录 B.2](../overview.md#b2-app-server-进程插件) 的 SessionStore 与 Rpc 行。范围：[ADR 002](../../adr/002-plugin-scope.md) 进程作用域，在既有 SessionStore 插件内，外加三个 Rpc 列表字段。使用方：SessionTitle。
+状态：已在路线图 S5b 实现（#60，#96），在 C6（#49，#85）之后；实现与本设计一致。评审细化了写入何时被接纳、卸载如何了结它（§6、D14）。需求：[SessionTitle](../plugins/SessionTitle.md) §2、§4 与 [A.2](../plugins/SessionTitle.md#a2-依赖的形状由所有者定义)。总览：[附录 B.2](../overview.md#b2-app-server-进程插件) 的 SessionStore 与 Rpc 行。范围：[ADR 002](../../adr/002-plugin-scope.md) 进程作用域，在既有 SessionStore 插件内，外加三个 Rpc 列表字段。使用方：SessionTitle。
 
 ## 1. 概要
 
@@ -227,7 +227,7 @@ CREATE TABLE session_metadata (session_id TEXT NOT NULL PRIMARY KEY REFERENCES a
 | 重载 | 使用它的行随 SessionStore 重载。SessionStore 只随 SqliteStorage 重载，所以不需要一个永不重载的目录部件；`sessions` 需要，是因为它的索引随 Settings 重载（[sessions D1](sessions-service.md#3-决定)） |
 | 提供方缺失 | 没有原生存储的守护进程没有 SessionStore，注入 `sessionMetadata` 的行按既有规则保持 Pending；原生 Session 照常 |
 
-这里只用了既有的服务目录和 `HostDispatch` 机制（[#4](https://github.com/arcships/dim/issues/4) 命名服务规则）。S5b 没有留给 C4 或 S4 的工作；S4 自己的辅助模型命名绑定是 SessionTitle 另一项前置。
+这里只用了既有的服务目录和 `HostDispatch` 机制（#4 命名服务规则）。S5b 没有留给 C4 或 S4 的工作；S4 自己的辅助模型命名绑定是 SessionTitle 另一项前置。
 
 ## 13. 对其他文档的修改
 

@@ -37,7 +37,7 @@ flowchart LR
   class WF,MM,Tool new
 ```
 
-运行跨 Session，属于进程；工具属于 Session（[ADR 002](../../adr/002-plugin-scope.md) D1/D2）。进程声明既有 sessions、settings、pluginFiles、workflowFiles、managementMethods。Agents 稳定目录提供 sessions，每次查找当前 index，index 重载使调用返回 reloading，不重载 Workflow 或 Session（[S2 D1](../../../design/appserver/sessions-service.md#3-decisions)、[#35](https://github.com/arcships/dim/issues/35)）。Agents 已解析阶段/profile/默认模型，无须 Workflow 再依赖 Provider。Session 工具按已确认的绑定声明 workflowRuns 依赖（§1.1）；未声明 ctx.use 不是通用原生可选查找。C3 隔离核心与可选 row。定义是使用时读取的业务数据，不引发结构重载。
+运行跨 Session，属于进程；工具属于 Session（[ADR 002](../../adr/002-plugin-scope.md) D1/D2）。进程声明既有 sessions、settings、pluginFiles、workflowFiles、managementMethods。Agents 稳定目录提供 sessions，每次查找当前 index，index 重载使调用返回 reloading，不重载 Workflow 或 Session（[S2 D1](../../../design/appserver/sessions-service.md#3-decisions)、#35）。Agents 已解析阶段/profile/默认模型，无须 Workflow 再依赖 Provider。Session 工具按已确认的绑定声明 workflowRuns 依赖（§1.1）；未声明 ctx.use 不是通用原生可选查找。C3 隔离核心与可选 row。定义是使用时读取的业务数据，不引发结构重载。
 
 | 部分 | 作用域 | 依赖 | 提供 |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ flowchart LR
 | 存储 | [公开绑定](../../../design/process-typescript.md#52-public-pluginfiles-binding)在宿主授权 product root 提供 pluginFiles。宿主在启用行前创建 `workflow/`；父目录缺失时在事务回调前返回 `io`。运行存储及其变更标记、拒绝 v1 并保留原字节、延后迁移仍遵循 A.4。 |
 | Sessions | 使用既有 {ok:true,value} / {ok:false,error:{code,message,retryable}}；launch 返回 {sessionId,policy}，input 返回 {inputId,sequence}；分支对每个 submissionId 只接受一次；lookup 查已提交输入，不写入。 |
 | 权限 | S2 在真正准入阶段时收窄权限，§3.3 按已确认 A17 复用返回的 policy 约束后续阶段，不增加权限查询服务，不把创建配置当作实时 Permission。 |
-| 生命周期 | S2 每次调用的租约结束不等于关闭 Session。反复创建阶段 Session 发布前仍须 [#126](https://github.com/arcships/dim/issues/126)；确认保留期所有权后使用既有 sessions.delete。 |
+| 生命周期 | S2 每次调用的租约结束不等于关闭 Session。反复创建阶段 Session 发布前仍须 #126；确认保留期所有权后使用既有 sessions.delete。 |
 
 A17 已确认：在首阶段准入时捕获上限；工具启动与首准入之间的 Permission 变更会影响首 launch 上限。剩余包实现及其验收遵循附录 D。
 
@@ -83,7 +83,7 @@ A17 已确认：在首阶段准入时捕获上限；工具启动与首准入之�
 既有 Settings 文档与运行记录保持不变。已安装副本保留用户显式选择的来源和启用状态。
 基础 CLI 首次启动不再获取 Node 运行时，因此已安装的 Workflow 需要先执行 `runtime.install`
 （`dimcode runtime install node`）才能运行。
-外置打包和分发由 [#1091](https://github.com/arcships/dim/issues/1091) 跟踪。
+外置打包和分发由 #1091 跟踪。
 桌面应用的 macOS 载荷是例外：`build-macos-app.mjs` 用 `stage-plugins.mjs --with workflow` 把它放进载荷，
 所以它在桌面应用里是默认插件，安装 Node 运行时之前保持 pending；Web 工作区的工作流页面提供安装入口
 （[Web workspace §4.12](../../../design/web-workspace.md#412-workflows)）。
@@ -121,7 +121,7 @@ save/start/stop 为修改 drain，全部 progress:false，使用既有 MethodRep
 工具把可操作 id 和诊断放入 ToolResult.content。
 
 A17 仍以首个实际 launch 回复捕获权限，不增加 sessionPermissions 依赖。
-报告恢复采用 [#267](https://github.com/arcships/dim/pull/267) 原生输入生命周期，以及
+报告恢复采用 #267 原生输入生命周期，以及
 §3.4 的持久尝试和宿主重启探针，已证明选定绑定；包 README 提供附录 D 的验收对应关系。
 
 ## 2. 数据与状态

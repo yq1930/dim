@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 const root = path.resolve(import.meta.dirname, '..');
 test('packed plugin service types compile the author guide and enforce the public call shapes', (t) => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'dim plugin sdk '));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'lacus plugin sdk '));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const npmCli = path.join(path.dirname(process.execPath), process.platform === 'win32'
     ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js');
@@ -16,7 +16,7 @@ test('packed plugin service types compile the author guide and enforce the publi
     '--pack-destination', directory, '--offline', '--ignore-scripts', '--json'], { encoding: 'utf8' });
   assert.equal(packed.status, 0, packed.stderr);
   const archive = path.join(directory, JSON.parse(packed.stdout)[0].filename);
-  const packageRoot = path.join(directory, 'node_modules/dimcode');
+  const packageRoot = path.join(directory, 'node_modules/lacus');
   mkdirSync(packageRoot, { recursive: true });
   const extracted = spawnSync('tar', ['-xzf', archive, '--strip-components=1', '-C', packageRoot], { encoding: 'utf8' });
   assert.equal(extracted.status, 0, extracted.stderr);
@@ -32,19 +32,19 @@ test('packed plugin service types compile the author guide and enforce the publi
   });
   const branchFixture = path.join(directory, 'branch-part.mts');
   writeFileSync(branchFixture, readFileSync(path.join(root, 'runtime/fixtures/branch-part.ts'), 'utf8')
-    .replace("'../../npm/plugin.js'", "'dimcode/plugin'").replace("'./part-row.ts'", "'./part-row.mjs'"));
+    .replace("'../../npm/plugin.js'", "'lacus/plugin'").replace("'./part-row.ts'", "'./part-row.mjs'"));
   const partRow = path.join(directory, 'part-row.mts');
   writeFileSync(partRow, readFileSync(path.join(root, 'runtime/fixtures/part-row.ts'), 'utf8')
-    .replace("'../../npm/plugin.js'", "'dimcode/plugin'"));
+    .replace("'../../npm/plugin.js'", "'lacus/plugin'"));
   const permissionsFixture = path.join(directory, 'session-permissions.mts');
   writeFileSync(permissionsFixture, readFileSync(path.join(root, 'runtime/fixtures/session-permissions.ts'), 'utf8')
-    .replace("'../../npm/plugin.js'", "'dimcode/plugin'"));
+    .replace("'../../npm/plugin.js'", "'lacus/plugin'"));
   const workflowFixture = path.join(directory, 'workflow-files.mts');
   writeFileSync(workflowFixture, readFileSync(path.join(root, 'runtime/fixtures/workflow-files.ts'), 'utf8')
-    .replace("'../../npm/plugin.js'", "'dimcode/plugin'"));
+    .replace("'../../npm/plugin.js'", "'lacus/plugin'"));
   const calls = path.join(directory, 'calls.mts');
   writeFileSync(calls, `
-import type { Settings, SettingsResult, Sessions, WorkflowFiles, WorkflowFileEntry, WorkflowFilesErrorThrown, SessionPermissions, PermissionState, PermissionPolicy, SessionsErrorThrown, SessionMetadata, SessionMetadataResult, AuxiliaryModel, AuxiliaryReply, FileScope, FileResult, ToolRegistry, ToolExecute, ToolResult, SessionMethods, SessionMethodHandler, ManagementMethods, MethodHandler, MethodDeclaration, SessionConfig, SessionBroadcast, BranchEvent, Services, AgentErrorThrown, MethodReply } from 'dimcode/plugin';
+import type { Settings, SettingsResult, Sessions, WorkflowFiles, WorkflowFileEntry, WorkflowFilesErrorThrown, SessionPermissions, PermissionState, PermissionPolicy, SessionsErrorThrown, SessionMetadata, SessionMetadataResult, AuxiliaryModel, AuxiliaryReply, FileScope, FileResult, ToolRegistry, ToolExecute, ToolResult, SessionMethods, SessionMethodHandler, ManagementMethods, MethodHandler, MethodDeclaration, SessionConfig, SessionBroadcast, BranchEvent, Services, AgentErrorThrown, MethodReply } from 'lacus/plugin';
 declare const settings: Settings;
 declare const sessions: Sessions;
 declare const permissions: SessionPermissions;
@@ -68,7 +68,7 @@ const permission: PermissionState = await permissions.permission(at);
 const permissionVersion: number | bigint = permission.version;
 const livePolicy: PermissionPolicy = permission.policy;
 const defaults: PermissionPolicy = await permissions.permissionDefaults({});
-const preset: 'read-only' | 'ask' | 'workspace-write' | 'full-access' = defaults.preset;
+const preset: 'read-only' | 'ask' | 'workspace-write' | 'auto' | 'full-access' = defaults.preset;
 const allowed: string[] = livePolicy.allowedTools;
 const disallowed: string[] = defaults.disallowedTools;
 declare const permissionError: SessionsErrorThrown;

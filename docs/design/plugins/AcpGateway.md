@@ -1,6 +1,6 @@
 # AcpGateway
 
-Status: the supported first-delivery subset is implemented in [PR #441](https://github.com/arcships/dim/pull/441), unreleased; evidence and limits are in the [acceptance record](../acp-gateway-acceptance.md). Requirement: [#436](https://github.com/arcships/dim/issues/436). Scope: the client host process, outside the App Server daemon. Language: Rust. The [implementation contract](../acp-gateway-implementation.md) defines the method matrix, wiring, connection state machines and unsupported features. [中文](../../zh/design/plugins/AcpGateway.md)
+Status: the supported first-delivery subset is implemented in PR #441, unreleased; evidence and limits are in the [acceptance record](../acp-gateway-acceptance.md). Requirement: #436. Scope: the client host process, outside the App Server daemon. Language: Rust. The [implementation contract](../acp-gateway-implementation.md) defines the method matrix, wiring, connection state machines and unsupported features. [中文](../../zh/design/plugins/AcpGateway.md)
 
 `AcpGateway` is a reusable rutis plugin that serves Dim as an ACP agent. It owns the ACP connection and its independent public-RPC connection to the existing App Server. `dimcode acp` is its first host and stdio entry; another host can mount the same implementation or launch that command. The gateway has no TUI dependency. Desktop continues to use the same daemon and persisted Sessions; it needs no separate ACP protocol implementation.
 
@@ -66,7 +66,7 @@ Gateway memory contains only connection negotiation and generation, mapped Sessi
 - RPC loss pauses mutations and recovers through the existing endpoint and handshake. The gateway reattaches and reads facts, never blindly replays mutations.
 - A disposed generation cannot register a late new/load/fork result, emit a late answer or write to the next connection.
 
-No plugin loader, lifecycle registry or per-Session daemon relay is added. The host transfers owned I/O, a connection and its reconnect configuration through construction; the gateway reads no external service and declares `Deps = ()`. Existing CLI dependency migration in [#434 U3](https://github.com/arcships/dim/issues/434) stays separate. No `AgentBuilder` client host or raw service-key dependency is introduced.
+No plugin loader, lifecycle registry or per-Session daemon relay is added. The host transfers owned I/O, a connection and its reconnect configuration through construction; the gateway reads no external service and declares `Deps = ()`. Existing CLI dependency migration in #434 U3 stays separate. No `AgentBuilder` client host or raw service-key dependency is introduced.
 
 ## 4. Session and prompt flows
 

@@ -26,10 +26,10 @@ test("permission replies ignore removed policy keys and still validate presets a
 
 test("model discovery reads managed providers and distinguishes missing catalogs from failures", () => {
   assert.deepEqual(readAccountProviders([
-    { providerId: "dim", displayName: "Dim account", loginMethods: ["browser"] },
+    { providerId: "lacus-account", displayName: "Lacus 账户", loginMethods: ["browser"] },
     { providerId: "other", displayName: "Other account", loginMethods: [] },
   ]), [
-    { providerId: "dim", displayName: "Dim account" },
+    { providerId: "lacus-account", displayName: "Lacus 账户" },
     { providerId: "other", displayName: "Other account" },
   ])
   assert.equal(readProviderCatalog({ catalog: null }), undefined)
@@ -47,7 +47,7 @@ test("model discovery reads managed providers and distinguishes missing catalogs
     disabledModelIds: ["ready"],
   })
   assert.throws(() => readAccountProviders({ providers: [] }), ProtocolError)
-  assert.throws(() => readAccountProviders([{ providerId: "dim" }]), ProtocolError)
+  assert.throws(() => readAccountProviders([{ providerId: "lacus-account" }]), ProtocolError)
   assert.throws(() => readProviderCatalog({ catalog: { models: [] } }), ProtocolError)
 })
 

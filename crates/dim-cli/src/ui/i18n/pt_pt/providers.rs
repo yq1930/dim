@@ -31,11 +31,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "não ligado",
         "Add custom provider" => "Adicionar fornecedor personalizado",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "Esta versão não permite iniciar sessão na conta Lacus. Configure um fornecedor com uma chave de API."
+        }
+        "Lacus account" => "Conta Lacus",
         "Checking account…" => "A verificar conta…",
         "Not signed in" => "Sessão não iniciada",
         "Signed in as {account}" => "Sessão iniciada como {account}",
-        "Open models" => "Abrir modelos",
-        "View plan" => "Ver plano",
         "Sign out" => "Terminar sessão",
         "Checking usage…" => "A verificar utilização…",
         "Usage: {reason}" => "Utilização: {reason}",
@@ -49,12 +51,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ mover · enter ativar · ctrl+r atualizar · esc fechar"
         }
-        "Login with DimAgent" => "Iniciar sessão com DimAgent",
         "Login with {name}" => "Iniciar sessão com {name}",
-        "Enterprise login" => "Início de sessão empresarial",
         "Device login" => "Início de sessão no dispositivo",
-        "Email" => "Email",
-        "Continue" => "Continuar",
         "Browser login" => "Início de sessão no navegador",
         "Restart device login" => "Reiniciar início de sessão no dispositivo",
         "Select to copy · Enter opens link" => "Selecionar para copiar · Enter abre a ligação",
@@ -73,7 +71,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "À espera após abrandamento do servidor",
         "OAuth login cancelled" => "Início de sessão OAuth cancelado",
-        "Enter your work email" => "Introduza o email profissional",
         "Invalid OAuth state - possible CSRF attempt" => {
             "Estado OAuth inválido - possível tentativa de CSRF"
         }

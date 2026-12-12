@@ -1,10 +1,10 @@
 # Hooks
 
-状态：Ready（[#143](https://github.com/arcships/dim/issues/143)）；已采纳 2026-10-22 与 2026-10-31 的维护者决定（§10）。总体设计：[overview](../overview.md)（Hooks）。阶段：M1（用户、项目与插件来源）。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程 + Session + 分支）。
+状态：Ready（#143）；已采纳 2026-10-22 与 2026-10-31 的维护者决定（§10）。总体设计：[overview](../overview.md)（Hooks）。阶段：M1（用户、项目与插件来源）。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程 + Session + 分支）。
 
 Hooks 在 Session **业务操作**的固定节点运行用户配置的命令，并把每个命令的决定交给该操作的所有者。Dim 只读取自己的 Hook 配置，不加载 Claude Code 或 Codex 的 Hook 文件。为便于迁移，文档形状（事件名、匹配组、命令处理器、`timeout`、`onFailure`）与脚本协议（stdin JSON、退出码、决定与输出字段）沿用 Claude Code 与 Codex，所以现有脚本和粘贴过来的配置都能工作（附录 G）。
 
-Hooks 从不挂在基础设施上。已撤回的设计（[#21](https://github.com/arcships/dim/issues/21)）让 Timeline `before` 回调变成异步，以便命令扣住一次写入；本设计不这样做，Hooks 不注册任何 before 回调。Timeline、Dispatcher、事件信封与装配都不变。每个 Hook 点改为挂在本来就决定该操作的业务所有者上，经由该所有者的公开事件或服务：
+Hooks 从不挂在基础设施上。已撤回的设计（#21）让 Timeline `before` 回调变成异步，以便命令扣住一次写入；本设计不这样做，Hooks 不注册任何 before 回调。Timeline、Dispatcher、事件信封与装配都不变。每个 Hook 点改为挂在本来就决定该操作的业务所有者上，经由该所有者的公开事件或服务：
 
 | Hook 点 | 业务操作 | 作决定的所有者 | Hook 的决定如何到达所有者 |
 | --- | --- | --- | --- |
@@ -325,9 +325,9 @@ AcpGateway 自己的设计把 Hooks 对 `session.submit` 的 `input_blocked` 拒
 
 | 事项 | 所有者 | Issue |
 | --- | --- | --- |
-| A.6.1：向分支的 Permission 登记并在准入决定中调用的建议方，含 `allow` | Permission、Approval | [#758](https://github.com/arcships/dim/issues/758) |
-| A.6.2：`submitChecks` 表、`input_blocked`，以及它在保证未提交任何东西的 `session.submit` 错误中的位置 | Rpc（App Server）、InputQueue、CLI | [#757](https://github.com/arcships/dim/issues/757) |
-| 插件来源：所有者操作、`hooks-plugins`、`DIM_PLUGIN_ROOT`（[PluginManager §3.7](PluginManager.md#37-内容登记)） | Hooks、PluginManager | [#756](https://github.com/arcships/dim/issues/756) |
+| A.6.1：向分支的 Permission 登记并在准入决定中调用的建议方，含 `allow` | Permission、Approval | #758 |
+| A.6.2：`submitChecks` 表、`input_blocked`，以及它在保证未提交任何东西的 `session.submit` 错误中的位置 | Rpc（App Server）、InputQueue、CLI | #757 |
+| 插件来源：所有者操作、`hooks-plugins`、`DIM_PLUGIN_ROOT`（[PluginManager §3.7](PluginManager.md#37-内容登记)） | Hooks、PluginManager | #756 |
 
 本文中没有等待维护者回答的问题。
 
@@ -444,7 +444,7 @@ AcpGateway 自己的设计把 Hooks 对 `session.submit` 的 `input_blocked` 拒
 | 考虑过的现有机制 | `step/tool-call` 上的异步 before（已撤回，#21）；订阅 `step/tool-call` 的 Dispatcher（在交接给 ToolExecutor 之后运行，与执行竞争，规则 2）；回答 `approval/request`（只对本来就要提问的调用存在）；`CommandRulesHost`（由 profile 绑定的单一 Session 端口，只用于 `execute_process` 调用的命令，且按静态规则决定）。向所有者登记，与工具向 ToolRegistry 登记相同（[rutis 使用 R6](../rutis-usage.md#r6-贡献向所有者登记)）：建议方沿用它。 |
 | 需要的通用能力 | Approval 的 `admit` 在准入决定中把 `AdmitCall.source` 传给 Permission；复核仍是普通 `decide`。Permission 保存分支的建议方。分支部件在运行期间向分支的 Permission 登记建议方：`permission.registerAdvice(name, advise)`。登记属于发起调用的部件，在它卸载时撤下；同名的第二个建议方登记失败。`HooksBranch` 登记 `hooks`。在准入决定中，策略与命令规则之后、且结果不是 Deny 时，Permission 按名称顺序调用此刻已登记的每个建议方：`advise {source, name, input, risk, decision: "allow" \| "ask"}` → `{advice: "none" \| "allow" \| "ask" \| "deny", reason?}`（异步；取消 = Permission 丢弃调用）。任一 deny → `Deny {reason}`；否则任一 ask → `Ask {reason}`；否则任一 allow → `Allow`；否则 Permission 自己的决定。提供方错误视为 `none`。Permission 不依赖任何建议方；`HooksBranch` 依赖 Permission。不带业务含义：任何分支部件都可登记建议方。建议永远不能推翻 Deny，因为那时不会询问建议。ToolExecutor 不变：它本来就把调用 id 放在 `AdmitCall.source` 中。 |
 | 对序号、批次、中断、重载的影响 | 序号与批次：无新事件；被拒调用的错误文本在 ToolExecutor 现有的批次结果中；被允许的调用不写 `approval/request`。中断：批次令牌取消决定，从而取消建议调用。重载：调用中途撤下的建议方，其未返回的建议被丢弃，视为 `none`；没有已登记的建议方时，Permission 只按策略与命令规则决定。一个调用的准入延迟增加建议所需时间。 |
-| 由谁实现与 issue | Permission 与 Approval（`dim-agent-capabilities`）；[#758](https://github.com/arcships/dim/issues/758)（§10.2）。 |
+| 由谁实现与 issue | Permission 与 Approval（`dim-agent-capabilities`）；#758（§10.2）。 |
 
 #### A.6.2 操作者输入入口处的提交检查
 
@@ -454,7 +454,7 @@ AcpGateway 自己的设计把 Hooks 对 `session.submit` 的 `input_blocked` 拒
 | 考虑过的现有机制 | 异步 before（已撤回，#21）；用新的 `hold` 字段与 `input/release` 指令扣住输入的同步 before 回调（上一版：需要改 InputQueue、历史与持久化格式，并且除了看有没有标记之外分不清操作者输入与其他输入）；事后的 `input/withdraw`（应用之后不可靠）；在客户端内检查（CLI、网关：每个客户端都得实现，且没有一个可靠）。向所有者登记，与工具向 ToolRegistry 登记相同（[rutis 使用 R6](../rutis-usage.md#r6-贡献向所有者登记)）：检查沿用它。 |
 | 需要的通用能力 | Session 的提交检查是 Session 表 `submitChecks`，它是 InputQueue 的 Session 部件提供的 Session 服务，由操作者输入入口读取。Session 部件在运行期间向它登记检查：`submitChecks.register(name, check)`。登记属于发起调用的部件，在它卸载时撤下；同名的第二个检查登记失败。`HooksSession` 登记 `hooks`。在写入操作者输入之前，`session.submit` 与 `session.branch_create`（Rpc）以及带 `steer` 的 `session.input.withdraw`（InputQueue 的 `InputMethods`）按名称顺序调用此刻已登记的每个检查：`check {entry: "submit" \| "branch" \| "steer", branchId, user, mode}` → `{decision: "proceed", blocks?: [text]} \| {decision: "block", message}`（异步；入口的调用等待）。第一个 block 结束调用：名称顺序中排在它之后的检查不再被调用。`session.branch_create` 以 `{entry: "branch", branchId: parentBranchId, user: {content: [prompt]}, mode: "queue"}` 检查其提示词。调用方断开不取消任何东西，与任何已接受的调用一样（[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）；只有入口自身调用的中断（Rpc 装载或入口的提供方卸载、Session 关闭）才取消检查，此时什么都不写，调用以该中断已有的错误失败。任一 block → 调用以应用错误 `input_blocked`（`-32000`，`data.appError` 为 `input_blocked`，消息 = 回复中的 `message`）失败，什么都不写（带 `steer` 时，撤回与新输入都不写；`branch` 时不创建分支）。`input_blocked` 加入协议 v3 中保证未提交任何东西的 `session.submit` 错误（App Server README 的提交错误，以及原生 CLI 中对应的列表，否则 CLI 会提示输入可能已入队）。否则入口写入输入，所有 `blocks` 作为文本块按名称顺序追加到其 `user` 内容中、操作者自己的内容之后；输入不为它们带 raw 块，所以仍是操作者输入。`session.branch_create` 无法附加它们，因为分支的第一条输入只由提示词构成，所以不带它们创建分支。提供方错误视为放行。入口不依赖任何检查；`HooksSession` 依赖 `submitChecks`。不带业务含义：任何 Session 部件都可登记检查。 |
 | 对序号、批次、中断、重载的影响 | 序号：输入在检查之后写入时才取得序号；其他来源的输入不受影响。批次：steer 批次仍是一个批次，写或不写。中断：对运行中的检查无影响。重载：调用中途撤下的检查在撤下前回答，或其回答被丢弃并视为放行。当 `submitChecks` 表本身不存在（InputQueue 的 Session 部件正处于两代之间）时，`session.submit` 与 `session.branch_create` 返回 `service_reloading` 且不写入任何内容，`session.input.withdraw {steer}` 同样返回 `service_reloading`，因为它的 `session.input` 命名空间随该部件一同撤下（该部件失败后则为 `service_unavailable`）；此时没有入口不经检查直接写入。表存在但没有已登记的检查（Hooks 已卸载）时，入口不经检查直接写入操作者输入（A9）。持久化：无；`user` 内容中的文本块是现有形式。一次提交的延迟增加检查所需时间。 |
-| 由谁实现与 issue | App Server 的 Rpc（`session.submit`、`session.branch_create`）、InputQueue（`submitChecks`、`InputMethods`）与原生 CLI（`dim-app-server`、`dim-agent-capabilities`、`dim-cli`）；`input_blocked` 加入 Rpc 错误表与未提交错误集合；[#757](https://github.com/arcships/dim/issues/757)（§10.2）。 |
+| 由谁实现与 issue | App Server 的 Rpc（`session.submit`、`session.branch_create`）、InputQueue（`submitChecks`、`InputMethods`）与原生 CLI（`dim-app-server`、`dim-agent-capabilities`、`dim-cli`）；`input_blocked` 加入 Rpc 错误表与未提交错误集合；#757（§10.2）。 |
 
 #### A.6.3 带初始 stdin 的进程启动
 
@@ -464,7 +464,7 @@ AcpGateway 自己的设计把 Hooks 对 `session.submit` 的 `input_blocked` 拒
 | 考虑过的现有机制 | 命令行参数：会出现在进程列表中，而且各 shell 的引号规则会改变它。命令读取的临时文件：协议改变，命令还必须知道路径，并需要权限与清理，粘贴过来的 Claude/Codex 脚本于是不再可移植（G.3）。HostPlatform 的 `spawn_pty`（`crates/dim-agent-capabilities/src/host_platform.rs:1913`）：是终端而不是管道，回显与行规程会改变字节，也没有单纯的 EOF。 |
 | 需要的通用能力 | HostPlatform 的进程启动接受可选的 stdin 字节：启动进程，把字节写入子进程的 stdin，然后关闭它。不传的调用方得到今天的行为，即启动时关闭 stdin。不带业务含义：任何调用方都可以带初始 stdin 启动进程。 |
 | 对序号、批次、中断、重载的影响 | 不涉及事件、批次或锁；写入发生在调用方自己的进程任务中，从不在 Dispatcher 处理器内或提交锁下。Hook 的写入受与这次运行相同的等待与取消约束，终止进程树即结束它。 |
-| 由谁实现与 issue | HostPlatform（`dim-agent-capabilities`）；属于核心实现（[#755](https://github.com/arcships/dim/issues/755)）。 |
+| 由谁实现与 issue | HostPlatform（`dim-agent-capabilities`）；属于核心实现（#755）。 |
 
 
 ### A.7 管理方法

@@ -1,6 +1,6 @@
 # SessionStore Session 文件
 
-状态：已实现。路线图工作项 S5a（[#59](https://github.com/arcships/dim/issues/59)、[#95](https://github.com/arcships/dim/pull/95)），在 S6（[#51](https://github.com/arcships/dim/issues/51)）之后。使用它的分叉与删除方法属于 S5c（§13）；§17 列出实现所做的变更。
+状态：已实现。路线图工作项 S5a（#59、#95），在 S6（#51）之后。使用它的分叉与删除方法属于 S5c（§13）；§17 列出实现所做的变更。
 总体设计：[附录 B.2](../overview.md#b2-app-server-进程插件) 的 SessionStore 与 FileStorage 行。作用域：
 [ADR 002](../../adr/002-plugin-scope.md) 进程作用域，位于现有的 SessionStore 插件内。
 使用方：[Attachments](../plugins/Attachments.md)（P2），以及 Session 的分叉与删除（S5c）。
@@ -191,7 +191,7 @@ put 作为 SessionStore 自己的任务运行：调用方不再等待就会取�
 | 在当前 SessionStore 代次的一次清扫在某节点上完成之前，该节点上的每次写入（D3） | 崩溃或重载的代次留下的 pending 行、删除失败留下的无主行，以及因断电而重新出现的已删目录 |
 | S5c 清理 | 主动回收 |
 
-第 3 步是安全的：目录只属于一个数据库（§3.1），而写入先提交行、再创建目录。列目录返回的每个目录，到读取行的时候要么已经有行（pending 或已拥有的文件，清扫会跳过），要么从来没有行。之所以需要它，是因为目录可能没有行：断电后，已删除的目录可能重新出现，而以 `synchronous=FULL` 提交的行删除不会回来。S5c 之前 FileStorage 的删除不做同步（[S6](https://github.com/arcships/dim/pull/87)）；现在删除在返回前同步父目录，在能同步目录的主机上关闭了这个窗口。SessionStore 以外创建的条目也同样移除：这个目录归 SessionStore 所有。
+第 3 步是安全的：目录只属于一个数据库（§3.1），而写入先提交行、再创建目录。列目录返回的每个目录，到读取行的时候要么已经有行（pending 或已拥有的文件，清扫会跳过），要么从来没有行。之所以需要它，是因为目录可能没有行：断电后，已删除的目录可能重新出现，而以 `synchronous=FULL` 提交的行删除不会回来。S5c 之前 FileStorage 的删除不做同步（S6）；现在删除在返回前同步父目录，在能同步目录的主机上关闭了这个窗口。SessionStore 以外创建的条目也同样移除：这个目录归 SessionStore 所有。
 
 每个节点同时至多运行一次清扫；清扫期间的触发会再安排一轮。清扫是 SessionStore 自己的后台工作，卸载时取消并排空；FileStorage 的删除可以重试，所以这是安全的。
 
@@ -391,7 +391,7 @@ Attachments（[A.2](../plugins/Attachments.md#a2-attachmentput)）在 `Deps` 中
 
 ### 11.2 对按路径限定的文件访问的需求
 
-无论哪种机制按路径限定进程内的文件访问，无论针对工具还是进程，都必须保持下面两条性质。[ADR 014](../../../adr/014-file-access-facts.md) 为文件工具实现了它们：在准入前解析 `read`、`grep` 和 `glob`，并查询 `SessionFiles.owns`。F2（[#73](https://github.com/arcships/dim/issues/73)）负责命令规则，F5（[#76](https://github.com/arcships/dim/issues/76)）在启动时隔离进程。这是文件访问的通用需求，不是 Session 文件的例外：WorkspaceTools 的命令输出也是同样的形态，即 Session 自己的能力在工作区以外按路径交给模型的数据。
+无论哪种机制按路径限定进程内的文件访问，无论针对工具还是进程，都必须保持下面两条性质。[ADR 014](../../../adr/014-file-access-facts.md) 为文件工具实现了它们：在准入前解析 `read`、`grep` 和 `glob`，并查询 `SessionFiles.owns`。F2（#73）负责命令规则，F5（#76）在启动时隔离进程。这是文件访问的通用需求，不是 Session 文件的例外：WorkspaceTools 的命令输出也是同样的形态，即 Session 自己的能力在工作区以外按路径交给模型的数据。
 
 1. **拥有的文件无需范围审批。** 所有权满足读取范围，不记录授权；它不回答独立的工具审批问题（§11.1）。这样的读取不派生任何授权。
 2. **由所有权而不是位置决定。** 在决定访问时，或在隔离进程启动时，Session S 可以读取 SessionStore 的行中 S 拥有的每个文件的 `<db>.session-files/<fileId>/`。这个集合从不覆盖整个 `<db>.session-files/`、数据库目录或产品目录；只有 S 拥有另一个 Session 的文件时才包含它（分叉拥有源的文件）。
@@ -462,9 +462,9 @@ S5c 在 §5.2、§5.3 和 §5.4 的基础上实现 `session.fork` 和 `session.d
 | --- | --- | --- |
 | FileStorage | `create_directory`（§7） | 在 S5a 的实现中加入，已在 S6 评审中同意 |
 | App Server 装配（lib.rs 中的 `serve`） | 数据库目录还不是 FileStorage 根时注册它，并把索引交给 `SessionStorePlugin`（§3.1） | S5a 实现中的几行改动，像其他登记一样在装配线的工作之后追加 |
-| Attachments（P2 设计细化） | 把 `sessionFiles` 的 `storage` 映射为 `attachment.put` 的某个码。Attachments 目前没有；SessionTitle 把 SessionStore 的 `storage` 映射为 `storage_failed` | 已决定：`storage_failed`，记录在 [#66](https://github.com/arcships/dim/issues/66)；在 P2 的设计复核中落实 |
+| Attachments（P2 设计细化） | 把 `sessionFiles` 的 `storage` 映射为 `attachment.put` 的某个码。Attachments 目前没有；SessionTitle 把 SessionStore 的 `storage` 映射为 `storage_failed` | 已决定：`storage_failed`，记录在 #66；在 P2 的设计复核中落实 |
 | S5c | 在删除事务内、关闭 Session 之后、删除 `agent_sessions` 之前删除所有者行；在分叉事务内复制所有者行；删除后安排清扫 | S5c 的合同（§5.2、§5.3） |
-| 首先按路径限定文件访问的那一项（进程方面为 F5 [#76](https://github.com/arcships/dim/issues/76)；进程内文件工具为 [ADR 014](../../../adr/014-file-access-facts.md)） | §11.2：Session 自有文件无需范围审批；由所有权决定，从不是整个 Session 文件目录、数据库目录或产品目录。工具审批仍独立 | S5a 不需要。ADR 014 为读写读取 `sessionFiles.owns`；§11.1 按路径准入文件工具读取 |
+| 首先按路径限定文件访问的那一项（进程方面为 F5 #76；进程内文件工具为 [ADR 014](../../../adr/014-file-access-facts.md)） | §11.2：Session 自有文件无需范围审批；由所有权决定，从不是整个 Session 文件目录、数据库目录或产品目录。工具审批仍独立 | S5a 不需要。ADR 014 为读写读取 `sessionFiles.owns`；§11.1 按路径准入文件工具读取 |
 
 ## 16. 验收（流程测试）
 

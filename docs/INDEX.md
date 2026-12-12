@@ -1,6 +1,6 @@
 # Documentation
 
-This index is navigation. Delivery status lives in issues, not here.
+文档中的 `#编号` 指 arcships 上游仓库的 issue 或 PR。
 
 - [CLI feature list](feature-list.md)
 - [Model preferences and Agent configuration](design/model-configuration.md)
@@ -12,7 +12,6 @@ This index is navigation. Delivery status lives in issues, not here.
 - [Temporary MCP](design/plugins/TemporaryMcp.md): disposable Session bindings, server plugins, tool registration and cleanup
 - [Development plan and priorities](design/roadmap.md)（中文）
 - [Agent context: goals and requirements to define](design/agent-context.md)（中文；branches, compaction, model prompts; requirements, not design）
-- [Migration plugin](design/plugins/Migration.md)（中文；on-demand legacy data import, native-role history, retry and incremental import; implementation plan included）
 - [Plugin management: requirements](design/plugin-management.md)（中文；one plugin concept, install, reload, replacement; requirements, not design）
 - [Skills installation](design/plugins/Skills.md): preview of a local or Git source without a manifest, selective installation into the user root, update and confirmed removal of loose Skills (#740)
 - [Document templates](templates/README.md)
@@ -95,5 +94,4 @@ This index is navigation. Delivery status lives in issues, not here.
 - [Idle Session unload](design/appserver/idle-unload.md) (#126, #331)（[中文](zh/design/appserver/idle-unload.md)）
 - [Request delta storage](design/appserver/request-delta-storage.md) (#193)（[中文](zh/design/appserver/request-delta-storage.md)）
 - [Timeline export](design/appserver/timeline-export.md) (ADR 005 D3, #275)（[中文](zh/design/appserver/timeline-export.md)）
-- [Release packaging and self-hosted workflows](release/README.md)
 - [Pinned aimux source](../vendor/aimux/SOURCE.md) and [patches](../vendor/aimux/PATCHES.md)

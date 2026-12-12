@@ -1,8 +1,8 @@
 # 恢复期间共用的历史读取
 
-状态：已在 [#235](https://github.com/arcships/dim/pull/235) 实现；§17（TimelineTree 的恢复事实，[#239](https://github.com/arcships/dim/issues/239)）在此基础上扩展。[#193](https://github.com/arcships/dim/issues/193) 的第 3 阶段。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 [#213](https://github.com/arcships/dim/pull/213) 合入；第 2 阶段是请求消息列表（原生格式 v17），已以 [#224](https://github.com/arcships/dim/pull/224) 合入，其[设计](request-delta-storage.md) §15 把本阶段留给运行时。§2 至 §8 的数据是在 #224 的分支上用原型测得的；§8 末尾是实现的数据。这项改动属于运行时基础设施（[原则 §4](../../../architecture/rust-agent/principles.md#4-通过时间线扩展行为) 第 8 条），须经运行时机制所有者评审，即核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）。作者负责线：Agents/存储（yyhhyyyyyy）。评审：eric8810、zerob13。范围：`Timeline` 的已提交历史读取路径（[timeline.rs](../../../../crates/dim-agent-runtime/src/core/timeline.rs)），由分支作用域开始共用（[assembly.rs](../../../../crates/dim-agent-runtime/src/assembly.rs)），分支离开 `Loading` 时由该分支的 `BranchLifecycle` 结束共用（[config.rs](../../../../crates/dim-agent-runtime/src/config.rs)）。
+状态：已在 #235 实现；§17（TimelineTree 的恢复事实，#239）在此基础上扩展。#193 的第 3 阶段。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 2 阶段是请求消息列表（原生格式 v17），已以 #224 合入，其[设计](request-delta-storage.md) §15 把本阶段留给运行时。§2 至 §8 的数据是在 #224 的分支上用原型测得的；§8 末尾是实现的数据。这项改动属于运行时基础设施（[原则 §4](../../../architecture/rust-agent/principles.md#4-通过时间线扩展行为) 第 8 条），须经运行时机制所有者评审，即核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）。作者负责线：Agents/存储（yyhhyyyyyy）。评审：eric8810、zerob13。范围：`Timeline` 的已提交历史读取路径（[timeline.rs](../../../../crates/dim-agent-runtime/src/core/timeline.rs)），由分支作用域开始共用（[assembly.rs](../../../../crates/dim-agent-runtime/src/assembly.rs)），分支离开 `Loading` 时由该分支的 `BranchLifecycle` 结束共用（[config.rs](../../../../crates/dim-agent-runtime/src/config.rs)）。
 
-> **打开期间副本已撤销。** [ADR 021](../../adr/021-reads-follow-the-state-owner.md) D6 与 [#1063](https://github.com/arcships/dim/issues/1063) 删除了分支打开期间共用的解码副本：分支打开期间没有读取填充或使用副本，`Agent::live_openings` 也已删除。§4、§5、§8、§14 和 §17 描述它，仅供参考。第 1 阶段一次读取各页之间共用的有界内容缓存、第 2 阶段的请求消息列表是另外的机制，仍然有效。
+> **打开期间副本已撤销。** [ADR 021](../../adr/021-reads-follow-the-state-owner.md) D6 与 #1063 删除了分支打开期间共用的解码副本：分支打开期间没有读取填充或使用副本，`Agent::live_openings` 也已删除。§4、§5、§8、§14 和 §17 描述它，仅供参考。第 1 阶段一次读取各页之间共用的有界内容缓存、第 2 阶段的请求消息列表是另外的机制，仍然有效。
 
 ## 1. 概要
 
@@ -307,7 +307,7 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 
 每次恢复除校验外的存储读取：plain 与 tools 为 3 次调用、2.0 次全量历史读取，product 为 8 次调用、2.0 次（v17 为 11 次和 18 次调用）。首次 idle 时，每种配置和规模下的堆与 v17 相差不超过 0.003 MB，也没有存活的打开期间。两轮中位数相差不超过 11%（10k 时不超过 8%）。
 
-**恢复之后创建 Session，予以接受。** 同样的几轮中，#235 创建一个 Session 用 21.1、21.9 和 45.6 ms（plain、tools、product），v17 是 10.1、8.9 和 35.3 ms；在创建之前暂停 40 ms，#235 是 8.8 和 32.6 ms（plain、product），v17 是 8.9 和 32.5 ms。差别来自上面所说的写入任务的轮次节奏，而不是创建本身的工作，只在创建紧跟在恢复最后一轮写入之后 20 ms 内开始时出现。这一节奏是存储的约定，不在本次改动范围内，所以接受这一差别，而不去绕开它。[#238](https://github.com/arcships/dim/issues/238) 随后修改了这一约定（[#243](https://github.com/arcships/dim/pull/243)）：除非待写批次全部是流式输出，上一轮提交后下一轮即开始（[timeline-storage §3](../../../architecture/rust-agent/timeline-storage.md#3-写入与发布)）。在那次修改上测量，恢复之后创建 Session 用 7.8 和 12.0 ms（plain、product），修改前是 24.6 和 51.0 ms。
+**恢复之后创建 Session，予以接受。** 同样的几轮中，#235 创建一个 Session 用 21.1、21.9 和 45.6 ms（plain、tools、product），v17 是 10.1、8.9 和 35.3 ms；在创建之前暂停 40 ms，#235 是 8.8 和 32.6 ms（plain、product），v17 是 8.9 和 32.5 ms。差别来自上面所说的写入任务的轮次节奏，而不是创建本身的工作，只在创建紧跟在恢复最后一轮写入之后 20 ms 内开始时出现。这一节奏是存储的约定，不在本次改动范围内，所以接受这一差别，而不去绕开它。#238 随后修改了这一约定（#243）：除非待写批次全部是流式输出，上一轮提交后下一轮即开始（[timeline-storage §3](../../../architecture/rust-agent/timeline-storage.md#3-写入与发布)）。在那次修改上测量，恢复之后创建 Session 用 7.8 和 12.0 ms（plain、product），修改前是 24.6 和 51.0 ms。
 
 ## 9. 影响面
 
@@ -354,7 +354,7 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 | 通用能力 | 分支打开期间，Timeline 用一份解码副本服务对其构建时已有历史的读取。不带业务含义：只涉及分支、序号区间和生命周期阶段 |
 | 对序号、批次、中断、重载的影响 | 序号与批次：无；读取返回同样的事件和错误，终点落在原子批次内部时按副本的批次终点拒绝，与存储的拒绝相同（§4.3）。中断：无；打开期间的中断是 `h` 之后的事件。重载：分支仍在打开期间时重载的能力读同一份副本；之后重载的照旧读存储 |
 | 验证 | 在运行时及其流程测试内（§14） |
-| 负责人与 issue | 运行时，核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）；[#193](https://github.com/arcships/dim/issues/193) |
+| 负责人与 issue | 运行时，核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）；#193 |
 
 ## 12. 决定
 
@@ -406,11 +406,11 @@ release 构建，同一台 Apple M4，一次性存储放在隔离的 home 下，
 ## 16. 评审中的问题
 
 1. **子分支祖先链（D7）。** 保留并已实现：子分支的打开期间像共用自己的事件一样共用它的祖先链，这也加快了运行时的分支创建。
-2. **TimelineTree 的恢复扫描（读取 B）。** 它读取每个分支的全部历史，只为找到 `branch/start`、第一个排队输入和 `branch/create-failed`。留给 TimelineTree 的所有者作为后续工作；这次改动不动它。已在 [#239](https://github.com/arcships/dim/issues/239) 中处理，见 §17。
+2. **TimelineTree 的恢复扫描（读取 B）。** 它读取每个分支的全部历史，只为找到 `branch/start`、第一个排队输入和 `branch/create-failed`。留给 TimelineTree 的所有者作为后续工作；这次改动不动它。已在 #239 中处理，见 §17。
 
 ## 17. TimelineTree 的恢复事实
 
-[#239](https://github.com/arcships/dim/issues/239) 是 §16 第 2 项的后续工作。所有者：TimelineTree（[timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs)），核心机制负责线。
+#239 是 §16 第 2 项的后续工作。所有者：TimelineTree（[timeline_tree.rs](../../../../crates/dim-agent-capabilities/src/timeline_tree.rs)），核心机制负责线。
 
 **问题。** 有了 §4，恢复仍要从存储读取每个分支自己的历史 `1..=h` 两次：TimelineTree 在构建分支之前的扫描（读取 B），以及打开期间的填充。这次扫描找两项事实。一是该分支记录的创建失败（`branch/create-failed`），它们使对应的子分支不再启动；二是仅对子分支而言，它的创建是否完成：`branch/start` 之后有一个排队输入。3k 到 10k 条事件时，这次扫描占恢复耗时的 27% 到 30%（#239）。
 
@@ -449,4 +449,4 @@ TimelineTree::restore，分支 b，存储头部 h
 | plain，子分支截于 `main` 头部 | 3,018 | 62.1 | 52.7 | 0.85 |
 | plain，子分支截于 `main` 头部 | 10,018 | 221.3 | 181.3 | 0.82 |
 
-除校验外每次恢复的存储读取：plain 从 3 次调用、2.0 次全量历史读取降到 2 次、1.0；product 从 8 次、2.0 降到 7 次、1.0；有子分支时从 8 次、4.0 降到 7 次、3.0（子分支的祖先链仍由读取 C 和它的填充读取）。堆峰值与首次 idle 时的堆在 0.01 MB 内不变，首次 idle 时没有存活的打开期间。plain 1k 时省下的时间被存储写入轮的间隔吃掉：`branch/resume` 的追加等待 7.9 ms，而不是 4.0 ms（[#238](https://github.com/arcships/dim/issues/238)）。
+除校验外每次恢复的存储读取：plain 从 3 次调用、2.0 次全量历史读取降到 2 次、1.0；product 从 8 次、2.0 降到 7 次、1.0；有子分支时从 8 次、4.0 降到 7 次、3.0（子分支的祖先链仍由读取 C 和它的填充读取）。堆峰值与首次 idle 时的堆在 0.01 MB 内不变，首次 idle 时没有存活的打开期间。plain 1k 时省下的时间被存储写入轮的间隔吃掉：`branch/resume` 的追加等待 7.9 ms，而不是 4.0 ms（#238）。

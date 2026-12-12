@@ -13,7 +13,7 @@ committed facts and the process logs for runtime behavior. It also removed the o
 of a model request's wire exchange.
 
 That gap matters when a request is slow rather than failed. In
-[#701](https://github.com/arcships/dim/issues/701) the Timeline showed a 51.5 s request with
+#701 the Timeline showed a 51.5 s request with
 2033 completion tokens and a 99.6% prompt-cache hit, but not whether the time went to the
 proxy before response headers, to the provider before the first SSE chunk, or to generation.
 The process logs carry no bodies, and they were off for that run.

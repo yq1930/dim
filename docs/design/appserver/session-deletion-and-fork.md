@@ -1,14 +1,14 @@
 # SessionStore Session deletion, cleanup and fork
 
-Status: Implemented. Roadmap item S5c ([#61](https://github.com/arcships/dim/issues/61),
-[#97](https://github.com/arcships/dim/pull/97)), after S5a ([#59](https://github.com/arcships/dim/issues/59)) and its
-design, [Session files](session-files.md), with [#127](https://github.com/arcships/dim/issues/127) (Collaboration).
+Status: Implemented. Roadmap item S5c (#61,
+#97), after S5a (#59) and its
+design, [Session files](session-files.md), with #127 (Collaboration).
 §16 lists what the implementation changed.
 Overview: [Appendix B.2](../overview.md#b2-app-server-process-plugins), the Rpc, Agents and SessionStore rows. Scope:
 [ADR 002](../../adr/002-plugin-scope.md) process scope, inside the existing Agents and SessionStore plugins, with two
 Rpc built-ins.
 Consumers: clients through `session.delete` and `session.fork`, and the CLI's `dimcode session` commands (F6,
-[#77](https://github.com/arcships/dim/issues/77)).
+#77).
 
 ## 1. Summary
 
@@ -244,7 +244,7 @@ in one directory), so a listing cannot tell a deleted Session's directory from a
 means no committed delete ever leaves one behind. A directory another Session in this database still names is kept
 (ADR 013 D4): it is found again through that Session's rows, so the next delete removes it. S5a's files follow the
 opposite order because their rows record them and the sweep can find them. FileStorage removal was not synced
-([S6](https://github.com/arcships/dim/pull/87)): after a power loss a removed directory could reappear while the later
+(S6): after a power loss a removed directory could reappear while the later
 commit, made with `synchronous=FULL`, stays. `remove` now syncs the parent before it returns (§14), which closes that
 gap; HostPlatform syncs the parent of a removed `.dim/exec` directory the same way.
 
@@ -300,7 +300,7 @@ partial failure would still need per-id results.
 | Protocol and callers | As for `session.delete` (§3.1). The source must belong to the connection's protocol version, and the fork gets that version |
 | `at` | The last `main` sequence the fork inherits. 0 inherits no event |
 | Reply | The fork's id and its `main` head once it is published. The client then attaches |
-| No other params | No `branchId` or configuration fields. The fork's configuration is the source's (§6.3). A client changes it afterwards with `session.permission.update` or `session.model.update`, as [#26](https://github.com/arcships/dim/issues/26) decided for the preset |
+| No other params | No `branchId` or configuration fields. The fork's configuration is the source's (§6.3). A client changes it afterwards with `session.permission.update` or `session.model.update`, as #26 decided for the preset |
 
 A fork is not idempotent: a retry after an uncertain reply can create a second fork, which the client finds in
 `session.summaries`.
@@ -443,7 +443,7 @@ F and S share `cwd`, so this keeps a fork from repeating the source's side effec
 | An open turn, a Queue or Steer input not consumed, a running background task | None: the cut is a rest point (§6.2) |
 | An Append input not consumed | Stays pending, and joins the next request a client's input starts in F |
 | A branch `main` created | Its directory without events. TimelineTree writes `branch/create-failed` on F's `main` at the first load (§6.3) |
-| A Collaboration request delivered without a result | Collaboration writes its failed result (`capability reloading`). A result written by a reload posts no report input, so no turn starts. It does not stop the source's member: a reload stops only members whose relation names the reloading Session as their leader ([#127](https://github.com/arcships/dim/issues/127), §14) |
+| A Collaboration request delivered without a result | Collaboration writes its failed result (`capability reloading`). A result written by a reload posts no report input, so no turn starts. It does not stop the source's member: a reload stops only members whose relation names the reloading Session as their leader (#127, §14) |
 | A Collaboration result whose report input comes after the cut | F keeps the result without its report: a reload posts no report, as for the source after a crash in that window. Nothing starts; the model can still read the result with the `agent` tool |
 | A live goal (Goal, P5) | Goal's A11 (§14) |
 
@@ -492,7 +492,7 @@ crash between F's commit and that start would still leave F with `branch/resume`
   copied task id names a task that ended by the cut (§6.2): BackgroundExec rebuilds it from the copied facts, and
   `session.exec.stop` returns its recorded result and stops nothing.
 - **`submission_id`.** It is copied inside `input/message`, so `session.input_lookup` on F finds copied inputs, since
-  it reads F's history. [#32](https://github.com/arcships/dim/issues/32) keeps the field in the event
+  it reads F's history. #32 keeps the field in the event
   ([sessions service §6.3](sessions-service.md#where-the-submission-identity-lives)), so the fork needs no record of
   its own for it.
 - **Provenance.** F records no source: no column, and `session/forked` carries no data. Nothing decides with it today, and session access A.3
@@ -584,7 +584,7 @@ steps read and write those rows with the steps above.
 | Session-file rows and sweep | SessionStore (S5a) | `sessionFiles.put`, `delete_session` |
 | Output ownership rows | SessionStore (v29, ADR 013) | `sessionFiles.register`, `delete_session`, `session.fork` |
 
-**S2 ([#62](https://github.com/arcships/dim/issues/62)).** S2's `sessions.launch` creates a Session from a profile
+**S2 (#62).** S2's `sessions.launch` creates a Session from a profile
 and a policy capped by its starter; it does not create from a cut. Agents keeps one creation path for both: prepared
 creation, whose prepare step is `create_owned_session` for `session.create` and `launch`, and the fork transaction for
 a fork. S2 adds no fork method to `sessions`. A later `sessions.fork` would call `AgentIndex::fork` and cap the copied
@@ -609,7 +609,7 @@ S5c implements the control node only, as S5a does. There, step 3 fails while Fil
 the delete is retried. On a P3 resource node, step 3 runs on that node's FileStorage,
 and an unavailable node fails the delete with node unavailable. Whether a delete may then commit and leave the
 directory for the node to reconcile is decided in P3 with the resource-node lookup
-([#38](https://github.com/arcships/dim/issues/38)): a resource node serves one control node, so a listing there,
+(#38): a resource node serves one control node, so a listing there,
 unlike in a shared database directory, can attribute its entries.
 
 ## 12. Changes to other documents
@@ -654,11 +654,11 @@ None to rutis. To the event format: the event kind `session/forked` (§13, rule 
 | --- | --- | --- |
 | FileStorage | `remove` syncs the parent of the removed entry before it reports success, also when the entry was already absent, and returns `Unsynced` when that sync fails. Windows has no directory sync and relies on NTFS metadata journaling, as for `replace`. Needed so a delete's removal is durable before its commit (§4) | Implemented in S5c ([FileStorage](../../architecture/rust-agent/plugins/FileStorage.md#listing-and-removal)) |
 | Loop, InputQueue, BackgroundExec | A read-only rest-point check over a fixed prefix: no open turn, no Queue or Steer input waiting to drive a turn, every background task ended with its wake posted (§6.2). A capability whose reload rule comes to start work from other facts adds them to the check, so a fork keeps starting nothing | Implemented in Agents as a fold over these capabilities' public facts, with no change to them (§16 D1). Their owners keep those facts and extend `RestPoint` in [agents.rs](../../../crates/dim-app-server/src/agents.rs) when a reload rule comes to start work from other facts. Found on the way, for BackgroundExec's owner: its `rebuild` keeps `closing` from an earlier generation's branch close (a `session.close` or a graceful shutdown), so after a restore it does not repost a wake lost in a crash. `RestPoint` scopes that flag to the generation, as the live wake does, so a cut between such an `exec/ended` and its wake is refused |
-| Collaboration | When a branch rebuilds, a delivered request without a result is settled as failed without stopping its member unless the member's relation names this Session as its leader. In general, reload settlement acts only on resources its own Session holds. The rebuild stopped any loaded Session named in the fact ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) `rebuild`), so a fork of a leader would have stopped the source's member | Implemented ([#127](https://github.com/arcships/dim/issues/127)). Before #127 that reload stopped such a member if it was loaded. Now the member keeps whatever its own reload rules start, the leader has already settled the request as failed, and the member's `agent` messages to a fork of the leader are refused (`TeamMemberNotFound`) because no relation names the fork ([#97 review](https://github.com/arcships/dim/pull/97)). A restart keeps the Team: relations are rebuilt from the stored leaders ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)). Acceptance 7 |
-| Goal (P5, [#69](https://github.com/arcships/dim/issues/69)) | A copied goal must not drive a turn in F or be F's goal. The fork writes `session/forked` after the copied facts in its transaction (§6.5); Goal folds `main` from after that fact and clears a copied live goal once ([Goal](../plugins/Goal.md) A11) | Implemented with Goal's acceptance ([#209](https://github.com/arcships/dim/pull/209)) |
-| S5b ([#60](https://github.com/arcships/dim/issues/60)) | Title metadata rows are removed in the delete transaction and not copied by a fork | Implemented in S5b ([#96](https://github.com/arcships/dim/pull/96), [title metadata §9](session-title-metadata.md#9-lifecycle)) |
-| [#32](https://github.com/arcships/dim/issues/32) | When `submission_id` leaves `input/message`, the fork copies the idempotency records of inputs at or before the cut in its transaction, so `session.input_lookup` on a fork keeps answering for copied inputs | Not needed: #32 keeps the field in `input/message` ([sessions service §6.3](sessions-service.md#where-the-submission-identity-lives)), so the fork copies it with the event |
-| F6 ([#77](https://github.com/arcships/dim/issues/77)) | `dimcode session delete` and cleanup by age or count with a preview, composed from `session.summaries` and `session.delete` (§5.1) | F6's design |
+| Collaboration | When a branch rebuilds, a delivered request without a result is settled as failed without stopping its member unless the member's relation names this Session as its leader. In general, reload settlement acts only on resources its own Session holds. The rebuild stopped any loaded Session named in the fact ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) `rebuild`), so a fork of a leader would have stopped the source's member | Implemented (#127). Before #127 that reload stopped such a member if it was loaded. Now the member keeps whatever its own reload rules start, the leader has already settled the request as failed, and the member's `agent` messages to a fork of the leader are refused (`TeamMemberNotFound`) because no relation names the fork (#97 review). A restart keeps the Team: relations are rebuilt from the stored leaders ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)). Acceptance 7 |
+| Goal (P5, #69) | A copied goal must not drive a turn in F or be F's goal. The fork writes `session/forked` after the copied facts in its transaction (§6.5); Goal folds `main` from after that fact and clears a copied live goal once ([Goal](../plugins/Goal.md) A11) | Implemented with Goal's acceptance (#209) |
+| S5b (#60) | Title metadata rows are removed in the delete transaction and not copied by a fork | Implemented in S5b (#96, [title metadata §9](session-title-metadata.md#9-lifecycle)) |
+| #32 | When `submission_id` leaves `input/message`, the fork copies the idempotency records of inputs at or before the cut in its transaction, so `session.input_lookup` on a fork keeps answering for copied inputs | Not needed: #32 keeps the field in `input/message` ([sessions service §6.3](sessions-service.md#where-the-submission-identity-lives)), so the fork copies it with the event |
+| F6 (#77) | `dimcode session delete` and cleanup by age or count with a preview, composed from `session.summaries` and `session.delete` (§5.1) | F6's design |
 
 Collaboration's branch unload does not await a member's settlement: it interrupts the member, commits the request's
 failed result and releases the request, because the member's Loop may be reloading in the same cascade. Awaiting the
@@ -685,7 +685,7 @@ stop would deadlock that reload, and delaying release would let a later member i
    (inside a turn, with a Queue or Steer input not consumed, with a background task running or its wake not
    consumed), for an unknown source, and on a v2 connection, and creates nothing.
 7. Fork a leader while its request to a member is open at the cut: F records a failed result, posts no report input
-   and starts no turn, and the source's member keeps running ([#127](https://github.com/arcships/dim/issues/127)).
+   and starts no turn, and the source's member keeps running (#127).
 8. Fork, then delete the source: F loads and reads its Session files and the output paths it copied; deleting F
    removes them. A delete and a fork of the same source raced: either F exists with the files or the fork fails
    `session_closed`; never a fork without its files.
@@ -735,8 +735,8 @@ S5c's own owners.
 | D2 | `session.fork` needs the native store. A daemon without one (the mock profile without `--database`) does not list it in `hello.features` and answers `unknown_method` ("Method requires native storage"). `session.delete` is listed with `session.create` there too; without a store it closes the Session and forgets it | A fork copies stored rows; in-memory Timelines have no SessionStore to copy from |
 | D3 | `session.delete` refuses a `sessionId` that is not a single path component with `session_invalid_input`. An empty `sessionId` is refused before it, at the boundary every Session method shares, with `invalid_params` ("sessionId must not be empty"); the path-component rule covers the other ids. Agents checks it before it takes any admission state, and a delete that found nothing loaded or stored under the id keeps no slot for it; `session.close` of an id Agents does not know keeps none either | The id names `command-output/<id>`. Session ids are UUIDs; an id such as `<S>/.` would otherwise remove S's command output while deleting no row. Without the last two rules, deleting or closing arbitrary absent ids would add a slot each, without bound |
 | D4 | The fork transaction does not check the cut again: it copies `main`'s rows through `at`, and the runtime validates the fork's rows when it builds it. A copy that fails validation rolls back like any failed creation | Agents has checked the cut on the source (published head, batch end, context boundary, rest point), and rows through the cut never change, so a second check inside the transaction would repeat the validation every build already runs |
-| D5 | A delete that fails after its close leaves S closed in this process, as `session.close` does, instead of releasing S's slot so that S loads on its next use (step 6, §3.5) | The close is a business close: S's capabilities settled its work and Collaboration ended the relations that name S, as it does for every closed Session. Loading S again would run a leader that cannot reach its members and, after #127, stops none of them on reload ([#97 review](https://github.com/arcships/dim/pull/97)). With a closed slot the failure leaves the state `session.close` already produces, which every owner handles; telling a delete's close apart from other closes would add delete state in Agents and a notice for one failure path. A retry needs no load, and a restart loads S as it loads any closed Session |
-| D6 | A prepared creation (`session.create`, a member's creation, `session.fork`) holds the new id's admission gate from before its prepare step commits the rows until the Session is published and its protocol version recorded (`AgentIndex::admit`); a failed creation keeps no slot | A Session's rows are listed from their commit, while the runtime still builds it. A delete that skipped the building Session could commit after the build read its branches, and the build would publish a loaded Session without rows, whose appends violate the foreign keys; a fork would also record the deleted id's protocol version again. A creation is a load, so it takes the gate a restore takes, and the delete orders after it ([#97 review](https://github.com/arcships/dim/pull/97)) |
+| D5 | A delete that fails after its close leaves S closed in this process, as `session.close` does, instead of releasing S's slot so that S loads on its next use (step 6, §3.5) | The close is a business close: S's capabilities settled its work and Collaboration ended the relations that name S, as it does for every closed Session. Loading S again would run a leader that cannot reach its members and, after #127, stops none of them on reload (#97 review). With a closed slot the failure leaves the state `session.close` already produces, which every owner handles; telling a delete's close apart from other closes would add delete state in Agents and a notice for one failure path. A retry needs no load, and a restart loads S as it loads any closed Session |
+| D6 | A prepared creation (`session.create`, a member's creation, `session.fork`) holds the new id's admission gate from before its prepare step commits the rows until the Session is published and its protocol version recorded (`AgentIndex::admit`); a failed creation keeps no slot | A Session's rows are listed from their commit, while the runtime still builds it. A delete that skipped the building Session could commit after the build read its branches, and the build would publish a loaded Session without rows, whose appends violate the foreign keys; a fork would also record the deleted id's protocol version again. A creation is a load, so it takes the gate a restore takes, and the delete orders after it (#97 review) |
 | D7 | The fork transaction writes `session/forked` (empty data) at `at + 1` after the copied facts (not at `0`), and owners that fold a branch's own history start after it. Earlier this design wrote no Timeline event and left Goal a fallback on its first load | Decided with Goal A11 (#209): a forked Session starts with no goal, and the boundary must be a fact its owner writes when the fork happens, so a crash between the commit and F's first opening cannot lose it and a consumer decides on it like any event |
 
 ## 17. Worktree usage records

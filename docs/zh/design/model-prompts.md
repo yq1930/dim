@@ -1,8 +1,8 @@
 # 面向模型的提示词
 
-状态：草案（[#429](https://github.com/arcships/dim/issues/429)）。本文是需求，不是设计：它定下产品写给模型的文字要达到什么、每条文字走哪条通道、哪些是协议、哪些是策略、谁能改哪一层，以及一次改动怎样判定；各部分由各所有者自行设计（§9）。范围：模型从产品读到的全部文字——system 前缀、规则与状态块、工具声明、运行时写入的标记、压缩替换和输入指南——覆盖一个 Session、它的分支和它的插件。English: [English](../../design/model-prompts.md)。
+状态：草案（#429）。本文是需求，不是设计：它定下产品写给模型的文字要达到什么、每条文字走哪条通道、哪些是协议、哪些是策略、谁能改哪一层，以及一次改动怎样判定；各部分由各所有者自行设计（§9）。范围：模型从产品读到的全部文字——system 前缀、规则与状态块、工具声明、运行时写入的标记、压缩替换和输入指南——覆盖一个 Session、它的分支和它的插件。English: [English](../../design/model-prompts.md)。
 
-模型读到的文字与运行时一致、能分清操作者的话和运行时加的内容、产品又能凭依据调整行为时，模型才会按产品期望的方式工作。本文回答 [#429](https://github.com/arcships/dim/issues/429) 的五个问题（由 [Agent 上下文 §3](../../design/agent-context.md#3-给模型的提示词) 提出），并把结论交给每条文字的所有者。
+模型读到的文字与运行时一致、能分清操作者的话和运行时加的内容、产品又能凭依据调整行为时，模型才会按产品期望的方式工作。本文回答 #429 的五个问题（由 [Agent 上下文 §3](../../design/agent-context.md#3-给模型的提示词) 提出），并把结论交给每条文字的所有者。
 
 ## 1. 回答
 
@@ -150,7 +150,7 @@
 
 **判定。** 任一比较项是回退就是 `fail`，与运行次数无关；否则，下限未满足或某个比较项无法做出时是 `inconclusive`；其余是 `pass`。下限数的是**已判运行**：每臂对每个场景或用例至少要有 20 次。失败运行与未判运行不进任何探针比率，它们在自己的行里比较，但不计入下限——下限是为探针比率比较的效力而设，只有已判运行才进入这些比率。某个比较项在某一臂一次计数都没有时，它无法做出：用例集里有的某种探针，如果在一臂里全部是失败或未判运行，判定就是 `inconclusive`，因此没有 `pass` 会建立在从未判分的数据上。整个用例集都没有的探针种类不是这种情况，它不进这个族，因为两边都没有可比的东西。
 
-**实测的极限。** 该规则在 210 条已记录的运行上实测，按整次运行重采样——每次运行的探针一起——每场景每臂 20 次运行、每个用例 10,000 次试验；方法与测量结果见 [#729](https://github.com/arcships/dim/issues/729) 的“Why this rule”：
+**实测的极限。** 该规则在 210 条已记录的运行上实测，按整次运行重采样——每次运行的探针一起——每场景每臂 20 次运行、每个用例 10,000 次试验；方法与测量结果见 #729 的“Why this rule”：
 
 | 用例 | 被判为回退的比例 |
 | --- | --- |
@@ -180,7 +180,7 @@
 
 ### 9.1 Prompt、PromptRegistry 与 PromptSources
 
-**所有者：** Prompt、PromptRegistry 与 PromptSources；在 [#548](https://github.com/arcships/dim/issues/548) 下实现。
+**所有者：** Prompt、PromptRegistry 与 PromptSources；在 #548 下实现。
 
 - Prompt 拥有指南的框架（§6.2）并审定它；任何作用域都删不掉、换不掉。
 - 框架写明通道规则及其 `[input <id>]` 例外（§6.1）。
@@ -193,7 +193,7 @@
 
 ### 9.2 每个写入面向模型文字的能力
 
-**所有者：** 每个写入文字的能力——内建的或贡献的；在 [#551](https://github.com/arcships/dim/issues/551) 下实现。
+**所有者：** 每个写入文字的能力——内建的或贡献的；在 #551 下实现。
 
 - 它在自己设计页上列出它的面向模型文字，逐条标明协议或策略，混合的按句子标明。本文不重复这些清单，正如 [Timeline 分支 §12.1](timeline-branches.md#121-上下文映射) 对它自己的文字所做的那样。
 - 它为它写的每个标记贡献指南条目，并且它自己的流程断言：承载该标记的请求也承载该条目（§6.3）。
@@ -204,7 +204,7 @@ SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/l
 
 ### 9.3 ToolRegistry 与 ToolBinding
 
-**所有者：** ToolRegistry 与 ToolBinding；在 [#549](https://github.com/arcships/dim/issues/549) 下实现。
+**所有者：** ToolRegistry 与 ToolBinding；在 #549 下实现。
 
 - 它们承载声明，不拥有任何措辞。
 - 声明里，描述的指导是策略；schema、结果格式与拒绝码是协议（§4）。
@@ -212,7 +212,7 @@ SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/l
 
 ### 9.4 TimelineTree
 
-**所有者：** TimelineTree；在 [#552](https://github.com/arcships/dim/issues/552) 下实现。
+**所有者：** TimelineTree；在 #552 下实现。
 
 - **协议。** 标记名与属性、身份块里的事实句、branch 工具的 action 与 mode、以及它的拒绝码，只随分支机制一起改，并与断言它们的流程测试同一个改动（§4）。
 - **`main` 的协调文字覆盖 [Timeline 分支 §12.2](timeline-branches.md#122-交给提示词层的事项429) 的事项。**
@@ -220,7 +220,7 @@ SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/l
 
 ### 9.5 Goal
 
-**所有者：** Goal；在 [#553](https://github.com/arcships/dim/issues/553) 下实现。
+**所有者：** Goal；在 #553 下实现。
 
 - **措辞。** 一条线不是被委派的工作：它是同一个 agent 在本 Session 的另一条线上（[Timeline 分支 §1](timeline-branches.md#1-分支用来做什么)）。要求：目标块与续跑块的句子（[Goal §A.5](plugins/Goal.md#a5-模型可见文本)），以及 [Goal §3.4](plugins/Goal.md#34-新分支清除继承的目标) 和 [Goal §5](plugins/Goal.md#5-上下文映射) 子分支那一行里的陈述，都写 "on another line of this Session"，含义不变——目标属于另一条线，这条线既不续跑它，也不为它调用 `goal_update`。任一句的改动都是一次策略改动，按 §8 判定（[Goal §A.5.2](plugins/Goal.md#a52-评估)）。
 - **分类。** 标记名、`kind` 取值与 key 是协议；上面那些句子是策略。
@@ -229,16 +229,16 @@ SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/l
 
 ### 9.6 ContextCompaction
 
-**所有者：** ContextCompaction；在 [#554](https://github.com/arcships/dim/issues/554) 下实现。
+**所有者：** ContextCompaction；在 #554 下实现。
 
-- **声明的部件**以 [压缩需求 §7.1](compaction-quality.md#71-contextcompaction) 为准，它载有 [§3](compaction-quality.md#3-压缩保住什么) 要求的各个部件，已在 [#528](https://github.com/arcships/dim/issues/528) 下实现：摘要提示词用自己的措辞声明它们，实质摘要检查验证它们在场（[ContextCompaction §5.2](plugins/ContextCompaction.md#52-productsummarystrategy)）。
+- **声明的部件**以 [压缩需求 §7.1](compaction-quality.md#71-contextcompaction) 为准，它载有 [§3](compaction-quality.md#3-压缩保住什么) 要求的各个部件，已在 #528 下实现：摘要提示词用自己的措辞声明它们，实质摘要检查验证它们在场（[ContextCompaction §5.2](plugins/ContextCompaction.md#52-productsummarystrategy)）。
 - **语言。** 提示词是英文，它要求的摘要保持会话的语言、标识符逐字保留（§7）。
 - **策略。** 提示词与长度指令是策略：改动用 `summary-eval --candidate` 评估（§8.2）。
 - **指南。** 它写的每个标记都有条目：摘要信封、`[input <id>]` 句柄、清单消息（§6.2、§9.2）。
 
 ### 9.7 Loop 与 ContextPreparation
 
-**所有者：** Loop 与 ContextPreparation；在 [#555](https://github.com/arcships/dim/issues/555) 下实现。
+**所有者：** Loop 与 ContextPreparation；在 #555 下实现。
 
 - **不自己组装指南。** ContextPreparation 发布供采用的 System，也就是 Prompt 组合好的那份，指南与条目都在其中；Loop 承载它所组装请求的 System。两者都不追加那份固定文字或任何条目。
 - **今天带着指南的请求仍然带着它**：由采用配置构建的请求带着它所属 Session 采用的指南，摘要请求也包括在内；宿主准备的路径带着同一份组合，今天由它送达的条目一样不少（§6.2）。
@@ -246,7 +246,7 @@ SessionTitle 不在范围内：它的 `SYSTEM`（`crates/dim-session-title/src/l
 
 ### 9.8 评估工具
 
-**所有者：** 评估工具，`xtask`；在 [#550](https://github.com/arcships/dim/issues/550) 下实现。
+**所有者：** 评估工具，`xtask`；在 #550 下实现。
 
 - **一个场景运行器**，带 §8.1 的候选注入与检验：场景即用例，两臂都跑 shipped 装配，结果写进 PR。它逐次交错两臂，并接受 `--jobs` 与重复的 `--text`/`--candidate` 对，因此一个跨同一所有者两段文本的改动按它本来就是的一次改动来判定（Goal §A.5.2）。
 - **已完成评估的运行可以重判，也可以合并报告。** `--rejudge DIR` 按这些运行保存的视图重新判定，不产生模型轮次，保留每次运行自身的结局，写入新的 `--out`；`--pool DIR` 把一次已完成评估的运行加入报告，该参数可以重复给出，从而把多次已完成评估的运行按同一规则与同一格式一起报告，不写入其中任何一个，而解析后落在某个来源内部的 `--out`（经由 `..` 或链接）会在创建任何东西之前被拒绝。这样的报告会列出它的来源，没有 text 行与 candidate-token 行；合并报告里的 model 与 judge 两行是收到的参数，每个来源自己的报告才写着它的运行是凭什么判的。这样的报告还会给出再次发送 decline 的次数，以及有多少运行没有记录该次数。

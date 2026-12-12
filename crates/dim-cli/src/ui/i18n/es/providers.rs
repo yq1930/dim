@@ -29,11 +29,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "no conectado",
         "Add custom provider" => "Añadir proveedor personalizado",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "Esta versión no admite el inicio de sesión en una cuenta de Lacus. Configura un proveedor con una clave de API."
+        }
+        "Lacus account" => "Cuenta de Lacus",
         "Checking account…" => "Comprobando cuenta…",
         "Not signed in" => "Sin sesión",
         "Signed in as {account}" => "Conectado como {account}",
-        "Open models" => "Abrir modelos",
-        "View plan" => "Ver plan",
         "Sign out" => "Cerrar sesión",
         "Checking usage…" => "Comprobando uso…",
         "Usage: {reason}" => "Uso: {reason}",
@@ -47,12 +49,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ mover · enter activar · ctrl+r actualizar · esc cerrar"
         }
-        "Login with DimAgent" => "Acceder con DimAgent",
         "Login with {name}" => "Acceder con {name}",
-        "Enterprise login" => "Acceso empresarial",
         "Device login" => "Acceso con dispositivo",
-        "Email" => "Correo",
-        "Continue" => "Continuar",
         "Browser login" => "Acceso por navegador",
         "Restart device login" => "Reiniciar acceso con dispositivo",
         "Select to copy · Enter opens link" => "Seleccionar para copiar · Enter abre enlace",
@@ -71,7 +69,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "Esperando: servidor ralentizado",
         "OAuth login cancelled" => "Acceso OAuth cancelado",
-        "Enter your work email" => "Tu correo de trabajo",
         "Invalid OAuth state - possible CSRF attempt" => "Estado OAuth no válido - posible CSRF",
         "Preparing login... · esc cancel" => "Preparando acceso… · esc cancelar",
         "Completing login... · esc cancel" => "Completando acceso… · esc cancelar",

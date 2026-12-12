@@ -1,7 +1,7 @@
 # TypeScript process rows and management methods
 
-Status: Implemented for [#4](https://github.com/arcships/dim/issues/4), following
-[#232](https://github.com/arcships/dim/pull/232). The public embedding input supports
+Status: Implemented for #4, following
+#232. The public embedding input supports
 process, [C4 Session](session-typescript.md) and [C5 branch](branch-typescript.md)
 rows in one runtime. Foreign management namespaces register with the same
 [management table](appserver/management-methods.md) and call owner as native ones.
@@ -19,7 +19,7 @@ These host bindings use the existing runtime, loader and method
 owners. Plugin business state and work stay in its package. There is no new
 Capability, adapter row, registry, manifest, event, RPC endpoint or rutis protocol.
 Package acquisition, editable installation and CLI installation remain
-[PluginManager](plugins/PluginManager.md) / [#3](https://github.com/arcships/dim/issues/3)
+[PluginManager](plugins/PluginManager.md) / #3
 work. The embedding caller supplies the rows explicitly, as it does for C4.
 
 Source anchors: [`serve` / `Processes`](../../crates/dim-app-server/src/lib.rs),
@@ -317,7 +317,7 @@ P6/P7 business acceptance or full Ready.
 ### 5.1 P6/P7 access through declared feature dependencies
 
 Status: the feature binding is accepted by the maintainer in
-[the #237 architecture review](https://github.com/arcships/dim/pull/237#pullrequestreview-5584479437),
+the #237 architecture review,
 with the dependency and recovery constraints below. This replaces #35's per-call
 owner replacement requirement. Full Scheduler/Workflow Ready remains separate.
 

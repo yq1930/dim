@@ -1,6 +1,6 @@
 # 客户端 Session 目录
 
-Issue：[#556](https://github.com/arcships/dim/issues/556)，要求有界的 `/resume` 首页，以及不重复解码完整有效上下文替换的目录元数据；[#557](https://github.com/arcships/dim/issues/557) 加入本合同为之预留位置的分类过滤。总览：[附录 B.2](../overview.md#b2-app-server-进程插件)的 Rpc 与 SessionStore 行。范围：[ADR 002](../../adr/002-plugin-scope.md) 的进程作用域，在既有 Agents 与 Rpc 内建方法内，新增一个 Rpc 内建方法。使用方：经 `session.catalog` 与 `session.summaries` 列目录的客户端，首先是 CLI 的 `/resume` 选择面板。规则：[设计规则](../../../architecture/rust-agent/principles.md)、[ADR 002](../../adr/002-plugin-scope.md)。
+Issue：#556，要求有界的 `/resume` 首页，以及不重复解码完整有效上下文替换的目录元数据；#557 加入本合同为之预留位置的分类过滤。总览：[附录 B.2](../overview.md#b2-app-server-进程插件)的 Rpc 与 SessionStore 行。范围：[ADR 002](../../adr/002-plugin-scope.md) 的进程作用域，在既有 Agents 与 Rpc 内建方法内，新增一个 Rpc 内建方法。使用方：经 `session.catalog` 与 `session.summaries` 列目录的客户端，首先是 CLI 的 `/resume` 选择面板。规则：[设计规则](../../../architecture/rust-agent/principles.md)、[ADR 002](../../adr/002-plugin-scope.md)。
 
 ## 1. 概要
 
@@ -20,7 +20,7 @@ Issue：[#556](https://github.com/arcships/dim/issues/556)，要求有界的 `/r
 不拥有：
 
 - 投影的表、索引、写入事务、删除与分叉维护、升级回填——这些由[原生存储格式](../../../design/appserver/native-storage-format.md#556-v23-格式决定)决定；
-- 分类字段、它们的缺省值与呈现——[#557](https://github.com/arcships/dim/issues/557)；
+- 分类字段、它们的缺省值与呈现——#557；
 - 选择面板的交互与它的工作区范围——加入它们的那个客户端（§6）；
 - `session.attach`，以及客户端如何排序或呈现行。
 
@@ -67,7 +67,7 @@ Issue：[#556](https://github.com/arcships/dim/issues/556)，要求有界的 `/r
 
 ### 3.5 目录过滤（#557）
 
-层级与来源过滤是同一条目录查询的条件，在页边界之前应用，因此后面页上的匹配不会被已取的页挡住。[#557](https://github.com/arcships/dim/issues/557) 定义它们的字段与缺省值。本合同保留它们生效的位置，并要求有过滤时行的位置、游标与任何计数在多次刷新之间保持一致。
+层级与来源过滤是同一条目录查询的条件，在页边界之前应用，因此后面页上的匹配不会被已取的页挡住。#557 定义它们的字段与缺省值。本合同保留它们生效的位置，并要求有过滤时行的位置、游标与任何计数在多次刷新之间保持一致。
 
 ### 3.6 取消读取
 

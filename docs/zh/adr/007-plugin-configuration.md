@@ -3,8 +3,8 @@
 [English](../../adr/007-plugin-configuration.md)
 
 决策状态：已由仓库所有者接受（2026-10-27）。实现：未开始；设计见
-[PluginManager](../design/plugins/PluginManager.md)，由 [#3](https://github.com/arcships/dim/issues/3) 和
-[#384](https://github.com/arcships/dim/issues/384) 跟踪。
+[PluginManager](../design/plugins/PluginManager.md)，由 #3 和
+#384 跟踪。
 
 与其他决策的关系：
 

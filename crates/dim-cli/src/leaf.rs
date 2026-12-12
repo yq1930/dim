@@ -13,7 +13,7 @@ use tokio::sync::oneshot;
 
 use crate::args::{Options, UiIdentity};
 use crate::plugins::{DaemonLink, Tui};
-use crate::ui::{self, tui::Leave};
+use crate::ui;
 
 /// The id the daemon greets with.
 const DAEMON_PEER: &str = "dim-daemon";
@@ -112,7 +112,7 @@ pub(crate) struct Opened {
 /// its children, on the daemon's Session and registered as its leaf.
 pub(crate) struct LeafTui {
     options: Options,
-    leave: Mutex<Option<oneshot::Sender<Leave>>>,
+    leave: Mutex<Option<oneshot::Sender<i32>>>,
 }
 
 impl LeafTui {
@@ -121,7 +121,7 @@ impl LeafTui {
         options: &Options,
         session_id: String,
         opened: Opened,
-        leave: oneshot::Sender<Leave>,
+        leave: oneshot::Sender<i32>,
     ) -> Self {
         let mut options = options.clone();
         options.created_session = options.resume.is_none();

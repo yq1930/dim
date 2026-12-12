@@ -5,7 +5,7 @@ Decision status: Proposed.
 Supersedes the permission-preset clause of the second sentence of
 [ADR 003](003-approval-scope.md) D5 — “permission presets confer nothing beyond what they confer
 today” — and the `escalation` gate introduced for
-[#503](https://github.com/arcships/dim/pull/503) in the
+#503 in the
 [F5 isolation design](../design/host-platform-isolation.md). File-root authorization in the same
 sentence is unchanged. ADR 003 is not edited.
 

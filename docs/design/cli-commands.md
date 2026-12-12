@@ -211,9 +211,9 @@ A queued message the strip does not show adds its count to the hint: `+3 more ·
 ## Usage report
 
 In both TUI modes, `/usage` prints the main branch's context usage. When the
-active model uses Dim OAuth, it also queries and prints the account's plan,
-credits, rolling windows and feature meters through the existing
-[account usage contract](../../crates/dim-oauth/docs/runtime-contract.md).
+active model's provider matches the provider reported by `account.providers`,
+it also queries `account.usage` and prints the available plan, credits, rolling
+windows and feature meters.
 Other model providers keep context-only output; signing in alone does not
 enable the account report. The `/login` account view remains available.
 
@@ -226,7 +226,7 @@ below uses synthetic data; an account need not have a 5h window.
 /usage
   Context: 1,849 / 256,000 tokens (...) ...
 
-  DimAgent OAuth
+  Lacus account
   Pro · active · expires 2026-11-30
 
   Credits     25,000 / 300,000  8%
@@ -371,8 +371,7 @@ Fullscreen draws the same element in the composer's bottom border, beside the ru
 
 The native client signs in to every Provider whose `provider.management` entry
 carries an [`account` descriptor](appserver/provider-management.md#31-read-models).
-That descriptor is the only source: the client keeps no per-provider list, and
-it compares no Provider id except to recognize the Dim account's panel. The described accounts are the provider list; the
+The client builds its sign-in list from the returned descriptors. Each
 descriptor's `loginMethods` say which flow each one starts (`browser` or
 `device`); and the calls are the descriptor's namespace's —
 `<namespace>.login.begin` (device), `<namespace>.login.browser.begin`,
@@ -381,15 +380,12 @@ descriptor's `loginMethods` say which flow each one starts (`browser` or
 daemon does not advertise is reported as unsupported instead of starting a
 flow that cannot finish.
 
-The `account` namespace is the managed account: the Dim account, or, in a build
-that names its service, the [Lacus account](../../crates/lacus-account/docs/design.md);
-a process binds one. Its calls also carry `providerId` and the account
-directory, and `/login` keeps its account panel — identity, plan and usage —
-because the descriptor carries neither identity nor usage. `/login` opens the
-panel of the provider `account.providers` reports. Dim's, recognized by its
-provider id, adds the enterprise-email entry, `/models` and its plan page;
-another managed account offers one entry per login method and, signed in, only
-`Sign out`, and a completed sign-in returns to its panel to show the account.
+The `account` namespace serves the managed provider reported by `account.providers`.
+When the build enables the [Lacus account](../../crates/lacus-account/docs/design.md),
+that provider is `lacus-account`. Calls identify it with `providerId`. The optional
+`directory` is sent only when explicitly configured. `/login` shows one entry per
+advertised login method. After sign-in the panel shows identity, plan and usage
+with a single `Sign out` action. If the provider is unavailable, `/login` reports it.
 Every other namespace is a single account whose calls carry only the attempt
 id.
 
@@ -488,7 +484,7 @@ the URL or the code the daemon returns, a device attempt's complete URL first
 as a QR code when the output is a terminal; without a PROVIDER it lists the
 described accounts. `dimcode logout PROVIDER` signs one out, and
 `dimcode account PROVIDER` prints its non-secret state. `--help` lists these
-forms and never contacts a daemon. A build without the Dim account provider
+forms and never contacts a daemon. A build without the Lacus account provider
 says so, and names the API-key Provider alternative, from each of these
 commands.
 
@@ -1335,9 +1331,6 @@ whole rule as one quoted argument, so global options stay unambiguous.
 | `/export markdown PATH` or `/export json PATH` | Export the current main branch to a file while the interactive client is idle. |
 | `dimcode export SESSION_ID [--output PATH] [--database PATH]` | Write the Session's whole Timeline as versioned JSONL without a daemon ([Timeline export](appserver/timeline-export.md)); write to stdout when no output path is supplied. |
 | `dimcode daemon vacuum [--database PATH]` | Rewrite an offline native store with SQLite `VACUUM` to reclaim the pages deleted Sessions left, and print its size before and after ([storage format](appserver/native-storage-format.md#sqlite-运行参数与空间回收)); it fails while a daemon owns the database and never creates or upgrades one. |
-| `dimcode migration [run\|inspect] [--source OLD_HOME]` | Import by default, or inspect, a stopped legacy data home through the shared [Migration plugin](../../crates/dim-migration/README.md). |
-| `dimcode migration list\|show TASK\|cancel TASK` | Query durable results or request cancellation without a daemon. |
-| `dimcode migration retry TASK [--source OLD_HOME]` | Reconcile a previous task's source again; return a new task linked to the old report. |
 | `dimcode skills list` | List the Skills of the workspace over `skills.catalog`: each entry's name, source, state, file and description, then the catalog's issues. |
 | `dimcode skills enable\|disable ID` | Enable or disable one Skill over `skills.set_enabled`, then report the catalog again. |
 | `dimcode skills reload` | Rescan the user and project roots over `skills.refresh` and report what it found, through the [Skills management surface](#management-surfaces). |
@@ -1410,7 +1403,7 @@ Existing login/account/logout, models, MCP and daemon commands remain
 available. Existing `--prompt`, piped stdin and `--resume` calls retain their
 behavior; `exec resume` also accepts the same existing global options.
 Supplying the Session twice or the prompt twice is an argument error. `--json`
-serves `exec` and `migration`, and `tui` requires a terminal. Help/version and
+serves `exec`, and `tui` requires a terminal. Help/version and
 argument errors do not start the daemon.
 
 ### Daemon startup failure
@@ -1659,103 +1652,7 @@ every Session.` for `--keep N`, or `Nothing to delete: no Session is older than
 DURATION.` for `--older-than DURATION`; the run exits 0 either way. A selection whose
 Sessions are all active prints the sentence above instead.
 
-### Migration interaction
-
-`dim` and the alpha package's `dima` invoke these same native commands. Bare
-`migration` selects its source and target by the build's release channel:
-
-| Build | Distribution | Legacy source | Native target home |
-| --- | --- | --- | --- |
-| Alpha | CN | `~/.dimcode/v2` containing `dimcode.sqlite` | `~/.dimcode-alpha` |
-| Non-alpha | Global | `~/.dim/v2` containing `dimglobal.sqlite` | `~/.dim` |
-| Non-alpha | CN | `~/.dimcode/v2` containing `dimcode.sqlite` | `~/.dimcode` |
-
-Alpha imports only the CN source and keeps its Sessions, Providers, Settings and
-task ledgers separate from non-alpha data. Non-alpha imports both distributions
-when both sources exist, keeping each in its own target home. These paths do not
-follow `DIMCODE_HOME`. `./dev migration` follows the built version's channel
-without injecting its development home or restarting a daemon. Development
-verification uses disposable user homes.
-
-An explicit `--home TARGET` scopes the command to that one home, reading
-`TARGET/v2` when `--source` is absent. On import or inspection, `--source OLD_HOME`
-selects just that source; without `--home`, it must name a `v2` directory. Alpha keeps
-`~/.dimcode-alpha` as the target; non-alpha uses the source's parent. Other
-custom source layouts require `--home TARGET` to make the destination explicit.
-The shared Migration plugin still receives one resolved source/target pair per
-invocation and knows no distribution directory convention.
-
-Default `list` reads the target homes selected by the build's channel. Default
-`show`, `retry` and `cancel` locate the task through the owners' task lists,
-including when its old source has been removed. JSON output is one object keyed by `global` and `cn`;
-each entry contains `home` and `result`, or `home` and `error`. An absent
-distribution is omitted. No matching source is an error; a task query with no
-matching task is an error; listing with no selected target home present returns `{}`.
-A failure in one
-distribution is reported while the other is attempted. Cancellation stops the
-remaining imports. Overall exit is 1 for any failed distribution, otherwise 2
-for any partial result, 0 for success, or 130 when cancelled. Explicitly scoped
-commands retain their single-home JSON result.
-
-Inspect, run and retry require stopped legacy writers. Run and retry also require
-closed native clients and use normal verified shutdown to settle an existing target
-daemon. Without `--source-stopped`, a terminal shows the resolved homes and asks
-once for all selected sources. Declining exits 130; scripts must supply the flag.
-Source/target overlap is rejected before target access. Migration performs the data
-conversion offline under the native store lease; it does not start a daemon.
-The CLI binds `TARGET/rust/dimcode.sqlite`, matching its normal profile. Queries
-and inspection do not open that database. Disposal drains accepted work before
-exit. There is no persistent Migration selection or automatic trigger. Imported
-business configuration takes effect through normal feature loading.
-
-Open imported Global data with `dim --home ~/.dim`; the ordinary default home
-does not switch to Global. `dima` opens its imported CN data in its ordinary
-alpha home.
-
-```text
-$ dim migration
-Source: /Users/me/.dim/v2
-Target: /Users/me/.dim
-Source: /Users/me/.dimcode/v2
-Target: /Users/me/.dimcode
-Close legacy and native clients using these homes. Continue? [y/N] y
-<fixed progress panel; see Migration terminal presentation>
-Migration completed
-Task: <task-id>
-Full report: dim migration show <task-id> --home /Users/me/.dim
-
-$ dima migration
-Source: /Users/me/.dimcode/v2
-Target: /Users/me/.dimcode-alpha
-Close legacy and native clients using these homes. Continue? [y/N] y
-<fixed progress panel; see Migration terminal presentation>
-
-$ dim migration inspect --home /tmp/dim-new --source /tmp/dim-old --source-stopped
-{ "database": "dimcode.sqlite", "tables": { ... }, "issues": [] }
-
-$ dim migration run --home /tmp/dim-new --source /tmp/dim-old --source-stopped --json
-{ "task": { "id": "...", "status": "partial", ... }, "objects": [ ... ] }
-
-$ dim migration show <task-id> --home /tmp/dim-new
-$ dim migration retry <task-id> --home /tmp/dim-new --source-stopped --json
-$ dim migration cancel <running-task-id> --home /tmp/dim-new
-$ dim migration list --home /tmp/dim-new
-```
-
-The [Migration plugin](plugins/Migration.md#终端展示) owns the fixed terminal
-progress panel and summary. Interactive run/retry displays that panel and finishes
-with a compact summary and report command. `--json` suppresses progress and prints
-the complete JSON on stdout; non-interactive output also remains JSON, with at most
-one stderr notice per step. Queries keep their JSON results. Exit codes are 0 for complete, 2 for partial, 1 for failure and 130 for
-settled cancellation. A partial report names failed, conflicting, deferred and
-unsupported objects and omitted fields. Ctrl+C requests cancellation and waits
-for accepted writes; a second process can use `cancel TASK`. Retry
-requires the stopped acknowledgement again, accepts a moved source path and keeps
-the prior report. Querying results does not require Migration to remain loaded.
-
-Client preference replacement requires stopped clients. Existing values and
-recorded clears remain unchanged. Ambiguous interrupted file writes are reported
-as conflicts; retry does not replay them over later user changes.
+### Interactive shell input
 
 P1 shell prefixes apply only to interactive input. Their execution, recording,
 progress, cancellation and lifetime follow [ShellInput](plugins/ShellInput.md).
@@ -1818,24 +1715,6 @@ provider editor or Session deletion/fork. `dimcode export` is the
 [Timeline export](appserver/timeline-export.md) (ADR 005 D3): every final model
 request is a `model/call` line in it; the request snapshot filters of the
 feature list are not implemented.
-
-## Update dialog
-
-The existing update dialog uses the same actions in fullscreen and scrollback.
-It fits the available columns and rows: long version, command and error text
-wraps, with Up/Down scrolling when needed. The title and action row remain
-visible. If the actions do not fit on one row, show the focused action and its
-index; Left/Right and Tab/BackTab still cycle all actions, Enter confirms and
-Esc closes. Wide terminals retain the existing confirmation layout when it fits.
-
-```text
-+- Update available --------+
-| Version 0.12.0-alpha.124  |
-| is available (you have   |
-| > Later 3/3              |
-| Left/Right Tab Enter Esc |
-+----------- Up/Down 1-2/7-+
-```
 
 ## Terminal interaction
 
@@ -2389,10 +2268,10 @@ ACP, Hooks and Web use the same preset policy contract. Web execution settings r
   An existing Session never reads it again: its `SessionConfig` is fixed at creation.
 - Ordering, batches, interruption, reload: none; it is read once at creation and is not an event.
 - Owner: App Server (Sessions service and the `permission` Settings owner); tracked in
-  [#257](https://github.com/arcships/dim/issues/257).
+  #257.
 
 **R2. Agent members follow the leader branch's current policy.**
-- Owner: Collaboration; tracked in [#257](https://github.com/arcships/dim/issues/257).
+- Owner: Collaboration; tracked in #257.
 - Contract, sampling order, failure and reuse behavior are owned by
   [member permission inheritance](subagent-tool-approval.md#2-permission-inheritance).
 - CLI permission controls update their target branch only. They do not enumerate members or
@@ -2564,7 +2443,7 @@ new numbered list printed after each, two removals in a row where the second num
 list the first printed, the "always" prompt with a prefix rule, a conflict retry, a failed write
 that falls back to answering once, an existing rule that is not written again, Ctrl+C during the
 write that abandons the rule, and a command with a separator that is not offered "always". Flows against the built App
-Server (run by CI with `DIM_TEST_APP_SERVER`) should check that `exec --permission full-access` runs a
+Server (set `DIM_TEST_APP_SERVER`) should check that `exec --permission full-access` runs a
 process tool without a question, that default `exec` still exits 3, that `exec resume
 --permission` changes the resumed branch, and that "always" writes an exact rule after which the
 identical call runs without asking, until `/permissions remove` deletes it.

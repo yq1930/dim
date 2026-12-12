@@ -1,11 +1,11 @@
 # Request delta storage (native format v17)
 
-Status: Implemented in [#224](https://github.com/arcships/dim/pull/224), native format v17. Implementation corrected
+Status: Implemented in #224, native format v17. Implementation corrected
 four statements, each where it applies: preparation also serializes the new nodes (§6.1), a request row serializes its
 event without the request content (§6.1, §6.3), one reader serves a whole validation pass (§7.1, §7.2), and acceptance
 thresholds are measured rather than asserted (§18). Phase 2 of
-[#193](https://github.com/arcships/dim/issues/193), as agreed in the issue's latest comment. Phase 1, a bounded content
-cache shared across the pages of a read, merged as [#213](https://github.com/arcships/dim/pull/213); phase 3 is a
+#193, as agreed in the issue's latest comment. Phase 1, a bounded content
+cache shared across the pages of a read, merged as #213; phase 3 is a
 separate runtime proposal (§15). Owner lane: Agents/storage (yyhhyyyyyy). Reviewers: zerob13, eric8810. Scope: inside
 the native `TimelineStore` implementation (`SqliteTimelineStore`,
 [timeline.rs](../../../crates/dim-app-server/src/storage/timeline.rs) and

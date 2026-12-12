@@ -356,7 +356,7 @@ tokio::select! {
 | 阶段 | 工作 | 门槛 |
 | --- | --- | --- |
 | P0 | 升级 `Cargo.toml`（3 个 crate）、`cargo update -p rutis -p rutis-loader -p rutis-bridge`；升级 `runtime/package.json`、三个插件 `package.json` 与 lock 文件（各自 `npm install`）；更新作者版本声明 | `cargo metadata` 可解析；lock 显示 0.15.0 |
-| P1 | 内核事件迁移：serde 派生与载荷改动（D5）、监听器签名（D6）、`on_sync`/`SyncCall`/`Option`（时间线）、`serial(Arc)`、`on_pattern(&)`、移除实例键（D2）、拓扑（D3 的两个契约）。**被 R1 阻塞**（[#362](https://github.com/arcships/dim/issues/362)）：必须先落地 `SkillsCatalog` watch 契约，才能移除第一个 `skills.catalog_changed` 消费方 | `cargo test --workspace --locked`，覆盖受影响流程：时间线批写、工具绑定、Skills、Settings、Session 广播 |
+| P1 | 内核事件迁移：serde 派生与载荷改动（D5）、监听器签名（D6）、`on_sync`/`SyncCall`/`Option`（时间线）、`serial(Arc)`、`on_pattern(&)`、移除实例键（D2）、拓扑（D3 的两个契约）。**被 R1 阻塞**（#362）：必须先落地 `SkillsCatalog` watch 契约，才能移除第一个 `skills.catalog_changed` 消费方 | `cargo test --workspace --locked`，覆盖受影响流程：时间线批写、工具绑定、Skills、Settings、Session 广播 |
 | P2 | bridge/运行时迁移：移除 `.emits(..)`；把两处 `Process::emit` 换成从 agent 上下文使用的 `parallel`（D4）；用一个真实 Node 行的测试确认行加入总线、分支行按 scope 收到事件 | `cargo test --workspace --locked`；Node 相关 profile 测试 |
 | P3 | TypeScript：去掉 `emits: [..]`，把 `await emit` 改为 `parallel`，通过 `t.reported` 断言失败；更新 `docs/typescript-plugin-authoring.md`（版本、事件语义） | `runtime/plugins/*` 插件测试；`runtime/plugin-sdk.test.mjs` |
 | P4 | 工具链与文档：`cargo run --locked -p xtask -- graph` 与 `check`；更新 0.12.1 引用（§8）；在架构文档中记录 scope 规则 | `xtask check`；`node --test scripts/*.test.mjs` |
@@ -433,7 +433,7 @@ D4/D6/D5 片段中的 API 映射按原样可编译；(b) §4 的 scope 规则成
 
 ## 10. 需要上报给机制所有者的需求
 
-### R1 —— `SkillsCatalog` 所有者状态 watch（阻塞 P1，[#362](https://github.com/arcships/dim/issues/362)）
+### R1 —— `SkillsCatalog` 所有者状态 watch（阻塞 P1，#362）
 
 - **问题**：Skills Session 行只通过总线事件 `skills.catalog_changed` 得知目录推进；在 0.15 scope
   下该事件在行的上层发出，行收不到，因而不再刷新。
@@ -444,7 +444,7 @@ D4/D6/D5 片段中的 API 映射按原样可编译；(b) §4 的 scope 规则成
 - **顺序影响**：对 Timeline、存储与装配无影响。唤醒仍是合并式的、发布后生效：该行已把首次更新
   推迟到 `SessionLifecycle::activated()`。
 - **所有者与 issue**：`dim-agent-capabilities` 的 `SkillsCatalog`：
-  [#362](https://github.com/arcships/dim/issues/362)。在它落地前，P1 保留事件。
+  #362。在它落地前，P1 保留事件。
 
 本次升级没有其他机制是 0.15 缺失的：host→row 分发使用 App Server 已持有的 agent 上下文（D4），
 工具 watch 已存在（D3.1）。

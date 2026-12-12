@@ -71,4 +71,3 @@ pub mod timeline_panel;
 pub mod title;
 pub mod transcript;
 pub mod tui;
-pub mod upgrade_dialog;

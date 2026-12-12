@@ -1,6 +1,6 @@
 # Permission 命令规则
 
-状态：已实现（实现中发现的修正见 [§12](#12-实现说明)）。路线图项 F2（[#73](https://github.com/arcships/dim/issues/73)）。
+状态：已实现（实现中发现的修正见 [§12](#12-实现说明)）。路线图项 F2（#73）。
 总体设计：[§3 命令规则行](../overview.md#3-基于现有机制的集成)与
 [附录 B.1 Permission 行](../overview.md#b1-session-与分支-capability)。作用域：
 [ADR 002](../../adr/002-plugin-scope.md)（对现有分支级 Permission 的补充，存储归 App Server 内的所有者）与
@@ -222,7 +222,7 @@ allow 规则不能解除预设拒绝或文件检查，deny 规则在所有预设
 
 ### 5.4 "总是允许"（客户端流程）
 
-由 CLI 权限控制交付（[#257](https://github.com/arcships/dim/issues/257)；[CLI 设计](../cli-commands.md#总是允许)）。
+由 CLI 权限控制交付（#257；[CLI 设计](../cli-commands.md#总是允许)）。
 
 ```
  客户端                         PermissionRules             Approval
@@ -315,7 +315,7 @@ allow 规则不能解除预设拒绝或文件检查，deny 规则在所有预设
 1. **项目规则：** 拒绝，不是暂缓。只有用户作用域来源，没有项目文件（[§10.1](#101-遗留规则类型)）。
 2. **按工作区的用户规则：** 拒绝。同一份用户列表适用于每个工作区（[§10.1](#101-遗留规则类型)）。
 3. **通配、glob、正则或 shell 解析器：** 拒绝。按词的 `exact`/`prefix`，`*` 是普通词，加分隔字符
-   检查（§5.1）；只有迁移把结尾的 `*` 映射为 `prefix`（[§10.1](#101-遗留规则类型)）。
+   检查（§5.1）（[§10.1](#101-遗留规则类型)）。
 4. **`ask` 规则：** 拒绝。规则只决定 `allow` 或 `deny`；询问是预设的选择
    （[ADR 018](../../../adr/018-permission-is-the-preset.md)、[§10.1](#101-遗留规则类型)）。
 5. **专用方法与 S8b 的 `settings.read`/`settings.update`：** 在设计 S8b 时决定；F2 保留
@@ -323,14 +323,12 @@ allow 规则不能解除预设拒绝或文件检查，deny 规则在所有预设
 6. **绑定：** 按配置在 Session 级绑定端口 `Keyed<CommandRulesHost>`（§4.2），不依赖进程服务；
    现有测试不变。
 7. **范围：** F2 只做服务端：规则来源、Permission 检查、管理方法和流程测试。CLI `/permissions` 面板和
-   "总是"选项属于 F6（CLI），作为它承接的需求（§5.4、§8）；CLI 已在 [#257](https://github.com/arcships/dim/issues/257) 交付。
+   "总是"选项属于 F6（CLI），作为它承接的需求（§5.4、§8）；CLI 已在 #257 交付。
 
 ### 10.1 遗留规则类型
 
 遗留命令权限有三种本来源不支持的行为：按项目或工作区限定作用域的规则、通配或正则模式，以及带
-`defaultAction` 的 `ask` 决定。它们都按当前合同被拒绝。迁移导入器
-（`crates/dim-migration/src/settings/permissions.rs`）是遗留 home 的唯一入口，它保留的唯一遗留模式形式是
-把结尾的 `*` 当作 `prefix`。
+`defaultAction` 的 `ask` 决定。它们都按当前合同被拒绝。Lacus 不从旧版 `permissions.json` 导入规则。
 
 | 遗留类型 | 决定与用户可见效果 | 归属 |
 | --- | --- | --- |
@@ -348,17 +346,8 @@ allow 规则不能解除预设拒绝或文件检查，deny 规则在所有预设
 ADR。
 
 **优先级与匹配。** 顺序是 §5.2：`disallowedTools`、命中的 deny 规则、文件门禁、`allowedTools`、预设，最后
-由命中的 allow 规则回答剩余的工具问题。列表顺序和模式具体程度都没有意义；deny 规则优先于 allow 规则。迁移
-导入器只在决定一条规则是否有原生等价物时评估遗留具体程度顺序，所以 `deny git *` 加 `allow git push *`
-（遗留胜者是 allow）不会被导入；该顺序本身也不恢复。匹配仍按词，只有简单命令能命中 `allow`（§5.1）；`deny`
+由命中的 allow 规则回答剩余的工具问题。列表顺序和模式具体程度都没有意义；deny 规则优先于 allow 规则。匹配仍按词，只有简单命令能命中 `allow`（§5.1）；`deny`
 对命令被分隔后的每一段检查。
-
-**现有配置。** 遗留 `permissions.json` 只由迁移导入器读取。它把结尾的 `*` 映射为 `prefix`，精确模式
-映射为 `exact`，并保留 `allow`/`deny`。除结尾 `*` 之外的任何 `*` 都会让整个文件不受支持：导入器记录
-`unsupported("permissions.json", … "no command rules are applied")`，不应用任何命令规则，因此连有效的同级
-规则也不会被导入。按规则来看，空模式、`ask` 规则、含分隔字符的模式，以及遗留胜者是 allow、或 `ask` 胜过
-非 `ask` 的规则，都报告为 `unsupported`；不写入近似结果，依赖被拒规则的规则也一并拒绝。`defaultAction`
-报告为 unsupported，不转成预设。原生 `permission` 来源没有这些字段。
 
 **已知损失与替代。** 前两种拒绝都有替代：一份用户列表替代按工作区列表，`exact`/`prefix` 替代模式捷径。
 按命令的 `ask` 没有替代：[ADR 018](../../../adr/018-permission-is-the-preset.md) 让预设成为唯一控制并移除了

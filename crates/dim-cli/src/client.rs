@@ -62,12 +62,8 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Where the Web workspace's files are, when they are installed: the
-/// `DIMCODE_WEB_ASSETS` directory (the npm wrapper names the installed
-/// `dimcode-web` package's, `./dev` and frontend development name their
-/// own), else `web/` beside the executable's `bin/` (a native archive
-/// unpacked next to it), else `web/` in the product home. A directory
-/// counts when it holds `index.html`.
+/// Lacus.app supplies Resources/web through `DIMCODE_WEB_ASSETS`. The CLI
+/// also looks for web/ beside bin/ and in the product home.
 pub fn web_assets(executable: &Path, home: &Path) -> Option<PathBuf> {
     web_assets_in(std::env::var_os("DIMCODE_WEB_ASSETS"), executable, home)
 }
@@ -107,15 +103,9 @@ fn default_plugins(executable: &Path) -> Option<PathBuf> {
 /// two sentences without their full stops; `None` for any other failure. A
 /// daemon started with no frontend while the CLI now finds one beside the
 /// executable or in `DIMCODE_WEB_ASSETS` keeps serving without it until it
-/// restarts; otherwise a released build installs this version's with
-/// `dimcode web install`, while a build from source, which has none
-/// published, is pointed at `DIMCODE_WEB_ASSETS` or the embedded-web build.
+/// restarts.
 pub fn web_hint(error: &crate::Error, executable: &Path, home: &Path) -> Option<(String, String)> {
-    let install = if crate::version::RELEASE {
-        "Install it with `dimcode web install`".to_owned()
-    } else {
-        "Set DIMCODE_WEB_ASSETS to a frontend built from this source, or build the App Server with the embedded-web feature".to_owned()
-    };
+    let install = "Set DIMCODE_WEB_ASSETS to a frontend built from this source, or build the App Server with the embedded-web feature".to_owned();
     match app_error(error)? {
         "web_assets_missing" if web_assets(executable, home).is_some() => Some((
             "The Web workspace was installed after the daemon started".into(),

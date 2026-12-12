@@ -1,12 +1,12 @@
 # SessionStore Session 删除、清理与分叉
 
-状态：已实现。路线图工作项 S5c（[#61](https://github.com/arcships/dim/issues/61)、
-[#97](https://github.com/arcships/dim/pull/97)），在 S5a（[#59](https://github.com/arcships/dim/issues/59)）及其设计
-[Session 文件](session-files.md) 之后，连同 [#127](https://github.com/arcships/dim/issues/127)（Collaboration）。§16 列出实现中的改动。
+状态：已实现。路线图工作项 S5c（#61、
+#97），在 S5a（#59）及其设计
+[Session 文件](session-files.md) 之后，连同 #127（Collaboration）。§16 列出实现中的改动。
 总体设计：[附录 B.2](../overview.md#b2-app-server-进程插件) 的 Rpc、Agents 与 SessionStore 行。作用域：
 [ADR 002](../../adr/002-plugin-scope.md) 进程作用域，位于现有的 Agents 与 SessionStore 插件内，另加两个 Rpc 内建方法。
 使用方：通过 `session.delete` 和 `session.fork` 调用的客户端，以及 CLI 的 `dimcode session` 命令（F6，
-[#77](https://github.com/arcships/dim/issues/77)）。
+#77）。
 
 ## 1. 概要
 
@@ -153,7 +153,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | 提交之后、回复之前 | 无行 | 目录已无；S 的文件无所有者 | 客户端重试时本库已无行，不移除目录，得到 `{deleted: false}` 并再次安排清扫；否则由 S5a 的下一次触发（另一次删除，或之后某一代的第一次写入）移除文件 |
 | 清扫期间 | S5a 的状态 | — | [Session 文件 §6](session-files.md) 的崩溃恢复表 |
 
-**为什么目录在提交之前移除。** S 自己的 `command-output/<S>/` 目录没有自己的行（只有其中的文件可能有）。行删除之后，孤立的目录只能靠列出 `command-output/` 找到，而这个目录由同一数据库目录下的所有数据库共用（一个目录下两个 `--database` 文件），列目录无法区分已删除 Session 的目录和另一个存储的目录。先移除目录，任何已提交的删除都不会留下它。本数据库另一个 Session 仍命名的目录保留（ADR 013 D4）：它仍能通过那个 Session 的行找到，下一次删除再移除它。S5a 的文件采用相反的顺序，因为有行记录它们，清扫能找到。FileStorage 的移除原本不同步（[S6](https://github.com/arcships/dim/pull/87)）：断电后，被移除的目录可能重新出现，而之后以 `synchronous=FULL` 提交的事务仍然有效。现在 `remove` 在返回前同步父目录（§14），消除了这个窗口；HostPlatform 对移除的 `.dim/exec` 目录也同步父目录。
+**为什么目录在提交之前移除。** S 自己的 `command-output/<S>/` 目录没有自己的行（只有其中的文件可能有）。行删除之后，孤立的目录只能靠列出 `command-output/` 找到，而这个目录由同一数据库目录下的所有数据库共用（一个目录下两个 `--database` 文件），列目录无法区分已删除 Session 的目录和另一个存储的目录。先移除目录，任何已提交的删除都不会留下它。本数据库另一个 Session 仍命名的目录保留（ADR 013 D4）：它仍能通过那个 Session 的行找到，下一次删除再移除它。S5a 的文件采用相反的顺序，因为有行记录它们，清扫能找到。FileStorage 的移除原本不同步（S6）：断电后，被移除的目录可能重新出现，而之后以 `synchronous=FULL` 提交的事务仍然有效。现在 `remove` 在返回前同步父目录（§14），消除了这个窗口；HostPlatform 对移除的 `.dim/exec` 目录也同步父目录。
 
 **只移除本库有行的 id。** 出于同样的原因，只有本数据库有该 id 的行时，删除才移除它的目录。同一目录下 `a.sqlite` 和 `b.sqlite` 两个守护进程共用 `command-output/`；把 `session.delete {S_b}` 发给前者（例如 CLI 用错了 `--database`）时，它回复 `{deleted: false}`，不能移除仍在后者中运行的 S_b 的输出。这个检查不影响收敛：目录在行之前移除，所以本库没有 S 的行时，也已没有 S 的目录可移除；Agents 的准入门保证同一 id 的两次删除不会交错。因此提交之后的重试什么都不移除，也不需要移除。
 
@@ -194,7 +194,7 @@ Rpc 检查参数和 Session 的协议版本，然后调用 Agents。Agents 负�
 | 协议与调用方 | 与 `session.delete` 相同（§3.1）。源必须属于连接的协议版本，分叉也采用该版本 |
 | `at` | 分叉继承的最后一个 `main` 序号。0 表示不继承任何事件 |
 | 回复 | 分叉发布后的 id 及其 `main` 头部。客户端随后附着 |
-| 没有其他参数 | 没有 `branchId` 或配置字段。分叉的配置就是源的配置（§6.3）。客户端之后用 `session.permission.update` 或 `session.model.update` 修改，与 [#26](https://github.com/arcships/dim/issues/26) 对预设的决定相同 |
+| 没有其他参数 | 没有 `branchId` 或配置字段。分叉的配置就是源的配置（§6.3）。客户端之后用 `session.permission.update` 或 `session.model.update` 修改，与 #26 对预设的决定相同 |
 
 分叉不是幂等的：回复不确定后重试可能再建一个分叉，客户端可在 `session.summaries` 中找到它。
 
@@ -280,7 +280,7 @@ TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree
 | 未结束的轮次、未消费的 Queue 或 Steer 输入、运行中的后台任务 | 不存在：切点是静止点（§6.2） |
 | 未消费的 Append 输入 | 保持待处理，并入 F 中由客户端输入启动的下一次请求 |
 | `main` 创建的分支 | 只有目录，没有事件。F 首次加载时 TimelineTree 在 F 的 `main` 上写 `branch/create-failed`（§6.3） |
-| 已送达但没有结果的 Collaboration 请求 | Collaboration 写出失败结果（`capability reloading`）。重载写出的结果不投递报告输入，因此不启动轮次。它不停止源的成员：重载只停止成员关系以重载中的 Session 为 leader 的成员（[#127](https://github.com/arcships/dim/issues/127)，§14） |
+| 已送达但没有结果的 Collaboration 请求 | Collaboration 写出失败结果（`capability reloading`）。重载写出的结果不投递报告输入，因此不启动轮次。它不停止源的成员：重载只停止成员关系以重载中的 Session 为 leader 的成员（#127，§14） |
 | 报告输入在切点之后的 Collaboration 结果 | F 保留结果但没有它的报告：重载不投递报告，与源在这段窗口内崩溃后相同。不会启动任何工作；模型仍可用 `agent` 工具读取结果 |
 | 生效中的目标（Goal，P5） | Goal 的 A11（§14） |
 
@@ -319,7 +319,7 @@ TimelineTree 以 `branch/resume` 打开已有事件的根分支（[timeline_tree
 
 - **事件 id。** 复制的事件保留原 id。事件由所属 Session 和 id 共同标识：存储按 Session 检查 id，并按 `(session_id, event_id)` 建索引。换新 id 就要改写所有引用它们的地方：`input_id`、`call_event_id`、压缩游标、before 轨迹、快照锚点和 Collaboration 的操作 id。
 - **其他 id。** 分支、轮次、请求、调用、任务和审批 id 都保留，它们同样按 Session 划分。复制来的任务 id 指向一个在切点处已经结束的任务（§6.2）：BackgroundExec 从复制来的事实重建它，`session.exec.stop` 返回它记录的结果，不停止任何东西。
-- **`submission_id`。** 它随 `input/message` 复制，`session.input_lookup` 读取 F 的历史，因此能在 F 上找到复制来的输入。[#32](https://github.com/arcships/dim/issues/32) 决定把该字段留在事件中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉不需要为它另设记录。
+- **`submission_id`。** 它随 `input/message` 复制，`session.input_lookup` 读取 F 的历史，因此能在 F 上找到复制来的输入。#32 决定把该字段留在事件中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉不需要为它另设记录。
 - **来源。** F 不记录源：没有列，`session/forked` 也不带数据。目前没有任何决定使用它；Session 访问 A.3 规定 Session 的来源（`createdBy`）在有使用方时连同其格式决定一起加入。
 - **路径。** Session 文件和命令输出通过所有者行共享，只要还有所有者就有效（S5a、ADR 013）。F 复制来的工具结果引用 `command-output/<S>/…` 和 `.dim/exec/<S>/<branch>/…`；分叉复制来的输出行让 F 在 S 删除后读取当前内容，删除时只要 F 仍命名该路径下的文件就保留目录。命令输出日志在分叉后可能继续增长；F 读取当前内容。时点副本是另一个问题。
 
@@ -381,7 +381,7 @@ S5c 中被否决：在 S 的分叉都删除之前保留 S 的命令输出。ADR 
 | 命令输出移除、行删除、分叉事务 | SessionStore 的 Rust 方法 | Agents |
 | Session 文件的行与清扫 | SessionStore（S5a） | `sessionFiles.put`、`delete_session` |
 
-**S2（[#62](https://github.com/arcships/dim/issues/62)）。** S2 的 `sessions.launch` 由 profile 和以启动方为上限的策略创建 Session，不从切点创建。Agents 为两者保留同一条创建路径：预备创建，`session.create` 和 `launch` 的预备步骤是 `create_owned_session`，分叉的预备步骤是分叉事务。S2 不为 `sessions` 加分叉方法。以后若加 `sessions.fork`，它调用 `AgentIndex::fork`，并像 `launch` 那样以启动方为上限限制复制来的策略，因为进程调用方不能得到比启动方更宽的预设。
+**S2（#62）。** S2 的 `sessions.launch` 由 profile 和以启动方为上限的策略创建 Session，不从切点创建。Agents 为两者保留同一条创建路径：预备创建，`session.create` 和 `launch` 的预备步骤是 `create_owned_session`，分叉的预备步骤是分叉事务。S2 不为 `sessions` 加分叉方法。以后若加 `sessions.fork`，它调用 `AgentIndex::fork`，并像 `launch` 那样以启动方为上限限制复制来的策略，因为进程调用方不能得到比启动方更宽的预设。
 
 ## 10. 权限（ADR 003）
 
@@ -394,7 +394,7 @@ S5c 中被否决：在 S 的分叉都删除之前保留 S 的命令输出。ADR 
 
 ## 11. 资源节点（P3）
 
-S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正在重载或已关闭时第 3 步失败，删除随后重试。在 P3 的资源节点上，第 3 步在该节点的 FileStorage 上执行，节点不可用时删除失败于节点不可用。删除能否照常提交、把目录留给该节点自行对账，在 P3 中随按资源节点查找（[#38](https://github.com/arcships/dim/issues/38)）一起决定：一个资源节点只服务一个控制节点，所以在那里列目录能确定条目的归属，这与共用的数据库目录不同。
+S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正在重载或已关闭时第 3 步失败，删除随后重试。在 P3 的资源节点上，第 3 步在该节点的 FileStorage 上执行，节点不可用时删除失败于节点不可用。删除能否照常提交、把目录留给该节点自行对账，在 P3 中随按资源节点查找（#38）一起决定：一个资源节点只服务一个控制节点，所以在那里列目录能确定条目的归属，这与共用的数据库目录不同。
 
 ## 12. 对其他文档的修改
 
@@ -438,11 +438,11 @@ S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正�
 | --- | --- | --- |
 | FileStorage | `remove` 在报告成功之前同步被移除条目的父目录（条目原本就不存在时也同步），同步失败时返回 `Unsynced`。Windows 没有目录同步，与 `replace` 一样依赖 NTFS 元数据日志。用于让删除的移除在提交之前落盘（§4） | 已在 S5c 中实现（[FileStorage](../../../architecture/rust-agent/plugins/FileStorage.md#listing-and-removal)） |
 | Loop、InputQueue、BackgroundExec | 作用于固定前缀的只读静止点检查：没有未结束的轮次，没有等着驱动轮次的 Queue 或 Steer 输入，每个后台任务都已结束且其唤醒已发出（§6.2）。某个能力的重载规则以后要从其他事实开始工作时，就把这些事实加入检查，分叉因此始终不会开始任何工作 | 已在 Agents 中实现，读取这些能力的公开事实，不改动它们（§16 D1）。它们的所有者保留这些事实；某条重载规则以后要从其他事实开始工作时，扩展 [agents.rs](../../../../crates/dim-app-server/src/agents.rs) 中的 `RestPoint`。实现中发现、留给 BackgroundExec 所有者的问题：它的 `rebuild` 沿用了更早一代的分支关闭（`session.close` 或正常关机）留下的 `closing`，因此恢复之后不会重新发出崩溃中丢失的唤醒。`RestPoint` 像实时唤醒那样把这个标志限定在本代之内，所以落在这样的 `exec/ended` 与其唤醒之间的切点会被拒绝 |
-| Collaboration | 分支重建时，已送达但没有结果的请求以失败结算；只有成员关系指明本 Session 是 leader 时才停止该成员。一般地，重载结算只处理本 Session 持有的资源。原先重建会停止事实中指名的任何已加载 Session（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 的 `rebuild`），因此分叉一个 leader 会停止源的成员 | 已实现（[#127](https://github.com/arcships/dim/issues/127)）。#127 之前，这种重载会停止已加载的该成员；现在成员自身重载规则启动的工作会继续运行，leader 已把请求结算为失败，成员发给 leader 分叉的 `agent` 消息因没有成员关系而被拒绝（`TeamMemberNotFound`）（[#97 评审](https://github.com/arcships/dim/pull/97)）。重启后 Team 保留：关系由存储的 leader 重建（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）。验收第 7 条 |
-| Goal（P5，[#69](https://github.com/arcships/dim/issues/69)） | 复制来的目标不得在 F 中驱动轮次，也不是 F 的目标。分叉在其事务中、复制来的事实之后写 `session/forked`（§6.5）；Goal 从该事实之后折叠 `main`，并对复制来的生效目标清除一次（[Goal](../plugins/Goal.md) A11） | 随 Goal 验收实现（[#209](https://github.com/arcships/dim/pull/209)） |
-| S5b（[#60](https://github.com/arcships/dim/issues/60)） | 标题元数据行在删除事务中删除，分叉不复制 | 已在 S5b 实现（[#96](https://github.com/arcships/dim/pull/96)，[标题元数据 §9](session-title-metadata.md#9-生命周期)） |
-| [#32](https://github.com/arcships/dim/issues/32) | `submission_id` 移出 `input/message` 后，分叉在其事务中复制切点及之前输入的幂等记录，让 `session.input_lookup` 在分叉上继续能回答复制来的输入 | 不需要：#32 把该字段留在 `input/message` 中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉随事件复制它 |
-| F6（[#77](https://github.com/arcships/dim/issues/77)） | `dimcode session delete`，以及按时间或数量清理并预览，由 `session.summaries` 和 `session.delete` 组合（§5.1） | F6 的设计 |
+| Collaboration | 分支重建时，已送达但没有结果的请求以失败结算；只有成员关系指明本 Session 是 leader 时才停止该成员。一般地，重载结算只处理本 Session 持有的资源。原先重建会停止事实中指名的任何已加载 Session（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 的 `rebuild`），因此分叉一个 leader 会停止源的成员 | 已实现（#127）。#127 之前，这种重载会停止已加载的该成员；现在成员自身重载规则启动的工作会继续运行，leader 已把请求结算为失败，成员发给 leader 分叉的 `agent` 消息因没有成员关系而被拒绝（`TeamMemberNotFound`）（#97 评审）。重启后 Team 保留：关系由存储的 leader 重建（[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)）。验收第 7 条 |
+| Goal（P5，#69） | 复制来的目标不得在 F 中驱动轮次，也不是 F 的目标。分叉在其事务中、复制来的事实之后写 `session/forked`（§6.5）；Goal 从该事实之后折叠 `main`，并对复制来的生效目标清除一次（[Goal](../plugins/Goal.md) A11） | 随 Goal 验收实现（#209） |
+| S5b（#60） | 标题元数据行在删除事务中删除，分叉不复制 | 已在 S5b 实现（#96，[标题元数据 §9](session-title-metadata.md#9-生命周期)） |
+| #32 | `submission_id` 移出 `input/message` 后，分叉在其事务中复制切点及之前输入的幂等记录，让 `session.input_lookup` 在分叉上继续能回答复制来的输入 | 不需要：#32 把该字段留在 `input/message` 中（[sessions 服务 §6.3](sessions-service.md#提交标识存放在哪里)），分叉随事件复制它 |
+| F6（#77） | `dimcode session delete`，以及按时间或数量清理并预览，由 `session.summaries` 和 `session.delete` 组合（§5.1） | F6 的设计 |
 
 ## 15. 验收（流程测试）
 
@@ -452,7 +452,7 @@ S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正�
 4. §6.5 的几种情况：子分支在切点之后完成时分叉，子分支有未结束的轮次、工具批次和后台任务时分叉，客户端在切点之后给子分支发 steer 时分叉。每种情况下 F 的子分支都没有事件；客户端给 F 提交输入之前，F 不记录任何 `turn/start`、模型调用、工具执行或 `exec/started`；源的子分支不受影响地继续。
 5. 分叉的 `SessionConfig` 文本与源相同，包括 `"interactive": false`。切点之前在源上设置的权限预设和模型就是 F 的预设和模型。
 6. `at` 超过头部、位于批次内部、不在上下文边界或不是静止点（在轮次之内、有未消费的 Queue 或 Steer 输入、有运行中的后台任务或其唤醒未消费），源未知，以及 v2 连接：分叉都被拒绝，什么都没创建。
-7. 在 leader 对成员的请求未结束时分叉：F 记录失败结果，不投递报告输入，不启动轮次，源的成员继续运行（[#127](https://github.com/arcships/dim/issues/127)）。
+7. 在 leader 对成员的请求未结束时分叉：F 记录失败结果，不投递报告输入，不启动轮次，源的成员继续运行（#127）。
 8. 分叉后删除源：F 能加载并读取它的 Session 文件；删除 F 后文件被移除。对同一源的删除与分叉竞争：要么 F 带着文件存在，要么分叉失败于 `session_closed`；绝不会出现没有文件的分叉。
 9. 在一次性存储上：命令输出目录已不在但行还在的 Session 能加载，随后删除能完成；删除提交后留下的无所有者文件行在下一代的第一次写入时被清扫。
 10. 关闭了一个已加载 leader 之后、因其命令输出无法移除而失败的删除，回复 -32603，leader 的行都在；本进程内不再列出、不再加载 leader，它的成员仍是一个 Session。重启后 leader 照常加载，重试即可删除（D5）。
@@ -472,8 +472,8 @@ S5c 与 S5a 一样只实现控制节点。在控制节点上，FileStorage 正�
 | D2 | `session.fork` 需要原生存储。没有原生存储的守护进程（不带 `--database` 的 mock 配置）不在 `hello.features` 中列出它，并回复 `unknown_method`（"Method requires native storage"）。`session.delete` 在那里同样与 `session.create` 一起列出；没有存储时它关闭 Session 并将其遗忘 | 分叉复制的是存储的行；内存中的 Timeline 没有可供复制的 SessionStore |
 | D3 | `session.delete` 对不是单一路径分量的 `sessionId` 回复 `session_invalid_input`。空 `sessionId` 会更早被拒绝：在每个 Session 方法共享的边界上回复 `invalid_params`（"sessionId must not be empty"）；路径分量规则覆盖其余 id。Agents 在取得任何准入状态之前检查它；删除若在该 id 下既没有找到已加载的 Session 也没有找到存储的行，就不为它保留槽位；对 Agents 不认识的 id 执行 `session.close` 也不保留 | 这个 id 构成 `command-output/<id>`。Session id 是 UUID；否则像 `<S>/.` 这样的 id 会移除 S 的命令输出，却不删除任何行。没有后两条规则，删除或关闭任意不存在的 id 都会各留下一个槽位，没有上限 |
 | D4 | 分叉事务不再检查切点：它复制 `main` 截至 `at` 的行，运行时在构建分叉时校验这些行。校验失败的副本和任何失败的创建一样被回滚 | Agents 已在源上检查过切点（已发布的头部、批次末尾、上下文边界、静止点），而切点及之前的行不会改变；在事务中再检查一次，只会重复每次构建都会执行的校验 |
-| D5 | 关闭之后失败的删除让 S 在本进程内保持关闭，与 `session.close` 相同；而不是释放 S 的槽位、让 S 在下次使用时加载（第 6 步、§3.5） | 这次关闭是业务关闭：S 的各能力已结算其工作，Collaboration 也已结束指向 S 的关系，它对每个关闭的 Session 都这样做。再加载 S，会运行一个联系不到成员的 leader，而按 #127 它重载时也不停止任何成员（[#97 评审](https://github.com/arcships/dim/pull/97)）。槽位保持关闭时，失败留下的就是 `session.close` 本来就会产生、各所有者都已处理的状态；要让 Collaboration 区分删除的关闭与其他关闭，就得在 Agents 中加删除状态，并为一条失败路径加一个通知。重试不需要加载，重启后 S 照常加载，与任何已关闭的 Session 一样 |
-| D6 | 预备创建（`session.create`、成员创建、`session.fork`）从其准备步骤提交行之前起持有新 id 的准入门，直到 Session 发布、协议版本记下为止（`AgentIndex::admit`）；失败的创建不保留槽位 | Session 的行从提交起就会被列出，而运行时仍在构建它。跳过构建中 Session 的删除可能在构建读取分支之后提交，构建随后会发布一个没有行的已加载 Session，其追加违反外键；分叉还会把已删除 id 的协议版本重新记下。创建就是一次加载，因此取得恢复所取得的同一个门，删除排在它之后（[#97 评审](https://github.com/arcships/dim/pull/97)） |
+| D5 | 关闭之后失败的删除让 S 在本进程内保持关闭，与 `session.close` 相同；而不是释放 S 的槽位、让 S 在下次使用时加载（第 6 步、§3.5） | 这次关闭是业务关闭：S 的各能力已结算其工作，Collaboration 也已结束指向 S 的关系，它对每个关闭的 Session 都这样做。再加载 S，会运行一个联系不到成员的 leader，而按 #127 它重载时也不停止任何成员（#97 评审）。槽位保持关闭时，失败留下的就是 `session.close` 本来就会产生、各所有者都已处理的状态；要让 Collaboration 区分删除的关闭与其他关闭，就得在 Agents 中加删除状态，并为一条失败路径加一个通知。重试不需要加载，重启后 S 照常加载，与任何已关闭的 Session 一样 |
+| D6 | 预备创建（`session.create`、成员创建、`session.fork`）从其准备步骤提交行之前起持有新 id 的准入门，直到 Session 发布、协议版本记下为止（`AgentIndex::admit`）；失败的创建不保留槽位 | Session 的行从提交起就会被列出，而运行时仍在构建它。跳过构建中 Session 的删除可能在构建读取分支之后提交，构建随后会发布一个没有行的已加载 Session，其追加违反外键；分叉还会把已删除 id 的协议版本重新记下。创建就是一次加载，因此取得恢复所取得的同一个门，删除排在它之后（#97 评审） |
 | D7 | 分叉事务在复制来的事实之后、`at + 1` 处写 `session/forked`（数据为空）（在 `0` 处分叉不写），按分支自身历史折叠的所有者从它之后开始。此前本设计不写 Timeline 事件，留给 Goal 在首次加载时的回退做法 | 随 Goal A11 决定（#209）：分叉的 Session 从没有目标开始，而边界必须是所有者在分叉发生时写下的事实，这样提交与 F 首次打开之间的崩溃不会丢失它，消费方也像对待任何事件一样据它做决定 |
 
 ## 17. Worktree 使用记录

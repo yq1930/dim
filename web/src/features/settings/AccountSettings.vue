@@ -10,14 +10,13 @@ import { settingsMessages } from "../../i18n/settings"
 import { useSettingsText } from "../../i18n/settings-general"
 import { RpcError } from "../../rpc/client"
 import { readManagement, readReferral, readResetBatches, readUsage, type AccountReferral, type AccountUsage, type ManagementProvider } from "../../rpc/management"
-import { readAck } from "../../rpc/read"
+import { readAccountProviders, readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
 import { useModelsStore } from "../../stores/models"
 import ProviderAuthFlow from "./ProviderAuthFlow.vue"
 import { messageFrom } from "./context"
 import { planPrice, planStatus, usageMeters } from "./plan"
 
-const DIM_ACCOUNT = "dimcode-api-oauth"
 const { t, locale } = useI18n({ messages: settingsMessages })
 const text = useSettingsText()
 const connection = useConnectionStore()
@@ -39,8 +38,7 @@ const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const identity = computed(() => provider.value?.account?.state.identity)
 const signedIn = computed(() => provider.value?.account?.state.authenticated === true)
 const title = computed(() => identity.value?.name || identity.value?.email || t("account"))
-/** The Dim account keeps its own sign-in title; another provider is named by its display name. */
-const signInTitle = computed(() => !provider.value || provider.value.providerId === DIM_ACCOUNT ? t("signIn") : text(`Sign in to ${provider.value.displayName}`, `登录 ${provider.value.displayName}`))
+const signInTitle = computed(() => provider.value?.displayName ? text(`Sign in to ${provider.value.displayName}`, `登录 ${provider.value.displayName}`) : t("signIn"))
 const meters = computed(() => usage.value ? usageMeters(usage.value, { credits: t("credits"), hours: (n) => t("windowHours", { n }), days: (n) => t("windowDays", { n }) }) : [])
 watch([() => provider.value?.providerId, () => identity.value?.issuer, () => identity.value?.subject, signedIn], () => {
   pendingReset.value = undefined
@@ -66,7 +64,11 @@ async function load(): Promise<void> {
         }),
       ])
     }
-    const accountFailure = view.errors.find((e) => e.providerId === DIM_ACCOUNT)
+    let accountFailure = view.errors.find((e) => e.providerId === provider.value?.providerId)
+    if (!provider.value && view.errors.length) {
+      const managed = await connection.client.call("account.providers", {}, readAccountProviders)
+      accountFailure = view.errors.find((e) => managed.some((p) => p.providerId === e.providerId))
+    }
     if (accountFailure) {
       error.value = accountFailure.message
       recoveryProvider.value = accountFailure.providerId

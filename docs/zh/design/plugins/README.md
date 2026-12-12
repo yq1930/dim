@@ -8,14 +8,13 @@
 
 | 插件 | 进程部件 | Session 部件 | 分支部件 | 阶段 / issue |
 | --- | --- | --- | --- | --- |
-| [Migration](../../../design/plugins/Migration.md) | 按需加载的导入任务、来源映射、进度与重试记录；结算后卸载 | — | — | [实施计划](../../../plan/analysis/legacy-migration.md) |
 | [Provider 管理](../appserver/provider-management.md) | 现有 Provider：配置、目录、客户端偏好与管理方法 | — | — | #329 |
 | [Questions](Questions.md) | — | `ask_user` 工具、`session.question.respond`、运行中 `ask_user` 调用的等待者；没有事件 | — | M2；#262 |
 | [Planning](Planning.md) | — | `todo_write` 与 `exit_plan_mode` 工具、`session.plan.*`、`exit_plan_mode` 调用的等待；任务清单与计划模式以带 key 的 `todo:list`、`plan:mode` 块保存 | — | App Server 产品装配 |
 | [ShellInput](ShellInput.md) | — | `shell.*` 方法、命令执行 | — | P1 |
 | [Attachments](Attachments.md) | — | `attachment.put`、Session 文件 | — | P1 |
 | [SessionTitle](SessionTitle.md) | — | 观察首条用户输入的采纳、`session.rename` | — | P1 |
-| [PromptSuggestion](PromptSuggestion.md) | App Server 中的 `PromptSuggestionSettings`：`prompt-suggestion` Settings 来源 | 观察完成轮次的事件、`session.suggestion.request` 与 `session.suggestion.respond`、在途请求与正在显示的提示；没有事件 | — | P1；[#943](https://github.com/arcships/dim/issues/943) |
+| [PromptSuggestion](PromptSuggestion.md) | App Server 中的 `PromptSuggestionSettings`：`prompt-suggestion` Settings 来源 | 观察完成轮次的事件、`session.suggestion.request` 与 `session.suggestion.respond`、在途请求与正在显示的提示；没有事件 | — | P1；#943 |
 | [Goal](Goal.md) | — | `goal_update` 工具、`session.goal.*` | 由 `goal:objective` 与 `goal:status` 块折叠出的目标状态、续跑 | P2 |
 | [Pursuit](Pursuit.md)（Goal 的评审裁判模式） | — | `session.goal.set` 的 `judge` | 由评审分支决定的完成请求；结论输入与 Goal 的结局 | M2；#422 |
 | [Web](Web.md) | — | `web_search`、`web_fetch` 工具 | — | P2；可选包 |

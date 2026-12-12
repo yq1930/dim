@@ -1,7 +1,7 @@
 # Worktree 按需识别与权限继承
 
 Scope: Session 的工作区范围识别，以及跨 Session 保留的 worktree 使用关联。
-Related issue: [#911](https://github.com/arcships/dim/issues/911)。
+Related issue: #911。
 Rules: [设计规则](../architecture/rust-agent/principles.md)、[ADR 002](../adr/002-plugin-scope.md)、
 [插件契约](plugin-contract.md)、[Dim 如何使用 rutis](rutis-usage.md)。
 
@@ -183,7 +183,7 @@ exec cwd=/repo-wt        -> Known root     -> Existing command approval
   返回确认的范围或无关联、不可用、取消；由文件事实消费，不新增 Permission 决策层。
 - **Ordering impact:** 异步探测在现有调用任务中进行；持久关联成功后发布范围，再读取当前
   分支策略。取消、关闭和重载不发布过期结果；Timeline、Dispatcher 和事件格式不变。
-- **Owner / issue:** FileAccessFacts 与 Permission；[#911](https://github.com/arcships/dim/issues/911)。
+- **Owner / issue:** FileAccessFacts 与 Permission；#911。
 
 ### R2. 关联存储与 Session 删除
 
@@ -196,7 +196,7 @@ exec cwd=/repo-wt        -> Known root     -> Existing command approval
 - **Ordering impact:** 关联写入不产生 Timeline 事实；与删除串行协调，已删除或正在删除的
   Session 不能被迟到写入重新关联。native 格式改变须由存储所有者作独立格式决定，遵守
   [存储兼容性契约](appserver/native-storage-format.md)，不在本文预占版本号。
-- **Owner / issue:** SessionStore、Agents；[#911](https://github.com/arcships/dim/issues/911)。
+- **Owner / issue:** SessionStore、Agents；#911。
 
 ### R3. 新进程的工作目录与隔离范围
 
@@ -208,7 +208,7 @@ exec cwd=/repo-wt        -> Known root     -> Existing command approval
   范围，为新进程按当前隔离边界规则构造相应边界，不接受模型直接指定额外授权根。
 - **Ordering impact:** 识别和审批在进程启动前完成；准备失败不启动进程，不重放启动副作用，
   已运行进程保持原边界。没有确认的目录不因命令文本、网络开关或普通 exec 批准而被挂载。
-- **Owner / issue:** WorkspaceTools、ShellSession、HostPlatform；[#911](https://github.com/arcships/dim/issues/911)。
+- **Owner / issue:** WorkspaceTools、ShellSession、HostPlatform；#911。
 
 这些需求改变文件事实、存储和进程准备的业务契约，不要求修改 Timeline、Dispatcher、
 Session/branch 门面、rutis 或 loader。CLI 与 Web 共用宿主判定，不增加各自的 Git 检测。

@@ -1,6 +1,6 @@
 # Pursuit
 
-Status: Implemented ([#422](https://github.com/arcships/dim/issues/422), milestone M2; the maintainer's confirmation is recorded in [§12](#12-ready-confirmation)). §13 is an amendment decided with [#427](https://github.com/arcships/dim/issues/427) and implemented with its line end. Scope: an amendment of [Goal](Goal.md)'s Session and branch parts; no new Capability ([ADR 002](../../adr/002-plugin-scope.md)). Language: Rust, in Goal's crate ([Goal §10](Goal.md#10-implementation)). Depends on: Goal (P5, implemented by [#199](https://github.com/arcships/dim/pull/199)) and C5 ([roadmap](../roadmap.md)); both delivered. Milestone M2, not part of the current plan ([roadmap](../roadmap.md) D3).
+Status: Implemented (#422, milestone M2; the maintainer's confirmation is recorded in [§12](#12-ready-confirmation)). §13 is an amendment decided with #427 and implemented with its line end. Scope: an amendment of [Goal](Goal.md)'s Session and branch parts; no new Capability ([ADR 002](../../adr/002-plugin-scope.md)). Language: Rust, in Goal's crate ([Goal §10](Goal.md#10-implementation)). Depends on: Goal (P5, implemented by #199) and C5 ([roadmap](../roadmap.md)); both delivered. Milestone M2, not part of the current plan ([roadmap](../roadmap.md) D3).
 
 Requirement ([feature list](../../feature-list.md), Agent behavior): keep working toward an explicit objective and record its completion or blockage, **with completion judged by an evaluator instead of the model doing the work**.
 
@@ -163,11 +163,11 @@ Removed from the earlier draft: claim and reopen states, deadline and `evaluatio
 
 ## 12. Ready confirmation
 
-No product decision remained. The maintainer confirmed the design as Ready on 2026-10-26 ([#146](https://github.com/arcships/dim/issues/146)), including the A16 fold exception in [Goal](Goal.md#appendix-e-assumptions) (decided 2026-10-22). It is implemented ([#422](https://github.com/arcships/dim/issues/422)), and [Goal](Goal.md) describes both judges.
+No product decision remained. The maintainer confirmed the design as Ready on 2026-10-26 (#146), including the A16 fold exception in [Goal](Goal.md#appendix-e-assumptions) (decided 2026-10-22). It is implemented (#422), and [Goal](Goal.md) describes both judges.
 
 ## 13. Ending the evaluator (with #427)
 
-Decided with [Timeline branches](../timeline-branches.md) ([#427](https://github.com/arcships/dim/issues/427)), and implemented together with its line end. Until then, §4.2 holds as written. All changes are in Goal's parts.
+Decided with [Timeline branches](../timeline-branches.md) (#427), and implemented together with its line end. Until then, §4.2 holds as written. All changes are in Goal's parts.
 
 | # | Change |
 | --- | --- |

@@ -79,21 +79,19 @@ Every response carries `Content-Security-Policy: default-src 'self'; style-src '
 
 ### 2.4 Assets
 
-The frontend is a separate artifact, `dimcode-web`, not bytes in every `dimcode` executable. `scripts/stage-web.mjs` builds `web/` once per release (`npm ci`, `npm run build`, which runs `vue-tsc`), writes `web/dimcode-web.json` beside the build (`{version, protocolVersion, sourceCommit}`) and packs the same tree as a native archive `dimcode-web-VERSION.tar.gz` and an npm package `dimcode-web`, a platform-independent optional dependency of the `dimcode` wrapper. The entry serves files only from the directory it is given and canonicalizes request paths before opening them; gzip is not pre-applied to directory files.
+[`scripts/build-macos-app.mjs`](../../scripts/build-macos-app.mjs) builds `web/`, writes `web/dimcode-web.json` with `{version, protocolVersion, sourceCommit}` and packages the result in `Lacus.app/Contents/Resources/web`. The entry serves files only from the directory it is given and canonicalizes request paths before opening them; gzip is not pre-applied to directory files.
 
 The App Server takes the directory with `--web-assets DIR`. The CLI finds it, in this order, and passes it when it starts the daemon:
 
 | Source | Set by |
 | --- | --- |
-| `DIMCODE_WEB_ASSETS` | the npm wrapper (the installed `dimcode-web` package's `web/`), or a developer's `vite build --watch` output (`./dev` passes the variable through) |
-| `<executable directory>/../web` | a native archive unpacked beside `bin/` |
-| `<product home>/web` | `dimcode web install`, or a user who unpacked the archive into the product home |
+| `DIMCODE_WEB_ASSETS` | Lacus.app sets this to its bundled `Resources/web` directory. Developers can also use `vite build --watch` output (`./dev` passes the variable through) |
+| `<executable directory>/../web` | a local build with `web/` beside `bin/` |
+| `<product home>/web` | a frontend placed in the product home |
 
 A directory counts when it holds `index.html`. One carrying `dimcode-web.json` with another `protocolVersion` is refused when the entry opens (`web_assets_incompatible`); without any directory, or without `index.html`, `web.open` fails with `web_assets_missing`. A daemon started without `--web-assets` but with `--product-home` looks at `<product home>/web` each time the entry opens, so a frontend installed there while it runs is used without a restart.
 
-`dimcode web install` installs the frontend of the CLI's own version into `<product home>/web`, without a daemon: the Web workspace and the App Server protocol move together for now, so it never installs another version. A build the release flow did not produce has no published frontend to install and refuses before reading the registry; `DIMCODE_WEB_ASSETS` or the embedded-web build provide one built from the same source. It reads `dimcode-web@VERSION` from the npm registry (`https://registry.npmjs.org`, or `DIMCODE_NPM_REGISTRY` for a mirror), downloads `dist.tarball`, verifies it against `dist.integrity` (`sha512-…`), unpacks the package's `web/` beside the target and replaces the previous directory only once `index.html` is there. Running it again repairs or, after the CLI was upgraded, upgrades the frontend in the product home; in a build the release flow produced, when `DIMCODE_WEB_ASSETS` or `web/` beside `bin/` holds a frontend, that one comes first, and the command names it. It is the one place the CLI downloads the frontend; nothing installs it implicitly.
-
-When the entry fails, the CLI says what to do instead of reporting an error. For `web_assets_missing` and `web_assets_incompatible` it is `dimcode web install` in a build the release flow produced, and `DIMCODE_WEB_ASSETS` or the embedded-web build in a build from source, which has nothing published to install; when the CLI itself finds a directory that the daemon lacks, the daemon was started with another source before the frontend was installed, and the CLI says to restart it with `dimcode daemon stop`. The incompatible-version hint names the build with the same label as `--version`. `dimcode web` exits 1 after the hint; TUI `/web` shows it as a notice.
+For `web_assets_missing` and `web_assets_incompatible`, point `DIMCODE_WEB_ASSETS` at a frontend built from the same source or use the embedded build. If the CLI finds a directory that the running daemon lacks, stop the daemon with `dimcode daemon stop` and restart it. `dimcode web` exits 1 after the hint. TUI `/web` shows it as a notice.
 
 For development against the repository checkout, and for a build that must carry the frontend (a single file to copy around), the Cargo feature `embedded-web` of `dim-app-server` (forwarded by `dimcode`) compiles the build in: `build.rs` then runs `npm ci` in `web/` when `package-lock.json` changed and `npm run build` when the frontend sources changed, gzip-compresses the output (fonts and images stay as built) and embeds it, and the entry answers with `Content-Encoding: gzip` or expands the file for a browser that does not accept it. With the feature, a build host without npm fails the build; without it, the build never touches `web/` or npm. A directory, when found, replaces the embedded build either way.
 
@@ -478,7 +476,7 @@ authorization attempt rather than starting another login.
 │ ← Back               │ Providers                    [+ Add]       │
 │ [Search settings   ] │                                            │
 │ Account              │ ┌────────────────────────────────────────┐ │
-│ Appearance           │ │ Dim account        OAuth     Connected │ │
+│ Appearance           │ │ OpenAI Codex       OAuth     Connected │ │
 │ General              │ │ Custom provider    API key   3 models  │ │
 │ Agent defaults       │ │                                        │ │
 │ Providers          ● │ └────────────────────────────────────────┘ │
@@ -505,9 +503,9 @@ Settings owner. Do not expose a generic configuration-file or JSON editor.
 
 | Surface | Existing owner and required behavior |
 | --- | --- |
-| Dim account | `account.providers`, `account.status` and `account.usage`: signed-out, signing-in, signed-in and failure states; identity, available plan, credit, rolling-window and feature usage; refresh and confirmed sign-out |
-| Dim login | Existing `account.login.*` browser and device attempts, including enterprise email; explicit open/copy, pending status, expiry, cancellation and manual browser callback completion. A device attempt's `verificationUriComplete` is drawn as a QR code (dark on white in either theme) beside its code |
-| Lacus account | The managed account of a Lacus build (`lacus-account`): the same account surface and device login, titled with the descriptor's display name; no region choice, since the descriptor names no default directory. It shows the service's login page as a QR code with the attempt's user code and the open and copy actions; a WeChat code (`weixin.qq.com`) is scanned rather than opened, so it shows neither action |
+| Lacus account | `account.providers`, `account.status` and `account.usage` supply sign-in state, identity, plan and usage. The panel offers refresh and confirmed sign-out. The title uses the provider's display name or the localized sign-in label. Show the current provider's error, or the first managed provider error if discovery failed |
+| Sign-in | Follow the provider's declared `account.login.*` methods for browser or device sign-in. Show pending status, expiration and cancellation, with manual callback completion for browser flows. Omit `directory` unless configured. The App Server treats an omitted value as an empty string |
+| Device login | `lacus-account` provides a login page with the user code filled in. Show its `verificationUriComplete` as a QR code beside the user code and offer open and copy. WeChat codes (`weixin.qq.com`) are scan-only |
 | Provider management | `provider.management` is the edit snapshot, including drivers, actions and record version; list configured providers, offer known providers and custom creation, edit connection fields, enable/disable, refresh and confirmed deletion |
 | Models | Existing `provider.models.*` and `provider.preferences.update`: search, enable/disable, create, edit, reset and delete where declared, and restore a deleted default model from the deleted models listed below them (`removedModels`, through `provider.models.reset`); expose supported limits, endpoint, reasoning and service-tier preferences without inventing defaults |
 | Other OAuth providers | Follow the returned account namespace and declared login methods; reuse the existing Codex/Grok account owners rather than treating their credentials as static API keys |
@@ -670,9 +668,7 @@ other.
 
 **Compatibility.** Existing configuration needs no migration: this server serves
 no `web` namespace, so any caller of `web.debug_logging.set` gets
-`unknown_method` and changes nothing, and a legacy CLI `config.json` key
-without a target field is reported as unsupported by the migration with its
-source kept ([Migration](../../crates/dim-migration/src/settings.rs)).
+`unknown_method` and changes nothing.
 `RUST_LOG` and `daemon.log` keep their behavior, and this decision stores
 nothing: no format, revision or protocol change and no new error. The page adds
 no read or write beyond the ones above, so its only write remains the recording
@@ -993,7 +989,7 @@ Runs
 
 ## 5. Build and release
 
-`cargo build`, `./dev` and the CI workspace build need neither Node nor npm: the frontend is not part of the App Server crate unless `--features embedded-web` is given. The PR check builds the frontend once with `scripts/stage-web.mjs` (which type-checks `web/` through `vue-tsc`), and the release workflow runs the same script in its assembly job, so the frontend is built once per release, not once per platform. `collect-release.mjs` takes its `release-web` directory beside the six platform directories, adds `dimcode-web` to the wrapper's optional dependencies, and `publish-npm.mjs` and `check-native.mjs` expect its npm package and native archive ([release packaging](../release/README.md)).
+A normal Rust build skips the frontend. `npm run build --prefix web` runs `vue-tsc` and builds the web assets for a local checkout. For desktop packaging, [the macOS build script](../../scripts/build-macos-app.mjs) creates one frontend for the app and its Linux backends, including the protocol record described in §2.4.
 
 ## 6. Open questions
 

@@ -1,21 +1,11 @@
-# Dim
+# Lacus 插件类型声明
 
-Dim is a Rust coding agent with a terminal scrollback interface.
+私有包 `lacus` 为 TypeScript 插件提供类型声明。插件从 `lacus/plugin` 导入所需的类型，运行时由 Lacus 提供对应服务。
 
-Install with Node.js `^22.19.0 || >=23.11.0` and optional dependencies enabled:
-
-```sh
-npm install -g dimcode
-dim
+```ts
+import type { PluginFiles, Settings, Sessions } from 'lacus/plugin'
 ```
 
-The platform package contains the native CLI and App Server; installation does not download executables or run install scripts.
+参见 [TypeScript 插件编写指南](../docs/typescript-plugin-authoring.md)。
 
-Use `dim --help` for configuration and session commands. Platform packages are built for macOS arm64/x64, Linux arm64/x64 and Windows arm64/x64. Availability depends on verified release artifacts.
-
-TypeScript plugins can import named-service types with
-`import type { PluginFiles, Settings, Sessions, AuxiliaryModel, ToolRegistry, SessionMethods, GuideEntries } from 'dimcode/plugin'`.
-See the [plugin author's guide](https://github.com/arcships/dim/blob/main/docs/typescript-plugin-authoring.md).
-The type-only entry adds no runtime code or plugin registration.
-
-Dim's original source uses MIT. See `NOTICE` for distribution attribution. Native platform packages include `licenses/RUST-THIRD-PARTY-NOTICES.txt`, terminal library licenses under `licenses/grok-build/` and Aimux's license under `licenses/aimux/`. The optional `dimcode-web` package includes `web/THIRD-PARTY-NOTICES.txt`, covering its JavaScript dependencies and Geist fonts under their own licenses. Bundled plugins retain the license files supplied by their npm packages.
+本包派生自 arcships 的 MIT 源码，版权和许可信息见 [LICENSE](../LICENSE) 和 [NOTICE](../NOTICE)。

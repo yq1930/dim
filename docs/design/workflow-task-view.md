@@ -1,12 +1,12 @@
 # Workflows in the CLI task view
 
-Status: **Accepted ([#332](https://github.com/arcships/dim/pull/332)); implemented
+Status: **Accepted (#332); implemented
 in the native CLI**, with the delivery notes in §6. This is the Workflow slice of
-[#264](https://github.com/arcships/dim/issues/264). It extends the accepted
+#264. It extends the accepted
 [command/member task list](background-task-list.md), implemented in
-[#324](https://github.com/arcships/dim/pull/324). The optional
+#324. The optional
 [Workflow package](../../runtime/plugins/workflow/README.md) is delivered by
-[#306](https://github.com/arcships/dim/pull/306).
+#306.
 This does not complete #263's other transcript/model-policy work.
 
 ## 1. Scope and existing interfaces

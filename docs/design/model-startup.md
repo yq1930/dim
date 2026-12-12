@@ -8,7 +8,7 @@ multi-protocol selection. It does not change saved Provider records, model
 preferences, workspace defaults or the user's Collaboration policy. Ordinary
 startup without overrides keeps its existing behavior.
 
-Tracked in [#997](https://github.com/arcships/dim/issues/997).
+Tracked in #997.
 
 This design raises requirements to [Provider](appserver/provider-management.md),
 [model configuration](model-configuration.md),
@@ -41,7 +41,7 @@ connection is an error, not a request to alter an existing Provider. Reject an
 explicit `--provider` or `--model-config` combined with direct startup. Both
 credential variables set is an error; neither is required for an anonymous gateway
 or one using explicit custom authentication headers. A custom address never
-receives credentials from a saved Dim account or another Provider implicitly.
+receives credentials from a saved Lacus account or another Provider implicitly.
 
 The CLI parses `DIM_CUSTOM_HEADERS` text into a header map; protected-local
 Provider admission accepts that map. Both boundaries use the same HTTP header

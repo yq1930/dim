@@ -1,8 +1,8 @@
 # Commands and members in the background-task list
 
-Implementation in progress: [#324](https://github.com/arcships/dim/pull/324). Scope: command/member inventory, finished
-rows and stop-all in [#264](https://github.com/arcships/dim/issues/264), also used
-by [#263](https://github.com/arcships/dim/issues/263), on main including #299 and
+Implementation in progress: #324. Scope: command/member inventory, finished
+rows and stop-all in #264, also used
+by #263, on main including #299 and
 #312. Member conversation uses the
 [member conversation contract](member-conversation.md). Workflow presentation
 follows its package's delivered run/control contract; this document defines no

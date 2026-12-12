@@ -32,6 +32,21 @@ pub fn current() -> String {
     label(VERSION, RELEASE)
 }
 
+/// Release channel used to select the product home.
+pub fn channel(version: &str) -> &str {
+    match prerelease(version) {
+        Some((identifier, _)) => identifier,
+        None => "latest",
+    }
+}
+
+/// `(identifier, number)` of `X.Y.Z-identifier.N`, `None` for a release.
+fn prerelease(version: &str) -> Option<(&str, u64)> {
+    let (_, tail) = version.split_once('-')?;
+    let (identifier, number) = tail.split_once('.')?;
+    Some((identifier, number.parse().ok()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

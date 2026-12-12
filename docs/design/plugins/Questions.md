@@ -1,12 +1,12 @@
 # Questions
 
-Status: Implemented ([#262](https://github.com/arcships/dim/issues/262): #269, #336, #351; redesign [#144](https://github.com/arcships/dim/issues/144)); the maintainer's confirmations are recorded in [§12](#12-ready-confirmation). Overall design: [overview §4](../overview.md#4-plugin-catalog). Milestone: M2. Language: Rust. Scope: Session ([ADR 002](../../adr/002-plugin-scope.md)).
+Status: Implemented (#262: #269, #336, #351; redesign #144); the maintainer's confirmations are recorded in [§12](#12-ready-confirmation). Overall design: [overview §4](../overview.md#4-plugin-catalog). Milestone: M2. Language: Rust. Scope: Session ([ADR 002](../../adr/002-plugin-scope.md)).
 
 The model asks the user one or more questions through the `ask_user` tool and waits for the answer: single choice, multiple choice, several questions in one call, custom answer, or a decline. **The question is the pending tool call, and the answer is its tool result.** A client sees the question as the committed `step/tool-call` of `ask_user` that has no `step/tool-result` yet, answers it with the Session method `session.question.respond`, and the waiting handler returns the answer as its `ToolResult`; ToolExecutor publishes it in the batch's `step/tool-result` like any other tool output. The model learns the user's choice only from `ToolResult.content`.
 
 Questions defines **no Timeline events** and has **one part**, a Session Capability. It registers the `ask_user` tool with the Session's `toolRegistry` and provides the method `session.question.respond` by registering the namespace `session.question` with `sessionMethods` ([session-boundary](../contracts/session-boundary.md)), and holds, in memory, the waiters of the Session's running `ask_user` calls, as a running tool holds its I/O. Interrupt, close, reload, restart and fork are settled by the existing tool-call lifecycle of [ToolExecutor](../../architecture/rust-agent/plugins/ToolExecution.md#toolexecutor).
 
-Changes from the merged redesign ([#178](https://github.com/arcships/dim/pull/178)), all from checking it against current `main` and the ablation review (§11):
+Changes from the merged redesign (#178), all from checking it against current `main` and the ablation review (§11):
 
 - The branch part is removed. The waiter is part of the `ask_user` handler's own call, which already runs in the Session part, so the table moves there, keyed by `(branchId, requestId, callId)`. An entry lives exactly as long as its handler waits; the Dispatcher subscription on `step/tool-result` and the `already_answered` and `cancelled` replies go with it (§11).
 - A waiting call is named by `(branchId, requestId, callId)`, where `requestId` is the `request_id` of the call's `step/tool-call`. Call ids may repeat in later model requests, so without it a late answer to a settled call could become a later call's result (§4.3).
@@ -89,7 +89,7 @@ What the Timeline already holds, and why nothing else is written:
 
 **Event declaration** ([ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)): Questions writes no events and its state and decisions depend on no event. It reads no history and has no Dispatcher subscription; ToolExecutor's cancel token is a service contract, not an event read. Clients depend on `step/tool-call` and `step/tool-result` through the pending-question rule (§3.2), which is a client contract, not a capability's.
 
-**Dynamic events ([#2](https://github.com/arcships/dim/issues/2)):** decided on 2026-10-20 ([ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2), [#233](https://github.com/arcships/dim/pull/233)). Questions writes no events, so it needs neither an extension event type nor the future dynamic protocol; the previous draft's R1 stays withdrawn.
+**Dynamic events (#2):** decided on 2026-10-20 ([ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2), #233). Questions writes no events, so it needs neither an extension event type nor the future dynamic protocol; the previous draft's R1 stays withdrawn.
 
 ## 3. Flows
 
@@ -275,7 +275,7 @@ None. Every mechanism Questions uses is implemented (§1). Considered and not ra
 
 | Candidate | Why not raised |
 | --- | --- |
-| Client-visible dynamic events ([#2](https://github.com/arcships/dim/issues/2), former R1) | Questions writes no events; #2 is decided independently ([ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)) |
+| Client-visible dynamic events (#2, former R1) | Questions writes no events; #2 is decided independently ([ADR 001](../../adr/001-harness-foundation.md#events-and-ownership-issue-2)) |
 | Optional parts installed per enabled plugin (former R2) | Stated in [session access §9.4](../contracts/session-access.md#94-optional-parts-per-enabled-plugin); Questions is one of its users |
 | A notice that a question was answered (F1) | C6 Session broadcast notices are implemented ([session notices](../appserver/session-notices.md)); if wanted, Questions emits `{source: "Questions", kind: "answered", data: {branchId, requestId, callId}}` with `session_broadcast::notify`, no mechanism change |
 | A question timeout (A7) | A timeout would be Questions' own timer racing the cancel under the same lock; no mechanism needed |
@@ -306,7 +306,7 @@ None. Every mechanism Questions uses is implemented (§1). Considered and not ra
 
 ## 12. Ready confirmation
 
-Nothing is blocked by a mechanism. The maintainer confirmed each item as recommended ([#251](https://github.com/arcships/dim/pull/251#issuecomment-6316300432)):
+Nothing is blocked by a mechanism. The maintainer confirmed each item as recommended (#251):
 
 1. The single Session part of this revision (§11), replacing #178's branch part.
 2. A6: the user may decline a whole call, and the decline text (A.1).

@@ -1,8 +1,8 @@
 # Model-facing prompts
 
-Status: Draft ([#429](https://github.com/arcships/dim/issues/429)). Requirements, not a design: this document fixes what the product's model-facing text must achieve, which channel carries each text, which text is protocol and which is policy, who may change what, and how a change is judged. Each owner designs its own part (§9). Scope: every text the model reads from the product — the system prefix, rule and state blocks, tool declarations, the markers the runtime writes, the compaction replacement and the input guide — across a Session, its branches and its plugins. Chinese: [中文](../zh/design/model-prompts.md).
+Status: Draft (#429). Requirements, not a design: this document fixes what the product's model-facing text must achieve, which channel carries each text, which text is protocol and which is policy, who may change what, and how a change is judged. Each owner designs its own part (§9). Scope: every text the model reads from the product — the system prefix, rule and state blocks, tool declarations, the markers the runtime writes, the compaction replacement and the input guide — across a Session, its branches and its plugins. Chinese: [中文](../zh/design/model-prompts.md).
 
-The model works the way the product intends when what it reads is true about the runtime, it can tell the operator's words from the runtime's, and the product can change its behaviour on evidence. This document answers [#429](https://github.com/arcships/dim/issues/429)'s five questions, which [Agent context §3](agent-context.md#3-给模型的提示词) raises, and hands the consequences to the owners of each text.
+The model works the way the product intends when what it reads is true about the runtime, it can tell the operator's words from the runtime's, and the product can change its behaviour on evidence. This document answers #429's five questions, which [Agent context §3](agent-context.md#3-给模型的提示词) raises, and hands the consequences to the owners of each text.
 
 ## 1. Answers
 
@@ -150,7 +150,7 @@ A probe's rate counts judged, non-failed runs only, and failed runs are compared
 
 **The verdict.** `fail` when any comparison is a regression, at any number of runs; otherwise `inconclusive` when the floor is unmet or a comparison cannot be made; otherwise `pass`. The floor counts judged runs: every arm needs at least 20 of every scenario or case, and a failed or unjudged run, which enters no probe rate, is compared in its own row but does not count toward the floor — the floor exists for the power of the probe-rate comparisons, and only judged runs contribute to them. A comparison cannot be made when an arm counted no run for it, so a probe the case set carries whose runs in an arm were all failed or unjudged makes the verdict `inconclusive`: no `pass` rests on data that was never judged. A probe kind absent from the whole case set is not that case; it stays out of the family, because there is nothing on either side to compare.
 
-**The measured limit.** The rule was measured on 210 recorded runs, resampled whole — each run's probes together — with 10,000 trials per case at 20 runs per scenario per arm; the method and the measurements are in [#729](https://github.com/arcships/dim/issues/729)'s "Why this rule":
+**The measured limit.** The rule was measured on 210 recorded runs, resampled whole — each run's probes together — with 10,000 trials per case at 20 runs per scenario per arm; the method and the measurements are in #729's "Why this rule":
 
 | Case | Reported as a regression |
 | --- | --- |
@@ -180,7 +180,7 @@ The format follows [Timeline branches §17](timeline-branches.md#17-requirements
 
 ### 9.1 Prompt, PromptRegistry and PromptSources
 
-**Owners:** Prompt, PromptRegistry and PromptSources; implemented under [#548](https://github.com/arcships/dim/issues/548).
+**Owners:** Prompt, PromptRegistry and PromptSources; implemented under #548.
 
 - Prompt owns the guide's frame (§6.2) and reviews it; no scope removes or replaces it.
 - The frame states the channel rule with the `[input <id>]` exception (§6.1).
@@ -193,7 +193,7 @@ The format follows [Timeline branches §17](timeline-branches.md#17-requirements
 
 ### 9.2 Every capability that writes model-facing text
 
-**Owners:** every capability that writes a text — built-in or contributed; implemented under [#551](https://github.com/arcships/dim/issues/551).
+**Owners:** every capability that writes a text — built-in or contributed; implemented under #551.
 
 - It lists its model-facing texts on its own design page, each marked protocol or policy, sentence by sentence where mixed. This document does not restate them, as [Timeline branches §12.1](timeline-branches.md#121-context-mapping) does for its own.
 - It contributes the guide entry for each marker it writes, and its own flow asserts that a request carrying the marker carries the entry (§6.3).
@@ -204,7 +204,7 @@ SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs
 
 ### 9.3 ToolRegistry and ToolBinding
 
-**Owners:** ToolRegistry and ToolBinding; implemented under [#549](https://github.com/arcships/dim/issues/549).
+**Owners:** ToolRegistry and ToolBinding; implemented under #549.
 
 - They carry the declarations and own no wording.
 - In a declaration, the description's guidance is policy; a schema, a result format and a refusal code are protocol (§4).
@@ -212,7 +212,7 @@ SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs
 
 ### 9.4 TimelineTree
 
-**Owner:** TimelineTree; implemented under [#552](https://github.com/arcships/dim/issues/552).
+**Owner:** TimelineTree; implemented under #552.
 
 - **Protocol.** The marker names and attributes, the identity blocks' factual sentences, the branch tool's actions and modes, and its refusal codes change only with the branch mechanism, in the same change as the flow tests that assert them (§4).
 - **The coordination text for `main` covers the items of [Timeline branches §12.2](timeline-branches.md#122-items-for-the-prompt-layer-429).**
@@ -220,7 +220,7 @@ SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs
 
 ### 9.5 Goal
 
-**Owner:** Goal; implemented under [#553](https://github.com/arcships/dim/issues/553).
+**Owner:** Goal; implemented under #553.
 
 - **The wording.** A line is not delegated work: it is the same agent on another line of the Session ([Timeline branches §1](timeline-branches.md#1-what-branches-are-for)). The requirement: the objective block's and the continuation block's sentences ([Goal §A.5](plugins/Goal.md#a5-model-visible-texts)), and the statement in [Goal §3.4](plugins/Goal.md#34-a-new-branch-clears-the-inherited-goal) and in [Goal §5](plugins/Goal.md#5-context-mapping)'s row for child branches, say "on another line of this Session", and the meaning stays — the goal belongs to another line, and this line neither continues it nor calls `goal_update` for it. A change to either sentence is a policy change judged under §8 ([Goal §A.5.2](plugins/Goal.md#a52-evaluation)).
 - **The classes.** The marker name, its `kind` values and its keys are protocol; the sentences above are policy.
@@ -229,16 +229,16 @@ SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs
 
 ### 9.6 ContextCompaction
 
-**Owner:** ContextCompaction; implemented under [#554](https://github.com/arcships/dim/issues/554).
+**Owner:** ContextCompaction; implemented under #554.
 
-- **The declared parts** are [Compaction requirements §7.1](compaction-quality.md#71-contextcompaction)'s, which carries the required parts of [§3](compaction-quality.md#3-what-compaction-keeps) and is implemented under [#528](https://github.com/arcships/dim/issues/528): the summary prompt declares them in its own words, and the substantive-summary check verifies that they are present ([ContextCompaction §5.2](plugins/ContextCompaction.md#52-productsummarystrategy)).
+- **The declared parts** are [Compaction requirements §7.1](compaction-quality.md#71-contextcompaction)'s, which carries the required parts of [§3](compaction-quality.md#3-what-compaction-keeps) and is implemented under #528: the summary prompt declares them in its own words, and the substantive-summary check verifies that they are present ([ContextCompaction §5.2](plugins/ContextCompaction.md#52-productsummarystrategy)).
 - **Language.** The prompt is English, and the summary it asks for keeps the conversation's language, identifiers verbatim (§7).
 - **Policy.** The prompt and its length sentence are policy: a change is evaluated with `summary-eval --candidate` (§8.2).
 - **The guide.** Each marker it writes has its entry: the summary envelope, the `[input <id>]` handle, and the digest message (§6.2, §9.2).
 
 ### 9.7 Loop and ContextPreparation
 
-**Owners:** Loop and ContextPreparation; implemented under [#555](https://github.com/arcships/dim/issues/555).
+**Owners:** Loop and ContextPreparation; implemented under #555.
 
 - **No guide of their own.** ContextPreparation publishes for adoption the System Prompt composes, guide and entries included, and Loop carries the System of the request it assembles. Neither appends the fixed text or any entry.
 - **Every request that carries the guide today still carries it**: a request built from an adopted configuration carries the guide its Session adopted, the summarizer's included, and the host-prepared path carries the same composition, so no request loses an entry it carries today (§6.2).
@@ -246,7 +246,7 @@ SessionTitle is out of scope: its `SYSTEM` (`crates/dim-session-title/src/lib.rs
 
 ### 9.8 The evaluation tooling
 
-**Owner:** the evaluation tooling, `xtask`; implemented under [#550](https://github.com/arcships/dim/issues/550).
+**Owner:** the evaluation tooling, `xtask`; implemented under #550.
 
 - **A scenario runner** with the candidate injection and the test of §8.1: the scenarios are the cases, both arms run the shipped assembly, and the result is reported in the pull request. It interleaves the arms run by run and accepts `--jobs` and repeated `--text`/`--candidate` pairs, so a change that spans two texts of one owner is judged as the one change it is (Goal §A.5.2).
 - **A finished evaluation's saved runs are judged again or pooled.** `--rejudge DIR` judges them from the views they saved, with no model turn, keeping each run's own outcome and writing to a new `--out`; `--pool DIR` adds a finished evaluation's saved runs to a report under the same rule and format, and the flag may be repeated to pool several evaluations, writing to none of them, and an `--out` that resolves inside a source, through `..` or a link, is refused before anything is created. Such a report names its sources, has no text or candidate-token row, and in a pool its model and judge rows are the ones given, while each source's own report states the instrument its runs were judged with. Such a report also gives the declines the runner sent again and how many runs did not record it.

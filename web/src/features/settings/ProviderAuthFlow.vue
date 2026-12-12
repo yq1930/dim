@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { Copy, ExternalLink } from "lucide-vue-next"
 import { copyText } from "../../clipboard"
 import QrCode from "../../components/QrCode.vue"
 import { settingsMessages } from "../../i18n/settings"
 import { useSettingsText } from "../../i18n/settings-general"
-import { readAccountDescriptors, readLoginAttempt, readLoginStatus, type LoginAttempt, type ManagementProvider } from "../../rpc/management"
+import { readLoginAttempt, readLoginStatus, type LoginAttempt, type ManagementProvider } from "../../rpc/management"
 import { readAck } from "../../rpc/read"
 import { useConnectionStore } from "../../stores/connection"
 import { useModelsStore } from "../../stores/models"
@@ -18,11 +18,6 @@ const { t } = useI18n({ messages: settingsMessages })
 const s = useSettingsText()
 const connection = useConnectionStore()
 const mode = ref(props.provider.account?.loginMethods.includes("browser") ? "browser" : "device")
-const directory = ref("")
-/** The provider signs in through a chosen directory (the Dim account's region); others take none. */
-const directories = ref(false)
-const enterprise = ref(false)
-const email = ref("")
 const callback = ref("")
 const attempt = ref<LoginAttempt>()
 const busy = ref(false)
@@ -40,16 +35,6 @@ const qr = computed(() => mode.value === "device" ? attempt.value?.verificationU
 /** A WeChat QR code is only for WeChat to scan: there is no page to open or copy. */
 const wechat = computed(() => {
   try { return qr.value !== undefined && new URL(qr.value).hostname === "weixin.qq.com" } catch { return false }
-})
-onMounted(async () => {
-  if (namespace !== "account") return
-  try {
-    const providers = await connection.client.call("account.providers", {}, readAccountDescriptors)
-    const defaultDirectory = providers.find((p) => p.providerId === props.provider.providerId)?.defaultDirectory
-    if (!mounted) return
-    directories.value = defaultDirectory !== undefined
-    if (!directory.value) directory.value = defaultDirectory ?? ""
-  } catch (cause) { if (mounted) error.value = messageFrom(cause) }
 })
 
 async function cancelAttempt(current: LoginAttempt): Promise<void> {
@@ -71,7 +56,6 @@ async function poll(): Promise<void> {
       attempt.value = undefined
       callback.value = ""
       if (status === "completed") {
-        email.value = ""
         await useModelsStore().load()
         emit("finished")
       } else error.value = t(status)
@@ -93,7 +77,7 @@ async function start(): Promise<void> {
     if (!connection.supports(method)) throw new Error(t("missingMethod"))
     const current = await connection.client.call(method, {
       ...target,
-      ...(namespace === "account" ? { directory: directory.value, ...(enterprise.value ? { email: email.value } : {}), ...(mode.value === "browser" ? { redirectUri: "http://localhost:54321/auth/callback" } : {}) } : {}),
+      ...(namespace === "account" && mode.value === "browser" ? { redirectUri: "http://localhost:54321/auth/callback" } : {}),
     }, readLoginAttempt)
     if (!mounted || epoch !== generation) { await cancelAttempt(current); return }
     attempt.value = current
@@ -142,7 +126,6 @@ onBeforeUnmount(() => {
   ++generation
   clearTimeout(timer)
   callback.value = ""
-  email.value = ""
   if (attempt.value) void cancelAttempt(attempt.value).catch(() => undefined)
 })
 </script>
@@ -150,14 +133,9 @@ onBeforeUnmount(() => {
 <template>
   <form class="settings-auth settings-form" @submit.prevent="attempt ? finish() : start()">
     <template v-if="!attempt">
-      <div v-if="namespace === 'account' && (directories || methods.length > 1)" class="settings-grid">
-        <label v-if="directories"><span>{{ t("region") }}</span><select v-model="directory" class="ui-field" :disabled="busy" required><option value="" disabled>{{ t("region") }}</option><option value="https://dimagent.cn">{{ t("cn") }}</option><option value="https://dimagent.com">{{ t("global") }}</option></select></label>
-        <label v-if="methods.length > 1"><span>{{ t("authType") }}</span><select v-model="mode" class="ui-field" :disabled="busy"><option v-for="method in methods" :key="method" :value="method">{{ t(method) }}</option></select></label>
-      </div>
-      <label v-if="enterprise" ><span>{{ t("email") }}</span><input v-model="email" class="ui-field" type="email" autocomplete="email" required :disabled="busy" /></label>
+      <label v-if="namespace === 'account' && methods.length > 1"><span>{{ t("authType") }}</span><select v-model="mode" class="ui-field" :disabled="busy"><option v-for="method in methods" :key="method" :value="method">{{ t(method) }}</option></select></label>
       <div class="settings-inline-actions">
         <button class="ui-button" data-variant="primary" type="submit" :disabled="busy || connection.phase !== 'connected'">{{ busy ? t("working") : t("login") }}</button>
-        <button v-if="namespace === 'account' && directories" class="ui-button" data-variant="ghost" type="button" :disabled="busy" @click="enterprise = !enterprise">{{ t("enterprise") }}</button>
       </div>
     </template>
     <template v-else>

@@ -19,7 +19,6 @@ mod management_command;
 mod mcp;
 mod mcp_command;
 mod member_approval;
-mod migration_command;
 mod model;
 mod permission;
 mod permission_command;
@@ -34,10 +33,8 @@ mod session;
 mod session_command;
 mod session_host;
 mod ui;
-mod update;
 mod usage;
 mod version;
-mod web_install;
 mod wire;
 
 use args::{Action, Options};
@@ -139,10 +136,7 @@ async fn run_tui_with_connection(
         .map_err(|_| "the terminal interface ended without a result")?;
     tui.dispose().await?;
     link.dispose().await?;
-    match leave {
-        ui::tui::Leave::Exit(code) => Ok(code),
-        ui::tui::Leave::Restart(restart) => relaunch(root, options, restart).await,
-    }
+    Ok(leave)
 }
 
 /// The interactive entry on a daemon that keeps UI leaves (Tui design
@@ -236,65 +230,7 @@ async fn open_tui_leaf(root: &rutis::Ctx, options: &Options) -> Result<i32> {
     };
     tui.dispose().await?;
     node.dispose().await?;
-    match leave {
-        Some(ui::tui::Leave::Exit(code)) => Ok(code),
-        Some(ui::tui::Leave::Restart(restart)) => relaunch(root, options, restart).await,
-        None => Ok(0),
-    }
-}
-
-/// Starts the updated CLI on the session the interface left. The daemon
-/// still runs the old executable, so it stops first and the new CLI starts
-/// its own. The original arguments carry over except the interface mode,
-/// which follows the one in use, and the session, which is the one left;
-/// a resumed session keeps its model, so the model flags drop with it.
-async fn relaunch(root: &rutis::Ctx, options: &Options, restart: ui::tui::Restart) -> Result<i32> {
-    let (link, connection) = daemon_link(root, options, false).await?;
-    if let Some(client) = connection.take() {
-        client::shutdown(client).await?;
-    }
-    link.dispose().await?;
-    let mut args = Vec::new();
-    let mut original = std::env::args_os().skip(1);
-    while let Some(arg) = original.next() {
-        let resumed = restart.session_id.is_some();
-        match arg.to_str() {
-            Some("--fullscreen" | "--scrollback") => {}
-            Some("--resume") => {
-                original.next();
-            }
-            Some("--provider" | "--model") if resumed => {
-                original.next();
-            }
-            _ => args.push(arg),
-        }
-    }
-    args.push(
-        (if restart.fullscreen {
-            "--fullscreen"
-        } else {
-            "--scrollback"
-        })
-        .into(),
-    );
-    if let Some(session_id) = restart.session_id {
-        args.extend(["--resume".into(), session_id.into()]);
-    }
-    let mut command = std::process::Command::new(&restart.relaunch);
-    command.args(args);
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        let error = command.exec();
-        Err(format!("Cannot start {}: {error}", restart.relaunch.display()).into())
-    }
-    #[cfg(not(unix))]
-    {
-        let status = command
-            .status()
-            .map_err(|error| format!("Cannot start {}: {error}", restart.relaunch.display()))?;
-        Ok(status.code().unwrap_or(1))
-    }
+    Ok(leave.unwrap_or(0))
 }
 
 /// Links the daemon and loads `WebHold`; returns when the hold ends.
@@ -519,10 +455,6 @@ async fn run_acp(root: &rutis::Ctx, options: &Options, agent_id: Option<String>)
         agent_id,
         version::current(),
     );
-    let directory = options
-        .directory
-        .clone()
-        .unwrap_or_else(|| login::account_directory().into());
     let mut terminal_args = vec![
         "acp".into(),
         "--redirect-uri".into(),
@@ -543,9 +475,11 @@ async fn run_acp(root: &rutis::Ctx, options: &Options, agent_id: Option<String>)
             ]);
         }
     }
-    terminal_args.extend(["--directory".into(), directory.clone()]);
+    if let Some(directory) = &options.directory {
+        terminal_args.extend(["--directory".into(), directory.clone()]);
+    }
     let gateway = gateway.login(dim_acp::auth::Login {
-        directory,
+        directory: options.directory.clone(),
         redirect_uri: options.redirect_uri.clone(),
         open_browser: if std::env::var("DIMCODE_OAUTH_MANUAL").is_ok_and(|value| value == "1") {
             None
@@ -568,9 +502,6 @@ async fn run_acp(root: &rutis::Ctx, options: &Options, agent_id: Option<String>)
 async fn act(root: &rutis::Ctx, mut options: Options) -> Result<i32> {
     // `block_on` polls `act` on this thread, so the thread-local language holds.
     crate::ui::i18n::set(crate::ui::i18n::interface_locale(&options.home));
-    if let Action::Migration(command) = &options.action {
-        return migration_command::run(root, &options, command).await;
-    }
     if let Action::Acp {
         auth_setup: Some(method),
         ..
@@ -596,21 +527,6 @@ async fn act(root: &rutis::Ctx, mut options: Options) -> Result<i32> {
                 .and_then(|preset| permission::parse_preset(&preset).ok());
         }
         return open_tui_leaf(root, &options).await;
-    }
-    if matches!(options.action, Action::WebInstall) {
-        if !version::RELEASE {
-            return Err("A build from source has no published Web workspace; set DIMCODE_WEB_ASSETS to a frontend built from this source, or build the App Server with the embedded-web feature".into());
-        }
-        let executable = std::env::current_exe().unwrap_or_default();
-        let assets = client::web_assets(&executable, &options.home);
-        return web_install::install(
-            &options.home,
-            version::VERSION,
-            &update::registry(),
-            assets,
-            &mut std::io::stdout(),
-        )
-        .await;
     }
     if let Action::Web {
         port,
@@ -876,14 +792,12 @@ async fn act(root: &rutis::Ctx, mut options: Options) -> Result<i32> {
             session::chat(&mut client, &options, images.blocks, images.notes).await
         }
         Action::Acp { .. }
-        | Action::Migration(_)
         | Action::Help
         | Action::Version
         | Action::DaemonStop
         | Action::DaemonVacuum { .. }
         | Action::Timeline { .. }
         | Action::Web { .. }
-        | Action::WebInstall
         | Action::DefaultTerminalMode { .. } => unreachable!(),
     }
 }

@@ -3,7 +3,7 @@
 Status: Draft. Delivery status is tracked in the issue, not here.
 
 Scope: process.
-Issue: [#740](https://github.com/arcships/dim/issues/740).
+Issue: #740.
 Rules: [design rules](../../architecture/rust-agent/principles.md), [ADR 002](../../adr/002-plugin-scope.md).
 
 This document owns one part of the Skills owner: how a Skill source that is not a Dim plugin

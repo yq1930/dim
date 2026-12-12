@@ -1,6 +1,6 @@
 # Attachments
 
-Status: Implemented ([#102](https://github.com/arcships/dim/pull/102)); capability page [Attachments](../../architecture/rust-agent/plugins/Attachments.md). Overall design: [overview §4](../overview.md#4-plugin-catalog). Phase: P1. Language: Rust. Scope: Session ([ADR 002](../../adr/002-plugin-scope.md)). Roadmap item P2 ([#66](https://github.com/arcships/dim/issues/66)). Its dependencies have merged: C1 ([#47](https://github.com/arcships/dim/issues/47), [#83](https://github.com/arcships/dim/pull/83)), S5a ([#59](https://github.com/arcships/dim/issues/59), [#95](https://github.com/arcships/dim/pull/95)), S6 ([#51](https://github.com/arcships/dim/issues/51), [#87](https://github.com/arcships/dim/pull/87)) and S11 ([#56](https://github.com/arcships/dim/issues/56), [#92](https://github.com/arcships/dim/pull/92)) ([roadmap §3.3](../roadmap.md#33-插件开工顺序)).
+Status: Implemented (#102); capability page [Attachments](../../architecture/rust-agent/plugins/Attachments.md). Overall design: [overview §4](../overview.md#4-plugin-catalog). Phase: P1. Language: Rust. Scope: Session ([ADR 002](../../adr/002-plugin-scope.md)). Roadmap item P2 (#66). Its dependencies have merged: C1 (#47, #83), S5a (#59, #95), S6 (#51, #87) and S11 (#56, #92) ([roadmap §3.3](../roadmap.md#33-插件开工顺序)).
 
 Lets the user attach images and large text to a submission. Images need no plugin: the CLI checks them (format sniffing, limits) and sends them as image content blocks in `session.submit`; Rpc checks only the parameter shape, and ModelProvider handles the model's image capability when it builds each request (S11, [overview Appendix B.1](../overview.md#b1-session-and-branch-capabilities)). Attachments is a small Session plugin that provides one Session method, `attachment.put`, by registering the namespace `attachment` with its Session's `sessionMethods` ([session-boundary](../contracts/session-boundary.md)); contracts are language-neutral, and the Rust form is [Appendix G](#appendix-g-rust-binding). The method stores a text attachment (a large paste) as an immutable Session file through SessionStore's `sessionFiles` service and returns its path; the user's text quotes the path and the model reads the file with `read` when it needs it. Fork sharing and deletion of those files are SessionStore behaviour ([session files](../appserver/session-files.md)). No events.
 
@@ -47,7 +47,7 @@ Contracts depended on:
 
 - `sessionMethods` dispatch, errors and call ownership (C1, [session-boundary A.1](../contracts/session-boundary.md#a1-method-contributions)): Rpc authorizes `sessionId`, acquires the Session (restoring an unloaded one), holds it until the call settles and reads the provider from the Session's method table. Attachments uses `drain` interruption (A.2) and no progress.
 - SessionStore `sessionFiles.put` (S5a, [session files §9](../appserver/session-files.md#9-interface)): `{sessionId, name, content} -> {fileId, path, bytes}`, codes `not_found`, `invalid`, `too_large`, `node_unavailable`, `cancelled`, `storage`. SessionStore owns the name rule and the 16 MiB cap, and checks cancellation right before its commit (txn 2).
-- FileStorage (S6, [#87](https://github.com/arcships/dim/pull/87)): reached only through SessionStore, which looks the Session's node up on each call (#38). Attachments names no FileStorage operation.
+- FileStorage (S6, #87): reached only through SessionStore, which looks the Session's node up on each call (#38). Attachments names no FileStorage operation.
 - `read` (WorkspaceTools): reads an absolute path; the Session-owned file `put` returns satisfies file scope without a grant. Tool admission still follows the preset and tool lists ([Permission contract](../../architecture/rust-agent/plugins/Permission.md#policy-contract)).
 - ModelProvider's image handling at request build (S11; requirements in [A.4](#a4-requirements-to-other-owners)).
 - The transport frame limit, 16 MiB per request (`MAX_FRAME_BYTES`, [outbound.rs](../../../crates/dim-app-server/src/outbound.rs)).
@@ -243,7 +243,7 @@ Size is not checked here: no adapter publishes a per-model image size limit, so 
 
 The history is never changed; each request decides again from its own model.
 
-Why ModelProvider: image checks may not sit at the RPC entry or in App Server (principles §4 rule 3 and §1), and CLI checks do not cover raw clients or other writers. Rejected: Rpc validation on `session.submit` (an entry check); a before callback on `input/message` (the model of the consuming request is not known at write time); an Attachments upload method (other writers would be missed). The handling writes no event and leaves history unchanged; it decides per request from the adopted `context/configured` and the Provider catalog, so interrupts and reloads affect only the request being built. [#27](https://github.com/arcships/dim/issues/27) confirmed that a placeholder at request build converts the format of an adopted input and is not a new context path.
+Why ModelProvider: image checks may not sit at the RPC entry or in App Server (principles §4 rule 3 and §1), and CLI checks do not cover raw clients or other writers. Rejected: Rpc validation on `session.submit` (an entry check); a before callback on `input/message` (the model of the consuming request is not known at write time); an Attachments upload method (other writers would be missed). The handling writes no event and leaves history unchanged; it decides per request from the adopted `context/configured` and the Provider catalog, so interrupts and reloads affect only the request being built. #27 confirmed that a placeholder at request build converts the format of an adopted input and is not a new context path.
 
 ### A.2 `attachment.put`
 
@@ -283,7 +283,7 @@ sessionFiles.put(own sessionId, name or "paste.txt", UTF-8 bytes, call token)
   '-- storage: SQLite or FileStorage failure, Unsynced -------> storage_failed
 ```
 
-`storage_failed` is the code SessionTitle gives the same SessionStore failure ([SessionTitle Appendix C](SessionTitle.md#appendix-c-errors-and-recovery)), as decided in [#66](https://github.com/arcships/dim/issues/66). `cancelled` becomes `service_reloading` because nothing was stored and a retry is safe, which is what that code tells a client; the Mcp and SkillsCatalog providers answer a call whose service closed under it the same way. `operation_interrupted` does not occur, because the call is `drain`.
+`storage_failed` is the code SessionTitle gives the same SessionStore failure ([SessionTitle Appendix C](SessionTitle.md#appendix-c-errors-and-recovery)), as decided in #66. `cancelled` becomes `service_reloading` because nothing was stored and a retry is safe, which is what that code tells a client; the Mcp and SkillsCatalog providers answer a call whose service closed under it the same way. `operation_interrupted` does not occur, because the call is `drain`.
 
 ### A.3 CLI contract
 
@@ -291,7 +291,7 @@ The CLI reads images (clipboard, `@`, pasted paths), checks them (A.1) and sends
 
 ### A.4 Requirements to other owners
 
-**ModelProvider: image handling (S11, [#56](https://github.com/arcships/dim/issues/56), implemented in [#92](https://github.com/arcships/dim/pull/92)).** `attachment.put` does not call ModelProvider; the image half of the feature relies on it. Attachments needs:
+**ModelProvider: image handling (S11, #56, implemented in #92).** `attachment.put` does not call ModelProvider; the image half of the feature relies on it. Attachments needs:
 
 | # | Needed | Why |
 | --- | --- | --- |
@@ -306,11 +306,11 @@ The CLI reads images (clipboard, `@`, pasted paths), checks them (A.1) and sends
 
 Images in tool results are outside this requirement. How S11 reads the capability and where in ModelProvider it converts are S11's design.
 
-**SessionStore: `sessionFiles` (S5a, [#59](https://github.com/arcships/dim/issues/59), merged in [#95](https://github.com/arcships/dim/pull/95)).** Nothing beyond S5a's design: `put` with the codes above, the name rule and the 16 MiB cap, the token checked right before txn 2, and `SessionFilesHost` in dim-agent-capabilities `host` (session files Appendix A). This review aligns session files §9.2 with A.2: the reply has no `lines`, `cancelled` maps to `service_reloading`, and `storage` to `storage_failed`.
+**SessionStore: `sessionFiles` (S5a, #59, merged in #95).** Nothing beyond S5a's design: `put` with the codes above, the name rule and the 16 MiB cap, the token checked right before txn 2, and `SessionFilesHost` in dim-agent-capabilities `host` (session files Appendix A). This review aligns session files §9.2 with A.2: the reply has no `lines`, `cancelled` maps to `service_reloading`, and `storage` to `storage_failed`.
 
-**FileStorage (S6, [#51](https://github.com/arcships/dim/issues/51)).** None: Attachments reaches files only through SessionStore.
+**FileStorage (S6, #51).** None: Attachments reaches files only through SessionStore.
 
-**Rpc and Session facade: C1 ([#47](https://github.com/arcships/dim/issues/47), merged in [#83](https://github.com/arcships/dim/pull/83)).** Nothing beyond the merged contract: namespace `attachment`, dispatch through the Session (restoring an unloaded one), `unknown_method` when no part of the Session registered `attachment`, `service_reloading` while its provider is not active, and call ownership with `drain` interruption. Per-call progress is not used.
+**Rpc and Session facade: C1 (#47, merged in #83).** Nothing beyond the merged contract: namespace `attachment`, dispatch through the Session (restoring an unloaded one), `unknown_method` when no part of the Session registered `attachment`, `service_reloading` while its provider is not active, and call ownership with `drain` interruption. Per-call progress is not used.
 
 **App Server assembly (`serve`, assembly lane).** Install Attachments when `native_home` is set (§1). These are a few lines in P2's implementation, appended after the assembly lane's work like other registrations ([roadmap §3.4](../roadmap.md#34-合入顺序与冲突点)).
 
@@ -395,18 +395,18 @@ Verification: `./dev check`, `cargo clippy --workspace --all-targets --locked --
 | Q1 | Interruption of `attachment.put` | Decided: `drain`. An unload waits for every admitted call either way (C1), so `drain` adds no wait, and the client learns whether a file exists: the path, or `service_reloading` with nothing stored. `report` would answer `operation_interrupted` ("may already have committed"), which the client cannot resolve because no method lists attachments |
 | Q2 | Reply fields | Decided: `{attachmentId, path, bytes}`, SessionStore's reply passed through. `lines` is dropped: the client has the text and owns the reference format (A5), and a wire field nothing needs is not added (principles §3) |
 | Q3 | Who checks `name` | Decided: SessionStore, which turns it into a path component and owns the rule (session files §10). Attachments maps `invalid` to `attachment_invalid` and keeps only its content rules |
-| Q4 | Mapping of `sessionFiles` errors, including the storage failure | Decided (A.2): `storage` becomes `storage_failed`, as for SessionTitle ([#66](https://github.com/arcships/dim/issues/66)); `not_found` becomes `session_closed`; `cancelled` becomes `service_reloading` (Q1) |
+| Q4 | Mapping of `sessionFiles` errors, including the storage failure | Decided (A.2): `storage` becomes `storage_failed`, as for SessionTitle (#66); `not_found` becomes `session_closed`; `cancelled` becomes `service_reloading` (Q1) |
 | Q5 | Where Attachments is installed | Decided: in `serve`, when the host has native storage and local execution (§1). Every Session of such a host mounts the part, so there is no per-Session enablement. Turning it off in such a host is deferred to PluginManager (P3): Attachments has no configuration and holds no state, so P2 needs no switch |
 | Q6 | Scope of roadmap item P2 | Decided: the capability, its installation and the flow test (Appendix D). The CLI half (A.1 checks, A.3) is CLI work, and the image placeholder is S11. `attachment.put` does not call S11 |
 | Q7 | Transport frame against the 10 MiB limit | Decided: the limit stays; a request over 16 MiB never reaches Attachments, so the client checks its encoded size (A.3) |
-| Q8 | Resource nodes | Deferred to P3, which looks node services up on each call by `SessionConfig.resourceNode` ([overview §6.3](../overview.md#63-multiple-nodes)). SessionStore already looks FileStorage up per call and records each file's node (session files §3.1), so an offline node yields `node_unavailable` with no change to Attachments. In P2 every Session uses the control node. The earlier rows relied on [#5](https://github.com/arcships/dim/issues/5), which is withdrawn |
+| Q8 | Resource nodes | Deferred to P3, which looks node services up on each call by `SessionConfig.resourceNode` ([overview §6.3](../overview.md#63-multiple-nodes)). SessionStore already looks FileStorage up per call and records each file's node (session files §3.1), so an offline node yields `node_unavailable` with no change to Attachments. In P2 every Session uses the control node. The earlier rows relied on #5, which is withdrawn |
 | Q9 | Paired devices | Deferred to RemoteGateway (P3). Rpc serves `attachment.put` to every connection that is served Session methods (E3); Attachments does not read the connection, so it needs no change |
 | Q10 | Unknown params fields | Decided in implementation: rejected as `invalid_params`, as `session.input.withdraw` and `session.create` reject them. A client sends a new field only after a contract change |
 | Q11 | Tests of the error mapping | Decided in implementation: P2 tests every reachable A.2 code. Codes RPC cannot trigger reliably are tested at the `sessionMethods` contract over the real SessionStore (AGENTS.md allows a dedicated test there) |
 
 ## Appendix G. Rust binding
 
-Attachments is implemented in Rust in its own crate, `dim-agent-attachments` ([lib.rs](../../../crates/dim-agent-attachments/src/lib.rs)), which depends on dim-agent-runtime and dim-agent-capabilities and not on dim-app-server; `xtask check` keeps it below the App Server composition layer. C1's names below are those merged in [#83](https://github.com/arcships/dim/pull/83).
+Attachments is implemented in Rust in its own crate, `dim-agent-attachments` ([lib.rs](../../../crates/dim-agent-attachments/src/lib.rs)), which depends on dim-agent-runtime and dim-agent-capabilities and not on dim-app-server; `xtask check` keeps it below the App Server composition layer. C1's names below are those merged in #83.
 
 | Neutral contract | Rust binding |
 | --- | --- |

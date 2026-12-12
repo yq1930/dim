@@ -1,9 +1,9 @@
 # Session classification: creation origin and catalog visibility
 
-Issue: [#557](https://github.com/arcships/dim/issues/557). The catalog read this classification feeds:
+Issue: #557. The catalog read this classification feeds:
 [Client Session catalog](session-catalog.md) (#556). Storage step:
 [native storage format](native-storage-format.md#557-v30-格式决定). Neighbors that keep their own answers:
-[#795](https://github.com/arcships/dim/issues/795) (which model the catalog reports), [#742](https://github.com/arcships/dim/issues/742)
+#795 (which model the catalog reports), #742
 (a browser-local archive list, not a catalog class). Scope: process — SessionStore's stored Session record and the
 App Server reads over it. No Session or branch part. Rules: [design rules §4](../architecture/rust-agent/principles.md),
 [ADR 002](../../adr/002-plugin-scope.md) D1–D5.
@@ -38,7 +38,6 @@ It does not own:
 - the catalog query, its order, cursor, `query`, `cwd` and `withPreview`, and where the two visibility filters are
   applied: [Client Session catalog](session-catalog.md#31-sessioncatalog);
 - the storage column, its upgrade step and its backfill: [native storage format](native-storage-format.md);
-- which legacy metadata becomes which origin, and how old parent ids become new ones: [Migration](../plugins/Migration.md);
 - Collaboration's member role, its tasks and its lifetime: [Collaboration](../plugins/Collaboration.md);
 - the picker's interaction and where its preference is saved: [CLI commands](../cli-commands.md).
 
@@ -53,7 +52,7 @@ It does not own:
 | `internal` | Dim created it for its own work: a Collaboration member, whose leader is its parent, or a Session a process plugin launched through `sessions.launch` |
 | `unknown` | The store does not record it: the Session predates the field, or an import did not map the source's provenance |
 
-`internal` is the class [#557](https://github.com/arcships/dim/issues/557) calls *child Sessions*. The value is not named
+`internal` is the class #557 calls *child Sessions*. The value is not named
 `child` because a child needs a parent and internal work need not have one: a Collaboration member has a leader and
 reports `parentSessionId`, while a Session a process plugin launched is internal work with no parent. The two facts are
 separate fields, so a client that wants the issue's child reads `origin: "internal"` together with a present
@@ -88,7 +87,6 @@ Session the store does not hold.
 | Collaboration member creation | `internal` | the leader |
 | `sessions.launch` | `internal` | none |
 | Native store v30 upgrade | `internal` where a leader link is stored, else `unknown` | as stored |
-| Migration | `unknown`, or a mapped legacy value | the translated parent id when the source recorded one and that Session was imported; a parent that was deferred, failed or is absent from the store leaves the link absent, so the child still lists as `internal` without one |
 
 A fork is a new Session of the client that forked it, for the reason the legacy catalog gave: its source's provenance
 does not carry over, and an ACP-origin Session's fork is not itself an ACP Session.
@@ -150,7 +148,7 @@ A filtered page adds no read and decodes nothing:
   costs one page plus the rows it skips: a store that is mostly internal pays one extra row visit per hidden row, and a
   row visit is a column read.
 - No new index. The two switches select two values of one column in four combinations; a partial index serves one
-  combination and is maintained by every commit that moves `updated_at_ms`, the cost [#596](https://github.com/arcships/dim/issues/596)
+  combination and is maintained by every commit that moves `updated_at_ms`, the cost #596
   removed an index for. If the implementation's measurement shows skipped rows matter on a real imported store, that is
   a measurement and a decision of its own, not an index added silently.
 
@@ -227,7 +225,6 @@ the Timeline and out of the model's context; a Session's origin also never reach
 | [Client Session catalog](session-catalog.md) | Applies `withInternal` and `withAcpSessions` in its query before the page boundary and keeps both out of `session.summaries` |
 | Rpc discovery (`hello.features`) | Advertises `session.create.origin` beside `session.create`, and `session.catalog.origins` beside `session.catalog` |
 | [AcpGateway](../plugins/AcpGateway.md) | Declares `acp` on `session/new` |
-| [Migration](../plugins/Migration.md) | Writes `unknown`, and later the mapped value |
 
 ## 6. Cross-module requirements
 
@@ -235,7 +232,6 @@ Format of [design rules §4 rule 8](../architecture/rust-agent/principles.md).
 
 | Problem | Why existing mechanisms fail | Needed capability | Ordering | Owner |
 | --- | --- | --- | --- | --- |
-| Imported Sessions keep no child or ACP classification, and old parent ids have no native target | `SessionConfig` has no origin; the source's settings and `session_relations` are archived but not mapped; `collaboration_role` carries runtime meaning and must not be set as a label | The `origin` column, its one-write rule, and an import that may replace `unknown` once; Migration writes native rows directly as it does for config and `cwd`, so no App Server method is added | After this contract and format v30 | Migration ([#557](https://github.com/arcships/dim/issues/557)) |
 | A.5 says ACP Session display is unsupported for want of a durable client-origin field | The field now exists | `session/new` sends `origin`, and A.5 describes the field | With the implementation | AcpGateway |
 | `/resume` has no class labels and no ACP switch; `/settings` lists ACP display as unsupported | The reply carries no class | Filters, labels and the client preference of §3.8 | With the implementation | CLI, then [clients](../clients.md) |
 | `sessions.launch` creates a Session whose origin is `internal` | Its contract states no creation record | One row in §6.1 of the sessions service | With the implementation | Agents |
@@ -282,7 +278,7 @@ Format of [design rules §4 rule 8](../architecture/rust-agent/principles.md).
 | D6 | The origin is written once, and an import may replace `unknown` once | Letting any later read or attachment update it | A Session's later attachments must not change its creation provenance, and a re-run of an import must be able to name what the source recorded without overwriting a value that is already known |
 | D7 | `session.summaries` reports the fields but filters nothing | Applying the same filters there | It is not the picker: `session.summaries` is the fallback list of older clients and the source of ACP's `session/list`, and it has no page boundary to keep |
 | D8 | No parent filter and no children listing | A `parent` filter on the catalog | A live team comes from Collaboration's Team status, and a historical child is reachable by id and by `withInternal`; a parent filter would be an unused method surface until a client asks for it |
-| D9 | No new index | A partial index per hidden class | Two independent switches need two indexes, each maintained by every commit that moves `updated_at_ms`; the filtered page is bounded by the page plus the rows it skips ([#596](https://github.com/arcships/dim/issues/596)) |
+| D9 | No new index | A partial index per hidden class | Two independent switches need two indexes, each maintained by every commit that moves `updated_at_ms`; the filtered page is bounded by the page plus the rows it skips (#596) |
 
 ## 10. Acceptance (flow tests)
 
@@ -316,8 +312,6 @@ Format of [design rules §4 rule 8](../architecture/rust-agent/principles.md).
   digest and in the acceptance list, and `session.summaries` reading the same query with both filters on.
 - [Native storage format](native-storage-format.md#557-v30-格式决定): the column, the v30 step, the version lists and the
   table reference.
-- [Migration](../plugins/Migration.md): which legacy setting and relation becomes which origin and parent, and the
-  incremental reconciliation of already imported Sessions.
 - [AcpGateway](../plugins/AcpGateway.md#a5-client-labels): A.5 stops reporting the missing field and describes what
   `session/new` sends.
 - [Clients](../clients.md#34-system-management): the `/settings` row for ACP Session display.

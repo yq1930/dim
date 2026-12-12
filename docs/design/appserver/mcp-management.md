@@ -3,7 +3,7 @@
 Status: Draft.
 
 Scope: process.
-Issues: [#453](https://github.com/arcships/dim/issues/453), [#738](https://github.com/arcships/dim/issues/738), [#452](https://github.com/arcships/dim/issues/452), [#953](https://github.com/arcships/dim/issues/953).
+Issues: #453, #738, #452, #953.
 Rules: [design rules](../../architecture/rust-agent/principles.md), [ADR 002](../../adr/002-plugin-scope.md).
 
 ## 1. Scope
@@ -26,7 +26,7 @@ It does not own:
 
 An MCP Apps host contract — the document a tool declares, a view's tool call and its admission,
 and what a client renders — is not part of this surface; [MCP Apps](mcp-apps.md) owns it
-([#451](https://github.com/arcships/dim/issues/451)). The probe lists tools for a diagnostic and
+(#451). The probe lists tools for a diagnostic and
 exposes no resource, invocation or view.
 
 Two terms are used below:
@@ -936,7 +936,7 @@ name or adds a version rather than silently reusing this one.
 - A client shows a probe's `status`, `latencyMs` and tools, offers sign-in on `authRequired` (with
   `expired` and `missingScopes` when present), and shows `reason` and `message` on `failed`. It
   takes "no live connection" from `mcp.inspect`, not from a probe (D9).
-- The Desktop client (arcships/dim-electron#20) replaces its `mcp.get` and `mcp.update`
+- The Desktop client (上游 Electron 版 #20) replaces its `mcp.get` and `mcp.update`
   `capability_unavailable` answers with `mcp.configuration` and `mcp.update`, and its `mcp.test`
   answer with the probe report.
 
@@ -999,7 +999,7 @@ owner and its documents and reply shapes.
 Client-side follow-ups, which are not requirements on another owner: the Web settings page (this
 repository) adds the move control and admits exactly `mcp.move` for it, as
 [Web workspace §4.3](../web-workspace.md#43-settings-and-account-management-on-the-local-web-entry)
-states; the Desktop client (arcships/dim-electron#20) adopts §5.
+states; the Desktop client (上游 Electron 版 #20) adopts §5.
 
 ## 10. Tests
 
@@ -1015,7 +1015,6 @@ Flow level, reusing the existing MCP flows:
 | `crates/dim-app-server/tests/mcp_session_flow.rs` | The management read omits `timeout` until `mcp.update` sets it, then shows it, and removes it after a `null` patch; an out-of-range value is `mcp_invalid_config` naming the field and never the value. |
 | `crates/dim-app-server/src/mcp/config.rs` (unit) | An entry that does not decode is held out of `mcp_servers` and reported with its field and expected kind while the rest load; an error never repeats a token-like value; an untouched entry, including `streamable-http` and unknown members, is written back in the order it was read, and only an edited entry is serialised from its typed value; only a non-JSON file or a non-object `mcpServers` fails the document; a `timeout` from 1000 to 86400000 loads and any other value, including `null`, is that entry's error; an overlay `timeout` is not the limit and is dropped from a write |
 | `crates/dimcode/tests/cli_flow/mcp.rs` | `mcp add` passes a `timeout` member through unchanged, `mcp set` writes one and clears it with `null`, and `mcp inspect` shows a stated one in milliseconds. |
-| `crates/dim-migration/tests/migration_flow.rs` | Legacy `mcpServers` import entry by entry: decodable entries are written as the legacy file had them, a broken entry is recorded `Unsupported` as `mcpServers.<id>` with its error and never reaches the native store, and a fully valid file imports exactly as before; a `timeout` imports as written and a fraction is that entry's import error |
 
 Environment expansion (D19) has its own coverage. The `config.rs` unit tests pin the syntax, every
 walked field, the guard rules by origin, the protected list including `DIMENSION_X` and `DIM_X`,
@@ -1028,7 +1027,7 @@ asserts the catalog and configuration fields on the wire, including their absenc
 entries and probe results. `mcp_flow.rs` keeps a reference through reads, writes and moves and
 proves a write never stores an expanded value; `mcp_oauth_flow.rs` discovers from the expanded URL;
 the CLI flow prints the names in `mcp list` and the detail view; the Web settings test renders
-them; and the migration flow pins an imported reference as written.
+them.
 
 The redaction assertions of
 `mcp_editor_preserves_redacts_and_removes_credentials_with_source_cas` extend to the new reply

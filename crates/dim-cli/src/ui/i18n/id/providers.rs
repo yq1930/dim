@@ -29,11 +29,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "tak terhubung",
         "Add custom provider" => "Tambah provider kustom",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "Versi ini tidak mendukung proses masuk ke akun Lacus. Konfigurasikan penyedia dengan kunci API."
+        }
+        "Lacus account" => "Akun Lacus",
         "Checking account…" => "Cek akun…",
         "Not signed in" => "Belum masuk",
         "Signed in as {account}" => "Masuk sebagai {account}",
-        "Open models" => "Buka model",
-        "View plan" => "Lihat paket",
         "Sign out" => "Keluar",
         "Checking usage…" => "Cek pemakaian…",
         "Usage: {reason}" => "Pemakaian: {reason}",
@@ -47,12 +49,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ pindah · enter aktifkan · ctrl+r refresh · esc tutup"
         }
-        "Login with DimAgent" => "Masuk dengan DimAgent",
         "Login with {name}" => "Masuk dengan {name}",
-        "Enterprise login" => "Masuk enterprise",
         "Device login" => "Masuk perangkat",
-        "Email" => "Email",
-        "Continue" => "Lanjut",
         "Browser login" => "Masuk via browser",
         "Restart device login" => "Ulangi masuk perangkat",
         "Select to copy · Enter opens link" => "Pilih untuk menyalin · Enter buka tautan",
@@ -71,7 +69,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "Menunggu, server minta melambat",
         "OAuth login cancelled" => "Masuk OAuth dibatalkan",
-        "Enter your work email" => "Masukkan email kerja",
         "Invalid OAuth state - possible CSRF attempt" => {
             "State OAuth tak valid - mungkin upaya CSRF"
         }

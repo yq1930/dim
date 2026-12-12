@@ -1,6 +1,6 @@
 # AuxiliaryModel
 
-状态：已实现（S4 原生操作及具名绑定）。路线图项 S4（[#53](https://github.com/arcships/dim/issues/53)）。
+状态：已实现（S4 原生操作及具名绑定）。路线图项 S4（#53）。
 总体设计：[附录 B.2 Provider 行](../overview.md#b2-app-server-进程插件)。作用域：
 [ADR 002](../../adr/002-plugin-scope.md)（进程级，由 Provider 以及 model-config 配置中的 ConfiguredModels 提供）。
 
@@ -115,7 +115,7 @@ pub struct AuxiliaryModelHost(pub Arc<dyn CompleteAuxiliary>);
 `HostDispatch`，进程 catalog 登记此共享名称。普通 C4 行注入 `auxiliaryModel`，调用
 `complete({model, request})`；Rust 的 SessionTitle 部分改为注入 `AuxiliaryModelHost`，两者
 到达同一个所有者操作。SDK 在
-[`dimcode/plugin`](../../../../npm/plugin.d.ts) 中将其声明为 `AuxiliaryModel`。这是既有操作的绑定，
+[`lacus/plugin`](../../../../npm/plugin.d.ts) 中将其声明为 `AuxiliaryModel`。这是既有操作的绑定，
 不新增插件或另一套模型执行器。
 
 调用接收一个含 `model` 和 `request` 的数据对象。在此边界解码原生请求一次；未知字段、非法消息

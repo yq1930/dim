@@ -813,19 +813,13 @@ mod tests {
         assert!(panel.form.is_some());
     }
 
-    /// The managed `account` namespace opens the Dim account's own panel;
+    /// The managed `account` namespace opens the account panel;
     /// every other namespace opens the generic sign-in step.
     #[test]
-    fn the_account_namespace_opens_the_dim_panel() {
+    fn the_account_namespace_opens_the_managed_panel() {
         let mut panel = ProvidersPanel::new();
         panel.set_providers(Ok(vec![
-            described(
-                "dimcode-api-oauth",
-                "DimAgent",
-                "account",
-                &["device"],
-                false,
-            ),
+            described("lacus-account", "Lacus 账户", "account", &["device"], false),
             described(
                 "openai-codex",
                 "Codex",
@@ -835,18 +829,15 @@ mod tests {
             ),
         ]));
         let key = |code| KeyEvent::new(code, Modifiers::NONE);
-        assert_eq!(
-            panel.list.selected_id().as_deref(),
-            Some("dimcode-api-oauth")
-        );
+        assert_eq!(panel.list.selected_id().as_deref(), Some("lacus-account"));
         assert!(matches!(
             panel.handle_key(key(KeyCode::Enter)),
-            Effect::LoginStatus(id) if id == "dimcode-api-oauth"
+            Effect::LoginStatus(id) if id == "lacus-account"
         ));
         let p = terminal_palette(ColorMode::TrueColor, Appearance::Dark);
         let rendered = panel.render(60, 16, &p).join("\n");
-        assert!(rendered.contains("Login with DimAgent"), "{rendered}");
-        assert!(rendered.contains("Enterprise login"), "{rendered}");
+        assert!(rendered.contains("Login with Lacus 账户"), "{rendered}");
+        assert!(!rendered.contains("Browser login"), "{rendered}");
         panel.oauth = None;
         panel.handle_key(key(KeyCode::Down));
         assert!(matches!(

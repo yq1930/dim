@@ -1,6 +1,6 @@
 # RemoteGateway
 
-状态：草案。总体设计：[overview §4 插件目录](../overview.md)，[Transport、Connection 变更](../overview.md)，[多节点](../overview.md)，[通用约束](../overview.md)，[ADR 002](../../adr/002-plugin-scope.md)。阶段：P3（认证、断连与 TLS 的取舍与 [#5](https://github.com/arcships/dim/issues/5) 一起决定）。语言：Rust。
+状态：草案。总体设计：[overview §4 插件目录](../overview.md)，[Transport、Connection 变更](../overview.md)，[多节点](../overview.md)，[通用约束](../overview.md)，[ADR 002](../../adr/002-plugin-scope.md)。阶段：P3（认证、断连与 TLS 的取舍与 #5 一起决定）。语言：Rust。
 
 > **P3：按 rutis 现有能力重新设计。** rutis 是外部依赖，本文向 rutis 提出的需求已撤回（[原则 §4 第 8 条](../../../architecture/rust-agent/principles.md)）。
 
@@ -187,7 +187,7 @@ sequenceDiagram
 
 ## 7. 安全
 
-每个已配对设备可以在宿主的每个 Session 上调用每个 Session 方法：提交输入、回答审批和问题、停止轮次、`session.permission.update`、`session.exec.stop`、`session.model.update`、`session.mcp*`，以及在任何已授权目录中创建 Session（决策 E3、A12）。这放宽了如今仅限本地的执行类 Session 方法，并记录在[兼容性表](#a3-远程入口上的协议与兼容性)中。远程更改的权限预设是 Session 配置（决策 E4）：一个由子分支继承、fork 时随事实一起复制的 Timeline 事实（[#26](https://github.com/arcships/dim/issues/26)）。该入口从不授予管理权限：配对、吊销和配置是管理方法，`daemon.shutdown` 是 Rpc 内置方法；它们都不提供给已配对设备。认证保持最小化（[overview 多节点](../overview.md)）：每设备一个 bearer 令牌，静态存储为哈希，由设备轮换，在本地吊销；配对码短时有效、一次性使用且有速率限制。Cookie 为 `HttpOnly`、`Secure`、`SameSite=Strict`，并进行同源 `Origin` 检查。令牌从不出现在 URL、日志、诊断或 Timeline 中。该入口从不接受 rutis 链路帧，也不导出服务。
+每个已配对设备可以在宿主的每个 Session 上调用每个 Session 方法：提交输入、回答审批和问题、停止轮次、`session.permission.update`、`session.exec.stop`、`session.model.update`、`session.mcp*`，以及在任何已授权目录中创建 Session（决策 E3、A12）。这放宽了如今仅限本地的执行类 Session 方法，并记录在[兼容性表](#a3-远程入口上的协议与兼容性)中。远程更改的权限预设是 Session 配置（决策 E4）：一个由子分支继承、fork 时随事实一起复制的 Timeline 事实（#26）。该入口从不授予管理权限：配对、吊销和配置是管理方法，`daemon.shutdown` 是 Rpc 内置方法；它们都不提供给已配对设备。认证保持最小化（[overview 多节点](../overview.md)）：每设备一个 bearer 令牌，静态存储为哈希，由设备轮换，在本地吊销；配对码短时有效、一次性使用且有速率限制。Cookie 为 `HttpOnly`、`Secure`、`SameSite=Strict`，并进行同源 `Origin` 检查。令牌从不出现在 URL、日志、诊断或 Timeline 中。该入口从不接受 rutis 链路帧，也不导出服务。
 
 ## 8. 规则检查
 
@@ -229,7 +229,7 @@ sequenceDiagram
 
 | 需求 | 所有者 | 五项内容 |
 | --- | --- | --- |
-| **已撤回（[ADR 007](../../adr/007-plugin-configuration.md)）。** loader 可编辑层上写 RemoteGateway `enabled` 字段的类型化操作：入口是否打开是来源 `remote` 的业务字段 `open` | rutis-loader，[#3](https://github.com/arcships/dim/issues/3) | [PluginManager](PluginManager.md) |
+| **已撤回（[ADR 007](../../adr/007-plugin-configuration.md)）。** loader 可编辑层上写 RemoteGateway `enabled` 字段的类型化操作：入口是否打开是来源 `remote` 的业务字段 `open` | rutis-loader，#3 | [PluginManager](PluginManager.md) |
 
 `entryHost`、`ConnectionEntry {name, deviceId}` 以及 Rpc 不向设备连接提供管理方法，是对 Transport、Connection 与 Rpc 的改动，列在 [overview 附录 B.2](../overview.md)。
 
@@ -270,7 +270,7 @@ sequenceDiagram
 | 方法 | Rpc Session 内置方法和注册到 `sessionMethods` 的每个命名空间，作用于宿主上的每个 Session（E3、A12）；管理方法（`managementMethods` 与 Rpc 的管理类内置方法）以及 Rpc 内置方法 `daemon.shutdown` → `-32601 unknown_method` |
 | `hello.features` | 仅 Session 功能 |
 | 身份 | `ConnectionEntry.deviceId` 用于诊断与吊销；不授予超出入口方法集的任何权限 |
-| 反向请求 | 无：客户端发请求，服务端发通知（[#5](https://github.com/arcships/dim/issues/5)） |
+| 反向请求 | 无：客户端发请求，服务端发通知（#5） |
 
 兼容性（来源：[protocol.rs](../../../../crates/dim-app-server/src/protocol.rs) 中的 `LOCAL_EXECUTION_METHODS`、`Call::is_management`；[connection.rs](../../../../crates/dim-app-server/src/connection.rs) 中的 `validate_call`）：
 
@@ -385,7 +385,7 @@ RemoteGateway 没有启动或停止方法。入口由业务来源 `remote` 中�
 
 | 问题 | 描述 |
 | --- | --- |
-| [#5](https://github.com/arcships/dim/issues/5) 与 overview 待对齐问题“Remote access” | 产品设备身份与对端令牌的关系、链路断连、TLS 部署 |
+| #5 与 overview 待对齐问题“Remote access” | 产品设备身份与对端令牌的关系、链路断连、TLS 部署 |
 | 每设备作用域 | 之后是否可将设备限制到特定工作区或 Session（E3 不要求） |
 | Transport/Connection 变更 | `entryHost` 及其调用内的 `authenticate` 与 `handle` 请求在此提出，需要 Transport 变更文档；中立协议的支持是 [§9.1](#91-提供方在调用内向调用方发请求) 中的需求 |
 

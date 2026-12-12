@@ -1,5 +1,5 @@
 //! `summary-eval`: the summary-quality evaluation of
-//! [#170](https://github.com/arcships/dim/issues/170) (ContextCompaction
+//! #170 (ContextCompaction
 //! §13.4). It calls real models, so it is not part of CI: the operator runs it
 //! against an isolated product home whose providers are configured, and the
 //! output goes outside the repository.

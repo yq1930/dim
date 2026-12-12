@@ -1,8 +1,8 @@
 # ContextCompaction
 
-状态：已在 F1 分支实现（设计已批准；实现说明见 §12）。路线图项 F1（[#72](https://github.com/arcships/dim/issues/72)）。
+状态：已在 F1 分支实现（设计已批准；实现说明见 §12）。路线图项 F1（#72）。
 总体设计：[附录 B.1 ContextPreparation 行](../overview.md#b1-session-与分支-capability)。
-作用域：[ADR 002](../../adr/002-plugin-scope.md)：若干 Session 部件，加上对现有分支 Capability Loop 与 ContextPreparation 的补充。§12 记录实现对本文的细化。保留与恢复规则遵循 [#128](https://github.com/arcships/dim/issues/128) 的研究（[compaction-trigger](../research/compaction-trigger.md)）；其中的保留份额是暂定的经验值。触发点不用研究里的余量，固定留出窗口的 16.9 %（§5.1）。§13 是摘要评估、摘要器推理与目标长度的已批准设计（[#170](https://github.com/arcships/dim/issues/170)）；默认值由运行该评估决定（§13.4）。§14 把 [#428 §7.1](../compaction-quality.md#71-contextcompaction) 的压缩质量需求对应到回答它们的各节。英文版：[ContextCompaction](../../../design/plugins/ContextCompaction.md)。
+作用域：[ADR 002](../../adr/002-plugin-scope.md)：若干 Session 部件，加上对现有分支 Capability Loop 与 ContextPreparation 的补充。§12 记录实现对本文的细化。保留与恢复规则遵循 #128 的研究（[compaction-trigger](../research/compaction-trigger.md)）；其中的保留份额是暂定的经验值。触发点不用研究里的余量，固定留出窗口的 16.9 %（§5.1）。§13 是摘要评估、摘要器推理与目标长度的已批准设计（#170）；默认值由运行该评估决定（§13.4）。§14 把 [#428 §7.1](../compaction-quality.md#71-contextcompaction) 的压缩质量需求对应到回答它们的各节。英文版：[ContextCompaction](../../../design/plugins/ContextCompaction.md)。
 
 ## 1. 概要
 
@@ -28,7 +28,7 @@ F1 把压缩分成三层（§2.2），并新增：
 
 ### 1.1 为什么这么小
 
-- **不用 AuxiliaryModel。** S4 的 `auxiliaryModel.complete` 只返回文本。压缩需要被压缩上下文所属模型的窗口事实（[auxiliary-model §1.1](https://github.com/arcships/dim/blob/roadmap/s4-provider-purpose-policy-and-auxiliarymod/docs/design/appserver/auxiliary-model.md)）。
+- **不用 AuxiliaryModel。** S4 的 `auxiliaryModel.complete` 只返回文本。压缩需要被压缩上下文所属模型的窗口事实（[auxiliary-model §1.1](../appserver/auxiliary-model.md)）。
 - **不放进 Provider。** 能力快照随 `ModelRequest` 传递；凭据由 `ProviderConnectionResolver` 解析，与 ModelProvider 每个 turn 的做法相同；执行用 `ModelHost`。
 - **没有第二个状态机。** 所有步骤由 Loop 排序。ContextPreparation 只在 Loop 已经交给它的请求准备中运行压缩函数。
 
@@ -709,7 +709,7 @@ consume pending inputs --> prepare next request
 | 诊断 | 与策略无关：公共计数、摘要的累加用量和空间不足标记，加一个由策略拥有的对象（破坏性修改） |
 | 压缩状态 | 事实：待处理 = 有指令无开始，运行中 = 有开始无结果，已结束 = 结果（§5.7） |
 | 半途的压缩 | 从不续做；结算为 `cancelled`（§5.8） |
-| 摘要器推理（#170） | `off`（§13.2）。评估（[研究笔记](../research/summary-eval.md)）在 OpenAI 兼容类上让 `off` 通过，且没有别的分组的 `F` 比它高出 `δ` 以上，所以该值是策略常量，并移除 `compaction.json`。决定在跑过的类上做出；对 OpenAI Responses 与 Anthropic 预算式思考是暂定的（§13.4“覆盖”），评估由 [#565](https://github.com/arcships/dim/issues/565) 跟踪 |
+| 摘要器推理（#170） | `off`（§13.2）。评估（[研究笔记](../research/summary-eval.md)）在 OpenAI 兼容类上让 `off` 通过，且没有别的分组的 `F` 比它高出 `δ` 以上，所以该值是策略常量，并移除 `compaction.json`。决定在跑过的类上做出；对 OpenAI Responses 与 Anthropic 预算式思考是暂定的（§13.4“覆盖”），评估由 #565 跟踪 |
 | 摘要目标长度（#170） | 不写指令（§13.3）。第二阶段每个分组都通过；不写指令分组的截断与失败不高于任何目标分组，所以都不保留。计划大小用 α = 0.5、β = 0.10 |
 | 窗口上限 | 压缩自身不设：窗口事实是模型目录值及其覆盖，`B`、阈值、`0.5 × B`、`0.25 × B` 和 `S` 随声明的窗口缩放。有用窗口更小时，应在目录（Provider）或通过 `contextWindow` 覆盖把它声明得更小（§5.1） |
 | `0.5 × B` 上限 | 尾部预算为 `min(0.25 × B, 0.5 × B − resident)`，替换内容按 `replacement_size` 规划（§13.3 的 `S`，暂定 α = 0.5、β = 0.10）；没有尾部放得下时，界限是替换全部的切点；仍在上限之上的已完成结果在提交任何事实之前，按替换内容的实际大小重新规划一次，只写下这一次的结局；标记按写下的结果的总数测量，所以在上限之上的结果总带着它（§5.3）。`0.5` 份额是暂定的（#428） |
@@ -790,7 +790,7 @@ consume pending inputs --> prepare next request
 
 ## 13. 摘要质量：推理与目标长度（#170）
 
-状态：[#170](https://github.com/arcships/dim/issues/170) 的已批准设计。本节设计了评估方法与两个可调项；评估已在它能跑的类上运行（§13.4“覆盖”），结果是[研究笔记](../research/summary-eval.md)。§10 记录决定，§13 是它们的合同：摘要器的推理为 `off`（在跑过的类上决定，对其他类暂定），不引入该设置，提示不写长度。
+状态：#170 的已批准设计。本节设计了评估方法与两个可调项；评估已在它能跑的类上运行（§13.4“覆盖”），结果是[研究笔记](../research/summary-eval.md)。§10 记录决定，§13 是它们的合同：摘要器的推理为 `off`（在跑过的类上决定，对其他类暂定），不引入该设置，提示不写长度。
 
 ### 13.1 这里决定什么、不决定什么
 
@@ -873,7 +873,7 @@ cargo run --locked -p xtask -- summary-eval --home DIR --model PROVIDER/MODEL --
 - 运行器在该 home 上启动产品配置（与 `graph` 相同），用模型保存的偏好（用户得到的配置）从 `ProviderService::configuration` 为 `--model` 构造对话请求，并在其上解析 `ProductContextModel`。
 - 对每个用例和每个分组，它用进程的 `ModelHost` 和 `ProviderConnectionResolver` 构造产品摘要策略，把分组的工厂配置（推理值、目标规则，以及候选分组的候选提示和目标句）传给策略，然后用由用例构造的 `CompactionInput` 直接调用 `compact`。因此每个分组都运行已发布的请求构造、分块、截断处理和推理映射，只有可调项不同。
 - 输出（每次运行一份 JSON，加一张 Markdown 表）写到仓库之外的 `--out`。结果和它的表格就是[研究笔记](../research/summary-eval.md)（英文 + 中文）。
-- 运行器的两个缺陷已在 [#545](https://github.com/arcships/dim/pull/545) 修正：对话与评判配置曾忽略模型保存的偏好；`exact` 探针曾与转义后的摘要比较。评估在修正后的运行器上测得。
+- 运行器的两个缺陷已在 #545 修正：对话与评判配置曾忽略模型保存的偏好；`exact` 探针曾与转义后的摘要比较。评估在修正后的运行器上测得。
 
 **候选分组 (a)。** 候选提示是产品摘要策略的工厂配置：`ProductSummaryStrategyConfig` 增加一个可选成员保存系统提示（§13.5），设置时策略用它代替 `SYSTEM`。产品配置不设置它。目标句（§13.3）追加到当前使用的提示末尾——有 `--candidate-length` 模板时用候选分组的模板——候选句也是它旁边的工厂配置（§13.5）；分块、折叠、截断处理、推理映射和请求预算都不变，所以两个分组运行的都是已发布的代码，只有提示或句子不同。
 
@@ -955,7 +955,7 @@ cargo run --locked -p xtask -- summary-eval --home DIR --model PROVIDER/MODEL --
 | Anthropic 预算式思考 | 未运行 | 本次评估里没有这一类的模型，评估只用了 DeepSeek 模型。评估的模型以对照身份接入了 Anthropic 兼容端点，协议探测在那里显示强度被忽略：`low` 与 `max` 都不返回思考，只有请求显式开启思考时才出现。因此它的三个分组在那里从不唤起思考，不能代替这一类 |
 | 无推理对照 | 阶段 1 已运行并计入；阶段 2 不可用 | 同一模型的 Anthropic 兼容端点，阶段 1 中三个分组的请求形态都没有得到带思考的回复。在阶段 2 中该端点对每个请求都开始返回不带签名的思考，所以那个阶段度量的是端点的变化，不是摘要质量（研究笔记 §4.2） |
 
-**范围。** 默认值为 `off`：在跑过的 OpenAI 兼容类上决定，对 OpenAI Responses 与 Anthropic 预算式思考是暂定的。无推理对照已在阶段 1 运行，没有推理默认值需要决定。ContextCompaction 在 [#565](https://github.com/arcships/dim/issues/565) 下对这两个暂定类重跑规则；某一类的结果不满足规则时，默认值在该类上改变。
+**范围。** 默认值为 `off`：在跑过的 OpenAI 兼容类上决定，对 OpenAI Responses 与 Anthropic 预算式思考是暂定的。无推理对照已在阶段 1 运行，没有推理默认值需要决定。ContextCompaction 在 #565 下对这两个暂定类重跑规则；某一类的结果不满足规则时，默认值在该类上改变。
 
 **决定标准**（[面向模型的提示词 §8.1](../model-prompts.md#81-规则)的检验，`δ = 0.05`，以族错误率 `α = 0.10` 做 Holm 校正，每臂每个用例至少 20 次已判运行的下限）：
 
@@ -963,7 +963,7 @@ cargo run --locked -p xtask -- summary-eval --home DIR --model PROVIDER/MODEL --
 - **推理默认值。** 对某一类，默认值是 `off`、`low`、`inherit` 中第一个在所有类上都对照 `inherit` 通过的分组：不损失可测质量的最便宜的值。
 - **是否保留设置。** 如果每一类上都没有别的分组的 `F` 按检验赢过默认值——把那个分组当作当前臂、默认值当作候选来比较，没有一个比较项拒绝，单看 `δ` 以内的差距不算数——就不发布该设置：该值成为策略常量，不引入 `compaction.json`（消融）。否则带着这个默认值发布设置，笔记写明哪些类受益于别的值。
 - **目标长度。** 相对阶段 2 最好的分组，五项比较都不是回退的分组为通过；不写指令也是其中一个分组。如果不写指令通过，且它的 `C` 与失败不高于每个通过的目标分组，就不保留指令。否则保留 `C` 加失败最少的通过的目标分组，平局时取 `T` 中位数更小者。保留的目标必须被遵守：`T / S` 的第 90 百分位不超过 1.5；否则说明指令控制不了长度，不保留。
-- #170 已记录的决定照原样保留，不重新推导；对两个暂定类的重跑 [#565](https://github.com/arcships/dim/issues/565) 按本规则评估。
+- #170 已记录的决定照原样保留，不重新推导；对两个暂定类的重跑 #565 按本规则评估。
 - 结果、各分组的表格和手工纠正都在[研究笔记](../research/summary-eval.md)里；§10 记录决定，§13 是它们的合同。
 
 ### 13.5 实现时的改动

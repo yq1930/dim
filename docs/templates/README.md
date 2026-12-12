@@ -1,7 +1,6 @@
 # Document templates
 
-These files describe the shape of a document. They are not rules. The constraints and routing
-are in [AGENTS.md](../../AGENTS.md).
+These templates describe the structure of each document. See [ADR 008](../adr/008-documentation-ownership.md) for documentation ownership.
 
 | Type | Template | Example |
 | --- | --- | --- |

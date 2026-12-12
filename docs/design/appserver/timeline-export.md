@@ -1,8 +1,8 @@
 # Timeline export
 
-Status: Implemented in [#275](https://github.com/arcships/dim/pull/275), whose first commit was this design for
+Status: Implemented in #275, whose first commit was this design for
 review. Decision: [ADR 005](../../adr/005-observability.md) D3, step 3
-of D6 ([#274](https://github.com/arcships/dim/issues/274)). Scope: a read-only reader in the App Server's storage
+of D6 (#274). Scope: a read-only reader in the App Server's storage
 module, run as a one-shot mode of the `dim-app-server` binary, and the CLI command `dimcode export`. No plugin, no
 RPC method, no Timeline fact.
 
@@ -31,7 +31,7 @@ content), a viewer, an evaluation harness, and reading trace archive files writt
 
 | Option | Reads through the store's reader | Ships in the released CLI | Live home or copy, read-only | Verdict |
 | --- | --- | --- | --- | --- |
-| A. `dimcode export` runs the sibling `dim-app-server --export-timeline` | Yes: the storage module's reader, same build as the daemon | Yes: both binaries are in every platform package (`scripts/pack-release.mjs` asserts it) | Yes: a one-shot process opens any path read-only; no daemon involved | **Chosen** |
+| A. `dimcode export` runs `app-server --export-timeline` | Yes: the storage module's reader, same build as the daemon | Yes: the bundled CLI includes the App Server subcommand | Yes: a one-shot process opens any path read-only; no daemon involved | **Chosen** |
 | B. `dim-cli` links `dim-app-server` and opens the store itself | Yes | Yes | Yes | Rejected: the CLI becomes a second store owner and links the whole App Server (runtime, plugins, SQLite) into a client that today only speaks the protocol |
 | C. A daemon method, such as `session.timeline.export` | Yes | Yes | No: the daemon opens its database read-write under its lease and upgrades older formats, so it cannot read a copy read-only; it needs a running daemon on that home | Rejected: also adds a protocol surface that must page large exports under the 16 MiB frame limit |
 

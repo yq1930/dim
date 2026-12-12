@@ -1,6 +1,6 @@
 # SessionStore Session files
 
-Status: Implemented. Roadmap item S5a ([#59](https://github.com/arcships/dim/issues/59), [#95](https://github.com/arcships/dim/pull/95)), after S6 ([#51](https://github.com/arcships/dim/issues/51)). The fork and delete
+Status: Implemented. Roadmap item S5a (#59, #95), after S6 (#51). The fork and delete
 methods that use it are S5c's (§13); §17 lists what the implementation changed.
 Overview: [Appendix B.2](../overview.md#b2-app-server-process-plugins), SessionStore and FileStorage rows. Scope:
 [ADR 002](../../adr/002-plugin-scope.md) process scope, inside the existing SessionStore plugin.
@@ -265,7 +265,7 @@ commits its row before it creates its directory. Any directory the listing retur
 a row by the time the rows are read (a pending or owned file, which the pass skips) or never
 had one. It is needed because a directory can lack a row: after a power loss a removed directory
 can reappear while its row deletion, committed with `synchronous=FULL`, stays deleted. FileStorage
-removal was not synced before S5c ([S6](https://github.com/arcships/dim/pull/87)); it now syncs
+removal was not synced before S5c (S6); it now syncs
 the parent before it returns, which closes that window on hosts that can sync a directory. Entries
 created outside SessionStore are removed the same way: the directory is SessionStore's.
 
@@ -583,8 +583,8 @@ construction:
 Whichever mechanism confines in-process file access by path, for tools or for processes, must
 keep the two properties below. [ADR 014](../../adr/014-file-access-facts.md) implements them for
 file tools: it resolves `read`, `grep` and `glob` before admission and consults
-`SessionFiles.owns`. F2 ([#73](https://github.com/arcships/dim/issues/73)) covers command rules,
-and F5 ([#76](https://github.com/arcships/dim/issues/76)) isolates processes at start. They are a
+`SessionFiles.owns`. F2 (#73) covers command rules,
+and F5 (#76) isolates processes at start. They are a
 generic file-access need, not a Session-files exception: WorkspaceTools' command output has the
 same shape, data a Session's own capabilities hand to its model by path, outside the workspace.
 
@@ -669,9 +669,9 @@ None to the runtime or rutis. Supplements and requirements to other owners:
 | --- | --- | --- |
 | FileStorage | `create_directory` (§7) | Added in S5a's implementation, agreed in the S6 review |
 | App Server assembly (`serve` in lib.rs) | Register the database directory as a FileStorage root when it is not one, and pass its index to `SessionStorePlugin` (§3.1) | A few lines in S5a's implementation, appended after the assembly lane's work like other registrations |
-| Attachments (P2 design refinement) | Map `sessionFiles` `storage` to an `attachment.put` code. Attachments lists none today; SessionTitle maps SessionStore `storage` to `storage_failed` | Decided: `storage_failed`, recorded in [#66](https://github.com/arcships/dim/issues/66); applied in P2's design review |
+| Attachments (P2 design refinement) | Map `sessionFiles` `storage` to an `attachment.put` code. Attachments lists none today; SessionTitle maps SessionStore `storage` to `storage_failed` | Decided: `storage_failed`, recorded in #66; applied in P2's design review |
 | S5c | Delete owner rows inside the delete transaction, after closing the Session and before `agent_sessions`; copy owner rows inside the fork transaction; schedule a sweep after a delete | Contract for S5c (§5.2, §5.3) |
-| The item that first scopes file access by path (F5 [#76](https://github.com/arcships/dim/issues/76) for processes; [ADR 014](../../adr/014-file-access-facts.md) for in-process file tools) | §11.2: a Session's owned files need no scope approval; ownership decides, never the Session-files directory as a whole, the database directory or the product home. Tool admission still follows the preset and tool lists | S5a needed none. ADR 014 reads `sessionFiles.owns` for reads and writes; §11.1 admits a file-tool read by path |
+| The item that first scopes file access by path (F5 #76 for processes; [ADR 014](../../adr/014-file-access-facts.md) for in-process file tools) | §11.2: a Session's owned files need no scope approval; ownership decides, never the Session-files directory as a whole, the database directory or the product home. Tool admission still follows the preset and tool lists | S5a needed none. ADR 014 reads `sessionFiles.owns` for reads and writes; §11.1 admits a file-tool read by path |
 
 ## 16. Acceptance (flow tests)
 

@@ -50,7 +50,7 @@ flowchart TB
 | --- | --- |
 | 线路协议 v3：分帧、`hello` 与功能声明、通知 | `crates/dim-app-server/src/protocol.rs`（没有文字版参考，见 §4 第 4 条）；[App Server README](../../../crates/dim-app-server/README.md) |
 | Session 方法与管理方法之分，以及每种入口提供哪些方法 | [Session 边界](contracts/session-boundary.md)（A.3 入口）、[管理方法](../../design/appserver/management-methods.md) |
-| 读取 Session：先 `session.attach`，再按固定的头部读 `session.history`，然后接收实时的 `session.event`、`session.state`、`session.model.progress`；由客户端自己折叠。attach 的回复携带该 Session 的 `SessionInfo`，其中 `model` 取自该 Session 最近采纳的配置，而 `session.summaries` 的条目在 [#795](https://github.com/arcships/dim/issues/795) 完成前仍报告创建时的模型，因此打开已知 Session 的客户端从它取模型，不读目录；重载期间标题字段缺失、`running` 为 false，随后的通知将其更正 | [Session 访问](contracts/session-access.md)、[CLI 命令](cli-commands.md)；[#276](https://github.com/arcships/dim/issues/276) 的处理结论 |
+| 读取 Session：先 `session.attach`，再按固定的头部读 `session.history`，然后接收实时的 `session.event`、`session.state`、`session.model.progress`；由客户端自己折叠。attach 的回复携带该 Session 的 `SessionInfo`，其中 `model` 取自该 Session 最近采纳的配置，而 `session.summaries` 的条目在 #795 完成前仍报告创建时的模型，因此打开已知 Session 的客户端从它取模型，不读目录；重载期间标题字段缺失、`running` 为 false，随后的通知将其更正 | [Session 访问](contracts/session-access.md)、[CLI 命令](cli-commands.md)；#276 的处理结论 |
 | 不属于 Timeline 事实的广播通知（`session.notice`，例如标题） | [Session 广播通知](appserver/session-notices.md) |
 | 审批与提问：`approval.request` / `cancelled` / `resolved`；提问是一次未完成的 `ask_user` 调用，用 `session.question.respond` 回答 | [ADR 003](../adr/003-approval-scope.md)、[Questions](plugins/Questions.md) |
 | 查看 Session 的界面：UI 登记处，终端界面作为 UI 叶子（`ui.open`、`ui.attach`、`ui.status`） | [Tui §3.6](../../design/plugins/Tui.md#36-ui-registry-and-ui-leaves) |
@@ -70,7 +70,7 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 | API-key Provider 的添加/编辑/测试/启用/禁用/切换 | 已实现；删除：CLI 中无（服务端已支持）；模型列表编辑：`/models` → `Edit models` 与 `dimcode models PROVIDER` | 已实现，含模型列表与偏好写入（`provider.models.*`、`provider.preferences.update`） | [Provider 管理](appserver/provider-management.md) |
 | 切换模型 | 已实现 | 已实现 | `session.model.update` |
 | 推理强度、快速模式 | 已实现（`/effort`、`/fast`，以及 `/models` 中用 ←/→ 调整） | — | [模型配置](../../design/model-configuration.md) |
-| 子 agent 模型策略 | 已完成（`/models` → Subagent models） | — | [子 agent 模型策略](../../design/subagent-model-policy.md)、[#263](https://github.com/arcships/dim/issues/263) |
+| 子 agent 模型策略 | 已完成（`/models` → Subagent models） | — | [子 agent 模型策略](../../design/subagent-model-policy.md)、#263 |
 | 辅助模型 | 服务端已按所有者设计（例如 SessionTitle）；没有客户端界面 | — | [AuxiliaryModel](appserver/auxiliary-model.md) |
 
 ### 3.2 Session 管理
@@ -105,8 +105,8 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 | 用户提问（`ask_user`） | 已实现（行模式客户端与终端界面） | 无 | [Questions](plugins/Questions.md)（由 #269、#336、#351 实现） |
 | 待办状态 | 不做 | 不做 | [总体设计](overview.md) §1 |
 | 后台任务：命令与成员（详情、停止单个、全部停止） | 已实现 | — | [后台任务列表](../../design/background-task-list.md)、[输出](../../design/background-task-output.md)、[成员会话](../../design/member-conversation.md) |
-| 后台任务：Workflow 运行 | 已完成 | 后续阶段 | [Workflow 任务视图](../../design/workflow-task-view.md)、[#264](https://github.com/arcships/dim/issues/264) |
-| 成员 transcript 卡片 | 已实现 | — | [成员会话](../../design/member-conversation.md) §7–9、[#263](https://github.com/arcships/dim/issues/263) |
+| 后台任务：Workflow 运行 | 已完成 | 后续阶段 | [Workflow 任务视图](../../design/workflow-task-view.md)、#264 |
+| 成员 transcript 卡片 | 已实现 | — | [成员会话](../../design/member-conversation.md) §7–9、#263 |
 
 ### 3.4 系统管理
 
@@ -116,11 +116,11 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 | `/settings`：子 agent 模型、辅助模型、默认多模态模型、执行 Shell、沙箱、提示词语言 | 已在别处设计，没有客户端界面 | — | 总体设计 B.1、[Modality](plugins/Modality.md) |
 | `/settings`：VS Code 聚焦、资源监控、套餐用量显示 | 无 | — | |
 | `/settings`：ACP Session 显示 | 不支持：没有原生持久化 client-origin 字段 | — | [AcpGateway](plugins/AcpGateway.md#a5-client-label) |
-| `/usage` | 上下文用量；当前模型使用 Dim OAuth 时也显示账号用量 | — | [CLI 用量报告](cli-commands.md#用量报告) |
+| `/usage` | 上下文用量；当前模型的提供方与托管账户提供方一致时也显示账户用量 | — | [CLI 用量报告](cli-commands.md#用量报告) |
 | `/stats` | 不做 | — | [总体设计](overview.md)附录 A |
 | `/debug`、调试日志配置 | 无（只有 daemon 的 `daemon.log`） | — | |
 | `/tui` 模式切换 | 已实现 | — | [Tui](../../design/plugins/Tui.md) |
-| 版本与升级 | 已实现（升级对话框）；`dimcode upgrade` 子命令：无 | — | |
+| 版本 | `dimcode --version` | — | |
 | Web 访问（`/web`、`dimcode web`） | 已实现 | — | [Web 工作区](../../design/web-workspace.md) |
 
 ## 4. 缺口与冲突
@@ -132,7 +132,7 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 3. 取回带附件的排队消息：`QueuedInput` 只保存文本，附件会丢失。要么像功能清单写的那样由客户端拒绝取回，要么让队列保留附件。
 4. 协议 v3 的文字版参考：线路格式只在 `protocol.rs` 里定义，相关说明分散在 App Server README 和各功能设计中。
 5. Web 工作区里的提问：它处理审批，但不处理 `ask_user`，而 Web 工作区 §4 也没有把它列为推迟项。
-6. Session 列表按项目/全部切换、`/debug`、其余 `/settings` 项、终端界面内导出、`dimcode upgrade`。
+6. Session 列表按项目/全部切换、`/debug`、其余 `/settings` 项、终端界面内导出。
 
 与代码或彼此之间不一致的文档：
 
@@ -146,16 +146,16 @@ CLI 要求协议 v3，以及 `session.create` 和 `session.history` 两项功能
 
 ## 5. 本仓库与 Desktop
 
-Desktop 在独立仓库里。本仓库负责 Desktop 使用的 App Server 契约，不负责它的任何界面。Desktop 缺口的处理（[#276](https://github.com/arcships/dim/issues/276)–[#281](https://github.com/arcships/dim/issues/281)）定下的规则是：只有现有事实和机制支撑不了某项能力时，App Server 才改；这次逐条处理都没有改协议：
+Desktop 在独立仓库里。本仓库负责 Desktop 使用的 App Server 契约，不负责它的任何界面。Desktop 缺口的处理（#276–#281）定下的规则是：只有现有事实和机制支撑不了某项能力时，App Server 才改；这次逐条处理都没有改协议：
 
 | Desktop 的需要 | 结论 |
 | --- | --- |
-| 当前轮次、分支头部、实时 Session 列表 | 从历史推出，分页读取 `session.catalog`（[#276](https://github.com/arcships/dim/issues/276)） |
-| 在标准 daemon 上重命名和设置目标 | 目前由 `--session-rows` 安装 SessionTitle 和 Goal（[#277](https://github.com/arcships/dim/issues/277)、#290）；有了 [PluginManager](plugins/PluginManager.md) 以后，它们是默认 CLI 内置的插件 |
-| 审批结果、待回答的提问 | `approval.resolved`（#289）；待回答的提问从历史中读取（[#278](https://github.com/arcships/dim/issues/278)） |
-| 读取附件、归档、文件历史 | 附件路径来自 `attachment.put`；归档在客户端本地；回退用 `session.fork`（[#279](https://github.com/arcships/dim/issues/279)） |
-| 分支元数据、重命名、按分支设置模型 | 来自 `branch/*` 事实；重命名在客户端本地；按分支设置模型不做（[#280](https://github.com/arcships/dim/issues/280)） |
-| 本地工具、编辑/重试、用量、子 agent 关系 | 客户端运行的 MCP server；`session.fork` + `session.submit`；客户端统计用量；`collaboration/*` 事实（[#281](https://github.com/arcships/dim/issues/281)） |
+| 当前轮次、分支头部、实时 Session 列表 | 从历史推出，分页读取 `session.catalog`（#276） |
+| 在标准 daemon 上重命名和设置目标 | 目前由 `--session-rows` 安装 SessionTitle 和 Goal（#277、#290）；有了 [PluginManager](plugins/PluginManager.md) 以后，它们是默认 CLI 内置的插件 |
+| 审批结果、待回答的提问 | `approval.resolved`（#289）；待回答的提问从历史中读取（#278） |
+| 读取附件、归档、文件历史 | 附件路径来自 `attachment.put`；归档在客户端本地；回退用 `session.fork`（#279） |
+| 分支元数据、重命名、按分支设置模型 | 来自 `branch/*` 事实；重命名在客户端本地；按分支设置模型不做（#280） |
+| 本地工具、编辑/重试、用量、子 agent 关系 | 客户端运行的 MCP server；`session.fork` + `session.submit`；客户端统计用量；`collaboration/*` 事实（#281） |
 
 Desktop 自己的能力覆盖和界面验收在它的仓库里跟踪。本仓库的契约支撑不了的能力，按同一规则在本仓库开 issue。
 
@@ -173,5 +173,5 @@ flowchart LR
 2. **Web 第二阶段的范围**，包括回环 web 入口能否为设置页面提供管理方法（Web 工作区 Q2），以及 Web 工作区是否必须支持提问。
 3. **§4 中哪些缺口要做设计**，归哪个里程碑：`/timeline` 与消息操作、`/queue`、排队消息的附件。
 4. **协议 v3 参考文档**（§4 第 4 条）：写一份，还是继续以代码为准。
-5. **开放的客户端 issue 归哪个里程碑**：[#263](https://github.com/arcships/dim/issues/263)（成员 transcript 卡片、子 agent 模型策略的运行时）、[#264](https://github.com/arcships/dim/issues/264)（Workflow 视图）、[#386](https://github.com/arcships/dim/issues/386)（UI 事件传给 agent）。
+5. **开放的客户端 issue 归哪个里程碑**：#263（成员 transcript 卡片、子 agent 模型策略的运行时）、#264（Workflow 视图）、#386（UI 事件传给 agent）。
 6. **路线图中客户端负责线的负责人。**

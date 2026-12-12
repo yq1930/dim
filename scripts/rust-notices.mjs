@@ -18,7 +18,7 @@ assert.ifError(result.error);
 assert.equal(result.status, 0, result.stderr);
 const { licenses, crates } = JSON.parse(result.stdout);
 assert(licenses.length > 0 && crates.length > 0, 'No Rust dependency licenses generated');
-const sections = ['Dim Rust dependency notices\nGenerated from Cargo.lock by cargo-about 0.9.3.\n' +
+const sections = ['Lacus Rust dependency notices\nGenerated from Cargo.lock by cargo-about 0.9.3.\n' +
   'Includes all workspace features and target dependencies, excluding dev-only dependencies.\n'];
 for (const { id, text, used_by } of licenses) {
   sections.push(`${id}\n${used_by.map(({ crate: entry }) => `${entry.name} ${entry.version}`).sort().join('\n')}\n\n${text}`);

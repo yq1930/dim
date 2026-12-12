@@ -33,5 +33,5 @@ original text.
 | [022 — The ask preset](022-the-ask-preset.md) | Accepted | Amends 018 D1: a fourth preset, ranked between read-only and workspace-write, asks for every write |
 | [023 — The auto preset](023-the-auto-preset.md) | Proposed | Amends 018 D1 and 022 D2: a fifth preset, ranked between workspace-write and full-access, puts its questions to a review model first |
 
-Source baseline: [initial foundation parent](https://github.com/arcships/dim/commit/aaaffa5768e031d781abb73e45b1915b05dc2aa0).
+上游基线提交 aaaffa57。
 This baseline includes lifecycle fixes not necessarily present on the default branch.

@@ -1,6 +1,6 @@
 # 请求增量存储（原生格式 v17）
 
-状态：已在 [#224](https://github.com/arcships/dim/pull/224) 实现，原生格式 v17。实现修正了四处表述，各在其所在位置：准备阶段同时序列化新节点（§6.1），请求行序列化其事件时不含请求内容（§6.1、§6.3），一个读取器服务整个校验轮（§7.1、§7.2），验收阈值以测量报告而非断言（§18）。[#193](https://github.com/arcships/dim/issues/193) 的第 2 阶段，按该 issue 最新评论中商定的方向。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 [#213](https://github.com/arcships/dim/pull/213) 合入；第 3 阶段是另一份运行时提议（§15）。负责线：Agents/存储（yyhhyyyyyy）。评审：zerob13、eric8810。范围：原生 `TimelineStore` 实现内部（`SqliteTimelineStore`，[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 与 [codec.rs](../../../../crates/dim-app-server/src/storage/codec.rs)），以及本设计将其升级到 v17 的[存储格式](../../../design/appserver/native-storage-format.md)。本修订用内容表中的消息列表取代初稿中请求行之间的增量（§16 D1、§17）。
+状态：已在 #224 实现，原生格式 v17。实现修正了四处表述，各在其所在位置：准备阶段同时序列化新节点（§6.1），请求行序列化其事件时不含请求内容（§6.1、§6.3），一个读取器服务整个校验轮（§7.1、§7.2），验收阈值以测量报告而非断言（§18）。#193 的第 2 阶段，按该 issue 最新评论中商定的方向。第 1 阶段是在一次读取的各页之间共用有界内容缓存，已以 #213 合入；第 3 阶段是另一份运行时提议（§15）。负责线：Agents/存储（yyhhyyyyyy）。评审：zerob13、eric8810。范围：原生 `TimelineStore` 实现内部（`SqliteTimelineStore`，[timeline.rs](../../../../crates/dim-app-server/src/storage/timeline.rs) 与 [codec.rs](../../../../crates/dim-app-server/src/storage/codec.rs)），以及本设计将其升级到 v17 的[存储格式](../../../design/appserver/native-storage-format.md)。本修订用内容表中的消息列表取代初稿中请求行之间的增量（§16 D1、§17）。
 
 ## 1. 概要
 

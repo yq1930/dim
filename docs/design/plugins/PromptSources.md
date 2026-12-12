@@ -1,6 +1,6 @@
 # PromptSources
 
-Status: Draft ([#548](https://github.com/arcships/dim/issues/548)). Requirements: [model-facing prompts §7 and §9.1](../model-prompts.md#7-language). Rules: [design rules](../../architecture/rust-agent/principles.md) §1, §4 and §5, [ADR 002](../../adr/002-plugin-scope.md). Scope: Session. Language: Rust. The current capability is on [PromptSources](../../architecture/rust-agent/plugins/PromptSources.md)'s capability page.
+Status: Draft (#548). Requirements: [model-facing prompts §7 and §9.1](../model-prompts.md#7-language). Rules: [design rules](../../architecture/rust-agent/principles.md) §1, §4 and §5, [ADR 002](../../adr/002-plugin-scope.md). Scope: Session. Language: Rust. The current capability is on [PromptSources](../../architecture/rust-agent/plugins/PromptSources.md)'s capability page.
 
 PromptSources provides the Session's named prompt sources and the Session's prompt registry. It owns the words of the sources it authors — the base prompt and the shell guidance — and carries, but does not own, the host's system prompt and the user's and the project's `AGENTS.md`. It states the runtime environment and the date as facts. It contributes no input-guide entry: the markers it feeds are Prompt's, which writes them and explains them ([Prompt §4](Prompt.md#4-the-built-in-entries-and-their-writers)).
 
@@ -62,7 +62,7 @@ The body states the setting itself, and asks for nothing: a state block is read 
 
 **No selection, no block.** When the operator has chosen no language — the system default — the source produces no entry and the base sentence's rule stands.
 
-**The value's carrier is missing.** The operator selects the language with `/language`, which saves the interface locale in the product's settings file; that file is the client's, the daemon and its capabilities do not read it, and `SessionConfig` has no language field. Nothing therefore tells a Session which language its operator selected, and this issue adds no configuration ([#548](https://github.com/arcships/dim/issues/548)'s "Not changed"). What is missing is one host fact: the operator's language for the Session, from the client that owns the setting. Until it exists, the source is designed and produces no entry; a run of `/language` keeps the base rule standing as it does today.
+**The value's carrier is missing.** The operator selects the language with `/language`, which saves the interface locale in the product's settings file; that file is the client's, the daemon and its capabilities do not read it, and `SessionConfig` has no language field. Nothing therefore tells a Session which language its operator selected, and this issue adds no configuration (#548's "Not changed"). What is missing is one host fact: the operator's language for the Session, from the client that owns the setting. Until it exists, the source is designed and produces no entry; a run of `/language` keeps the base rule standing as it does today.
 
 ## 4. Dependencies
 

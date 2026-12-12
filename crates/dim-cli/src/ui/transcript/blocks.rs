@@ -580,7 +580,7 @@ pub(crate) fn render_block(
         Block::AccountUsage(usage) => {
             let gutter = gutter_width(width);
             let content = width.saturating_sub(gutter).max(1);
-            let mut rows = vec![fg(&truncate_cells(t("DimAgent OAuth"), content), &p.muted)];
+            let mut rows = vec![fg(&truncate_cells(t("Lacus account"), content), &p.muted)];
             rows.extend(crate::ui::oauth_view::OauthView::render_usage(
                 usage, content, p,
             ));

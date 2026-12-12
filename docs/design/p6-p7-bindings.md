@@ -1,10 +1,10 @@
 # Scheduler and Workflow native access
 
-Status: Accepted in [#256](https://github.com/arcships/dim/pull/256).
+Status: Accepted in #256.
 Read-only permission access (§2), native Workflow file access (§3.1) and native
 input settlement (§4) are implemented. Applies to
-[Scheduler #70](https://github.com/arcships/dim/issues/70) and
-[Workflow #71](https://github.com/arcships/dim/issues/71). Readiness follows each
+Scheduler #70 and
+Workflow #71. Readiness follows each
 owner's design document; neither business package is implemented. This document
 specifies repository-local bindings and their acceptance.
 
@@ -127,7 +127,7 @@ An invalid package configuration is refused by the native factory. During the
 loader's initial metadata refresh, that refusal can leave the optional namespace
 Inactive and answering `service_reloading`; it does not grant file authority.
 This retains the existing inactive-owner limitation tracked by
-[#124](https://github.com/arcships/dim/issues/124), without changing loader/Rpc
+#124, without changing loader/Rpc
 classification. Correct the structural configuration before restarting the owner.
 
 Every call resolves its selector before I/O. The only visible project directory
@@ -309,7 +309,7 @@ rather than changing the S2 service's binding contract.
 
 Implementation regenerates [`npm/branch-services.d.ts`](../../npm/branch-services.d.ts)
 through the same Exports list and re-exports its generated service/data types
-from `dimcode/plugin`. Do not hand-write TS interfaces or commit declarations
+from `lacus/plugin`. Do not hand-write TS interfaces or commit declarations
 for methods not implemented. Spell exported fallible returns as
 `std::result::Result<T, ErrorType>`, following the current generator's alias
 limitation documented in [C5](branch-typescript.md#open). The proposal adds no

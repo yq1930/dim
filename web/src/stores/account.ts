@@ -5,7 +5,7 @@ import { readAck } from "../rpc/read"
 import { useConnectionStore } from "./connection"
 import { useModelsStore } from "./models"
 
-/** The signed-in Dim account as the sidebar names it: who, and on what plan. */
+/** The signed-in account and its plan as shown in the sidebar. */
 export const useAccountStore = defineStore("account", () => {
   const connection = useConnectionStore()
   const providerId = ref<string>()

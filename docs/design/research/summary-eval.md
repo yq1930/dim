@@ -1,6 +1,6 @@
 # Summary evaluation: reasoning and target length
 
-Status: research result for [#170](https://github.com/arcships/dim/issues/170). It evaluates the
+Status: research result for #170. It evaluates the
 two choices of [ContextCompaction](../plugins/ContextCompaction.md) §13; the decisions are
 recorded there (§10, §13.2, §13.3). Chinese copy:
 [中文](../../zh/design/research/summary-eval.md). The per-run records behind every number here are
@@ -95,7 +95,7 @@ the OpenAI-compatible class carried `reasoning_effort: "max"`, the one of the Re
 carried `reasoning: {"effort": "max", "summary": "detailed"}`, and the control's carried neither
 `thinking` nor `output_config`; each run's diagnostics recorded `reasoning: "inherit"`.
 
-Two runner defects were fixed in [#545](https://github.com/arcships/dim/pull/545): the
+Two runner defects were fixed in #545: the
 conversation and judge configs were built with default preferences instead of the model's saved
 ones, and `exact` probes were compared with the escaped summary, which undercounted `X`; every
 `X` here is under the fixed rule, which escapes the probe with the producer's table (`&`, `<`,
@@ -209,8 +209,8 @@ family-wise `α = 0.10` and the floor of judged runs are §13.4's. The default i
 weakened here: what limits this evaluation is the evidence, so Coverage (§13.4, §2.1) says which
 classes contributed and §1 states the scope of the decision. The decisions below were taken under
 the rule in force then — each rate within `δ` of `inherit`, and no more violations or failures —
-and stand as recorded under [#170](https://github.com/arcships/dim/issues/170); the rerun under
-[#565](https://github.com/arcships/dim/issues/565) applies the current rule.
+and stand as recorded under #170; the rerun under
+#565 applies the current rule.
 
 [Measured] On the OpenAI-compatible class (`inherit`: `F` 0.958, `X` 0.958, `V` 0, failures 0):
 

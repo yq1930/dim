@@ -1,6 +1,6 @@
 # AuxiliaryModel
 
-Status: implemented (S4 native operation and named binding). Roadmap item S4 ([#53](https://github.com/arcships/dim/issues/53)).
+Status: implemented (S4 native operation and named binding). Roadmap item S4 (#53).
 Overview: [Appendix B.2 Provider row](../overview.md#b2-app-server-process-plugins). Scope:
 [ADR 002](../../adr/002-plugin-scope.md) (process, provided by Provider and, in the
 model-config profile, by ConfiguredModels).
@@ -132,7 +132,7 @@ The same owner-provided operation implements `HostDispatch` at
 that shared name. An ordinary C4 row injects `auxiliaryModel` and calls
 `complete({model, request})`; the Rust SessionTitle part injects `AuxiliaryModelHost` instead,
 and both reach the same owner operation. The SDK declares it as `AuxiliaryModel` in
-[`dimcode/plugin`](../../../npm/plugin.d.ts). This is the existing operation's binding,
+[`lacus/plugin`](../../../npm/plugin.d.ts). This is the existing operation's binding,
 not another plugin or a second model runner.
 
 The call takes one data object with `model` and `request`. Decode the native request once

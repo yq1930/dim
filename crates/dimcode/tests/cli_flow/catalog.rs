@@ -307,12 +307,6 @@ fn a_cold_ui_leaf_submits_its_first_message_with_a_large_native_catalog() {
     }
     let binary = std::env::var("DIM_TEST_APP_SERVER").expect("DIM_TEST_APP_SERVER");
     let home = Home::new();
-    let source = Home::new();
-    super::migration::legacy_home(
-        &source.0,
-        "dimcode.sqlite",
-        &"large imported context ".repeat(5000),
-    );
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let model = home.0.join("model.json");
@@ -335,21 +329,51 @@ fn a_cold_ui_leaf_submits_its_first_message_with_a_large_native_catalog() {
         command
     };
     let _daemon = OwnedDaemon(home.0.join("rust/daemon.sock"));
-    let imported = command()
-        .args([
-            "migration",
-            "run",
-            "--source",
-            source.0.to_str().unwrap(),
-            "--source-stopped",
-            "--json",
-        ])
+    let http = thread::spawn(move || {
+        for seed in [true, false] {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(PATIENCE)).unwrap();
+            let mut wire = BufReader::new(stream);
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                wire.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse::<usize>().unwrap();
+                }
+            }
+            let mut body = vec![0; length];
+            wire.read_exact(&mut body).unwrap();
+            let body = String::from_utf8(body).unwrap();
+            if seed {
+                assert!(body.contains("large dormant context"));
+            } else {
+                assert!(body.contains("cold first submission marker"));
+                assert!(
+                    !body.contains("large dormant context"),
+                    "another Session's history entered the new request"
+                );
+            }
+            let body = format!(
+                "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
+                json!({"id":"cold-flow","choices":[{"index":0,"delta":{"content":"native-cold-reply"},"finish_reason":null}]}),
+                json!({"id":"cold-flow","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]})
+            );
+            write!(wire.get_mut(), "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            wire.get_mut().flush().unwrap();
+        }
+    });
+    let seeded = command()
+        .args(["exec", "-p", &"large dormant context ".repeat(4000)])
         .output()
         .unwrap();
     assert!(
-        imported.status.success(),
+        seeded.status.success(),
         "{}",
-        String::from_utf8_lossy(&imported.stderr)
+        String::from_utf8_lossy(&seeded.stderr)
     );
     assert!(
         command()
@@ -366,15 +390,13 @@ fn a_cold_ui_leaf_submits_its_first_message_with_a_large_native_catalog() {
         })
         .unwrap();
     let bytes: i64 = database
-        .query_row(
-            "SELECT max(length(body)) FROM timeline_events WHERE kind='context/compaction'",
-            [],
-            |row| row.get(0),
-        )
+        .query_row("SELECT max(length(body)) FROM timeline_events", [], |row| {
+            row.get(0)
+        })
         .unwrap();
     assert!(
         bytes > 64 * 1024,
-        "the imported fixture has a large compaction: {bytes}"
+        "the dormant session has a large event: {bytes}"
     );
     let tx = database.transaction().unwrap();
     for index in 0..1000 {
@@ -395,37 +417,6 @@ fn a_cold_ui_leaf_submits_its_first_message_with_a_large_native_catalog() {
     }
     tx.commit().unwrap();
     drop(database);
-    let http = thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        stream.set_read_timeout(Some(PATIENCE)).unwrap();
-        let mut wire = BufReader::new(stream);
-        let mut length = 0;
-        loop {
-            let mut line = String::new();
-            wire.read_line(&mut line).unwrap();
-            if line == "\r\n" {
-                break;
-            }
-            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                length = value.trim().parse::<usize>().unwrap();
-            }
-        }
-        let mut body = vec![0; length];
-        wire.read_exact(&mut body).unwrap();
-        let body = String::from_utf8(body).unwrap();
-        assert!(body.contains("cold first submission marker"), "{body}");
-        assert!(
-            !body.contains("large imported context"),
-            "another Session's history entered the new request"
-        );
-        let body = format!(
-            "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
-            json!({"id":"cold-flow","choices":[{"index":0,"delta":{"content":"native-cold-reply"},"finish_reason":null}]}),
-            json!({"id":"cold-flow","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]})
-        );
-        write!(wire.get_mut(), "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
-        wire.get_mut().flush().unwrap();
-    });
     let start = Instant::now();
     let mut terminal = Terminal::launch_tui(command());
     terminal.until("diagram-model");
@@ -461,7 +452,7 @@ fn a_cold_ui_leaf_submits_its_first_message_with_a_large_native_catalog() {
     terminal.write(b"cold first submission marker\r");
     terminal.until("native-cold-reply");
     eprintln!(
-        "1001 dormant Sessions, compaction row {bytes} bytes: cold UI {ready:?}, first reply {:?}",
+        "1001 dormant Sessions, event row {bytes} bytes: cold UI {ready:?}, first reply {:?}",
         sent.elapsed()
     );
     terminal.write(b"/exit\r");

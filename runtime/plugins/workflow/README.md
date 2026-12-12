@@ -18,7 +18,7 @@ These commands set up the shared runtime and this package in the checkout for ex
 
 The base CLI's development, alpha and release payloads do not bundle Workflow or its dependencies.
 No external distribution channel or standalone packaging scheme is defined; that work is tracked
-in [#1091](https://github.com/arcships/dim/issues/1091).
+in #1091.
 
 The plugin directory carries [dim-plugin.json](dim-plugin.json). After the checkout setup above,
 install it explicitly through PluginManager with
@@ -49,7 +49,7 @@ An unavailable dependency leaves its optional row Pending under existing assembl
 saves the definition into the `workflow` Settings document with owner CAS: at `expectedRevision`
 when the caller gives one, and at the revision the owner reads otherwise; a user save that names
 `cwd` is refused. `{source:"project", cwd, document}` writes
-`.lacus/workflows/<name>.yaml` (or the earlier `.dimcode/workflows/`, while a project has only that) through `workflowFiles` and refuses `expectedRevision`, since the
+`.lacus/workflows/<name>.yaml` through `workflowFiles` and refuses `expectedRevision`, since the
 file belongs to the workspace `cwd` names. Project definitions start disabled.
 Only the user's local `settings.update` can change the protected
 `projectEnabled[canonicalCwd][name]` field. An enabled definition takes effect at the next start;
@@ -155,7 +155,7 @@ without waiting one minute per pass; stage I/O, SQLite publication and filesyste
 The read-failure retry case needs a valid startup restore before making the run
 file unreadable. It advances both maintenance passes; corrupting that file before
 row activation would exercise startup failure instead of retention recovery.
-The existing [#126](https://github.com/arcships/dim/issues/126) idle-unload work must land before
+The existing #126 idle-unload work must land before
 shipping repeated stage creation. A launch whose reply is lost before its Session id is persisted
 can leave an unidentified Session; it is not relaunched or recovered by a new registry.
 

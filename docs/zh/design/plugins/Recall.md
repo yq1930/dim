@@ -1,6 +1,6 @@
 # Recall
 
-状态：Ready（2026-10-21 批准，见 §15）。Issue：[#129](https://github.com/arcships/dim/issues/129)。里程碑：M2。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。依赖 [ContextCompaction](ContextCompaction.md)（F1，已实现）与向 `toolRegistry` 注册工具（[session-boundary A.5](../contracts/session-boundary.md#a5-工具贡献)，已实现）。
+状态：Ready（2026-10-21 批准，见 §15）。Issue：#129。里程碑：M2。语言：Rust。作用域：[ADR 002](../../adr/002-plugin-scope.md)（Session）。依赖 [ContextCompaction](ContextCompaction.md)（F1，已实现）与向 `toolRegistry` 注册工具（[session-boundary A.5](../contracts/session-boundary.md#a5-工具贡献)，已实现）。
 
 Recall 是一个 Session 插件，给模型提供一个只读工具 `recall`。它把模型所在分支的历史讲给模型听，讲的是经历：用户说了什么，模型说了什么、做了什么、得到了什么，以及期间还发生了什么。它经 Branch 门面读取已发布的 Timeline 事件，并把有界的文本作为工具结果返回。它不写事件、不持有状态，也不改动任何其他模块或类型。
 

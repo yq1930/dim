@@ -3,7 +3,7 @@
 Status: **Implemented** (Collaboration creation path, `collaboration` Settings source and
 `CollaborationModelPolicyPlugin` management owner, `/models` "Subagent models" action).
 Business owner: Collaboration.
-Scope: the model-policy part of [#263](https://github.com/arcships/dim/issues/263)
+Scope: the model-policy part of #263
 and [the feature list](../feature-list.md#providers-and-models).
 
 The confirmed scope applies inherit/fixed policy to **every newly created native
@@ -12,7 +12,7 @@ stages and Scheduler runs keep their `sessions.launch` model precedence; leader
 `/agent` profile adoption is unchanged. Collaboration members cannot delegate, so
 there is no nested-member policy. Existing member Sessions retain their
 configuration. The configuration and interfaces below were approved in
-[#352](https://github.com/arcships/dim/pull/352).
+#352.
 
 ## 1. Behavior
 
@@ -265,7 +265,7 @@ options and metadata without request identities or policy writes. Its child bran
 retains the parent-cut selection after main adopts another model; no branch-copy
 mechanism change is required.
 Native transcript cards still follow their separate integration dependency on
-[#324](https://github.com/arcships/dim/pull/324).
+#324.
 
 ## 7. Requirements raised to mechanism owners
 

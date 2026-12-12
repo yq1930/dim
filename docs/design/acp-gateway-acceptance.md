@@ -1,6 +1,8 @@
 # ACP Gateway acceptance
 
-验收对象是 [AcpGateway 合同](acp-gateway-implementation.md) 及 [TemporaryMcp](plugins/TemporaryMcp.md) 中明确支持的子集。Agent core、RPC 框架、内置 Session 协议和持久化格式没有改动；MCP 业务目录注册独立临时插件并复用现有服务器实现，持久 MCP 管理保持原行为。PR：[arcships/dim#441](https://github.com/arcships/dim/pull/441)，主需求：[#436](https://github.com/arcships/dim/issues/436)。
+验收对象是 [AcpGateway 合同](acp-gateway-implementation.md) 及 [TemporaryMcp](plugins/TemporaryMcp.md) 中明确支持的子集。Agent core、RPC 框架、内置 Session 协议和持久化格式没有改动；MCP 业务目录注册独立临时插件并复用现有服务器实现，持久 MCP 管理保持原行为。PR：#441，主需求：#436。
+
+本文记录上游快照的历史验收结果。Lacus 的账户提供方和打包方式已变更，当前行为见 [ACP Gateway 合同](acp-gateway-implementation.md)。
 
 ## Build and environment
 
@@ -48,7 +50,7 @@ cargo clippy --locked -p dim-app-server -p dim-acp -p dim-cli --all-targets -- -
 cargo run --locked -p xtask -- check
 ```
 
-恢复截止 flow 和 native MCP 过期 flow 各故意等待真实 30 秒。前者可用 `cargo test --locked -p dimcode --test cli_flow acp_stdio_recovery_deadline` 单独运行；临时 MCP 接线时执行了后者。Node MCP flow 需要已安装的 runtime MCP SDK，复用既有官方 SDK fixture；CI 在 CLI ignored profile 之前安装 runtime 依赖。测试使用自己的隔离 home。
+恢复截止 flow 和 native MCP 过期 flow 各故意等待真实 30 秒。前者可用 `cargo test --locked -p dimcode --test cli_flow acp_stdio_recovery_deadline` 单独运行；临时 MCP 接线时执行了后者。Node MCP flow 需要已安装的 runtime MCP SDK，复用既有官方 SDK fixture。测试使用自己的隔离 home。
 
 覆盖的行为包括：
 
@@ -86,7 +88,7 @@ EOF -> local cleanup and native detach
 
 ### 已验证范围
 
-2026-10-27，macOS arm64，Rust `dimcode 0.1.0-alpha.6`，账户构建使用 `crates/dim-oauth` 与本地 build-time client IDs。测试使用独立空 home，没有真实账号、token 或 API key；产品 home 未使用。上游固定为 [Registry `49f768659a8089f07874f56a0d474312695ad861`](https://github.com/agentclientprotocol/registry/tree/49f768659a8089f07874f56a0d474312695ad861)，Python 3.14，由 uv 启动。原始脚本没有修改；临时 manifest 的 binary distribution 指向本机编译归档，不能等同于最终 npm 发布包。
+2026-10-27，macOS arm64，Rust `dimcode 0.1.0-alpha.6`，当时的上游构建使用原有账户插件。测试使用独立空 home，没有真实账号、token 或 API key；产品 home 未使用。上游固定为 [Registry `49f768659a8089f07874f56a0d474312695ad861`](https://github.com/agentclientprotocol/registry/tree/49f768659a8089f07874f56a0d474312695ad861)，Python 3.14，由 uv 启动。原始脚本没有修改；临时 manifest 的 binary distribution 指向本机编译归档，不能等同于最终 npm 发布包。
 
 | 检查 | 结果 |
 | --- | --- |
@@ -95,23 +97,13 @@ EOF -> local cleanup and native detach
 | 原生 CLI terminal helper flow | 直接用公布的 args 启动新进程，保留独立 home、自定义 directory、redirect URI 和 server；设备登录经公开 RPC 完成。标准、旧字段、无能力及错误类型均覆盖 |
 | Gateway browser auth flows | 公开 managed-provider fixture 验证 callback 完成、取消与 EOF 清理；不访问真实账户 |
 
-Linux x64 的账户构建与同一上游认证/协议门槛已由 [CI run 40466783820](https://github.com/arcships/dim/actions/runs/40466783820/job/122064644884) 验证通过。报告记录源码 `f7cfe6b8f79d453435e3c5e5ad155482230d41dc`、上游 revision、原生版本和平台；auth 为 1 passed、0 failed、0 skipped，矩阵结果与上表一致。该构建仍使用临时归档，未覆盖正式登记 metadata 或发布包。
-
-### 发布与 Registry 门槛
-
-- 目标分发是包含 OAuth 插件且配置真实 build-time client IDs 的账户构建；无 IDs 的 API-key 构建不作为 Registry 的认证分发。不得添加虚假 auth method。
-- Registry 稳定字段仅接受 `X.Y.Z`，preview 接受 `X.Y.Z-preview.N` 或 `X.Y.Z`。原生 `0.1.0-alpha.6` 不直接登记，也不伪装成另一个版本。登记的稳定版本仍为 `0.5.21`；preview 低于稳定版本会被上游稳定通道覆盖。须随实际发布确定可用的版本及通道，再填写与该产物一致的分发坐标。
-- 最终发布包的 metadata/build validator 和登记版本随正式发布验收；源码 CI 不把 alpha 改名为合法登记版本，也不把临时 binary manifest 当作正式登记 metadata。
-- `ci.yml` 的 `acp-registry` 在 `main` push 和手动 CI 中启用，运行于 Linux x64；它使用真实 build-time client IDs 编译当前提交的账户版，执行固定上游 commit 的原始 auth checker 与未登录协议矩阵。PR 不读取这些 secrets，继续复用原生 Gateway/helper 的无凭据 flow。
-- `scripts/check-acp-registry.mjs` 使用独立 home 和临时归档，强制 checker 通过且不得 skip；矩阵必须只有一个 Dim 结果、版本与待测 executable 一致、initialize/list 成功并声明 terminal auth。已声明的 fork/resume 等探测不得退化为方法不存在、超时或传输失败；未声明的可选方法只记录结果。矩阵进程退出成功本身不代表验收通过。
-- initialize 回复的 `agentInfo.version` 与 `--version` 打印的是同一个构建标签：原生 CLI 把标签传给 Gateway，而不是 Gateway 自己取包版本。发布流程未标记的构建因此带 `-source`，CI 里未加标记的构建也满足上面的版本一致性断言。
-- `acp-registry` 失败或取消会使 `ci-ok` 失败；缺少任一 client ID secret 直接失败，不跳过。报告保留 1 天，包含上游 revision、源码 commit、版本、auth 输出和矩阵；不上传带 client IDs 的 executable、归档或账户文件。native helper 回归仍由既有 CLI flow 执行，不复制上游 checker。
+历史 Linux x64 账户构建通过了相同的认证和协议检查。报告记录源码 `f7cfe6b8f79d453435e3c5e5ad155482230d41dc`、上游 revision、原生版本和平台；auth 为 1 passed、0 failed、0 skipped，矩阵结果与上表一致。该构建仍使用临时归档，未覆盖正式登记 metadata 或发布包。
 
 ## Limits and unverified environments
 
 - 真实账户、浏览器授权与令牌交换未实机验收；公开 managed-provider RPC、callback 和取消路径已有测试。OAuth client IDs 和凭据不进入仓库。
 - Windows 实机、npm 发布包、其余环境依赖 ignored flows 和被过滤的恢复截止用例未验收。Linux CI 仅覆盖上述原生账户构建、认证发现和未登录矩阵；没有 release、publish 或合入 main。
-- 本次运行受影响范围的测试和 Clippy；workspace 全量 Clippy/test 及 CI 的 ignored profiles 没有在本机运行，仍须按 AGENTS.md 在合入前完成。
+- 本次运行受影响范围的测试和 Clippy。当时未在本机运行全量检查和 ignored profiles。
 - Lody GUI 的图片、审批、form、model/mode 和扩展展示未实机验收；对应 Gateway 协议流由公开 stdio 测试验证。
 - `providers/*`、Goal、steer/handoff、Lody 精确 token usage、quota、subagent 查询/输出/取消、scheduled tasks、client terminal/fs backend 和 MCP-over-ACP 等维持合同中的不支持/延期状态。临时 MCP 只承接服务器及工具，不新增 OAuth 登录或持久凭据管理。
 

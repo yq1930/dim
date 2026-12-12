@@ -1,6 +1,6 @@
 # Collaboration
 
-状态：Draft（[#551](https://github.com/arcships/dim/issues/551)）。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4、§5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：Session 与分支。语言：Rust。能力实现见[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)。
+状态：Draft（#551）。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4、§5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：Session 与分支。语言：Rust。能力实现见[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)。
 
 本页拥有 Collaboration 写给模型的文本——它写出的两个标记、`agent` 工具的对外协调文本与其结果，以及它的 Session 部件注册的 guide 条目——以及委派的所有权与寿命（§6）。委派机制本身——事实、成员类别、结算与成员审批通道——属于[总体设计](../overview.md#56-collaboration-委派给外部-agent)和 [ExternalAgent](ExternalAgent.md)，本页不复述。
 
@@ -69,7 +69,7 @@ Session 部件在自己的 `apply` 中为每个标记各注册一个条目，按
 
 ## 6. 委派的所有权与寿命
 
-Issue：[#593](https://github.com/arcships/dim/issues/593)。本节拥有一次委派创建哪个 Agent、哪些 Session，它们归谁、谁能寻址、何时结束。承载这些事实的列属于[原生存储格式](../../../design/appserver/native-storage-format.md)。
+Issue：#593。本节拥有一次委派创建哪个 Agent、哪些 Session，它们归谁、谁能寻址、何时结束。承载这些事实的列属于[原生存储格式](../../../design/appserver/native-storage-format.md)。
 
 ### 6.1 持久事实
 

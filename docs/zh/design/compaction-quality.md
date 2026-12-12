@@ -1,8 +1,8 @@
 # 压缩需求
 
-状态：草案（[#428](https://github.com/arcships/dim/issues/428)）。本文是需求，不是设计：它定下"好的压缩"意味着什么、每个所有者必须提供什么，各自的部分由各所有者设计（§7）。范围：一条分支的上下文压缩。English: [English](../../design/compaction-quality.md)。
+状态：草案（#428）。本文是需求，不是设计：它定下"好的压缩"意味着什么、每个所有者必须提供什么，各自的部分由各所有者设计（§7）。范围：一条分支的上下文压缩。English: [English](../../design/compaction-quality.md)。
 
-任务可能比上下文窗口更长。压缩存在的意义是：窗口满了之后 agent 还能接着把事做完——工作继续推进，用户感觉不到质量下降，也不用把前面说过的话再讲一遍。本文回答 [#428](https://github.com/arcships/dim/issues/428) 的四个问题（由 [Agent 上下文 §2](../../design/agent-context.md#2-压缩) 提出），并把结论交给机制的各所有者。
+任务可能比上下文窗口更长。压缩存在的意义是：窗口满了之后 agent 还能接着把事做完——工作继续推进，用户感觉不到质量下降，也不用把前面说过的话再讲一遍。本文回答 #428 的四个问题（由 [Agent 上下文 §2](../../design/agent-context.md#2-压缩) 提出），并把结论交给机制的各所有者。
 
 `B` 是输入预算，即 `context_window − output_tokens`，定义见 [ContextCompaction §5.1](plugins/ContextCompaction.md#51-productcontextmodel)。
 
@@ -34,7 +34,7 @@
 | 1 常驻状态 | 带 key 的块：规则、Goal、`branch:line` 身份、技能 | 每次压缩后重放带 key 的基线 | 由各自所有者限定；替换，不累积 | 永久 |
 | 2 当前工作（原话） | (a) 正在进行的这一轮已经消费的每个输入，不论由谁产生：任务、中途 steer、其他插件写入的输入。带 key 的块不在此列：带 key 的基线已经会重放它们，再钉住就重复了。(b) 最近的尾部 | (a) 切点落在进行中的轮次里时，压缩把这些输入原样拷进替换内容。(b) 尾部规则：在上限允许的范围内保留最近的轮次 | (a) 总共至多 `0.1 × B`。超出时，单个输入保留头尾加它的 Recall 把手，即事件 id。(b) 至多 `0.25 × B`；为达到 §5 的上限需要时可以更少 | 正在进行的轮次，以及最近的尾部 |
 | 3a 确定性清单 | 工具通过 §7.4 的通用方式声明出来的效果——写过的文件、命令及其退出状态——除此之外没有别的。没有工具声明之前它是空的；在那之前，改动过的文件只能以第 3b 类摘要保留的准确标识在压缩后存续 | 由压缩从 Timeline 事实生成，不由模型书写 | 有界；其余可通过 Recall 取回 | 逐次滚动 |
-| 3b 状态摘要 | 只写事实说不出的东西：正在生效的任务或目标；仍然有效的约束和偏好；已经定下的决定及其理由；已排除的做法及原因；与用户之间未决的事项（给过的选项、待回答的问题）；当前的判断；下一步；正在使用的准确标识（路径、符号、命令、错误） | 模型写的摘要。每次压缩把仍然有效的带过来，丢掉已被取代的，把已经做完的工作缩成一行或删掉 | 有界；目标长度由 [#170](https://github.com/arcships/dim/issues/170) 决定（[ContextCompaction §13.3](plugins/ContextCompaction.md#133-目标长度)） | 永久，但取决于模型的判断 |
+| 3b 状态摘要 | 只写事实说不出的东西：正在生效的任务或目标；仍然有效的约束和偏好；已经定下的决定及其理由；已排除的做法及原因；与用户之间未决的事项（给过的选项、待回答的问题）；当前的判断；下一步；正在使用的准确标识（路径、符号、命令、错误） | 模型写的摘要。每次压缩把仍然有效的带过来，丢掉已被取代的，把已经做完的工作缩成一行或删掉 | 有界；目标长度由 #170 决定（[ContextCompaction §13.3](plugins/ContextCompaction.md#133-目标长度)） | 永久，但取决于模型的判断 |
 | 4 其余一切 | 原话、工具输出、探索过程 | [Recall](plugins/Recall.md) 把原始事件读回来 | 不占上下文 | 永久，按需 |
 
 **正在生效的任务。** 第 3b 类的第一项是用户提出、尚未撤回的任务或目标；即使没有任何 Goal 承载它，它也必须保留。不改提示词：措辞是 #429/#170 的事（§7.7）。
@@ -77,7 +77,7 @@
 | 检查 | 验证什么 | 通过标准 | 在哪里 |
 | --- | --- | --- | --- |
 | 机制测试 | 第 1 类重放。第 2 类：进行中的轮次的输入原样存在、带 key 的块不重复、`0.1 × B` 上限、超出时保留头尾加把手、尾部至多 `0.25 × B` 且 §5 需要时更短。第 3a 类与工具声明的效果一致。模型上下文里被切出的每个条目都能通过 Recall 原样读到（[Recall §14](plugins/Recall.md#14-验收流程测试) 流程 4）。§5 的界限：线性读取、`0.5 × B` 上限，以及结果达不到上限时的标记、`0.25 × B` 再增长规则、恢复后的上限、请求数有界、失败和取消不生效、重放确定。摘要实质性：非空且各部分齐备 | 全部通过、确定性、用 mock 模型 | CI |
-| 摘要相对评估 | 第 3b 类：每个必要条目都保住，用例的 `absent` 探针点名的内容不得当成现状出现。包含**压缩链**用例：早期给出的约束在第五次压缩之后用 `fact` 探针检查，中途撤回的约束用 `absent` 探针检查 | 同样的用例、同样的模型、**同样的预算**，对照当前策略：[面向模型的提示词 §8.1 的检验](model-prompts.md#81-规则)，用在 [ContextCompaction §13.4](plugins/ContextCompaction.md#134-评估) 定义的指标上——事实召回 `F`、精确召回 `X`、违规率 `V`、失败运行率与未判运行率——其中 `δ = 0.05`，以族错误率 `α = 0.10` 做 Holm 校正，每臂每个用例至少 20 次已判运行。要么固定摘要长度，要么在每个分数旁一并报告长度。摘要提示词、模型或策略变动时运行 | 本地，用 `xtask summary-eval`（[#170](https://github.com/arcships/dim/issues/170)） |
+| 摘要相对评估 | 第 3b 类：每个必要条目都保住，用例的 `absent` 探针点名的内容不得当成现状出现。包含**压缩链**用例：早期给出的约束在第五次压缩之后用 `fact` 探针检查，中途撤回的约束用 `absent` 探针检查 | 同样的用例、同样的模型、**同样的预算**，对照当前策略：[面向模型的提示词 §8.1 的检验](model-prompts.md#81-规则)，用在 [ContextCompaction §13.4](plugins/ContextCompaction.md#134-评估) 定义的指标上——事实召回 `F`、精确召回 `X`、违规率 `V`、失败运行率与未判运行率——其中 `δ = 0.05`，以族错误率 `α = 0.10` 做 Holm 校正，每臂每个用例至少 20 次已判运行。要么固定摘要长度，要么在每个分数旁一并报告长度。摘要提示词、模型或策略变动时运行 | 本地，用 `xtask summary-eval`（#170） |
 
 不使用绝对的通过线。拿未压缩的运行做对照去测任务成功率，会随场景和模型变化，还需要跑很多次才能把差异和噪声分开。同一预算下的相对比较在各场景之间都成立，所以把关摘要提示词、模型或策略改动的是那份相对评估。
 
@@ -89,7 +89,7 @@
 
 ### 7.1 ContextCompaction
 
-**所有者：** ContextCompaction；在 [#528](https://github.com/arcships/dim/issues/528) 下实现。
+**所有者：** ContextCompaction；在 #528 下实现。
 
 - **第 2 类 (a) 的钉住。** 切点落在进行中的轮次里时，替换内容原样带上这一轮消费过的每个输入，不论由谁产生，总量在 `0.1 × B` 以内。带 key 的块不钉住，因为带 key 的基线会重放它们。超出上限时，单个输入保留头尾和它的事件 id 把手。
 - **第 3a 类的清单。** 用工具通过 §7.4 的通用方式声明出的效果生成，来自 Timeline 事实而不是模型。不读任何工具的输入 schema：工具的效果只能通过它的声明进入清单。需要这种声明方式时，把需求提给它的所有者（§7.4）。
@@ -102,33 +102,33 @@
 
 ### 7.2 Recall
 
-**所有者：** Recall；在 [#529](https://github.com/arcships/dim/issues/529) 下实现。
+**所有者：** Recall；在 #529 下实现。
 
 工具描述要说明：Recall 读的是压缩之前的历史，钉住的输入里带的把手就是它的 id。今天描述只说它回忆本次对话中更早发生的事，没说压缩不是它的边界（[recall.rs](../../../crates/dim-agent-capabilities/src/recall.rs)）；这个行为本来就是 [Recall §1](plugins/Recall.md#1-问题与范围) 的约定。
 
 ### 7.3 WorkspaceTools（FileReads）
 
-**所有者：** WorkspaceTools（FileReads）；在 [#524](https://github.com/arcships/dim/issues/524) 下实现。
+**所有者：** WorkspaceTools（FileReads）；在 #524 下实现。
 
 覆盖写已有文件的 `write` 需要一次仍在上下文里的读取。一次已完成的压缩把绑定该文件的那个操作切出去之后，`write` 会拒绝，直到重新读到这个文件的任意一部分。`edit` 保留它的绑定，因为它用精确的 `oldText` 匹配核对内容本身。留在尾部里的读取仍然算数。绑定是"这条分支上模型看过这个文件的什么"，绑定放在内存里、压缩从不碰它（[file_reads.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/file_reads.rs)）。具体怎么判断由所有者设计，依据是分支自己的事实。
 
 ### 7.4 ToolRegistry（工具合同）
 
-**所有者：** ToolRegistry（工具合同）；在 [#527](https://github.com/arcships/dim/issues/527) 下实现。
+**所有者：** ToolRegistry（工具合同）；在 #527 下实现。
 
 工具想让自己的效果进清单，就通过一种通用的方式声明，例如它写过哪些文件、跑过哪些命令及其退出状态。提供这种方式是这位所有者的设计；ContextCompaction 只提出需求，不设计它。在工具通过它声明自己的效果之前，清单是空的。
 
 ### 7.5 CLI 与 TUI
 
-**所有者：** CLI 与 TUI；在 [#530](https://github.com/arcships/dim/issues/530) 下实现。
+**所有者：** CLI 与 TUI；在 #530 下实现。
 
 §4 的清单，仅此而已。#530 补上的缺口：投影把两个压缩事件都丢掉了，所以行、运行状态、结果和摘要都到不了用户（[projection.rs](../../../crates/dim-cli/src/projection.rs)）；命令列表里没有 `/compact`（[commands.rs](../../../crates/dim-cli/src/ui/commands.rs)），也没有任何客户端调用已经存在的 `session.context.compact` 方法（[context_methods.rs](../../../crates/dim-agent-capabilities/src/context_methods.rs)）；用量接近阈值时没有任何提示，只有 `/usage` 会显示它；记下的摘要只能通过导出读到，导出会写入原始的 `context/compaction` 事件及其 `replacement`（[export.rs](../../../crates/dim-cli/src/export.rs)、[storage/export.rs](../../../crates/dim-app-server/src/storage/export.rs)）；在运行之外完成的压缩不触发刷新，读数会保持陈旧，直到下一次刷新。§4 的用量指示是随 composer 显示的 `输入 / 窗口` 读数（[tui.rs:4491-4500](../../../crates/dim-cli/src/ui/tui.rs)）；`poll_context`（[session_host.rs:1641-1651](../../../crates/dim-cli/src/session_host.rs)）在读数被标记为陈旧后的第一次轮询里读一次 `session.context.usage`：进入会话时（[session_host.rs:795](../../../crates/dim-cli/src/session_host.rs)）、切换模型后（[session_host.rs:2833](../../../crates/dim-cli/src/session_host.rs)）、`main` 上每次模型请求结束时（[session_host.rs:1761](../../../crates/dim-cli/src/session_host.rs)）、`main` 上的一次运行结束时（[session_host.rs:1795](../../../crates/dim-cli/src/session_host.rs)）以及 `main` 上压缩结果到达时（[session_host.rs:3391-3393](../../../crates/dim-cli/src/session_host.rs)）。
 
 ### 7.6 摘要评估（#170）
 
-**所有者：** 摘要评估；在 [#170](https://github.com/arcships/dim/issues/170) 下实现。
+**所有者：** 摘要评估；在 #170 下实现。
 
-[#170](https://github.com/arcships/dim/issues/170) 要在 [ContextCompaction §13.4](plugins/ContextCompaction.md#134-评估) 的运行器里补上：
+#170 要在 [ContextCompaction §13.4](plugins/ContextCompaction.md#134-评估) 的运行器里补上：
 
 - **(a) 候选臂。** 候选的摘要提示词或策略与当前策略跑同样的用例，走的是已发布的策略，而不是评估专用路径。具体怎么做（例如像目标规则那样作为工厂配置）是 #170 的设计。
 - **(b) 链式用例。** 一个用例连续压缩五次；每一份摘要成为下一次压缩的更早摘要，配上下一段消息。
@@ -136,7 +136,7 @@
 
 ### 7.7 面向模型的提示词（#429）
 
-**所有者：** 面向模型的提示词；在 [#429](https://github.com/arcships/dim/issues/429) 下实现。
+**所有者：** 面向模型的提示词；在 #429 下实现。
 
 摘要提示词的措辞是产品策略。改动它要走 §6 的相对评估。提示词就是 [summary_strategy.rs:19](../../../crates/dim-agent-capabilities/src/summary_strategy.rs) 里那份固定的文本。
 

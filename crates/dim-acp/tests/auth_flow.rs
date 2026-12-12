@@ -111,7 +111,7 @@ async fn browser_flow(cancel: bool, eof: bool) {
         env!("CARGO_PKG_VERSION").to_owned(),
     );
     let gateway = gateway.login(Login {
-        directory: "https://fixture.invalid".into(),
+        directory: Some("https://fixture.invalid".into()),
         redirect_uri: redirect,
         open_browser: Some(|_| true),
         terminal_args: None,

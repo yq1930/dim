@@ -661,7 +661,14 @@ mod tests {
         saved: Option<&str>,
         default_effort: Option<&str>,
     ) -> ModelItem {
-        item_for("dim", "Dim OAuth", id, efforts, saved, default_effort)
+        item_for(
+            "lacus-account",
+            "Lacus account",
+            id,
+            efforts,
+            saved,
+            default_effort,
+        )
     }
 
     fn item_for(
@@ -693,7 +700,7 @@ mod tests {
                 item("flash", &["low", "high"], Some("low"), Some("low")),
                 item("plain", &[], None, None),
             ],
-            current: Some(("dim".into(), "flash".into())),
+            current: Some(("lacus-account".into(), "flash".into())),
             empty: Vec::new(),
             limits: Vec::new(),
         }));
@@ -721,7 +728,7 @@ mod tests {
         panel.set_models(Ok(ModelList {
             manage: false,
             models: models.clone(),
-            current: Some(("dim".into(), "flash".into())),
+            current: Some(("lacus-account".into(), "flash".into())),
             empty: Vec::new(),
             limits: Vec::new(),
         }));
@@ -769,7 +776,7 @@ mod tests {
                 ref provider_id,
                 ref model_id,
                 ref reasoning_effort,
-            } if provider_id == "dim" && model_id == "flash" && reasoning_effort.as_deref() == Some("high")
+            } if provider_id == "lacus-account" && model_id == "flash" && reasoning_effort.as_deref() == Some("high")
         ));
     }
 
@@ -819,7 +826,7 @@ mod tests {
                     Some("low"),
                 ),
             ],
-            current: Some(("dim".into(), "flash".into())),
+            current: Some(("lacus-account".into(), "flash".into())),
             empty: Vec::new(),
             limits: Vec::new(),
         }));
@@ -843,7 +850,7 @@ mod tests {
         panel.set_models(Ok(ModelList {
             manage: false,
             models: vec![item("flash", &["low"], Some("low"), Some("low"))],
-            current: Some(("dim".into(), "flash".into())),
+            current: Some(("lacus-account".into(), "flash".into())),
             empty: Vec::new(),
             limits: Vec::new(),
         }));
@@ -875,7 +882,7 @@ mod tests {
                 item("flash", &["low", "high"], None, Some("low")),
                 item("plain", &[], None, None),
             ],
-            current: Some(("dim".into(), "flash".into())),
+            current: Some(("lacus-account".into(), "flash".into())),
             empty: Vec::new(),
             limits: Vec::new(),
         }));
@@ -903,17 +910,17 @@ mod tests {
             current: None,
             empty: Vec::new(),
             limits: vec![NeedsLimitsProvider {
-                provider_id: "dim".into(),
-                provider_name: "Dim OAuth".into(),
+                provider_id: "lacus-account".into(),
+                provider_name: "Lacus account".into(),
                 count: 2,
             }],
         }));
         let screen = drawn(&panel);
         assert!(
-            screen.contains("Dim OAuth: 2 models need a window"),
+            screen.contains("Lacus account: 2 models need a window"),
             "{screen}"
         );
-        assert!(screen.contains("dimcode models dim"), "{screen}");
+        assert!(screen.contains("dimcode models lacus-account"), "{screen}");
         let models = screen.find("flash").unwrap();
         let row = screen.find("2 models need a window").unwrap();
         assert!(models < row, "{screen}");
@@ -924,13 +931,13 @@ mod tests {
             current: None,
             empty: Vec::new(),
             limits: vec![NeedsLimitsProvider {
-                provider_id: "dim".into(),
-                provider_name: "Dim OAuth".into(),
+                provider_id: "lacus-account".into(),
+                provider_name: "Lacus account".into(),
                 count: 1,
             }],
         }));
         assert!(
-            drawn(&panel).contains("Dim OAuth: 1 model needs a window"),
+            drawn(&panel).contains("Lacus account: 1 model needs a window"),
             "{}",
             drawn(&panel)
         );
@@ -946,22 +953,22 @@ mod tests {
             models: Vec::new(),
             current: None,
             empty: vec![EmptyProvider {
-                provider_id: "dim".into(),
-                provider_name: "Dim OAuth".into(),
+                provider_id: "lacus-account".into(),
+                provider_name: "Lacus account".into(),
                 reason: EmptyReason::Unavailable { count: 3 },
             }],
             limits: vec![NeedsLimitsProvider {
-                provider_id: "dim".into(),
-                provider_name: "Dim OAuth".into(),
+                provider_id: "lacus-account".into(),
+                provider_name: "Lacus account".into(),
                 count: 3,
             }],
         }));
         let screen = drawn(&panel);
         assert!(
-            screen.contains("Dim OAuth: 3 models need a window"),
+            screen.contains("Lacus account: 3 models need a window"),
             "{screen}"
         );
-        assert!(screen.contains("dimcode models dim"), "{screen}");
+        assert!(screen.contains("dimcode models lacus-account"), "{screen}");
         assert!(!screen.contains("models unavailable"), "{screen}");
     }
 
@@ -974,7 +981,7 @@ mod tests {
         panel.set_models(Ok(ModelList {
             manage: true,
             models: vec![
-                item_for("dim", "Dim OAuth", "flash", &[], None, None),
+                item_for("lacus-account", "Lacus account", "flash", &[], None, None),
                 item_for("other", "Other", "plain", &[], None, None),
             ],
             current: None,
@@ -987,7 +994,11 @@ mod tests {
         }));
         let screen = drawn(&panel);
         assert_eq!(screen.matches("Edit models").count(), 3, "{screen}");
-        for text in ["Dim OAuth  dim", "Other  other", "Third  third"] {
+        for text in [
+            "Lacus account  lacus-account",
+            "Other  other",
+            "Third  third",
+        ] {
             assert!(screen.contains(text), "{text}: {screen}");
         }
         // The rows follow their Provider's first block: flash, its edit row,
@@ -998,7 +1009,7 @@ mod tests {
                 area: Area::Models { provider_id },
                 note: None,
             } => {
-                assert_eq!(provider_id, "dim");
+                assert_eq!(provider_id, "lacus-account");
             }
             _ => panic!("expected the Provider's area"),
         }
@@ -1007,7 +1018,14 @@ mod tests {
         let mut panel = ModelsPanel::new();
         panel.set_models(Ok(ModelList {
             manage: false,
-            models: vec![item_for("dim", "Dim OAuth", "flash", &[], None, None)],
+            models: vec![item_for(
+                "lacus-account",
+                "Lacus account",
+                "flash",
+                &[],
+                None,
+                None,
+            )],
             current: None,
             empty: Vec::new(),
             limits: Vec::new(),

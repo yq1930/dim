@@ -62,9 +62,6 @@ function httpUrl(value: unknown): string {
   if (!["http:", "https:"].includes(new URL(result).protocol)) throw new ProtocolError("Invalid management URL")
   return result
 }
-export function readAccountDescriptors(value: unknown): { providerId: string; defaultDirectory?: string }[] {
-  return list(value, (item) => { const p = object(item); return { providerId: string(p.providerId), defaultDirectory: optional(p.defaultDirectory, httpUrl) } })
-}
 
 export function readAccount(value: unknown): AccountState {
   const v = object(value)

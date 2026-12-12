@@ -2,7 +2,7 @@
 
 [English](../../design/rutis-0.16-upgrade.md)
 
-状态：已由 [ADR 006](../adr/006-plugin-contract.md) 下[插件契约](plugin-contract.md#10-迁移)的 P1 阶段（[#379](https://github.com/arcships/dim/issues/379)）实现。
+状态：已由 [ADR 006](../adr/006-plugin-contract.md) 下[插件契约](plugin-contract.md#10-迁移)的 P1 阶段（#379）实现。
 它取代 [rutis 0.15 升级设计](rutis-0.15-upgrade.md)；该设计采用的按作用域投递模型已被 rutis 0.15.1 撤回。
 
 本次升级把 `rutis`、`rutis-loader`、`rutis-bridge` 以及随附的 Node 包从 0.12.1 升到 0.16.0。
@@ -199,7 +199,7 @@ tokio::select! {
 ### U9. 不改公开名字
 
 公开名字保持原有拼写。Skills 目录事件 `skills/catalog` 保留，因为平总线会把它投递给每个 Session 行。0.15 设计
-所要求的 `SkillsCatalog::changes()` watch（[#362](https://github.com/arcships/dim/issues/362)）不再需要。
+所要求的 `SkillsCatalog::changes()` watch（#362）不再需要。
 
 ### U10. TUI leaf 链接随二进制一起升级
 
@@ -267,8 +267,7 @@ tokio::select! {
 - [Session](../../design/session-typescript.md)、[分支](../../design/branch-typescript.md)与
   [进程](../../design/process-typescript.md)的 TypeScript 设计；[管理方法](../../design/appserver/management-methods.md)、
   [sessions 服务](appserver/sessions-service.md)、[P6/P7 绑定](../../design/p6-p7-bindings.md)、
-  [ExternalAgent](plugins/ExternalAgent.md)、[路线图](../../design/roadmap.md)与
-  [发布说明](../../release/README.md)：0.12.1 引用。
+  [ExternalAgent](plugins/ExternalAgent.md)、[路线图](../../design/roadmap.md)里的 0.12.1 引用。
 - 存在对应译文的 `docs/zh/` 文件。
 
 ## 9. 风险

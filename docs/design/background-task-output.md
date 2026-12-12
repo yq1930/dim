@@ -3,7 +3,7 @@
 Status: native method implemented; the CLI detail and refresh interaction remain
 to be implemented on `rust-tui`. Scope: the
 live command-output part of
-[#264](https://github.com/arcships/dim/issues/264). Rules:
+#264. Rules:
 [principles §4](../architecture/rust-agent/principles.md#4-通过时间线扩展行为),
 [ADR 002](../adr/002-plugin-scope.md), and
 [C1 Session methods](contracts/session-boundary.md).

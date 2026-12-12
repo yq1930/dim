@@ -192,7 +192,7 @@ Withdrawn: rutis is an external dependency, so no requirement is raised to it. R
 | Existing mechanisms considered | `Session::diagnostics` walks the Session's plugin tree on every such call. A Session part that provides its own scope as a public service adds a part to every Session only to republish what the facade already holds. |
 | Generic capability | `Session::instance()`, the Session's `InstanceId`, the instance its parts' names resolve in (`Names::instance`). Keys under it stay readable only from inside the Session (rutis refuses an instance key outside its instance), so it opens no service beyond `PublicService`. |
 | Effect on sequence, batch, interrupt, reload | None. The Session scope plugin refuses to reload, so the instance does not change while the Session is loaded; on a closed Session the read fails with `Closed`, as the other facade reads do. |
-| Owner and issue | Runtime (Session facade); implemented for [#207](https://github.com/arcships/dim/issues/207). |
+| Owner and issue | Runtime (Session facade); implemented for #207. |
 
 The implemented foreign Session subset is [C4](../session-typescript.md); general plugin installation remains separate work.
 

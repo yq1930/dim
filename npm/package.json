@@ -1,23 +1,14 @@
 {
-  "name": "dimcode",
+  "name": "lacus",
+  "private": true,
   "version": "0.1.0-alpha.18",
-  "description": "Dim Rust coding agent CLI",
+  "description": "TypeScript declarations for Lacus plugins",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/arcships/dim.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/yq1930/lacus.git" },
   "type": "module",
-  "bin": { "dim": "bin/dimcode.mjs", "dimcode": "bin/dimcode.mjs" },
-  "files": ["bin", "README.md", "LICENSE", "NOTICE", "plugin.d.ts", "branch-services.d.ts"],
+  "files": ["README.md", "plugin.d.ts", "branch-services.d.ts"],
   "typesVersions": { "*": { "plugin": ["plugin.d.ts"] } },
   "engines": { "node": "^22.19.0 || >=23.11.0" },
   "peerDependencies": { "@arcships/rutis": "~0.19.0" },
-  "peerDependenciesMeta": { "@arcships/rutis": { "optional": true } },
-  "optionalDependencies": {
-    "dimcode-web": "0.1.0-alpha.18",
-    "dimcode-darwin-arm64": "0.1.0-alpha.18",
-    "dimcode-darwin-x64": "0.1.0-alpha.18",
-    "dimcode-linux-arm64": "0.1.0-alpha.18",
-    "dimcode-linux-x64": "0.1.0-alpha.18",
-    "dimcode-windows-arm64": "0.1.0-alpha.18",
-    "dimcode-windows-x64": "0.1.0-alpha.18"
-  }
+  "peerDependenciesMeta": { "@arcships/rutis": { "optional": true } }
 }

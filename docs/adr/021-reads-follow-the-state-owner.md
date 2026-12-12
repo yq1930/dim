@@ -44,14 +44,14 @@ A line that ended still belongs to a live Session, and `TimelineTree` owns its e
 
 A read takes its facts from storage one page at a time: a page is consumed and dropped before the next is fetched, and its size belongs to the caller. This bounds what a read takes from the store, not what a consumer keeps. The query contract lets a consumer fold a prefix from pages (plugin contract §5.4), and an export materializes what it writes; both are accumulation by design, not a second read of the store.
 
-Two readers accumulate beyond one page and are named in the design document: `dim export` collects every page of a Session, and `chain_through` keeps the prefix the fork check folds ([#1065](https://github.com/arcships/dim/issues/1065)). The opening copy that kept `1..=head` in memory was removed with [#1063](https://github.com/arcships/dim/issues/1063).
+Two readers accumulate beyond one page and are named in the design document: `dim export` collects every page of a Session, and `chain_through` keeps the prefix the fork check folds (#1065). The opening copy that kept `1..=head` in memory was removed with #1063.
 
 ## Consequences
 
 - `agents.rs::history_page` loses the branch that reads `SessionStore` for a Session the process does not hold. A Session that is not loaded is loaded by the acquire, and an ended line is served by `TimelineTree` whether or not the host keeps a store.
 - `idle-unload.md` acceptance 1 and 2 describe `session.summaries` listing unloaded Sessions and their history reading in full without a restore. `summaries` reads metadata, not history; the history read acquires the Session, so the acceptance sentence is rewritten to match.
 - The page rules have one owner per path: the query path for a live line and the tree's stored read for an ended line. A divergence between them is a defect, tested against the query's page shape.
-- `TimelineTree` keeps the store port for the reads of lines it owns while they are not loaded; four of those reads select events and become the port's query, which changes cost, not ownership ([#1064](https://github.com/arcships/dim/issues/1064)).
+- `TimelineTree` keeps the store port for the reads of lines it owns while they are not loaded; four of those reads select events and become the port's query, which changes cost, not ownership (#1064).
 - The App Server no longer calls methods of `SqliteTimelineStore` that the port does not declare. Where the port lacks a capability the tree needs, the port gains it.
 - This supersedes ADR 020 D6's sentence that an unloaded Session keeps one `SessionStore` page read and that loading does not change the protocol. It also refines ADR 019 D1 for the one read that is not a Session read.
 

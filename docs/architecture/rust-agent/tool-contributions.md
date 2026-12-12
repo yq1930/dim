@@ -189,7 +189,7 @@ pub struct ToolSourceSet {
 
 ### 7.4 事件
 
-不引入新的 Timeline 事件。来源的内存变更通知使用现有 rutis 总线（[#122](https://github.com/arcships/dim/issues/122)），注册表的变更经它的来源状态 watch 发布。
+不引入新的 Timeline 事件。来源的内存变更通知使用现有 rutis 总线（#122），注册表的变更经它的来源状态 watch 发布。
 
 | 事件 | 写入方 | 规定 |
 | --- | --- | --- |

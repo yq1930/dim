@@ -1,7 +1,7 @@
 # Session TypeScript parts
 
-Status: tool/method and leaf broadcast bindings implemented for [C4 #63](https://github.com/arcships/dim/issues/63)
-and [#168](https://github.com/arcships/dim/issues/168), following the approved [#174 contract](https://github.com/arcships/dim/pull/174).
+Status: tool/method and leaf broadcast bindings implemented for C4 #63
+and #168, following the approved #174 contract.
 The runtime uses rutis 0.19.3.
 The verification section distinguishes executable acceptance from platform limits.
 The [spike](session-typescript-spike.md) establishes transport feasibility;
@@ -353,7 +353,7 @@ Service and effect registration happen in TS apply, and business work is driven 
 calls, Session channel records, or background tasks that wait for `sessionLifecycle.activated()`
 and end at `closing()`. Row Active alone never permits business work from TS apply.
 
-Session assembly uses the registered required-part membership implemented by [#137](https://github.com/arcships/dim/pull/137).
+Session assembly uses the registered required-part membership implemented by #137.
 A plugin's Session part is optional unless the host's profile requires it by name
 (`AgentBuilder::require_part`). An optional part registered when the Session opens settles before
 the Session is published ([ADR 006 D3](../adr/006-plugin-contract.md#d3-a-plugin-is-one-row-each-instance-mounts-the-parts-registered-for-it),

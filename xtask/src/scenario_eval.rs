@@ -63,7 +63,7 @@
 //! run unjudged without a call: there is no judging in parts, because a probe
 //! that counts, orders or holds over a whole run cannot be answered from one
 //! part. On the product profile, until
-//! [#522](https://github.com/arcships/dim/issues/522) lands, a model whose
+//! #522 lands, a model whose
 //! limits are not declared carries the catalog's assumed pair (128,000 and
 //! 16,384 tokens): only a view over the assumed budget is unjudged with the
 //! estimate and the budget, while a view between the real and the assumed
@@ -294,8 +294,8 @@ enum TextMember {
 /// texts (timeline branches §12.4) are the texts exposed at a Rust factory
 /// configuration today; the other owners add their entries with their own
 /// factory members: Capabilities under
-/// [#551](https://github.com/arcships/dim/issues/551), and ContextCompaction
-/// under [#554](https://github.com/arcships/dim/issues/554).
+/// #551, and ContextCompaction
+/// under #554.
 /// A plugin's text is its manifest `config` member, which the plugin's row
 /// carries into its `apply`.
 const TEXTS: &[(&str, TextMember)] = &[

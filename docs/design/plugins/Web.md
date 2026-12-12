@@ -122,7 +122,7 @@ sequenceDiagram
   end
 ```
 
-While a Session's Web part is Active, `web_search` is always declared; by default (when `searchService` is absent or `{"kind": "dim-oauth"}`) it uses the signed-in Dim account via `managedProviders`, and fails with `search_unavailable` until a usable account or configured service is available (A3). Changing the service or account sign-in state takes effect at the next call.
+While a Session's Web part is Active, `web_search` is always declared; by default (when `searchService` is absent or `{"kind": "dim-oauth"}`) it asks the managed provider for account-backed search via `managedProviders`, and fails with `search_unavailable` until a usable account or configured service is available (A3). The Lacus account does not provide a search backend. Configure a supported search adapter in Settings. Changes take effect at the next call.
 
 ## 4. Timing and conflicts
 

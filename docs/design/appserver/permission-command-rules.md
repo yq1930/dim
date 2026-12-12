@@ -1,7 +1,7 @@
 # Permission command rules
 
 Status: Implemented (corrections found during implementation are listed in
-[§12](#12-implementation-notes)). Roadmap item F2 ([#73](https://github.com/arcships/dim/issues/73)).
+[§12](#12-implementation-notes)). Roadmap item F2 (#73).
 Overview: [§3 command rules row](../overview.md#3-integration-by-existing-mechanisms) and
 [Appendix B.1 Permission row](../overview.md#b1-session-and-branch-capabilities). Scope:
 [ADR 002](../../adr/002-plugin-scope.md) (a supplement to the existing branch Permission, with its
@@ -243,7 +243,7 @@ written while the question was open.
 
 ### 5.4 "Always allow" (client flow)
 
-Delivered by the CLI permission controls ([#257](https://github.com/arcships/dim/issues/257); [CLI design](../cli-commands.md#always-allow)).
+Delivered by the CLI permission controls (#257; [CLI design](../cli-commands.md#always-allow)).
 
 ```
  Client                         PermissionRules             Approval
@@ -342,8 +342,7 @@ Decided by the maintainer:
 2. **Per-workspace user rules:** rejected. The one user list applies to every workspace
    ([§10.1](#101-legacy-rule-kinds)).
 3. **Wildcards, glob, regular expressions or a shell parser:** rejected. Word-wise `exact`/`prefix`
-   with `*` as a literal word, plus the separator check (§5.1); only the migration maps a trailing
-   `*` to `prefix` ([§10.1](#101-legacy-rule-kinds)).
+   with `*` as a literal word, plus the separator check (§5.1) ([§10.1](#101-legacy-rule-kinds)).
 4. **`ask` rules:** rejected. A rule decides `allow` or `deny`; asking is the preset's choice
    ([ADR 018](../../adr/018-permission-is-the-preset.md), [§10.1](#101-legacy-rule-kinds)).
 5. **Dedicated methods vs S8b `settings.read`/`settings.update`:** decided when S8b is designed;
@@ -352,15 +351,13 @@ Decided by the maintainer:
    service dependency; existing tests are unchanged.
 7. **Scope:** F2 is server side only: rules source, Permission check, management methods and flow
    tests. The CLI `/permissions` panel and the "always" option belong to F6 (CLI) as a requirement it
-   consumes (§5.4, §8); the CLI delivered them in [#257](https://github.com/arcships/dim/issues/257).
+   consumes (§5.4, §8); the CLI delivered them in #257.
 
 ### 10.1 Legacy rule kinds
 
 The legacy command permissions had three behaviors this source does not: rules scoped to a project
 or a workspace, wildcard or regular-expression patterns, and an `ask` decision with
-`defaultAction`. Each is rejected for the current contract. The migration importer
-(`crates/dim-migration/src/settings/permissions.rs`) is the only path from a legacy home, and the
-only legacy pattern form it preserves is a trailing `*` as `prefix`.
+`defaultAction`. Each is rejected for the current contract. Lacus does not import rules from a legacy `permissions.json`.
 
 | Legacy kind | Decision and user-visible effect | Where it lives |
 | --- | --- | --- |
@@ -383,21 +380,8 @@ changes an accepted decision.
 
 **Precedence and matching.** The order is §5.2: `disallowedTools`, a deny rule, the file gate,
 `allowedTools`, the preset, then an allow rule answering the remaining tool question. List order and
-pattern specificity have no meaning; a deny rule wins over an allow rule. The migration importer
-evaluates the legacy specificity order only to decide whether a rule has a native equivalent, so
-`deny git *` with `allow git push *` — where the legacy winner was the allow — is not imported;
-the ordering itself is not restored. Matching stays word-wise, and only a simple command can match
+pattern specificity have no meaning; a deny rule wins over an allow rule. Matching stays word-wise, and only a simple command can match
 `allow` (§5.1); `deny` is checked against every separated segment.
-
-**Existing configuration.** A legacy `permissions.json` is read only by the migration importer. It
-maps a trailing `*` to `prefix`, an exact pattern to `exact`, and keeps `allow`/`deny`. A `*`
-anywhere except a trailing `*` makes the whole file unsupported: the importer records
-`unsupported("permissions.json", … "no command rules are applied")` and applies no command rules,
-so even a valid sibling rule is not imported. Per rule, an empty pattern, an `ask` rule, a pattern
-containing a separator, and a rule whose legacy winner is an allow, or an `ask` against a non-`ask`,
-are reported `unsupported`; no approximation is written, and rules whose precedence depends on a
-rejected one are rejected too. `defaultAction` is reported unsupported and does not become a
-preset. The native `permission` source has no field for any of them.
 
 **Known losses and replacements.** The first two rejections leave a working alternative: one user
 list replaces per-workspace lists, and `exact`/`prefix` replaces pattern shortcuts. A per-command

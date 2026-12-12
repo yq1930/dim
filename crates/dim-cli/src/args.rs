@@ -113,17 +113,8 @@ Commands:\n\
   daemon vacuum [--database PATH]  Rewrite an offline database to reclaim\n\
                                    space; --database defaults to the home's\n\
                                    rust/dimcode.sqlite\n\
-  migration [run|inspect] [--source OLD_HOME]\n\
-                                   Import or inspect Global and CN separately;\n\
-                                   Global stays in ~/.dim, CN in ~/.dimcode;\n\
-                                   confirm stopped clients or use --source-stopped\n\
-  migration list|show TASK|cancel TASK\n\
-                                   Read tasks or request cancellation\n\
-  migration retry TASK [--source OLD_HOME]\n\
-                                   Resume a task, reconciling imported objects\n\
   web [--port N] [--no-open]       Hold the Web workspace until Ctrl+C
 web --off                        Turn off the daemon-owned Web switch
-web install                      Install this version's Web workspace\n\
 Options:\n\
   -p, --prompt TEXT                Run one prompt and exit\n\
   --image PATH                     Add a local image to exec (repeatable)\n\
@@ -201,9 +192,6 @@ PATH is relative to the CLI current directory; ~ is literal.\n\
 The line prompt accepts PRESET, allow|deny exact|prefix COMMAND, or remove N.\n\
 Approval accepts only y/yes; empty input denies. For a simple exec command, a/always\n\
   also saves a command rule. Noninteractive approval exits 3.\n\
-The terminal UI offers a newer version on its npm channel (alpha, beta or latest),\n\
-  installs it with the package manager it came from and restarts onto the session;\n\
-  DIMCODE_UPDATE_CHECK=0 skips that check.\n\
 The terminal UI reports the run's state to the terminal (OSC 7501);\n\
   DIM_TERMINAL_STATUS=off turns that off.\n\
 It also draws a progress bar where the terminal is known to (OSC 9;4);\n\
@@ -211,7 +199,7 @@ It also draws a progress bar where the terminal is known to (OSC 9;4);\n\
 Questions take option numbers (comma separated for several) or 0 to type your\n\
   own; empty input on the first question declines. Noninteractive questions exit 3.\n\
 Account commands sign in to every Provider the daemon describes with a login\n\
-  method. A build without the Dim account provider says so and offers API-key\n\
+  method. A build without the Lacus account provider says so and offers API-key\n\
   Providers instead.\n\
 Exit codes: 0 success, 1 configuration/transport error, a delete that removed\n\
             nothing or a cleanup in which a delete failed, 2 model/turn\n\
@@ -227,7 +215,6 @@ pub enum Action {
     Chat,
     Tui,
     Exec,
-    Migration(crate::migration_command::Command),
     Acp {
         agent_id: Option<String>,
         auth_setup: Option<String>,
@@ -334,8 +321,6 @@ pub enum Action {
         /// `--off`: clear the daemon-owned switch and exit.
         off: bool,
     },
-    /// `web install`: this version's Web workspace into `<home>/web`.
-    WebInstall,
     /// `--fullscreen default` / `--scrollback default`: save the terminal
     /// UI mode used when neither flag is given.
     DefaultTerminalMode {
@@ -498,19 +483,9 @@ impl Options {
                 }
                 "--json" => options.json = true,
                 "--source" => {
-                    // What the value names is decided once the command is
-                    // known: a migration's old home, or the source an `mcp`
-                    // command's entry is in. The flag may stand on either
-                    // side of the command's own words.
                     if source.replace(value(&mut args)?).is_some() {
                         return Err("Supply --source only once".into());
                     }
-                }
-                "--source-stopped" => {
-                    let Action::Migration(command) = &mut options.action else {
-                        return Err("--source-stopped requires migration".into());
-                    };
-                    command.source_stopped = true;
                 }
                 "--image" => options.images.push(PathBuf::from(value(&mut args)?)),
                 "--format" => {
@@ -726,12 +701,6 @@ impl Options {
                 "plugin" if matches!(options.action, Action::Chat) => {
                     let (method, params) = crate::plugin_command::parse(&mut args)?;
                     options.action = Action::Plugin { method, params };
-                }
-                "migration" if matches!(options.action, Action::Chat) => {
-                    options.action = crate::migration_command::parse(&mut args)?;
-                    if matches!(options.action, Action::Help) {
-                        return Ok(options);
-                    }
                 }
                 "runtime" if matches!(options.action, Action::Chat) => {
                     options.action = match value(&mut args)?.as_str() {
@@ -1053,18 +1022,6 @@ impl Options {
                         off: false,
                     };
                 }
-                "install"
-                    if matches!(
-                        options.action,
-                        Action::Web {
-                            port: None,
-                            open_browser: true,
-                            off: false
-                        }
-                    ) =>
-                {
-                    options.action = Action::WebInstall;
-                }
                 "--port" if matches!(options.action, Action::Web { .. }) => {
                     let value = value(&mut args)?;
                     if let Action::Web { port, .. } = &mut options.action {
@@ -1188,21 +1145,14 @@ impl Options {
                 _ => return Err(format!("Unknown argument: {arg}; use --help").into()),
             }
         }
-        // `--source` names a migration's old home, or the source an `mcp`
-        // command's entry is in; the flag may stand on either side of the
-        // command's own words, so it is settled now that both are known.
         if let Some(source) = source {
-            if let Action::Migration(command) = &mut options.action {
-                command.source = Some(PathBuf::from(source));
-            } else if names_one_mcp_entry(&options.action) {
+            if names_one_mcp_entry(&options.action) {
                 if crate::mcp::source(&source).is_none() {
                     return Err(format!("--source is user, project or plugin, not {source}").into());
                 }
                 options.mcp_source = Some(source);
             } else {
-                return Err(
-                    "--source requires migration or an mcp command that names one entry".into(),
-                );
+                return Err("--source requires an mcp command that names one entry".into());
             }
         }
         if options
@@ -1242,8 +1192,8 @@ impl Options {
         if matches!(options.action, Action::Tui) && options.prompt.is_some() {
             return Err("tui does not accept --prompt; use exec".into());
         }
-        if options.json && !matches!(options.action, Action::Exec | Action::Migration(_)) {
-            return Err("--json requires exec or migration".into());
+        if options.json && !matches!(options.action, Action::Exec) {
+            return Err("--json requires exec".into());
         }
         if !options.images.is_empty() && !matches!(options.action, Action::Exec) {
             return Err("--image requires exec".into());
@@ -1604,8 +1554,7 @@ impl Options {
             | Action::ManagementSet { area, .. }
             | Action::ManagementAdd { area, .. }
             | Action::ManagementStart { area, .. } => area.names_workspace(),
-            Action::Migration(_)
-            | Action::Acp { .. }
+            Action::Acp { .. }
             | Action::Export { .. }
             | Action::SessionRename { .. }
             | Action::SessionDelete { .. }
@@ -1623,7 +1572,6 @@ impl Options {
             | Action::RuntimeConfig { .. }
             | Action::DaemonStop
             | Action::Web { .. }
-            | Action::WebInstall
             | Action::DefaultTerminalMode { .. }
             | Action::Help
             | Action::Version => false,
@@ -1699,7 +1647,7 @@ fn parse_count(flag: &str, value: &str) -> Result<usize> {
 /// build and `~/.dimcode` otherwise, so an alpha never writes a release's
 /// sessions or settings.
 pub fn default_home() -> PathBuf {
-    let directory = if crate::update::channel(env!("CARGO_PKG_VERSION")) == "alpha" {
+    let directory = if crate::version::channel(env!("CARGO_PKG_VERSION")) == "alpha" {
         ".dimcode-alpha"
     } else {
         ".dimcode"
@@ -1820,7 +1768,7 @@ mod source_tests {
 
     /// Every `mcp` command that names one stored entry takes `--source`; a
     /// command that names none refuses it, and so does a value `mcp list`
-    /// never prints. A migration's `--source` still names its old home.
+    /// never prints.
     #[test]
     fn every_mcp_command_that_names_one_entry_takes_a_source() {
         let home = tempfile::tempdir().unwrap();
@@ -1867,13 +1815,5 @@ mod source_tests {
         }
         // Its values are the sources `mcp list` prints.
         assert!(parse(&["mcp", "remove", "docs", "--source", "workspace"]).is_err());
-        // A migration's `--source` still names the old home.
-        let options = parse(&["migration", "run", "--source", directory]).unwrap();
-        match options.action {
-            Action::Migration(command) => {
-                assert_eq!(command.source, Some(PathBuf::from(directory)));
-            }
-            other => panic!("expected a migration, not {other:?}"),
-        }
     }
 }

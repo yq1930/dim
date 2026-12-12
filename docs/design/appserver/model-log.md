@@ -1,7 +1,7 @@
 # Model request log
 
 The user's switch for recording the wire exchange of every model request
-([#701](https://github.com/arcships/dim/issues/701)). The recording format is
+(#701). The recording format is
 aimux's RFC-0023 JSONL (`vendor/aimux/aimux-core/src/recording.rs`).
 
 ## Scope and owners

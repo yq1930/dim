@@ -314,7 +314,7 @@ fn digest(token: &str) -> [u8; 32] {
 /// path, gzip-compressed, bytes. Empty without the feature.
 static EMBEDDED: &[(&str, bool, &[u8])] = include!(concat!(env!("OUT_DIR"), "/web_assets.rs"));
 
-/// What `scripts/stage-web.mjs` writes beside a built frontend.
+/// What `scripts/build-macos-app.mjs` writes beside a built frontend.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WebManifest {

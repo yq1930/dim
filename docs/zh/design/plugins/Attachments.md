@@ -1,6 +1,6 @@
 # Attachments
 
-状态：Implemented（[#102](https://github.com/arcships/dim/pull/102)）；capability 页面 [Attachments](../../../architecture/rust-agent/plugins/Attachments.md)。总体设计：[overview §4](../overview.md#4-插件目录)。阶段：P1。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。路线图条目 P2（[#66](https://github.com/arcships/dim/issues/66)）。依赖均已合入：C1（[#47](https://github.com/arcships/dim/issues/47)，[#83](https://github.com/arcships/dim/pull/83)）、S5a（[#59](https://github.com/arcships/dim/issues/59)，[#95](https://github.com/arcships/dim/pull/95)）、S6（[#51](https://github.com/arcships/dim/issues/51)，[#87](https://github.com/arcships/dim/pull/87)）和 S11（[#56](https://github.com/arcships/dim/issues/56)，[#92](https://github.com/arcships/dim/pull/92)）（[roadmap §3.3](../../../design/roadmap.md#33-插件开工顺序)）。
+状态：Implemented（#102）；capability 页面 [Attachments](../../../architecture/rust-agent/plugins/Attachments.md)。总体设计：[overview §4](../overview.md#4-插件目录)。阶段：P1。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。路线图条目 P2（#66）。依赖均已合入：C1（#47，#83）、S5a（#59，#95）、S6（#51，#87）和 S11（#56，#92）（[roadmap §3.3](../../../design/roadmap.md#33-插件开工顺序)）。
 
 让用户在一次提交中附带图片和大段文本。图片不需要插件：CLI 检查图片（嗅探格式、限制），再在 `session.submit` 中把它们作为图片内容块发送；Rpc 只检查参数形状，模型的图片能力由 ModelProvider 在构建每个请求时处理（S11，[总体设计附录 B.1](../overview.md#b1-session-与分支-capability)）。Attachments 是一个小型 Session 插件，把命名空间 `attachment` 注册到本 Session 的 `sessionMethods`（[session-boundary](../contracts/session-boundary.md)），提供一个 Session 方法 `attachment.put`；契约是语言中立的，Rust 形式见[附录 G](#附录-g-rust-绑定)。该方法通过 SessionStore 的 `sessionFiles` 服务把文本附件（一次大段粘贴）存为不可变的 Session 文件，并返回其路径；用户文本引用该路径，模型在需要时用 `read` 读取文件。这些文件的分叉共享和删除属于 SessionStore 的行为（[Session 文件](../appserver/session-files.md)）。没有事件。
 
@@ -47,7 +47,7 @@ Attachments 从不写 Timeline，从不看到图片，也不拥有任何数据�
 
 - `sessionMethods` 的分发、错误与调用归属（C1，[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）：Rpc 授权 `sessionId`，获取 Session（未加载时恢复它），在调用结算前一直持有它，并从该 Session 的方法表读取提供方。Attachments 使用 `drain` 中断方式（A.2），不使用进度。
 - SessionStore 的 `sessionFiles.put`（S5a，[Session 文件 §9](../appserver/session-files.md#9-接口)）：`{sessionId, name, content} -> {fileId, path, bytes}`，错误码 `not_found`、`invalid`、`too_large`、`node_unavailable`、`cancelled`、`storage`。名称规则和 16 MiB 上限归 SessionStore，它在提交（txn 2）之前检查取消。
-- FileStorage（S6，[#87](https://github.com/arcships/dim/pull/87)）：只经 SessionStore 访问，SessionStore 每次调用时按 Session 的节点查找它（#38）。Attachments 不引用任何 FileStorage 操作。
+- FileStorage（S6，#87）：只经 SessionStore 访问，SessionStore 每次调用时按 Session 的节点查找它（#38）。Attachments 不引用任何 FileStorage 操作。
 - `read`（WorkspaceTools）：读取绝对路径；`put` 返回的文件是 Session 自有文件，无需授权即可满足文件范围，工具准入仍遵循预设和工具列表（[Permission 合同](../../../architecture/rust-agent/plugins/Permission.md#policy-contract)）。
 - ModelProvider 构建请求时对图片的处理（S11；需求见 [A.4](#a4-对其他所有者的需求)）。
 - 传输帧限制，每个请求 16 MiB（`MAX_FRAME_BYTES`，[outbound.rs](../../../../crates/dim-app-server/src/outbound.rs)）。
@@ -243,7 +243,7 @@ ModelProvider 补充（已在 S11 实现，`model_provider/images.rs`；[总体�
 
 历史从不改变；每个请求按自己的模型重新决定。
 
-为什么放在 ModelProvider：图片检查不能放在 RPC 入口或 App Server（原则 §4 第 3 条和 §1），CLI 的检查覆盖不到原始客户端和其他写入方。不采用的做法：在 `session.submit` 上由 Rpc 校验（入口检查）；`input/message` 上的 before 回调（写入时还不知道消费它的请求用哪个模型）；Attachments 上传方法（覆盖不到其他写入方）。这项处理不写事件，历史不变；每个请求按已采用的 `context/configured` 和 Provider 目录决定，中断和重载只影响正在构建的请求。[#27](https://github.com/arcships/dim/issues/27) 已确认，构建请求时的占位是对已采用输入的格式转换，不是新的上下文路径。
+为什么放在 ModelProvider：图片检查不能放在 RPC 入口或 App Server（原则 §4 第 3 条和 §1），CLI 的检查覆盖不到原始客户端和其他写入方。不采用的做法：在 `session.submit` 上由 Rpc 校验（入口检查）；`input/message` 上的 before 回调（写入时还不知道消费它的请求用哪个模型）；Attachments 上传方法（覆盖不到其他写入方）。这项处理不写事件，历史不变；每个请求按已采用的 `context/configured` 和 Provider 目录决定，中断和重载只影响正在构建的请求。#27 已确认，构建请求时的占位是对已采用输入的格式转换，不是新的上下文路径。
 
 ### A.2 `attachment.put`
 
@@ -283,7 +283,7 @@ sessionFiles.put(own sessionId, name or "paste.txt", UTF-8 bytes, call token)
   '-- storage: SQLite or FileStorage failure, Unsynced -------> storage_failed
 ```
 
-`storage_failed` 与 SessionTitle 对同一 SessionStore 失败给出的码相同（[SessionTitle 附录 C](SessionTitle.md#附录-c-错误与恢复)），按 [#66](https://github.com/arcships/dim/issues/66) 的决定。`cancelled` 变为 `service_reloading`，因为没有存储任何内容、重试是安全的，这正是这个码告诉客户端的含义；Mcp 和 SkillsCatalog 的提供方对服务在调用中途关闭的情况也这样回复。不会出现 `operation_interrupted`，因为该调用是 `drain`。
+`storage_failed` 与 SessionTitle 对同一 SessionStore 失败给出的码相同（[SessionTitle 附录 C](SessionTitle.md#附录-c-错误与恢复)），按 #66 的决定。`cancelled` 变为 `service_reloading`，因为没有存储任何内容、重试是安全的，这正是这个码告诉客户端的含义；Mcp 和 SkillsCatalog 的提供方对服务在调用中途关闭的情况也这样回复。不会出现 `operation_interrupted`，因为该调用是 `drain`。
 
 ### A.3 CLI 契约
 
@@ -291,7 +291,7 @@ CLI 读取图片（剪贴板、`@`、粘贴的路径），检查后（A.1）在 
 
 ### A.4 对其他所有者的需求
 
-**ModelProvider：图片处理（S11，[#56](https://github.com/arcships/dim/issues/56)，实现见 [#92](https://github.com/arcships/dim/pull/92)）。** `attachment.put` 不调用 ModelProvider；功能的图片部分依赖它。Attachments 需要：
+**ModelProvider：图片处理（S11，#56，实现见 #92）。** `attachment.put` 不调用 ModelProvider；功能的图片部分依赖它。Attachments 需要：
 
 | # | 需要 | 原因 |
 | --- | --- | --- |
@@ -306,11 +306,11 @@ CLI 读取图片（剪贴板、`@`、粘贴的路径），检查后（A.1）在 
 
 工具结果中的图片不在这项需求内。S11 如何读取能力、在 ModelProvider 的哪里转换，属于 S11 的设计。
 
-**SessionStore：`sessionFiles`（S5a，[#59](https://github.com/arcships/dim/issues/59)，已在 [#95](https://github.com/arcships/dim/pull/95) 合入）。** 不超出 S5a 的设计：带上述错误码的 `put`、名称规则和 16 MiB 上限、在 txn 2 之前检查令牌，以及 dim-agent-capabilities `host` 中的 `SessionFilesHost`（Session 文件附录 A）。本次复核让 Session 文件 §9.2 与 A.2 一致：回复中没有 `lines`，`cancelled` 映射为 `service_reloading`，`storage` 映射为 `storage_failed`。
+**SessionStore：`sessionFiles`（S5a，#59，已在 #95 合入）。** 不超出 S5a 的设计：带上述错误码的 `put`、名称规则和 16 MiB 上限、在 txn 2 之前检查令牌，以及 dim-agent-capabilities `host` 中的 `SessionFilesHost`（Session 文件附录 A）。本次复核让 Session 文件 §9.2 与 A.2 一致：回复中没有 `lines`，`cancelled` 映射为 `service_reloading`，`storage` 映射为 `storage_failed`。
 
-**FileStorage（S6，[#51](https://github.com/arcships/dim/issues/51)）。** 无：Attachments 只经 SessionStore 访问文件。
+**FileStorage（S6，#51）。** 无：Attachments 只经 SessionStore 访问文件。
 
-**Rpc 与 Session 门面：C1（[#47](https://github.com/arcships/dim/issues/47)，已在 [#83](https://github.com/arcships/dim/pull/83) 合入）。** 不超出已合入的契约：命名空间 `attachment`，经 Session 分发（恢复未加载的 Session），该 Session 没有部分注册 `attachment` 时为 `unknown_method`，提供方未激活时为 `service_reloading`，以及按 `drain` 中断方式的调用归属。不使用逐次调用的进度。
+**Rpc 与 Session 门面：C1（#47，已在 #83 合入）。** 不超出已合入的契约：命名空间 `attachment`，经 Session 分发（恢复未加载的 Session），该 Session 没有部分注册 `attachment` 时为 `unknown_method`，提供方未激活时为 `service_reloading`，以及按 `drain` 中断方式的调用归属。不使用逐次调用的进度。
 
 **App Server 装配（`serve`，装配线）。** 在设置了 `native_home` 时安装 Attachments（§1）。这是 P2 实现中的几行改动，像其他登记一样在装配线的工作之后追加（[roadmap §3.4](../../../design/roadmap.md#34-合入顺序与冲突点)）。
 
@@ -395,18 +395,18 @@ A.2 映射的其余部分也有测试（Q11）。通过 RPC：存储失败（`<d
 | Q1 | `attachment.put` 的中断方式 | 已决定：`drain`。无论哪种方式，卸载都会等待每个已接纳的调用（C1），因此 `drain` 不增加等待，而客户端能知道文件是否存在：路径，或不存储任何内容的 `service_reloading`。`report` 会回复 `operation_interrupted`（"可能已经提交"），客户端无法弄清，因为没有列出附件的方法 |
 | Q2 | 回复字段 | 已决定：`{attachmentId, path, bytes}`，原样传递 SessionStore 的回复。去掉 `lines`：客户端持有文本并决定引用格式（A5），且不添加没有用处的 wire 字段（原则 §3） |
 | Q3 | 由谁检查 `name` | 已决定：SessionStore，它把名称变成路径组件并拥有该规则（Session 文件 §10）。Attachments 把 `invalid` 映射为 `attachment_invalid`，只保留自己的内容规则 |
-| Q4 | `sessionFiles` 错误的映射，包括存储失败 | 已决定（A.2）：`storage` 变为 `storage_failed`，与 SessionTitle 相同（[#66](https://github.com/arcships/dim/issues/66)）；`not_found` 变为 `session_closed`；`cancelled` 变为 `service_reloading`（Q1） |
+| Q4 | `sessionFiles` 错误的映射，包括存储失败 | 已决定（A.2）：`storage` 变为 `storage_failed`，与 SessionTitle 相同（#66）；`not_found` 变为 `session_closed`；`cancelled` 变为 `service_reloading`（Q1） |
 | Q5 | Attachments 安装在哪里 | 已决定：在 `serve` 中，主机有原生存储和本地执行时安装（§1）。这样的主机的每个 Session 都装载该部分，因此没有按 Session 的启用。在这样的主机中关闭它推迟到 PluginManager（P3）：Attachments 没有配置也不持有状态，因此 P2 不需要开关 |
 | Q6 | 路线图条目 P2 的范围 | 已决定：capability、它的安装和流程测试（附录 D）。CLI 部分（A.1 检查、A.3）是 CLI 的工作，图片占位是 S11。`attachment.put` 不调用 S11 |
 | Q7 | 传输帧与 10 MiB 限制 | 已决定：限制不变；超过 16 MiB 的请求到不了 Attachments，因此由客户端检查编码后的大小（A.3） |
-| Q8 | 资源节点 | 推迟到 P3：P3 在每次调用时按 `SessionConfig.resourceNode` 查找节点服务（[overview §6.3](../overview.md#63-多节点)）。SessionStore 已经每次调用时查找 FileStorage，并为每个文件记录其节点（Session 文件 §3.1），因此离线节点会得到 `node_unavailable`，Attachments 无需改动。P2 中每个 Session 都使用控制节点。早先的各行依赖 [#5](https://github.com/arcships/dim/issues/5)，它已撤回 |
+| Q8 | 资源节点 | 推迟到 P3：P3 在每次调用时按 `SessionConfig.resourceNode` 查找节点服务（[overview §6.3](../overview.md#63-多节点)）。SessionStore 已经每次调用时查找 FileStorage，并为每个文件记录其节点（Session 文件 §3.1），因此离线节点会得到 `node_unavailable`，Attachments 无需改动。P2 中每个 Session 都使用控制节点。早先的各行依赖 #5，它已撤回 |
 | Q9 | 已配对设备 | 推迟到 RemoteGateway（P3）。Rpc 把 `attachment.put` 提供给每个被提供 Session 方法的连接（E3）；Attachments 不读取连接，因此无需改动 |
 | Q10 | 参数中的未知字段 | 实现时决定：作为 `invalid_params` 拒绝，与 `session.input.withdraw` 和 `session.create` 一样。客户端只在契约变更之后发送新字段 |
 | Q11 | 错误映射的测试 | 实现时决定：P2 测试 A.2 中每个可触发的码。RPC 无法可靠触发的码在 `sessionMethods` 契约上、基于真实的 SessionStore 测试（AGENTS.md 允许为此单独写测试） |
 
 ## 附录 G. Rust 绑定
 
-Attachments 用 Rust 实现，放在自己的 crate `dim-agent-attachments` 中（[lib.rs](../../../../crates/dim-agent-attachments/src/lib.rs)），依赖 dim-agent-runtime 和 dim-agent-capabilities，不依赖 dim-app-server；`xtask check` 保证它位于 App Server 组合层之下。下面 C1 的名称来自已合入的 [#83](https://github.com/arcships/dim/pull/83)。
+Attachments 用 Rust 实现，放在自己的 crate `dim-agent-attachments` 中（[lib.rs](../../../../crates/dim-agent-attachments/src/lib.rs)），依赖 dim-agent-runtime 和 dim-agent-capabilities，不依赖 dim-app-server；`xtask check` 保证它位于 App Server 组合层之下。下面 C1 的名称来自已合入的 #83。
 
 | 中立契约 | Rust 绑定 |
 | --- | --- |

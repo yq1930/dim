@@ -1,6 +1,6 @@
 # Bounded latest-turn history window
 
-Status: Draft for review ([#712](https://github.com/arcships/dim/issues/712)).
+Status: Draft for review (#712).
 Scope: the protocol v3 `session.history` read and the
 persistence reads behind it. It adds no event, service, plugin or process state.
 The process-caller read stays as it is; see [Session access A.1 and A.5](../contracts/session-access.md#a1-the-sessions-service)
@@ -76,7 +76,7 @@ one.
 
 ### 1.3 What a client that opens a thread pays
 
-The cost measured in [#712](https://github.com/arcships/dim/issues/712) with the
+The cost measured in #712 with the
 Desktop reader against a native store: a thread open reads the newest page, then
 walks back until it meets a `turn/start` or the previous turn's end.
 
@@ -109,8 +109,8 @@ turn consumed.
 | D2 | Window boundaries are sequence bounds, not opaque cursors | An opaque cursor or turn id | Clients already hold sequences, pin a watermark and key events by sequence. A turn id would need a second lookup and would not fix the paging; a sequence is the same currency as `after`, `through` and `nextAfter` |
 | D3 | The window is `(windowStart - 1, through]`: the newest turn at or below `through` together with the `input/message` events that turn consumed (§4.2); with no `turn/start` the window starts at the branch start | Start at `turn/start` only | The prompting input precedes the turn start, and clients render it as their user row (§1.2). A window from `turn/start` gives a turn without its prompt. A fixed number of events before the turn start is arbitrary: a queued input can be much older |
 | D4 | A `latestTurn` page is the newest part of the window, bounded by `HISTORY_TURN_LIMIT` (4,096 raw events) and aims for `HISTORY_TURN_BYTES` (4 MiB of encoded visible events); when the window is larger the reply is its newest part and `nextBefore` names the cursor for the rest. Trimming happens on batch boundaries and never splits a batch, so one batch above 4 MiB is returned whole. A batch above the transport frame (`MAX_FRAME_BYTES` minus headroom, [outbound.rs:6](../../../crates/dim-app-server/src/outbound.rs#L6)) cannot be sent and the call fails `history_too_large` | An event-count bound alone, no bound, or splitting a batch | Events have no size bound: 4,096 events of large tool results can exceed the 16 MiB frame and kill the connection. 4 MiB is a target that bounds ordinary replies, and 4,096 events makes the measured 1,956- and 3,122-event turns one reply and the 6,862-event turn two. A batch is the Timeline's atomic unit, so trimming inside one would break the fold; the only hard error is a batch the transport cannot frame |
-| D5 | `before` adds backward paging: the page ends at the last batch end at or below `before - 1`, and starts at a batch start, so `after = from - 1` reads the same page forward | Read the newest page as `after = head - N`, as [#276](https://github.com/arcships/dim/issues/276) suggested | `after` must end a batch; `head - N` need not, and when it does not the read fails with "cursor is inside an atomic batch", so the client has to search for a boundary. A backward page has to walk batches from their ends |
-| D6 | The turn start and the prompting input are selected reads through one derived partial index, not a scan and not state rebuilt during restore | Fold the newest turn start and the consumed inputs during restore validation; keep them in process memory; or take a native format version | [#601](https://github.com/arcships/dim/issues/601) makes a re-acquired Session skip validation, so a value rebuilt there would be missing exactly when the read is cheap. Process memory would be dropped on unload. Each read is a selection by kind from the pinned watermark down, independent of the turn's size ([ADR 020](../../adr/020-timeline-read-convergence.md) D6). The index changes no row and no decode, so it is created at open rather than as a format step (§5.1) |
+| D5 | `before` adds backward paging: the page ends at the last batch end at or below `before - 1`, and starts at a batch start, so `after = from - 1` reads the same page forward | Read the newest page as `after = head - N`, as #276 suggested | `after` must end a batch; `head - N` need not, and when it does not the read fails with "cursor is inside an atomic batch", so the client has to search for a boundary. A backward page has to walk batches from their ends |
+| D6 | The turn start and the prompting input are selected reads through one derived partial index, not a scan and not state rebuilt during restore | Fold the newest turn start and the consumed inputs during restore validation; keep them in process memory; or take a native format version | #601 makes a re-acquired Session skip validation, so a value rebuilt there would be missing exactly when the read is cheap. Process memory would be dropped on unload. Each read is a selection by kind from the pinned watermark down, independent of the turn's size ([ADR 020](../../adr/020-timeline-read-convergence.md) D6). The index changes no row and no decode, so it is created at open rather than as a format step (§5.1) |
 | D7 | A whole-history read keeps using forward paging; the window is opt-in | Replace `after`-paging with backward paging | Clients that show scrollback (CLI, web, export) read from the start and need no window; replacing the direction would change every one of them and the export's fixed-prefix rule |
 | D8 | `sessions.history` (the process service) does not gain the fields | Mirror the fields in both reads | It has no consumer that opens a thread; the fields are a client read. Adding them would advertise a contract nothing uses, and the service can adopt the read when a consumer needs it |
 | D9 | All new request and reply fields are optional; a request without them keeps today's meaning, limits and errors | A protocol version bump | The wire stays v3; replies only gain fields, and request decoding is strict only for fields the client sends. A client learns the feature from `hello.features` (`session.history.latestTurn`), so it never sends the fields to an older daemon that would reject them as unknown |
@@ -313,7 +313,7 @@ Consequences:
   reason (an unknown version) and would spend a version on a change that carries
   no data and no decode rule.
 - The index holds one row per turn and one per user input, unlike the per-event
-  indexes that dominate write amplification ([#588](https://github.com/arcships/dim/issues/588));
+  indexes that dominate write amplification (#588);
   it is a partial index on `kind`, like `timeline_tool_use_starts`
   ([sqlite.rs:90](../../../crates/dim-app-server/src/storage/sqlite.rs#L90)).
 
@@ -337,7 +337,7 @@ returns the events of `window_start..=through` ascending, and `batch_end` fixes
 both ends — the greatest batch edge at or below `before - 1` and the start of
 the batch holding the oldest taken event ([ADR 021](../../adr/021-reads-follow-the-state-owner.md) D1).
 The read does not use `timeline_events_by_end`, which v25 removed
-([#596](https://github.com/arcships/dim/issues/596)). The row model already
+(#596). The row model already
 allows a physical row to hold several events (`last_sequence`); the query
 returns events in ascending order, and the page is whole batches at both ends
 (§4.4).
@@ -414,9 +414,9 @@ window pages, as it already does after forward pages.
 
 | Change | Interaction |
 | --- | --- |
-| [#601](https://github.com/arcships/dim/issues/601) skips full revalidation when the stored head is unchanged | Independent and complementary. The window's anchors come from indexes, so a skipped validation does not remove them; [#601](https://github.com/arcships/dim/issues/601) removes the restore scan before the read, and this design removes the client scan after it |
-| [#713](https://github.com/arcships/dim/issues/713) profiles the cold first `session.attach` | Independent. The read stays after attach and acquires the Session like every Session method; if attach already restored it, the window is served from the loaded branch. If #713 later bounds the first attach, the window contract does not change |
-| [#588](https://github.com/arcships/dim/issues/588) / [#596](https://github.com/arcships/dim/issues/596) read-path audit | The backward page is a range query (§5.2) and does not depend on the removed `by_end` index. The two anchors add partial indexes; they do not change how history pages are read |
+| #601 skips full revalidation when the stored head is unchanged | Independent and complementary. The window's anchors come from indexes, so a skipped validation does not remove them; #601 removes the restore scan before the read, and this design removes the client scan after it |
+| #713 profiles the cold first `session.attach` | Independent. The read stays after attach and acquires the Session like every Session method; if attach already restored it, the window is served from the loaded branch. If #713 later bounds the first attach, the window contract does not change |
+| #588 / #596 read-path audit | The backward page is a range query (§5.2) and does not depend on the removed `by_end` index. The two anchors add partial indexes; they do not change how history pages are read |
 | [Restore-scoped shared read](restore-shared-read.md) | The window reads committed facts only; the Timeline reads the store on every read, with no opening copy ([ADR 021](../../adr/021-reads-follow-the-state-owner.md) D6) |
 | [Idle unload](idle-unload.md) | Unchanged: `session.history` acquires the Session, and a read during an unload waits for the restore and then serves the window |
 | [sessions service](sessions-service.md#67-history) | Unchanged (D8) |
@@ -516,7 +516,7 @@ The implementation in this change carries these.
   would duplicate it and still need the first read.
 - **Stop materializing thinking deltas as separate events** (the issue's third
   option). That is a write-path and live-delivery change with its own
-  durability rules ([#588](https://github.com/arcships/dim/issues/588)); it
+  durability rules (#588); it
   would reduce the turn's size but not bound it.
 
 ## 13. Changes to other documents

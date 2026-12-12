@@ -1,6 +1,6 @@
 # Timeline-first TUI: branches and forks derived from the Timeline
 
-Status: Proposed. Builds on [Timeline branches](timeline-branches.md) ([#427](https://github.com/arcships/dim/issues/427)) and [Session fork](appserver/session-deletion-and-fork.md). Scope: the CLI TUI's information hierarchy and interaction, and the client-side data it folds. No runtime, event, storage or App Server method changes. Chinese: [中文](../zh/design/timeline-ui.md).
+Status: Proposed. Builds on [Timeline branches](timeline-branches.md) (#427) and [Session fork](appserver/session-deletion-and-fork.md). Scope: the CLI TUI's information hierarchy and interaction, and the client-side data it folds. No runtime, event, storage or App Server method changes. Chinese: [中文](../zh/design/timeline-ui.md).
 
 ## 1. Problem
 

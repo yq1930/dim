@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
 pub struct Login {
-    pub directory: String,
+    pub directory: Option<String>,
     pub redirect_uri: String,
     pub open_browser: Option<fn(&str) -> bool>,
     pub terminal_args: Option<Vec<String>>,
@@ -59,7 +59,7 @@ fn methods(
                     continue;
                 }
                 let id = json!([
-                    "dim",
+                    "lacus",
                     provider.provider_id,
                     flow,
                     if terminal { "terminal" } else { "agent" }
@@ -165,7 +165,11 @@ pub(crate) async fn authenticate(
     let capture = Capture::bind(&login.redirect_uri)
         .await
         .ok_or_else(|| failed("Cannot bind the configured login callback"))?;
-    let browser: Browser = rpc.typed("account.login.browser.begin",json!({"providerId":provider,"directory":login.directory,"redirectUri":login.redirect_uri})).await?;
+    let mut params = json!({"providerId":provider,"redirectUri":login.redirect_uri});
+    if let Some(directory) = login.directory {
+        params["directory"] = json!(directory);
+    }
+    let browser: Browser = rpc.typed("account.login.browser.begin", params).await?;
     let mut completing = false;
     let result = async {
         if !login.open_browser.is_some_and(|open|open(&browser.authorization_url)) { return Err(failed("Cannot open the login browser")); }

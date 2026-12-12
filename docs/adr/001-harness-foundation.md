@@ -280,15 +280,15 @@ never overwrite a user's existing store to make a test pass.
 
 ## Existing issue ownership
 
-- [#2](https://github.com/arcships/dim/issues/2) tracks dynamic events; its contracts are decided
+- #2 tracks dynamic events; its contracts are decided
   above. Committing the opaque envelope and append path as a public format still needs an explicit
   persistence-format decision.
-- [#3](https://github.com/arcships/dim/issues/3) tracks loader configuration and MCP ownership;
-  [#4](https://github.com/arcships/dim/issues/4) tracks cross-language capabilities. Validate the
+- #3 tracks loader configuration and MCP ownership;
+  #4 tracks cross-language capabilities. Validate the
   latter immediately after the public dynamic-event path is usable.
-- [#5](https://github.com/arcships/dim/issues/5) tracks remote nodes;
-  [#6](https://github.com/arcships/dim/issues/6) tracks typed-dependency questions and startup tests;
-  [#7](https://github.com/arcships/dim/issues/7) tracks contributor documentation and graph checks.
+- #5 tracks remote nodes;
+  #6 tracks typed-dependency questions and startup tests;
+  #7 tracks contributor documentation and graph checks.
 
 ### Maintainer alignment required
 

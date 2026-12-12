@@ -1,6 +1,6 @@
 # Pursuit
 
-状态：已实现（[#422](https://github.com/arcships/dim/issues/422)，里程碑 M2；维护者的确认记录在 [§12](#12-ready-确认)）。§13 是随 [#427](https://github.com/arcships/dim/issues/427) 决定的修订，随其线结束一起实现。作用域：对 [Goal](Goal.md) 的 Session 部分与分支部分的修订，不新增 Capability（[ADR 002](../../adr/002-plugin-scope.md)）。语言：Rust，放在 Goal 的 crate 里（[Goal §10](Goal.md#10-实现)）。依赖：Goal（P5，已由 [#199](https://github.com/arcships/dim/pull/199) 实现）、C5（[路线图](../../../design/roadmap.md)）；都已交付。里程碑 M2，不在当前计划内（[路线图](../../../design/roadmap.md) D3）。
+状态：已实现（#422，里程碑 M2；维护者的确认记录在 [§12](#12-ready-确认)）。§13 是随 #427 决定的修订，随其线结束一起实现。作用域：对 [Goal](Goal.md) 的 Session 部分与分支部分的修订，不新增 Capability（[ADR 002](../../adr/002-plugin-scope.md)）。语言：Rust，放在 Goal 的 crate 里（[Goal §10](Goal.md#10-实现)）。依赖：Goal（P5，已由 #199 实现）、C5（[路线图](../../../design/roadmap.md)）；都已交付。里程碑 M2，不在当前计划内（[路线图](../../../design/roadmap.md) D3）。
 
 需求（[功能列表](../../../feature-list.md)，Agent 行为）：朝明确的目标持续工作，记录完成或受阻，**并且由评审者而不是干活的模型判断是否完成**。
 
@@ -163,11 +163,11 @@ Goal 从分支的第一条本地 Queue 输入识别这个角色（Prompt 在 `br
 
 ## 12. Ready 确认
 
-没有待定的产品决策。维护者已于 2026-10-26 确认本设计 Ready（[#146](https://github.com/arcships/dim/issues/146)），包括 [Goal](Goal.md#附录-e-假设) 中 A16 的折叠例外（2026-10-22 决定）。它已由 [#422](https://github.com/arcships/dim/issues/422) 实现，[Goal](Goal.md) 现在描述两种裁判。
+没有待定的产品决策。维护者已于 2026-10-26 确认本设计 Ready（#146），包括 [Goal](Goal.md#附录-e-假设) 中 A16 的折叠例外（2026-10-22 决定）。它已由 #422 实现，[Goal](Goal.md) 现在描述两种裁判。
 
 ## 13. 结束评审者（随 #427）
 
-随 [Timeline 分支](../timeline-branches.md)（[#427](https://github.com/arcships/dim/issues/427)）决定，随其线结束一起实现。在那之前，§4.2 照原文成立。所有改动都在 Goal 的部件里。
+随 [Timeline 分支](../timeline-branches.md)（#427）决定，随其线结束一起实现。在那之前，§4.2 照原文成立。所有改动都在 Goal 的部件里。
 
 | # | 改动 |
 | --- | --- |

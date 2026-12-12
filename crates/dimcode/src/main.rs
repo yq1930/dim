@@ -4,21 +4,7 @@
 
 #![allow(linker_messages)]
 
-/// The Dim account's OAuth client IDs, injected at build time so that they
-/// never enter the repository. With both set the executable is the account
-/// build; with neither it is the API-key build.
-const CLIENT_IDS: Option<(&str, &str)> = match (
-    present(option_env!("DIM_OAUTH_CLIENT_ID_CN")),
-    present(option_env!("DIM_OAUTH_CLIENT_ID_GLOBAL")),
-) {
-    (Some(cn), Some(global)) => Some((cn, global)),
-    (None, None) => None,
-    _ => panic!("set DIM_OAUTH_CLIENT_ID_CN and DIM_OAUTH_CLIENT_ID_GLOBAL together"),
-};
-
-/// The Lacus account service, injected at build time. A build without the
-/// Dim account signs in to it; with both, the Dim account wins, since a
-/// process binds one managed provider.
+/// The optional Lacus account service, injected at build time.
 const LACUS_ACCOUNT_URL: Option<&str> = present(option_env!("LACUS_ACCOUNT_URL"));
 
 /// CI exports an unset secret as an empty variable.
@@ -49,19 +35,15 @@ fn main() {
         mallopt(-8, 1);
     }
     if std::env::args().nth(1).as_deref() == Some("app-server") {
-        let provider = match (CLIENT_IDS, LACUS_ACCOUNT_URL) {
-            (Some((cn, global)), _) => Some(dim_oauth::row(dim_oauth::ClientIds {
-                cn: cn.into(),
-                global: global.into(),
-            })),
-            (None, Some(url)) => match lacus_account::service_url(url) {
+        let provider = match LACUS_ACCOUNT_URL {
+            Some(url) => match lacus_account::service_url(url) {
                 Ok(base) => Some(lacus_account::row(base)),
                 Err(error) => {
                     eprintln!("Error: LACUS_ACCOUNT_URL: {error}");
                     std::process::exit(1);
                 }
             },
-            (None, None) => None,
+            None => None,
         };
         if let Err(error) =
             dim_app_server::cli::process_entry(std::env::args().skip(2), provider, install)

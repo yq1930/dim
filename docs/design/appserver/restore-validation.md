@@ -1,15 +1,15 @@
 # Restore validation reuse
 
-Status: Draft for review ([#601](https://github.com/arcships/dim/issues/601)).
+Status: Draft for review (#601).
 Scope: the restore validation pass of the native Session store
 ([`SqliteTimelineStore`](../../../crates/dim-app-server/src/storage/timeline.rs)) and the process
 memory that decides whether to run it. It changes no event, service, capability, protocol,
 configuration or storage format.
-Related: the storage and IO audit [#588](https://github.com/arcships/dim/issues/588); the restore read
+Related: the storage and IO audit #588; the restore read
 paths [restore-scoped shared history read](restore-shared-read.md) and
 [TimelineTree's restore facts](restore-shared-read.md#17-timelinetrees-restore-facts); idle unload
-[idle-unload.md](idle-unload.md); cold first attach [#713](https://github.com/arcships/dim/issues/713);
-the latest-turn window [#712](https://github.com/arcships/dim/issues/712).
+[idle-unload.md](idle-unload.md); cold first attach #713;
+the latest-turn window #712.
 
 ## 1. Summary
 
@@ -40,8 +40,8 @@ process wrote nothing but its own atomic batches in between.
 - **Effect.** The validation pass of a re-acquisition is removed: the issue measured it at about
   14 µs per event on `product`, 30 of 69 ms at 5,008 events. Removing that pass is this change's
   acceptance; the rest of the restore — branch opening, capability rebuild, the `branch/resume`
-  append, MCP and skill startup — is unchanged and belongs to [#713](https://github.com/arcships/dim/issues/713)
-  and [#588](https://github.com/arcships/dim/issues/588).
+  append, MCP and skill startup — is unchanged and belongs to #713
+  and #588.
 - **Unchanged.** Storage format 30, schema, rows, frozen fixtures, protocol, services, the
   `TimelineStore` signatures, capability rebuild, export (which keeps its full pass), and the
   in-memory store.
@@ -77,8 +77,8 @@ then:
 
 The cost is the pass. The issue measured it with `restore_cost product` in a release build:
 about 14 µs per event, 30 ms of a 69 ms restore at 5,008 events. Validation is one of the three
-remaining parts of a restore after [#235](https://github.com/arcships/dim/pull/235) made the reads
-share one decoded copy and [#239](https://github.com/arcships/dim/pull/239) took TimelineTree's scan
+remaining parts of a restore after #235 made the reads
+share one decoded copy and #239 took TimelineTree's scan
 out of the pre-build path. It is also the part that repeats unchanged: the `branch/resume` append,
 the capability rebuild and the rest of the restore happen after it and are outside this design.
 
@@ -153,7 +153,7 @@ restore without the pass.
 | D5 | A mismatch or any failure runs the full pass; a failed pass or a failed refresh removes the record | Keep the old record on failure | A stale record can only cause a later full pass, never a wrong skip; removing it makes the recovery rule one sentence. A failed refresh must not fail a clean close, so the refresh is best-effort and only costs the next pass |
 | D6 | The map keeps one entry per Session that passed a pass in this process and removes it on create, rollback and delete; there is no eviction or size bound in this change | An LRU or a count bound | Each entry is the Session directory (the config text is not kept; branch rows are typically one and are small). It is far below a loaded Session, and a bound would only turn a reuse into a full pass — a later change can add one without changing the condition or the contract |
 | D7 | Timeline export keeps its full pass | Let export reuse a daemon's record | Export opens its own read-only store, has no writer, and reports damage in the file it is exporting; a record from another store generation would be exactly the state it must not trust |
-| D8 | The first open of a Session in a process validates fully; cold first attach stays with [#713](https://github.com/arcships/dim/issues/713) | Lazy, background or sampled validation on the first attach | The issue keeps the first open; a lazy pass would change when damage is detected and what `session.attach` may reply. #713 profiles the cold open and decides whether it needs a bound. This design removes only the repeated pass |
+| D8 | The first open of a Session in a process validates fully; cold first attach stays with #713 | Lazy, background or sampled validation on the first attach | The issue keeps the first open; a lazy pass would change when damage is detected and what `session.attach` may reply. #713 profiles the cold open and decides whether it needs a bound. This design removes only the repeated pass |
 
 ## 5. The condition, what is checked, what can go stale
 
@@ -308,7 +308,7 @@ The applicable rules:
 | Generic capability | A `TimelineStore` implementation may answer `branches` from a successful pass it ran earlier for the same Session while the stored directory and every branch head are unchanged; callers see the same branches and errors |
 | Effect on sequence, batch, interrupt, reload | None. Signatures, errors and the returned rows are unchanged; a reload or restart starts with no reuse |
 | Verification | The storage flow of §12; the runtime's own flows use the in-memory store and are unchanged |
-| Owner and issue | Runtime port wording: core mechanisms lane ([roadmap §3.5](../roadmap.md#35-按人按批次)); [#601](https://github.com/arcships/dim/issues/601) |
+| Owner and issue | Runtime port wording: core mechanisms lane ([roadmap §3.5](../roadmap.md#35-按人按批次)); #601 |
 
 ## 11. Rejected alternatives
 
@@ -328,7 +328,7 @@ The applicable rules:
 - **A store-wide or App-Server-wide cache keyed by Session id.** It would outlive the storage
   generation and duplicate the owner of the data.
 - **Lazy or background validation on first attach.** It changes when corruption is reported and what
-  `session.attach` may answer; [#713](https://github.com/arcships/dim/issues/713) owns the cold-open
+  `session.attach` may answer; #713 owns the cold-open
   profile and any bound.
 - **A `testing` counter for the pass.** The flow test proves the reuse by placing damage that only the
   event pass detects between two opens; no test-only API is needed (§12).
@@ -358,8 +358,8 @@ The applicable rules:
    and `reacquireMedianMs`/`reacquireBranchesMedianMs` for the rest (reuse). Acceptance: on the
    issue's 5,008-event `product` sample the re-acquisition does not run the pass (about 30 ms of
    the 69 ms). The first restore stays within noise of main. The remaining restore time — branch
-   opening, capability rebuild, `branch/resume`, product startup — is [#713](https://github.com/arcships/dim/issues/713)
-   and [#588](https://github.com/arcships/dim/issues/588), not a target here.
+   opening, capability rebuild, `branch/resume`, product startup — is #713
+   and #588, not a target here.
 5. The record's size per Session (directory rows, not events) and the map after a run over N
    Sessions, from the release build; reported, not asserted.
 
@@ -378,14 +378,14 @@ and is not part of this change. The absolute numbers differ from the issue's mac
 directory read on a reuse.
 
 **Not in this PR.** The cold first `session.attach` after a daemon start (the issue's comment,
-[#713](https://github.com/arcships/dim/issues/713)) keeps its full pass and its measurement; the
+#713) keeps its full pass and its measurement; the
 first open's cost is unchanged here, and the rest of a re-acquisition after the pass is #713/#588.
 
 ## 13. Review decisions
 
 1. **Acceptance is the removed pass, not "a few ms".** On the issue's 5,008-event `product` sample the
-   pass is about 30 of 69 ms; the rest of the restore stays with [#713](https://github.com/arcships/dim/issues/713)
-   and [#588](https://github.com/arcships/dim/issues/588). The implementation PR states this split.
+   pass is about 30 of 69 ms; the rest of the restore stays with #713
+   and #588. The implementation PR states this split.
 2. **Creation is not validation.** A Session created in this process has no record; its first restore
    validates fully. No record is written on create.
 3. **Cleanup only.** Delete and rollback remove the entry; there is no eviction or size bound. An
@@ -415,9 +415,9 @@ With the implementation:
 
 | Issue | Relation |
 | --- | --- |
-| [#601](https://github.com/arcships/dim/issues/601) | This design: skip the validation pass on a re-acquisition |
-| [#588](https://github.com/arcships/dim/issues/588) | The audit that measured validation at ~14 µs per event; this removes the repeated pass, not the first |
-| [#712](https://github.com/arcships/dim/issues/712) | Independent and complementary. The history window's anchors come from indexes, not from state rebuilt during validation; its D6 already assumes a re-acquired Session skips validation |
-| [#713](https://github.com/arcships/dim/issues/713) | Cold first attach. This design keeps the first open fully validated; #713 profiles and bounds it separately |
-| [#193](https://github.com/arcships/dim/issues/193), [#235](https://github.com/arcships/dim/pull/235), [#239](https://github.com/arcships/dim/pull/239) | The restore read path this pass precedes; their measurements are the baseline for §12 |
-| [#331](https://github.com/arcships/dim/issues/331) / [idle unload](idle-unload.md) | The 60 s unload that makes repeated restores common |
+| #601 | This design: skip the validation pass on a re-acquisition |
+| #588 | The audit that measured validation at ~14 µs per event; this removes the repeated pass, not the first |
+| #712 | Independent and complementary. The history window's anchors come from indexes, not from state rebuilt during validation; its D6 already assumes a re-acquired Session skips validation |
+| #713 | Cold first attach. This design keeps the first open fully validated; #713 profiles and bounds it separately |
+| #193, #235, #239 | The restore read path this pass precedes; their measurements are the baseline for §12 |
+| #331 / [idle unload](idle-unload.md) | The 60 s unload that makes repeated restores common |

@@ -29,11 +29,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "nicht verbunden",
         "Add custom provider" => "Eigenen Provider hinzufügen",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "Die Anmeldung beim Lacus-Konto ist in dieser Version nicht verfügbar. Richte einen Anbieter mit API-Schlüssel ein."
+        }
+        "Lacus account" => "Lacus-Konto",
         "Checking account…" => "Prüfe Konto…",
         "Not signed in" => "Nicht angemeldet",
         "Signed in as {account}" => "Angemeldet als {account}",
-        "Open models" => "Modelle öffnen",
-        "View plan" => "Tarif anzeigen",
         "Sign out" => "Abmelden",
         "Checking usage…" => "Prüfe Nutzung…",
         "Usage: {reason}" => "Nutzung: {reason}",
@@ -47,12 +49,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ bewegen · enter ausführen · ctrl+r aktualisieren · esc schließen"
         }
-        "Login with DimAgent" => "Mit DimAgent anmelden",
         "Login with {name}" => "Mit {name} anmelden",
-        "Enterprise login" => "Firmen-Login",
         "Device login" => "Geräte-Login",
-        "Email" => "E-Mail",
-        "Continue" => "Weiter",
         "Browser login" => "Browser-Login",
         "Restart device login" => "Geräte-Login neu starten",
         "Select to copy · Enter opens link" => "Zum Kopieren markieren · Enter öffnet Link",
@@ -71,7 +69,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "Warte nach Server-Drosselung",
         "OAuth login cancelled" => "OAuth-Login abgebrochen",
-        "Enter your work email" => "Firmen-E-Mail eingeben",
         "Invalid OAuth state - possible CSRF attempt" => {
             "Ungültiger OAuth-State - möglicher CSRF-Versuch"
         }

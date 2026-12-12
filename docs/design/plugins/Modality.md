@@ -2,7 +2,7 @@
 
 Status: Draft. Overall design: [overview §4 Plugin catalog](../overview.md#4-plugin-catalog), [ADR 002](../../adr/002-plugin-scope.md). Phase: P3. Language: TypeScript first for provider-executed categories; OCR depends on the OCR runtime component ([overview Appendix C](../overview.md#appendix-c-implementation-language)).
 
-> **Adapters are resolved per task once the runtime lookup lands ([#40](https://github.com/arcships/dim/issues/40), [#861](https://github.com/arcships/dim/issues/861)).** [#40](https://github.com/arcships/dim/issues/40) decided in [#19](https://github.com/arcships/dim/issues/19) that Modality resolves a category's adapter when a task needs it instead of collecting every adapter as a dependency; the runtime mechanism that lookup needs is tracked by [#861](https://github.com/arcships/dim/issues/861). This design depends on that lookup and does not restate how an adapter is registered or found. Until it lands, the image slice reads the single process `modalityAdapter` service per call, so a missing adapter makes only its operations unavailable; §1 states the current form and the target.
+> **Adapters are resolved per task once the runtime lookup lands (#40, #861).** #40 decided in #19 that Modality resolves a category's adapter when a task needs it instead of collecting every adapter as a dependency; the runtime mechanism that lookup needs is tracked by #861. This design depends on that lookup and does not restate how an adapter is registered or found. Until it lands, the image slice reads the single process `modalityAdapter` service per call, so a missing adapter makes only its operations unavailable; §1 states the current form and the target.
 
 > **P3: redesign with rutis' existing capabilities.** rutis is an external dependency; the requirements this document raises to rutis are withdrawn ([principles §4 rule 8](../../architecture/rust-agent/principles.md)).
 
@@ -36,14 +36,14 @@ flowchart LR
   classDef new fill:#d3f9d8,stroke:#2b8a3e,color:#000
 ```
 
-All dependencies are process services at the same scope ([ADR 002 D3](../../adr/002-plugin-scope.md)). Adapter lookup is the per-task resolution [#40](https://github.com/arcships/dim/issues/40) decided in [#19](https://github.com/arcships/dim/issues/19); the runtime mechanism it needs is not delivered yet ([#861](https://github.com/arcships/dim/issues/861)). This design depends on that lookup and does not restate how an adapter is registered or found. **Until it lands**, the image slice reads the single process `modalityAdapter` service on each call without declaring a dependency: its absence makes only the adapter operations unavailable, a reload is picked up by the next call, and neither gates nor reloads Modality. That shape does not distinguish adapters by their adapter name. **After it lands**, Modality resolves an operation's adapter by name per task and can enumerate the adapters active now without a reload, so several adapters can serve different operations independently. Statements that distinguish the later form (the §4 table, Appendix B and flow test 8) state both forms; every other statement on this page holds today. Rpc looks up Modality's `modality` namespace in `managementMethods` per call and does not reload with it ([methods §3.2](../contracts/session-boundary.md#32-management-method)). No Session or branch plugin depends on Modality.
+All dependencies are process services at the same scope ([ADR 002 D3](../../adr/002-plugin-scope.md)). Adapter lookup is the per-task resolution #40 decided in #19; the runtime mechanism it needs is not delivered yet (#861). This design depends on that lookup and does not restate how an adapter is registered or found. **Until it lands**, the image slice reads the single process `modalityAdapter` service on each call without declaring a dependency: its absence makes only the adapter operations unavailable, a reload is picked up by the next call, and neither gates nor reloads Modality. That shape does not distinguish adapters by their adapter name. **After it lands**, Modality resolves an operation's adapter by name per task and can enumerate the adapters active now without a reload, so several adapters can serve different operations independently. Statements that distinguish the later form (the §4 table, Appendix B and flow test 8) state both forms; every other statement on this page holds today. Rpc looks up Modality's `modality` namespace in `managementMethods` per call and does not reload with it ([methods §3.2](../contracts/session-boundary.md#32-management-method)). No Session or branch plugin depends on Modality.
 
 | Part | Scope | Depends on | Provides |
 | --- | --- | --- | --- |
-| `Modality` | Process (control node) | Provider model selection (`ModelSelectionHost`) and non-conversational connection resolution; `pluginFiles` (extended: UTF-8 and binary); Settings business source `modality`; the per-task adapter lookup [#40](https://github.com/arcships/dim/issues/40) decided, tracked by [#861](https://github.com/arcships/dim/issues/861) (not delivered; the slice reads the single process service per call until it lands); HostPlatform of the control node and of each configured OCR node; diagnostics | `modalityTasks` process service; registers `modality` (`modality.*`) with `managementMethods` |
-| Adapter plugins | Process | their own provider dependencies | `modalityAdapter` service, key adapter name, declared in the plugin's `provides`; resolved per task after [#861](https://github.com/arcships/dim/issues/861) lands |
+| `Modality` | Process (control node) | Provider model selection (`ModelSelectionHost`) and non-conversational connection resolution; `pluginFiles` (extended: UTF-8 and binary); Settings business source `modality`; the per-task adapter lookup #40 decided, tracked by #861 (not delivered; the slice reads the single process service per call until it lands); HostPlatform of the control node and of each configured OCR node; diagnostics | `modalityTasks` process service; registers `modality` (`modality.*`) with `managementMethods` |
+| Adapter plugins | Process | their own provider dependencies | `modalityAdapter` service, key adapter name, declared in the plugin's `provides`; resolved per task after #861 lands |
 
-**Contracts depended on:** the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, per-call progress sink, connection-bound notifications); the per-task adapter lookup ([#861](https://github.com/arcships/dim/issues/861), §9.1); Provider's model selection (`ResolveModelSelection::resolve`, which rejects an unselectable explicit model; [AuxiliaryModel](../appserver/auxiliary-model.md)), its selectable-model read for the option list (§9.2), and, for image generation, editing and enhancement, its non-conversational connection resolution ([overview Appendix B.2](../overview.md#b2-app-server-process-plugins), §9.3); `pluginFiles` (extended) with binary atomic replace and a format version ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)); HostPlatform spawn with isolation ([HostPlatform](../../architecture/rust-agent/plugins/HostPlatform.md), isolation supplement in [overview Appendix B.1](../overview.md#b1-session-and-branch-capabilities)).
+**Contracts depended on:** the [methods](../contracts/session-boundary.md) contract (namespaces registered with `managementMethods`, per-call progress sink, connection-bound notifications); the per-task adapter lookup (#861, §9.1); Provider's model selection (`ResolveModelSelection::resolve`, which rejects an unselectable explicit model; [AuxiliaryModel](../appserver/auxiliary-model.md)), its selectable-model read for the option list (§9.2), and, for image generation, editing and enhancement, its non-conversational connection resolution ([overview Appendix B.2](../overview.md#b2-app-server-process-plugins), §9.3); `pluginFiles` (extended) with binary atomic replace and a format version ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)); HostPlatform spawn with isolation ([HostPlatform](../../architecture/rust-agent/plugins/HostPlatform.md), isolation supplement in [overview Appendix B.1](../overview.md#b1-session-and-branch-capabilities)).
 **Contracts defined here:** category and operation identifiers; default keys `modality.<category>` and `modality.<category>.<operation>` in the `modality` settings document (Modality's own; Provider holds none); the `modalityAdapter` and `modalityTasks` services ([language-neutral](../../adr/002-plugin-scope.md#d5-contracts-are-language-neutral), A.2 and A.3; Rust binding in Appendix G); the `modality` settings document and its schema; task record and result formats (format version 1); the `modality.*` methods and the `modality.realtime.event` notification. Provider knows nothing about modalities; Modality knows no provider-specific semantics outside its adapters.
 
 ## 2. Data and state
@@ -72,7 +72,7 @@ flowchart TB
   Cfg -->|"read at use time"| Mod
 ```
 
-Task records are the only durable state; the index is rebuilt from them on `apply`, and non-terminal records are settled by the startup rule (§4). Running work and realtime connections are never rebuilt. Modality settings, the operation defaults and the OCR component path per node included, are business configuration ([ADR 002 D4](../../adr/002-plugin-scope.md)), written through Settings typed operations into the `modality` business source under the schema Modality declares: a change is a data update with a notification, read at the next use, never a reload (A16). The set of adapter plugins is structural configuration in loader rows. How Modality finds their `modalityAdapter` services is the per-task lookup [#40](https://github.com/arcships/dim/issues/40) decided; its runtime mechanism is [#861](https://github.com/arcships/dim/issues/861). Until it lands, Modality reads the one process `modalityAdapter` service per call (see §1 and §9.1). A "configured node" is a peer node the host already imports over a rutis link (structural link configuration, not Modality's), and which of them OCR uses is chosen per task by the caller. No Timeline state, no `StateCell`; ordering of competing writes uses the record `revision` under the per-task lock.
+Task records are the only durable state; the index is rebuilt from them on `apply`, and non-terminal records are settled by the startup rule (§4). Running work and realtime connections are never rebuilt. Modality settings, the operation defaults and the OCR component path per node included, are business configuration ([ADR 002 D4](../../adr/002-plugin-scope.md)), written through Settings typed operations into the `modality` business source under the schema Modality declares: a change is a data update with a notification, read at the next use, never a reload (A16). The set of adapter plugins is structural configuration in loader rows. How Modality finds their `modalityAdapter` services is the per-task lookup #40 decided; its runtime mechanism is #861. Until it lands, Modality reads the one process `modalityAdapter` service per call (see §1 and §9.1). A "configured node" is a peer node the host already imports over a rutis link (structural link configuration, not Modality's), and which of them OCR uses is chosen per task by the caller. No Timeline state, no `StateCell`; ordering of competing writes uses the record `revision` under the per-task lock.
 
 The `defaults` member holds one entry per operation key, each a Provider model reference. Image operations use per-operation keys and have no category fallback in this design; the `modality.` prefix names the setting, not another nesting level:
 
@@ -133,7 +133,7 @@ sequenceDiagram
   end
 ```
 
-Modality has no Session, so OCR runs on the control node unless the caller names a configured node (A15). A peer node's HostPlatform is the one imported over the rutis link ([overview multiple nodes](../overview.md#63-multiple-nodes)). When that node is offline, OCR tasks for it fail `node_unavailable`; Modality does not reload and no import goes Pending. This requires the imported HostPlatform to stay registered while the link is down and fail calls (requirement on [#5](https://github.com/arcships/dim/issues/5), [§9](#9-requirements-raised-to-mechanism-owners)).
+Modality has no Session, so OCR runs on the control node unless the caller names a configured node (A15). A peer node's HostPlatform is the one imported over the rutis link ([overview multiple nodes](../overview.md#63-multiple-nodes)). When that node is offline, OCR tasks for it fail `node_unavailable`; Modality does not reload and no import goes Pending. This requires the imported HostPlatform to stay registered while the link is down and fail calls (requirement on #5, [§9](#9-requirements-raised-to-mechanism-owners)).
 
 ### 3.3 Realtime connection
 
@@ -194,11 +194,11 @@ sequenceDiagram
   end
 ```
 
-The adapter row states the target design after [#861](https://github.com/arcships/dim/issues/861) lands and the current form before it; the other rows hold today.
+The adapter row states the target design after #861 lands and the current form before it; the other rows hold today.
 
 | Scenario | Outcome | Owner |
 | --- | --- | --- |
-| Adapter plugin reloads | Modality never reloads with an adapter. A running adapter call may be interrupted; its task becomes `interrupted` and is never resubmitted. Before [#861](https://github.com/arcships/dim/issues/861) the slice reads the single process service per call, so the next task resolves it again; after it lands, adapters are resolved by name, so a reload affects only the operations that adapter served. Tasks with a handle resume by polling and realtime connections close in both forms | Modality, runtime ([#861](https://github.com/arcships/dim/issues/861)) |
+| Adapter plugin reloads | Modality never reloads with an adapter. A running adapter call may be interrupted; its task becomes `interrupted` and is never resubmitted. Before #861 the slice reads the single process service per call, so the next task resolves it again; after it lands, adapters are resolved by name, so a reload affects only the operations that adapter served. Tasks with a handle resume by polling and realtime connections close in both forms | Modality, runtime (#861) |
 | Modality reload | `modality.*` returns `unknown_method` until Modality is active again, and Rpc does not reload; in-flight calls follow the [methods](../contracts/session-boundary.md) contract; disposer cancels local work, terminates OCR processes, closes realtime connections, writes `interrupted` for host tasks and tasks without handle | Rpc, Modality |
 | Settings change | Read at next use; availability recomputed; existing tasks keep their resolved executor; no reload | Modality |
 | Duplicate `submit` with the same `client_task_id` | Existing task returned | Modality |
@@ -219,7 +219,7 @@ No model-visible effect. Modality offers no tool, prompt source, input or Timeli
 | `modality.task.submit/status/list/wait/cancel/result` | Management methods | Task lifecycle; chunked binary result retrieval |
 | `modality.realtime.open/send/close`, `modality.realtime.event` | Management methods and connection-bound notification | Realtime connection |
 | `modalityTasks` | Process service, no key | Same operations as the task methods, for other process plugins |
-| `modalityAdapter` | Process service, key adapter name; after [#861](https://github.com/arcships/dim/issues/861) resolved per task by name; the image slice reads the single process service per call (§9.1) | Provider-executed categories |
+| `modalityAdapter` | Process service, key adapter name; after #861 resolved per task by name; the image slice reads the single process service per call (§9.1) | Provider-executed categories |
 | `modality` settings document | Business configuration (Settings source, schema declared by Modality, written through Settings typed operations) | Operation defaults, OCR component path per node, limits; read at use time |
 | `dimcode modality`, `image`, `video`, `speech`, `music`, `audio`, `asset`, `motion`, `ocr`, `realtime` | CLI | Thin clients of the methods |
 
@@ -247,12 +247,12 @@ Rules: [principles §1 and §4](../../architecture/rust-agent/principles.md), [A
 | §4.5 Read the whole batch before deciding | Not applicable: Modality reads no Timeline event. |
 | §4.6 Model context only from handed-over events | Modality writes nothing model-visible; a result reaches a model only as an ordinary input owned by another plugin. |
 | §4.7 Plugins interact only through public events and services | Modality uses Provider, Settings, `pluginFiles`, HostPlatform and the `modalityAdapter` services it may resolve (§9.1) through their public services only. |
-| §4.8 Generic requirements to mechanism owners | The offline-node requirement is raised to rutis as [#5](https://github.com/arcships/dim/issues/5); the per-task adapter lookup, Provider's selectable-model read and Provider's non-conversational connection are raised in §9. |
+| §4.8 Generic requirements to mechanism owners | The offline-node requirement is raised to rutis as #5; the per-task adapter lookup, Provider's selectable-model read and Provider's non-conversational connection are raised in §9. |
 | §4.9 Only facts later decisions use enter the Timeline | Modality writes no Timeline event; task records stay in `pluginFiles`, the operation defaults and other settings in its Settings business source. |
 | §1 Capability and App Server boundary | Modality is a process plugin, not a Capability; its business code lives in its own package, and the App Server only dispatches the namespace it registers with `managementMethods`. |
 | ADR 002 D1 Scope follows the owner | Tasks and provider connections are shared across Sessions, so Modality is process-scoped. |
-| ADR 002 D2 No wiring modules | Adapter lookup is runtime work tracked by [#861](https://github.com/arcships/dim/issues/861); this design adds no wiring module. |
-| ADR 002 D3 Dependencies follow scope | All dependencies are process services. Adapters are read per call, so a missing adapter affects only its operations before and after [#861](https://github.com/arcships/dim/issues/861); after it lands each adapter is resolved by name. |
+| ADR 002 D2 No wiring modules | Adapter lookup is runtime work tracked by #861; this design adds no wiring module. |
+| ADR 002 D3 Dependencies follow scope | All dependencies are process services. Adapters are read per call, so a missing adapter affects only its operations before and after #861; after it lands each adapter is resolved by name. |
 | ADR 002 D4 Structural and business configuration | Adapter plugins are loader rows and peer nodes come from the host's link configuration; the OCR component path per node and the limits are business configuration in the `modality` source, written through Settings and read at use time. |
 | ADR 002 D5 Language-neutral contracts | `modalityAdapter`, `modalityTasks` and the methods are given in neutral form; Appendix G is a binding only. |
 
@@ -262,12 +262,12 @@ Rules: [principles §4 rule 8](../../architecture/rust-agent/principles.md). Eac
 
 | Requirement | Owner | Five items |
 | --- | --- | --- |
-| Services imported from a peer node stay registered while the link is down and fail calls with `node_unavailable` | rutis, [#5](https://github.com/arcships/dim/issues/5) | [ExternalAgent §9](ExternalAgent.md#9-requirements-raised-to-mechanism-owners); Modality needs it so an offline OCR node fails only its tasks and never reloads Modality or makes it Pending |
-| Runtime services exposed by name to non-Rust plugins | runtime, [#4](https://github.com/arcships/dim/issues/4) | [session access §9](../contracts/session-access.md#9-requirements-raised-to-mechanism-owners); needed only for a TypeScript implementation of Modality |
-| Per-task adapter lookup without gating Modality | runtime/assembly, [#861](https://github.com/arcships/dim/issues/861) | [§9.1](#91-per-task-adapter-lookup) |
-| Provider read-only contract for selectable models and declared capabilities | Provider, [#790](https://github.com/arcships/dim/issues/790) | [§9.2](#92-provider-read-only-contract) |
-| Provider non-conversational connection | Provider, [#799](https://github.com/arcships/dim/issues/799) | [§9.3](#93-provider-non-conversational-connection) |
-| Session image-understanding consumer of `modality.image.understand` | Agent/Prompt owner, [#798](https://github.com/arcships/dim/issues/798) | [§9.4](#94-session-image-understanding-consumer) |
+| Services imported from a peer node stay registered while the link is down and fail calls with `node_unavailable` | rutis, #5 | [ExternalAgent §9](ExternalAgent.md#9-requirements-raised-to-mechanism-owners); Modality needs it so an offline OCR node fails only its tasks and never reloads Modality or makes it Pending |
+| Runtime services exposed by name to non-Rust plugins | runtime, #4 | [session access §9](../contracts/session-access.md#9-requirements-raised-to-mechanism-owners); needed only for a TypeScript implementation of Modality |
+| Per-task adapter lookup without gating Modality | runtime/assembly, #861 | [§9.1](#91-per-task-adapter-lookup) |
+| Provider read-only contract for selectable models and declared capabilities | Provider, #790 | [§9.2](#92-provider-read-only-contract) |
+| Provider non-conversational connection | Provider, #799 | [§9.3](#93-provider-non-conversational-connection) |
+| Session image-understanding consumer of `modality.image.understand` | Agent/Prompt owner, #798 | [§9.4](#94-session-image-understanding-consumer) |
 
 The Settings business source and the `pluginFiles` supplement are changes to other plugins, listed in [overview Appendix B.2](../overview.md#b2-app-server-process-plugins).
 
@@ -278,15 +278,15 @@ The Settings business source and the `pluginFiles` supplement are changes to oth
 - **Needed capability.** A per-call resolution of a process-scoped provider by its provider identity (the adapter name) that does not gate the consumer and creates no reload relation in either direction: a provider that is absent, Pending, Failed or reloading is simply not resolved for that call, and the next call sees it when it returns. An equivalent shape, such as a distinct registered name per configured provider read optionally per call, is acceptable if the owner can enumerate the providers active now without a reload when one appears or goes away.
 - **Ordering impact.** Adapter unload/reload affects only its operations; no Modality reload and no Timeline or batch change; in-flight tasks settle per A.6.
 - **First slice.** Until this lands, the image slice reads the single process `modalityAdapter` service per call (`Ctx::get`) and declares no adapter dependency: absence makes only the adapter operations unavailable, with no gate and no reload relation. That is the target resolution shape for one adapter; enumerating several adapters by their adapter name and resolving them per task still needs this issue.
-- **Owner/issue.** runtime/assembly, [#861](https://github.com/arcships/dim/issues/861). [#40](https://github.com/arcships/dim/issues/40) decided the consumer side in [#19](https://github.com/arcships/dim/issues/19) and is closed; Modality only declares the dependency.
+- **Owner/issue.** runtime/assembly, #861. #40 decided the consumer side in #19 and is closed; Modality only declares the dependency.
 
 ### 9.2 Provider read-only contract
 
 - **Problem.** `modality.capabilities` must compute `options` and automatic resolution from the models Provider can select. Provider's model-selection port resolves one model, and the catalog reads are client management methods, so a process owner cannot enumerate the selectable set with its declared capabilities.
 - **Existing mechanisms.** The single-model selection port cannot filter by an operation's capability. A new client method would expose management to the owner and duplicate the catalog. The Provider-side read-only contract is tracked separately by #790.
-- **Needed capability.** The read-only contract tracked by [#790](https://github.com/arcships/dim/issues/790): selectable-model enumeration with declared capabilities. Modality consumes it; this design does not define Provider's internal shape.
+- **Needed capability.** The read-only contract tracked by #790: selectable-model enumeration with declared capabilities. Modality consumes it; this design does not define Provider's internal shape.
 - **Ordering impact.** Read at each `capabilities` call and task submission; no reload and no Timeline.
-- **Owner/issue.** Provider, [#790](https://github.com/arcships/dim/issues/790).
+- **Owner/issue.** Provider, #790.
 
 ### 9.3 Provider non-conversational connection
 
@@ -294,7 +294,7 @@ The Settings business source and the `pluginFiles` supplement are changes to oth
 - **Existing mechanisms.** `ProviderConnectionResolver` is tied to `ModelRequest`; adapters cannot own Provider credentials, and Modality must not store them.
 - **Needed capability.** A per-call resolution of a model's non-conversational connection, owned by Provider, used only for that call and never persisted or returned to a client.
 - **Ordering impact.** Resolved at submit; no reload; credentials never enter task records, results, diagnostics or errors.
-- **Owner/issue.** Provider, [#799](https://github.com/arcships/dim/issues/799).
+- **Owner/issue.** Provider, #799.
 
 ### 9.4 Session image-understanding consumer
 
@@ -302,7 +302,7 @@ The Settings business source and the `pluginFiles` supplement are changes to oth
 - **Existing mechanisms.** `read` returns image blocks to the Session model, and `session.model.update` plus Prompt's adopted configuration choose that model. There is no input path or typed lookup from the Session path to a process owner's default. Choosing in the browser would be the browser-only default the requirement excludes.
 - **Needed capability.** The Session image-understanding path resolves its model through Modality's `modality.image.understand` default (explicit → default → automatic), or an equivalent typed handoff. The mechanism belongs to Agent/Prompt.
 - **Ordering impact.** Per read or attachment; no Timeline event; existing Sessions keep their behavior until the requirement lands; no reload.
-- **Owner/issue.** Agent/Prompt owner, [#798](https://github.com/arcships/dim/issues/798).
+- **Owner/issue.** Agent/Prompt owner, #798.
 
 ## Appendix A. Interface details
 
@@ -324,7 +324,7 @@ Image understanding is an image operation whose default is resolved by Modality 
 
 ### A.2 Adapters and OCR nodes
 
-Service `modalityAdapter`, scope process, key adapter name, declared in the adapter plugin's `provides`; built-in adapters provide the same service. How an adapter is registered and found is the per-task lookup [#40](https://github.com/arcships/dim/issues/40) decided, tracked by [#861](https://github.com/arcships/dim/issues/861) (§9.1); this design depends on it and does not restate it. Until it lands, Modality reads the single process `modalityAdapter` service per call, so a missing or reloading adapter affects only its operations. Once it lands, Modality resolves the adapter for an operation by adapter name when a task needs it. Cancellation is a protocol action: Modality drops the call (or sends the binding's cancel request); the adapter stops local work. Errors are data `{ code, message }` with `code` one of `invalid_input`, `unavailable`, `provider_error`.
+Service `modalityAdapter`, scope process, key adapter name, declared in the adapter plugin's `provides`; built-in adapters provide the same service. How an adapter is registered and found is the per-task lookup #40 decided, tracked by #861 (§9.1); this design depends on it and does not restate it. Until it lands, Modality reads the single process `modalityAdapter` service per call, so a missing or reloading adapter affects only its operations. Once it lands, Modality resolves the adapter for an operation by adapter name when a task needs it. Cancellation is a protocol action: Modality drops the call (or sends the binding's cancel request); the adapter stops local work. Errors are data `{ code, message }` with `code` one of `invalid_input`, `unavailable`, `provider_error`.
 
 | Method | Kind | Request | Reply |
 | --- | --- | --- | --- |
@@ -431,7 +431,7 @@ Invoking an unavailable category prints the same reason as the listing. The firs
 | Step | Mechanism |
 | --- | --- |
 | Submit | Validate at the boundary; write `queued` (revision 1) and input files; return. The scheduler task registered with `ctx.effect` starts it when a slot frees |
-| Start | Write `running` with the resolved executor; resolve the operation's adapter (by adapter name per task after [#861](https://github.com/arcships/dim/issues/861) lands; from the single process service until then); call `submit`; write `remote_handle` as soon as known |
+| Start | Write `running` with the resolved executor; resolve the operation's adapter (by adapter name per task after #861 lands; from the single process service until then); call `submit`; write `remote_handle` as soon as known |
 | Terminal | One write under the per-task lock comparing `revision`; first terminal write wins; later outcomes discarded and their files removed |
 | Cancel | Mark requested; cancel the local token (aborts HTTP, or terminates the component's process tree through HostPlatform); `cancel_remote` when a handle exists; release resources; then write `cancelled` (with `remote_cancel`) |
 | Unload (own reload or Provider reload) | Disposer cancels local work, terminates OCR processes, closes realtime connections, writes `interrupted` for host tasks and provider tasks without handle; tasks with handle stay `running` |
@@ -440,7 +440,7 @@ Invoking an unavailable category prints the same reason as the listing. The firs
 
 ## Appendix B. Full conflict table
 
-The adapter row states the target design after [#861](https://github.com/arcships/dim/issues/861) lands and the current form before it; the other rows hold today.
+The adapter row states the target design after #861 lands and the current form before it; the other rows hold today.
 
 | Scenario | Order | Outcome | Owner |
 | --- | --- | --- | --- |
@@ -452,12 +452,12 @@ The adapter row states the target design after [#861](https://github.com/arcship
 | Duplicate `submit` with same `client_task_id` | second after first | Existing task returned | Modality |
 | Duplicate `cancel` | — | Idempotent | Modality |
 | `wait` during Modality reload | wait pending | Interrupted per the methods contract; client calls `wait` again after reconnecting | Rpc, client |
-| Adapter plugin reloads or is removed | Modality never reloads with an adapter | A running call interrupted by the unload leaves its task `interrupted` and never resubmits; a task not yet started fails `unavailable` if its adapter is gone. Before [#861](https://github.com/arcships/dim/issues/861) the slice reads the single process service per call, so a reload or removal affects only the adapter operations; after it lands, the adapter is resolved by name and only the operations it served are affected | Modality, runtime ([#861](https://github.com/arcships/dim/issues/861)) |
+| Adapter plugin reloads or is removed | Modality never reloads with an adapter | A running call interrupted by the unload leaves its task `interrupted` and never resubmits; a task not yet started fails `unavailable` if its adapter is gone. Before #861 the slice reads the single process service per call, so a reload or removal affects only the adapter operations; after it lands, the adapter is resolved by name and only the operations it served are affected | Modality, runtime (#861) |
 | Adapter reports unavailable at runtime | flag false | New submits for it `unavailable`; running tasks continue | Modality |
 | Process restart mid-task | `running` record | Startup rule; never resubmitted | Modality |
 | Retention deletes a task a client still references | — | Terminal tasks only; `result` fails `not_found` | Modality |
 | OCR node unavailable before start | — | Task `failed` `node_unavailable`; other nodes unaffected | Modality |
-| OCR node lost mid-run | process lost | Task `interrupted`; Modality does not reload (requirement on [#5](https://github.com/arcships/dim/issues/5)) | Modality |
+| OCR node lost mid-run | process lost | Task `interrupted`; Modality does not reload (requirement on #5) | Modality |
 | Client detach while waiting | — | Task continues; that client's realtime connections close | Modality |
 | Provider credentials removed mid-task | — | Adapter call fails; `failed` `provider_error` | Modality |
 | Default model changed after submission | — | Task keeps its recorded model | Modality |
@@ -497,7 +497,7 @@ Flow tests through `modality.*` methods with a fake adapter plugin (controllable
 5. Cancel before start, during run (local abort, remote cancel, unsupported), on a terminal task; cancel racing completion yields one terminal state.
 6. Duplicate `client_task_id` returns the same task.
 7. Restart: host task `interrupted`; provider task with handle resumes without a second `submit`; without handle `interrupted`; `queued` `interrupted`.
-8. Adapter reload and removal: Modality never reloads with an adapter. Until [#861](https://github.com/arcships/dim/issues/861) lands, the single process service is read per call, so reloading or removing an adapter plugin affects only the adapter operations; a running call interrupted by the unload leaves its task `interrupted`. After it lands, the adapter is resolved by name per task: with the adapter removed and a configured default naming its model, `modality.capabilities` reports "no adapter for the configured model" and other operations remain available.
+8. Adapter reload and removal: Modality never reloads with an adapter. Until #861 lands, the single process service is read per call, so reloading or removing an adapter plugin affects only the adapter operations; a running call interrupted by the unload leaves its task `interrupted`. After it lands, the adapter is resolved by name per task: with the adapter removed and a configured default naming its model, `modality.capabilities` reports "no adapter for the configured model" and other operations remain available.
 9. OCR on the control node and on a second node; that node offline fails only its tasks with `node_unavailable` and does not reload Modality or Rpc.
 10. Realtime: events reach only the opening connection; close on disconnect and idle timeout.
 11. No Timeline event, tool declaration or input appears in any Session.
@@ -550,4 +550,4 @@ pub trait ModalityAdapter: Send + Sync + 'static {
 pub enum RemoteCancel { Cancelled, Unsupported, AlreadyFinished }
 ```
 
-Registration in Rust provides `ModalityAdapter` at `TypeKey::named("modalityAdapter")` with the adapter name as instance key. How the adapter is registered and found follows the per-task lookup [#40](https://github.com/arcships/dim/issues/40) decided and [#861](https://github.com/arcships/dim/issues/861) tracks; this appendix binds only the operations. Modality's own `managementMethods` and `modalityTasks` use the bindings of the [methods](../contracts/session-boundary.md) contract and the handles above.
+Registration in Rust provides `ModalityAdapter` at `TypeKey::named("modalityAdapter")` with the adapter name as instance key. How the adapter is registered and found follows the per-task lookup #40 decided and #861 tracks; this appendix binds only the operations. Modality's own `managementMethods` and `modalityTasks` use the bindings of the [methods](../contracts/session-boundary.md) contract and the handles above.

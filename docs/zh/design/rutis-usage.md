@@ -95,8 +95,8 @@ builder 在两个宿主里建出的两个 Agent 不会挂上彼此的部件。
   WorkspaceTools。ConfiguredModels 与 ConfiguredModel、PermissionRules 与 CommandRules 仍是两个插件：由 profile
   选择哪个部件为 Session 绑定 `PrepareModelHost` 或 `CommandRulesHost`，与进程行是否运行无关。最小宿主在启动时
   启动它的插件。
-- 工具、工具来源和提示词来源已经向 ToolRegistry 和 PromptRegistry 登记，Session 方法和管理方法的命名空间向 Session 的 `sessionMethods` 和进程的 `managementMethods` 登记，Rpc 每次调用时读取它们（R6，[#382](https://github.com/arcships/dim/issues/382)）。
-- `partRegistry` 可以跨语言调用：TypeScript 或 Python 插件是进程里的一行，用 `registerDefinition` 登记自己的部件（附录 B，[#403](https://github.com/arcships/dim/issues/403)）；声明了组的行会被 App Server 拒绝。
+- 工具、工具来源和提示词来源已经向 ToolRegistry 和 PromptRegistry 登记，Session 方法和管理方法的命名空间向 Session 的 `sessionMethods` 和进程的 `managementMethods` 登记，Rpc 每次调用时读取它们（R6，#382）。
+- `partRegistry` 可以跨语言调用：TypeScript 或 Python 插件是进程里的一行，用 `registerDefinition` 登记自己的部件（附录 B，#403）；声明了组的行会被 App Server 拒绝。
 
 ## 3. 按名字的服务
 
@@ -212,20 +212,20 @@ Dim 的部件如何消费总线事件，以及 Dim 定义了哪些公开总线�
 - **所需机制：**`xtask graph` 写出服务目录表（名称、组、提供者、是否跨语言、方法），并根据部件注入的名字
   （`dispatcher`、`timeline`）标出哪些部件是 Capability。
 - **影响：**运行时没有影响。
-- **所有者：**`xtask`。已交付（[#381](https://github.com/arcships/dim/issues/381)）：`xtask graph` 从 App Server
+- **所有者：**`xtask`。已交付（#381）：`xtask graph` 从 App Server
   产品配置及其中的一个 Session 写出[生成的服务目录](../../architecture/rust-agent/generated/catalog.md)，表过期时 `xtask check` 失败。
 
 ### R5. 外来插件登记自己的部件
 
 - **受阻：**§2。一个有 Session 部件和分支部件的外来功能，每个部件都是一行配置，各自携带自己的组。R5 的最初形式
-  （外来行声明自己的组，不再由 App Server 从 `inject` 推断）已在阶段 4 交付（[#376](https://github.com/arcships/dim/issues/376)），
+  （外来行声明自己的组，不再由 App Server 从 `inject` 推断）已在阶段 4 交付（#376），
   但插件仍然不是一行。
 - **考虑过的现有机制：**运行时解析器已经能为一个模块所在的实例构造副本（`Resolved::scoped`），服务目录拒绝放错位置的名称。
 - **所需机制：**外来插件是进程里的一行，在自己的代码里以插件定义（R7）向部件登记处登记部件。其他语言的
   Session 行和分支行，以及它们声明的组，都删除。不做包声明：定义自带 `inject` 和 `provides`，而 R6 已经去掉了宿主
   在运行时启动前知道名字的大部分需要。剩下的，即部件在自己实例里提供的名字，留在插件的那一行里（§2）。
 - **影响：**对 Timeline 没有影响。
-- **所有者：**App Server 和各 SDK，仓库内的插件一起改（[#403](https://github.com/arcships/dim/issues/403)）。已交付。
+- **所有者：**App Server 和各 SDK，仓库内的插件一起改（#403）。已交付。
 
 ### R6. 贡献向所有者登记
 
@@ -251,13 +251,13 @@ Dim 的部件如何消费总线事件，以及 Dim 定义了哪些公开总线�
   - 撤下的处理函数不再被调用：经撤下的登记发出的调用被拒绝并说明没有执行，撤下时正在进行的调用报告它可能已经生效，
     与现在一样，只是不再需要令牌。
   - 没有挂载列表（`SessionConfig.tools`）的 Session 声明全部已登记的工具，因此插件的工具不需要修改配置
-    （[#364](https://github.com/arcships/dim/issues/364)）；有挂载列表的 Session 声明其中列出的工具。创建 Session
+    （#364）；有挂载列表的 Session 声明其中列出的工具。创建 Session
     时不拒绝列出但没有任何部件登记的工具；ToolRegistry 在读取工具时报告它。
   - 预先注册、`toolContribution:*`、`sessionMethods:*` 和 `managementMethods:*` 这些名字、sidecar 令牌，以及
     App Server 对外来行 `provides` 的翻译都去掉。ExternalAgent 设计中的 `collaborationMembers:<kind>` 在实现时
     也同样向 Collaboration 登记。
 - **影响：**对 Timeline 没有影响。工具采样保持 ToolBinding 现有的逐 turn 规则。
-- **所有者：**Dim 运行时（ToolRegistry、PromptRegistry）和 App Server（Rpc），[#382](https://github.com/arcships/dim/issues/382)。
+- **所有者：**Dim 运行时（ToolRegistry、PromptRegistry）和 App Server（Rpc），#382。
   已实现：工具、工具来源和提示词来源向 ToolRegistry 和 PromptRegistry 登记，方法命名空间向 Rpc 每次调用时读取的两张
   方法表登记，即 Session 服务 `sessionMethods` 和进程服务 `managementMethods`。每张表在命名空间登记时检查它，并记住
   已撤下命名空间的行，因此调用按该行的状态作答（[方法合同 A.1](contracts/session-boundary.md#a1-方法贡献)）。
@@ -274,13 +274,13 @@ Dim 的部件如何消费总线事件，以及 Dim 定义了哪些公开总线�
   Node 在 rutis 0.17.0，Python 在 0.17.1。类型为 `rutis::Definition` 的 `#[rutis::service]` 参数接收其他语言交来的
   定义；`Definition::at` 为 `ctx.plugin` 构造一份副本；定义属于交出它的行，它的副本在该行自己的清理之前结束。定义是
   一个值，不是生成器函数，所以 Rust 生成器靠返回空值做的按实例选择，移到副本里做（§2）。
-  [#405](https://github.com/arcships/dim/issues/405) 记录这次升级。
+  #405 记录这次升级。
 
 ## 附录 A. Rust 绑定
 
 ### A.1 旧形式及其替代
 
-P3 删除了旧形式（[#375](https://github.com/arcships/dim/issues/375)）；此表列出每个旧形式的替代。
+P3 删除了旧形式（#375）；此表列出每个旧形式的替代。
 
 | 旧形式 | 替代 |
 | --- | --- |
@@ -379,7 +379,7 @@ Agent（`AgentBuilder::build`），宿主以 `partRegistry` 把它提供给自�
 
 ### A.3 已定的问题
 
-来自 [#6](https://github.com/arcships/dim/issues/6)：
+来自 #6：
 
 - **依赖消失。** 某个名称的提供者消失时，rutis 把依赖它的部件退回 Pending，提供者回来后再次加载。新的一代
   按能力重载协议从 Timeline 重新开始（[插件契约 §7.2](plugin-contract.md#72-代次重载与重建)），不再增加任何东西。

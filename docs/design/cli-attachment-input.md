@@ -4,7 +4,7 @@ Status: client implementation covers multiline/paste drafts, native clipboard/fi
 completion, dropped paths and headless images. Platform acceptance is recorded below. The server interfaces are implemented:
 `attachment.put` (#102), image content blocks in
 `session.submit`, and ModelProvider's image handling (#92). This document defines the remaining
-CLI attachment work assigned in [roadmap #114](https://github.com/arcships/dim/issues/114).
+CLI attachment work assigned in roadmap #114.
 
 The [Attachments client contract](plugins/Attachments.md#a3-cli-contract) and
 [feature list](../feature-list.md#input-references-and-attachments) define the required sources:

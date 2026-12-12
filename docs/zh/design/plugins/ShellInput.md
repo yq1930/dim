@@ -1,6 +1,6 @@
 # ShellInput
 
-状态：Implemented（[能力页](../../../architecture/rust-agent/plugins/ShellInput.md)）。总体设计：[overview §4](../overview.md#4-插件目录)。阶段：P1。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。基于 C1（[#47](https://github.com/arcships/dim/issues/47)，含逐次调用的进度，[#125](https://github.com/arcships/dim/pull/125)）和 S7（[#52](https://github.com/arcships/dim/issues/52)）（[roadmap §3.3](../../../design/roadmap.md#33-插件开工顺序)）。
+状态：Implemented（[能力页](../../../architecture/rust-agent/plugins/ShellInput.md)）。总体设计：[overview §4](../overview.md#4-插件目录)。阶段：P1。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。基于 C1（#47，含逐次调用的进度，#125）和 S7（#52）（[roadmap §3.3](../../../design/roadmap.md#33-插件开工顺序)）。
 
 在 Session 的工作目录中执行用户输入的 `!command` 和 `!!command`。`!command` 的结果（命令及有界输出）作为 Append 输入写入，因此随下一次模型请求进入上下文；`!!command` 的输出只发给调用方客户端。ShellInput 是一个没有事件的 Session 插件。它把命名空间 `shell` 注册到本 Session 的 `sessionMethods`（[session-boundary](../contracts/session-boundary.md)），以普通 Session 方法提供 `shell.run`、`shell.stop` 和 `shell.list`；契约以语言中立形式给出，Rust 形式见[附录 G](#附录-g-rust-绑定)。每个 Session 最多同时运行一个命令。命令自行结束、收到 `shell.stop`，或在 Session 部分结束时（Session 关闭、ShellInput 或 Session 重载、App Server 关闭）结束。命令运行期间持有 Session，因此宿主的空闲卸载会等它结束（§3.2）。
 
@@ -36,8 +36,8 @@ flowchart LR
 
 依赖的契约：
 
-- `sessionMethods` 的分发、错误与调用归属（C1，[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。已合入的契约修改 [#120](https://github.com/arcships/dim/pull/120) 确定了共享方法类型的位置（dim-agent-capabilities 的 `methods` 模块），并规定 Rpc 对该 Session 没有任何命名空间拥有的名称回复 `unknown_method`。ShellInput 不依赖其中任何一项：它的绑定从 A.1 放置共享类型的位置取用它们，也不依赖 Rpc 报告分发错误的顺序。
-- 逐次调用的进度（[session-boundary A.2](../contracts/session-boundary.md#a2-调用通道)）：C1 已在 [#83](https://github.com/arcships/dim/pull/83)（未合入）中实现为处理函数的 `Progress` 参数，并按该 PR 评审的要求改为尽力送达（[A.5](#a5-对其他插件的改动)）。
+- `sessionMethods` 的分发、错误与调用归属（C1，[session-boundary A.1](../contracts/session-boundary.md#a1-方法贡献)）。已合入的契约修改 #120 确定了共享方法类型的位置（dim-agent-capabilities 的 `methods` 模块），并规定 Rpc 对该 Session 没有任何命名空间拥有的名称回复 `unknown_method`。ShellInput 不依赖其中任何一项：它的绑定从 A.1 放置共享类型的位置取用它们，也不依赖 Rpc 报告分发错误的顺序。
+- 逐次调用的进度（[session-boundary A.2](../contracts/session-boundary.md#a2-调用通道)）：C1 已在 #83（未合入）中实现为处理函数的 `Progress` 参数，并按该 PR 评审的要求改为尽力送达（[A.5](#a5-对其他插件的改动)）。
 - 带边界校验的 `Branch::input`，以及 InputQueue 的 Append 模式：Append 输入立即应用，随下一次模型请求被消费，从不开启轮次。
 - HostPlatform：`spawn(ProcessSpec)` 返回带 stdout、stderr、wait 和 terminate 的进程树（已实现）；命令构造器与 `exec` 的输出规则（S7，[A.5](#a5-对其他插件的改动)）。
 - `SessionLifecycle::closing()`、插件代的取消及其 `ctx.effect` 卸载清理函数（[生命周期](../../../architecture/rust-agent/lifecycle.md)）。
@@ -262,7 +262,7 @@ Session 部件加载期间该条目生效，其文本是代码（[Prompt §5](Pr
 | `command` | 非空，最多 64 KiB |
 | `sessionId`、`branchId` | Rpc 读取 `sessionId` 以授权并解析 Session。`branchId` 指定接收记录输入的分支，在启动时检查 |
 | `exitCode`、`signal`、`reason` | 进程以退出码退出时为 `exitCode`，被信号结束时为 `signal`（信号名），`failed` 时带 `reason` |
-| 进度 | 尽力送达的实时视图（A7），只发给调用方连接，每 100 ms 至多一项。`text` 是自上一项以来解码（A.2）的输出，按 `exec` 的方式去除控制字符，只保留最后 64 KiB（UTF-8 字节，在字符边界处截断）；`skipped` 是 `text` 之前被略去的字节数，没有略去时省略。Rpc 在背压时可以丢弃进度项而不关闭连接，回复仍会送达（C1，[#83](https://github.com/arcships/dim/pull/83)）；`skipped` 只统计 ShellInput 自己略去的部分。客户端不能依赖收到每一项；结果是回复，它和记录的输入一样有自己的上限（A.2） |
+| 进度 | 尽力送达的实时视图（A7），只发给调用方连接，每 100 ms 至多一项。`text` 是自上一项以来解码（A.2）的输出，按 `exec` 的方式去除控制字符，只保留最后 64 KiB（UTF-8 字节，在字符边界处截断）；`skipped` 是 `text` 之前被略去的字节数，没有略去时省略。Rpc 在背压时可以丢弃进度项而不关闭连接，回复仍会送达（C1，#83）；`skipped` 只统计 ShellInput 自己略去的部分。客户端不能依赖收到每一项；结果是回复，它和记录的输入一样有自己的上限（A.2） |
 | 被丢弃的调用 | 客户端离开不会停止运行（A10） |
 
 无论命令输出多快，64 KiB 的上限都让每一项远低于 Rpc 单帧 16 MiB 的上限：
@@ -380,9 +380,9 @@ shell.stop   reaches the runId before the lock: remembered; the second admission
 
 ### A.5 对其他插件的改动
 
-**Rpc：Session 方法的逐次调用进度**（[overview B.2](../overview.md#b2-app-server-进程插件) Rpc 行，`callChannel`）。`shell.run` 在命令运行期间流式发送输出（A7）。session-boundary A.2 已定义做法：方法声明 `progress`，提供方在所服务的调用上发送进度数据，Rpc 以 `management.progress {id, method, data}` 发给调用方连接，排在回复之前，断开后丢弃。按 [#125](https://github.com/arcships/dim/pull/125) 的决定，C1（[#47](https://github.com/arcships/dim/issues/47)）包含它，[#83](https://github.com/arcships/dim/pull/83) 把它实现为处理函数的 `Progress` 参数，ShellInput 是第一个使用者。#83 的评审要求进度尽力送达：背压时 Rpc 丢弃进度而不关闭连接，回复仍会送达。单条进度仍须放得进 Rpc 的 16 MiB 单帧，ShellInput 的 64 KiB 上限保证这一点（A.1）。只需要 `progress`，不需要 `notify`、`closed` 或 `takeFinalReply`。已否决：Session 广播通知（C6 把进程级状态的已提交变更发给 Session 的每个客户端，而命令输出是一次调用的回复数据）；`shell.output` 之类的轮询方法（在契约之外多一条路径，并增加延迟）；只在退出时输出。
+**Rpc：Session 方法的逐次调用进度**（[overview B.2](../overview.md#b2-app-server-进程插件) Rpc 行，`callChannel`）。`shell.run` 在命令运行期间流式发送输出（A7）。session-boundary A.2 已定义做法：方法声明 `progress`，提供方在所服务的调用上发送进度数据，Rpc 以 `management.progress {id, method, data}` 发给调用方连接，排在回复之前，断开后丢弃。按 #125 的决定，C1（#47）包含它，#83 把它实现为处理函数的 `Progress` 参数，ShellInput 是第一个使用者。#83 的评审要求进度尽力送达：背压时 Rpc 丢弃进度而不关闭连接，回复仍会送达。单条进度仍须放得进 Rpc 的 16 MiB 单帧，ShellInput 的 64 KiB 上限保证这一点（A.1）。只需要 `progress`，不需要 `notify`、`closed` 或 `takeFinalReply`。已否决：Session 广播通知（C6 把进程级状态的已提交变更发给 Session 的每个客户端，而命令输出是一次调用的回复数据）；`shell.output` 之类的轮询方法（在契约之外多一条路径，并增加延迟）；只在退出时输出。
 
-**HostPlatform：命令构造器与输出规则**（S7，[#52](https://github.com/arcships/dim/issues/52)；[overview B.1](../overview.md#b1-session-与分支-capability) HostPlatform 行）。ShellInput 不自己构造 argv，也不复制 `exec` 的任何规则。它需要 S7 提供：
+**HostPlatform：命令构造器与输出规则**（S7，#52；[overview B.1](../overview.md#b1-session-与分支-capability) HostPlatform 行）。ShellInput 不自己构造 argv，也不复制 `exec` 的任何规则。它需要 S7 提供：
 
 | # | 需要 | 原因 |
 | --- | --- | --- |
@@ -392,9 +392,9 @@ shell.stop   reaches the runId before the lock: remembered; the second admission
 
 H1 到 H3 阻塞 ShellInput。S7 的另一半，即每次 spawn 时读取 exec shell 配置（ADR 002"现有插件"），不阻塞它：ShellInput 每次运行都调用构造器，因此总是使用构造器返回的 shell。S7 导出了解码器、`sanitize`、`truncate_preview` 和读取宽限。其余辅助函数由 ShellInput 的实现在 `workspace_tools::exec` 中公开，不改行为，也不复制：`tail_bytes` 和 `signal_name` 原样公开，`capture_preview` 改为作用于预览缓冲区的函数，`pump` 改为写入 `OutputSink`，`exec` 的输出（含文件转存）也实现它。
 
-**Rpc 与 Session 门面：C1**（[#47](https://github.com/arcships/dim/issues/47)、[#83](https://github.com/arcships/dim/pull/83)）。除已合入的契约和 #83 的尽力送达进度外没有需求：`sessionMethods` 中的命名空间 `shell`、经 Session 分发（恢复已卸载的 Session）、该 Session 没有部分注册 `shell` 时 `unknown_method`、`shell` 已撤回且 ShellInput 正在启动或重载时 `service_reloading`，以及带 `report` 中断的调用归属（session-boundary A.1）。按 #83 的实现，接纳调用的 Rpc 装载卸载时调用的取消令牌触发，Rpc 卸载会等到调用了结；ShellInput 的处理函数在该令牌触发时返回（A.4 两种取消）。
+**Rpc 与 Session 门面：C1**（#47、#83）。除已合入的契约和 #83 的尽力送达进度外没有需求：`sessionMethods` 中的命名空间 `shell`、经 Session 分发（恢复已卸载的 Session）、该 Session 没有部分注册 `shell` 时 `unknown_method`、`shell` 已撤回且 ShellInput 正在启动或重载时 `service_reloading`，以及带 `report` 中断的调用归属（session-boundary A.1）。按 #83 的实现，接纳调用的 Rpc 装载卸载时调用的取消令牌触发，Rpc 卸载会等到调用了结；ShellInput 的处理函数在该令牌触发时返回（A.4 两种取消）。
 
-**Agents：无。** 本节原先向 Agents 请求的 Session 活动句柄（避免调用方断开后，空闲卸载结束 `!` 运行）已随 S3 放弃（[#57](https://github.com/arcships/dim/issues/57)）。[空闲 Session 卸载](../appserver/idle-unload.md)（[#126](https://github.com/arcships/dim/issues/126)）以运行时活动持有回答了这个问题（其 §5 与 §11.1 的 R1），每个脱离工作的所有者都取得它：ShellInput 每次运行持有一个（A.4 持有；其 §11.2 的 R3），因此运行在途时 Agents 执行的空闲卸载（[#331](https://github.com/arcships/dim/pull/331)）被拒绝，永远不会结束运行；运行记录完成后，Session 在宽限期后卸载。
+**Agents：无。** 本节原先向 Agents 请求的 Session 活动句柄（避免调用方断开后，空闲卸载结束 `!` 运行）已随 S3 放弃（#57）。[空闲 Session 卸载](../appserver/idle-unload.md)（#126）以运行时活动持有回答了这个问题（其 §5 与 §11.1 的 R1），每个脱离工作的所有者都取得它：ShellInput 每次运行持有一个（A.4 持有；其 §11.2 的 R3），因此运行在途时 Agents 执行的空闲卸载（#331）被拒绝，永远不会结束运行；运行记录完成后，Session 在宽限期后卸载。
 
 ## 附录 B. 完整冲突表
 
@@ -501,9 +501,9 @@ ShellInput 自己的错误（除注明外为 `-32000`）：
 | # | 问题 | 结论 |
 | --- | --- | --- |
 | Q1 | 结束条件：早先的总体设计只列出 stop 和守护进程退出 | 已决定。总体设计不再规定结束条件，由本文规定：运行自行结束、收到 `shell.stop`，或随 Session 部分结束（A8） |
-| Q2 | 资源节点 | 推迟到 P3：P3 在每次调用时按 `SessionConfig.resourceNode` 查找节点服务（[overview §6.3](../overview.md#63-多节点)）。届时对离线节点的调用以 `node_unavailable` 失败而 ShellInput 保持加载，链接断开时由该节点自己的 HostPlatform 结束其进程（记录模式的运行随后以 `failed` 写入部分输出）。P1 和 P2 的 Session 使用控制节点，它不会离线，因此 P1 的实现只依赖 `P:HostPlatform`。早先的各行依赖 [#5](https://github.com/arcships/dim/issues/5)，它已撤回 |
+| Q2 | 资源节点 | 推迟到 P3：P3 在每次调用时按 `SessionConfig.resourceNode` 查找节点服务（[overview §6.3](../overview.md#63-多节点)）。届时对离线节点的调用以 `node_unavailable` 失败而 ShellInput 保持加载，链接断开时由该节点自己的 HostPlatform 结束其进程（记录模式的运行随后以 `failed` 写入部分输出）。P1 和 P2 的 Session 使用控制节点，它不会离线，因此 P1 的实现只依赖 `P:HostPlatform`。早先的各行依赖 #5，它已撤回 |
 | Q3 | 已配对设备 | 推迟到 RemoteGateway（P3）。Rpc 把 `shell.*` 提供给每个被提供 Session 方法的连接（E3）；ShellInput 不读取连接，因此无需改动 |
-| Q4 | OS 隔离 | 推迟到 HostPlatform 隔离 spike（[#76](https://github.com/arcships/dim/issues/76)）。`spawn` 应用 HostPlatform 已有的隔离；ShellInput 无需改动 |
+| Q4 | OS 隔离 | 推迟到 HostPlatform 隔离 spike（#76）。`spawn` 应用 HostPlatform 已有的隔离；ShellInput 无需改动 |
 | Q5 | 空闲卸载 | 由[空闲 Session 卸载](../appserver/idle-unload.md) §5 与 §11 决定（#126，已在 #331 实现）：每次运行都取得一个运行时活动持有，因此空闲卸载会等它结束，永远不会结束运行（A.4 持有、A.5） |
 
 ## 附录 G. Rust 绑定

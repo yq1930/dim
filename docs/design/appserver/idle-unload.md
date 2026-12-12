@@ -1,19 +1,19 @@
 # Idle Session unload
 
-Status: Implemented in [#331](https://github.com/arcships/dim/pull/331). The implementation corrected one statement in
+Status: Implemented in #331. The implementation corrected one statement in
 place: under the admission gate the pass checks the acquire count again, not `uses` (§6.1, step 4). It also added two
 cases to §7: a Session of an owned Agent closing while another is unloaded, and the delete of an unloaded Session, which
 Agents announces to Collaboration with a process event. An owned Agent's record follows its member Session rows
 ([Collaboration §6](../plugins/Collaboration.md#6-delegation-ownership-and-lifetime)), so a close keeps it and a delete
-removes it with the last member. §2 ends with its measurement. [#345](https://github.com/arcships/dim/issues/345)
+removes it with the last member. §2 ends with its measurement. #345
 bounds the admission slots: a mark holds its Session's slot, and each pass ends by removing the slots nothing needs
 (§6.1, §6.4, D12). Roadmap:
-Agents lane ([#126](https://github.com/arcships/dim/issues/126)), the target of
+Agents lane (#126), the target of
 [S2 §8.6](sessions-service.md#86-target-idle-unload-follow-up). It reopens S3's Session activity handle
-([#57](https://github.com/arcships/dim/issues/57), [ShellInput A.5](../plugins/ShellInput.md#a5-changes-to-other-plugins))
+(#57, [ShellInput A.5](../plugins/ShellInput.md#a5-changes-to-other-plugins))
 as a runtime hold. Required before Scheduler's `create`-mode jobs ([P6](../plugins/Scheduler.md),
-[#70](https://github.com/arcships/dim/issues/70)) and Workflow's repeated stage creation ([P7](../plugins/Workflow.md),
-[#71](https://github.com/arcships/dim/issues/71)) ship. Scope: [ADR 002](../../adr/002-plugin-scope.md) process scope,
+#70) and Workflow's repeated stage creation ([P7](../plugins/Workflow.md),
+#71) ship. Scope: [ADR 002](../../adr/002-plugin-scope.md) process scope,
 inside the existing Agents plugin, with one runtime requirement and three owner adoptions (§11).
 
 ## 1. Summary
@@ -88,7 +88,7 @@ first use after an unload pays one restore, as the first use after a restart doe
 than history (ten times the events, about 45 times the time between the last two rows). That is a restore performance
 question for its owners, not a prerequisite of this design.
 
-Measured with the implementation ([#331](https://github.com/arcships/dim/pull/331); release build, mock model, native
+Measured with the implementation (#331; release build, mock model, native
 store, Apple M4; runs launched through `sessions` and dropped): a loaded run Session costs 51 Tokio tasks and about
 342 KB. Once unloaded, all 51 tasks are gone and about 100 KB per load stays allocated. A close leaves the same, and so
 does the bare runtime (`xtask measure`, `allocationBytesAfterClose`), so that remainder is runtime memory kept per
@@ -109,7 +109,7 @@ Session load, a follow-up for the runtime outside this design.
 | D9 | Withdrawn by [ADR 005](../../adr/005-observability.md), which removed the trace archive: no Session holds a lease for observation | — | A run is read afterwards through the Timeline and process logs, which an unload and restore do not interrupt |
 | D10 | SessionTitle's generation and an S5b `setTitle` take no hold | Holding until the title is written | SessionTitle's design accepts that an unload cancels generation before the store handover and retries on the next adopted input ([SessionTitle §4](../plugins/SessionTitle.md#4-timing-and-conflicts)). Its 30 s budget is below `G`, so a submit-and-leave Session finishes its title before an unload can start. An admitted `setTitle` is SessionStore's process-scope operation and settles whether or not the Session is loaded |
 | D11 | No client API and no metric; a debug log line per unload and a warning per failed one | A `session.unload` method, an unload event or counter | No consumer. `agent.list` already reports each Agent's loaded Session count |
-| D12 | Agents removes a Session's admission slot once nothing needs it: nothing holds it, its Session is not loaded, and it records no close the process must keep (§6.4). Each pass, each delete and each failed creation ends by removing such slots | (a) Keep every slot, as before [#345](https://github.com/arcships/dim/issues/345); (b) keep the closed fact of a Session whose rows remain in a smaller record than its slot; (c) remove a slot when its last lease drops, or from a task of its own | (a) The map grows by one slot per Session id the process has seen, and Scheduler and Workflow create Sessions continually. (b) It would save under a hundred bytes per closed Session, but every reader of the flag, `acquire` under the gate included, would read a second structure that any slot made again must agree with. These slots grow only with the closed Sessions whose rows remain. (c) A slot cannot go while its Session is loaded, and only the pass unloads; a check at each lease drop would lock the index for nothing, and `SessionUse` would carry the directory. A task of its own would repeat the pass's period |
+| D12 | Agents removes a Session's admission slot once nothing needs it: nothing holds it, its Session is not loaded, and it records no close the process must keep (§6.4). Each pass, each delete and each failed creation ends by removing such slots | (a) Keep every slot, as before #345; (b) keep the closed fact of a Session whose rows remain in a smaller record than its slot; (c) remove a slot when its last lease drops, or from a task of its own | (a) The map grows by one slot per Session id the process has seen, and Scheduler and Workflow create Sessions continually. (b) It would save under a hundred bytes per closed Session, but every reader of the flag, `acquire` under the gate included, would read a second structure that any slot made again must agree with. These slots grow only with the closed Sessions whose rows remain. (c) A slot cannot go while its Session is loaded, and only the pass unloads; a check at each lease drop would lock the index for nothing, and `SessionUse` would carry the directory. A task of its own would repeat the pass's period |
 
 ## 4. What holds a Session
 
@@ -359,7 +359,7 @@ creation drops those of Sessions no longer loaded, as before.
 | `session.delete` / `sessions.delete` of an unloaded Session | Delete under the gate; S neither loaded nor closed in this process | Agents removes S's rows and emits `UnloadedSessionDeleted` with the Agent and Session ids, as it emits `SessionRestored` for a restore. Deleting S's last member Session also closes the Agent and removes its record. Collaboration drops S's relation when it observes the event, and an owned Agent left with no member is removed at startup | Agents, Collaboration |
 | The delete of an unloaded Session ends while Agents reloads | `sessions.delete` runs to its own outcome across the reload, which reloads Collaboration | Agents emits `UnloadedSessionDeleted` on the process root, so a delete that ends after the next Collaboration subscribed reaches it. One that ends while Collaboration reloads reaches no listener. Collaboration therefore reconciles once it has subscribed, before it provides its service: it rebuilds the relations from the stored leaders, so a member whose rows are gone is no longer one | Agents, Collaboration |
 | C4 leaf observers | Any | The rows stop admitting work when their `closing` settles and unload with the Session; the restored Session's rows listen again | C4 |
-| C6 notice while unloaded | No listener | Dropped, as for any Session without an attached client; a client that attaches reads current state through `session.summaries` ([C6](https://github.com/arcships/dim/pull/85)) | C6 |
+| C6 notice while unloaded | No listener | Dropped, as for any Session without an attached client; a client that attaches reads current state through `session.summaries` (C6) | C6 |
 | S5b `setTitle` admitted before an unload | Any | Settled by SessionStore regardless; its notice is dropped if S is unloaded by then | SessionStore |
 | Pending approval in a launched Session nobody watches | Turn open | Never unloaded; Scheduler or Workflow ends the run with `stop` | Runtime |
 | Queue inputs left held by S2 §6.4 item 2 (Loop reload between `input/applied` and `stop/interrupt`) | Loop idle | The unload may proceed; the restore rebuilds InputQueue and Loop from history, which decides the held inputs as after a restart | InputQueue, Loop |
@@ -374,7 +374,7 @@ creation drops those of Sessions no longer loaded, as before.
 
 | Part | File | Change |
 | --- | --- | --- |
-| `SessionSlot` | [agents.rs](../../../crates/dim-app-server/src/agents.rs) | An acquire counter beside `uses`, incremented by `acquire`. From [#345](https://github.com/arcships/dim/issues/345), a deleted flag, and removal once nothing needs the slot (§6.4) |
+| `SessionSlot` | [agents.rs](../../../crates/dim-app-server/src/agents.rs) | An acquire counter beside `uses`, incremented by `acquire`. From #345, a deleted flag, and removal once nothing needs the slot (§6.4) |
 | Unload pass | agents.rs | Started by `AgentsPlugin` for its index generation when a native store is present; stopped and drained by the generation's cleanup. Its marks hold their slots, and it ends by removing the slots that can go (§6.1, §6.4) |
 | Closed-flag reads | agents.rs `session_catalog`, `session_available` | Look the slot up instead of creating it (§6.4) |
 | Lease-free reads | agents.rs `session_catalog`, `session_summary` | Fall back to the store when the loaded Session is released under them (D8) |
@@ -425,7 +425,7 @@ owner takes a hold until R2 to R4.
 | Generic capability | `SessionLifecycle::take_hold() -> Option<SessionHold>`, reachable from Session and branch parts through `Keyed<SessionLifecycle>`. `None` once the Session is closing or being released. Dropping the hold releases it. It carries no identity or business meaning. `Session::unload_if_idle()` returns `false` while any hold exists; the hold check and the release decision are one step (a hold taken before it refuses the release; one requested after it gets `None`). A refusal caused by a hold takes no commit lock. `close()`, `idle()` and the facade's other calls are unchanged. Lifecycle §4's "no shared in-flight count" stays true for execution: a hold reports nothing and cancels nothing; it only vetoes an idle release. The foreign form, `hold(ctx)`/`release(id)`, registers the hold's cleanup and inserts its record under one lock: a row unloading at that moment either sees the record and drops it or takes no hold. Narrowing that lock lets the cleanup miss the record, and no later unload removes it, so every `unload_if_idle()` of the Session refuses |
 | Effect on sequence, batch, interrupt, reload | None on sequence or batch: no event. Interrupt: unchanged; a branch close cancels the branch's detached work, and the owner drops its holds as the work ends. Reload: a reloading owner's work ends as today and its holds drop with it. Close: never delayed or refused by holds |
 | Verification | A runtime test with a test capability: `unload_if_idle()` is `false` while it holds, `true` after the drop; a hold requested after a release has started is `None`; `close()` succeeds while a hold is held. The lifecycle §4/§5 and event-driven flows §3 updates come with it; the BackgroundExec page changes with R2 (§14) |
-| Owner and issue | Runtime lifecycle, core mechanisms lane (eric8810, [roadmap §3.5](../roadmap.md#35-按人按批次)); tracked in [#126](https://github.com/arcships/dim/issues/126) until split |
+| Owner and issue | Runtime lifecycle, core mechanisms lane (eric8810, [roadmap §3.5](../roadmap.md#35-按人按批次)); tracked in #126 until split |
 
 ### 11.2 R2 to R4. Owners take holds
 
@@ -438,20 +438,20 @@ no observable effect except that an explicit `unload_if_idle()` refuses.
 | R3 | ShellInput ([shell_input.rs](../../../crates/dim-agent-capabilities/src/shell_input.rs)) | One hold per run, taken in the second admission with the spawn and registration and dropped when the run task ends; `None` refuses the run `session_closed` | A flow test: a `!` run continues after its client disconnects and is recorded while the host's unload is refused. ShellInput §3.2, §4.1, Appendix B and A.5 lose "a host's idle unload" as a way a run ends |
 | R4 | Collaboration ([collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs)) | The leader's `CollaborationSession` injects `Keyed<SessionLifecycle>`; each `Request` holds a hold on the leader beside its lease on the member, dropped when the request is settled and removed. `None` happens only while the leader is closing, which Collaboration already settles | A flow test: a leader with an open request and no client stays loaded until the member's result, then both unload after `G` |
 
-R2 implemented ([#201](https://github.com/arcships/dim/pull/201)).
+R2 implemented (#201).
 [background.rs](../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) takes the hold in `start`
 before `exec/started`, keeps it in the task's supervising task and drops it once `exec/ended` is appended, or with a
 refused start; [local_execution.rs](../../../tests/integration/tests/local_execution.rs) carries the verification
 (`idle_unload_waits_for_tasks_and_a_restart_wakes_for_every_unreported_end`, renamed from
 `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`).
 
-R3 implemented ([#200](https://github.com/arcships/dim/pull/200)).
+R3 implemented (#200).
 [shell_input.rs](../../../crates/dim-agent-capabilities/src/shell_input.rs) takes the hold in the
 second admission and keeps it in the run's registry entry, which the run task clears after the run's last fact;
 [transport_flow/shell_input.rs](../../../crates/dim-app-server/tests/transport_flow/shell_input.rs) carries the
 verification (`a_run_outlives_its_caller_and_holds_the_session_until_recorded`).
 
-R4 implemented ([#202](https://github.com/arcships/dim/pull/202)).
+R4 implemented (#202).
 [collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs) takes the leader's hold with each `Request`, beside
 its lease on the member, and drops it when the `Request` is removed after its `collaboration/result` is appended; a
 closing leader gives no hold, and the request is refused `closed` before the member receives it.
@@ -510,7 +510,7 @@ milliseconds. Each waits on an observed transition (`Session::closed()` of the r
 10. **Delete and fork.** `sessions.delete` of an unloaded Session removes its rows without restoring it. A fork of an
     unloaded source restores the source; both are unloaded after the grace.
 11. **No native store.** With an in-memory store nothing is unloaded.
-12. **Admission slots ([#345](https://github.com/arcships/dim/issues/345)).** Sessions are created, listed, unloaded,
+12. **Admission slots (#345).** Sessions are created, listed, unloaded,
     closed and deleted through Rpc. After each step Agents keeps only the slots of loaded Sessions, of closed Sessions
     whose rows remain, and of what a caller holds; listing creates none. A closed Session stays closed through the
     passes, and a lease held across a delete keeps its slot until the first pass after the lease ends. Two races:

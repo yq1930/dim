@@ -1,6 +1,6 @@
 # Timeline 导出
 
-状态：已在 [#275](https://github.com/arcships/dim/pull/275) 实现，其第一个提交即本设计，先行评审。决定：[ADR 005](../../../adr/005-observability.md) D3，D6 第 3 步（[#274](https://github.com/arcships/dim/issues/274)）。范围：App Server 存储模块里的一个只读读取器，以 `dim-app-server` 二进制的一次性模式运行，加上 CLI 命令 `dimcode export`。不新增插件、RPC 方法或 Timeline 事实。
+状态：已在 #275 实现，其第一个提交即本设计，先行评审。决定：[ADR 005](../../../adr/005-observability.md) D3，D6 第 3 步（#274）。范围：App Server 存储模块里的一个只读读取器，以 `dim-app-server` 二进制的一次性模式运行，加上 CLI 命令 `dimcode export`。不新增插件、RPC 方法或 Timeline 事实。
 
 ## 1. 概要
 
@@ -17,7 +17,7 @@
 
 | 方案 | 经存储自己的读取器读取 | 随发布的 CLI 提供 | 在用的 home 或副本，只读 | 结论 |
 | --- | --- | --- | --- | --- |
-| A. `dimcode export` 运行同目录的 `dim-app-server --export-timeline` | 是：存储模块的读取器，与守护进程同一构建 | 是：每个平台包都含这两个二进制（`scripts/pack-release.mjs` 会断言） | 是：一次性进程以只读方式打开任意路径，不涉及守护进程 | **采用** |
+| A. `dimcode export` 运行 `app-server --export-timeline` | 是：存储模块的读取器，与守护进程同一构建 | 是：应用内置的 CLI 提供 App Server 子命令 | 是：一次性进程以只读方式打开任意路径，不涉及守护进程 | **采用** |
 | B. `dim-cli` 链接 `dim-app-server`，自己打开存储 | 是 | 是 | 是 | 否决：CLI 会成为存储的第二个所有者，并把整个 App Server（运行时、插件、SQLite）链接进一个目前只讲协议的客户端 |
 | C. 守护进程方法，如 `session.timeline.export` | 是 | 是 | 否：守护进程在租约下以读写方式打开数据库，并升级旧格式，无法只读读取副本；还需要该 home 上有守护进程在运行 | 否决：还会增加一个协议面，大导出必须在 16 MiB 帧上限下分页 |
 

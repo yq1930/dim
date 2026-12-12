@@ -1,6 +1,6 @@
 # PromptSuggestion
 
-状态：设计。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程与 Session）。语言：Rust。阶段：P1；[#943](https://github.com/arcships/dim/issues/943)。
+状态：设计。作用域：[ADR 002](../../adr/002-plugin-scope.md)（进程与 Session）。语言：Rust。阶段：P1；#943。
 
 PromptSuggestion 提示用户接下来可能发送的消息。当一个看到某轮完成的客户端其输入框为空时，它用 `session.suggestion.request {sessionId, turnId}` 询问 Session；Session 部件克隆该轮最后一次 `ModelCall` 的请求，追加该请求产生的助手消息和一条指令，并通过模型宿主和 Provider 连接解析器调用同一个模型。回复是一行通过校验的文本，作为 Session 广播通知（`session.notice`，source 为 `PromptSuggestion`）送达。提示只用于显示：它不进入任何 Timeline 事件、存储或模型上下文，下一次真实请求无论有没有提示都相同。提示只会插入客户端的输入框，永远不会被发送。
 

@@ -1,8 +1,8 @@
 # Client Session catalog
 
-Issue: [#556](https://github.com/arcships/dim/issues/556), whose required outcome this page serves: a bounded
+Issue: #556, whose required outcome this page serves: a bounded
 `/resume` first page and catalog metadata without decoding full effective-context replacements.
-[#557](https://github.com/arcships/dim/issues/557) adds the classification filters this contract reserves a place for;
+#557 adds the classification filters this contract reserves a place for;
 the fields they select are [Session classification](session-classification.md)'s.
 Overview: [Appendix B.2](../overview.md#b2-app-server-process-plugins), Rpc and SessionStore rows. Scope:
 [ADR 002](../../adr/002-plugin-scope.md) process scope, in the existing Agents and Rpc built-ins, with one new Rpc
@@ -148,7 +148,7 @@ takes no lease and loads nothing.
 ### 3.5 Catalog filters (#557)
 
 Visibility filters are conditions of the same catalog query and apply before the page boundary, so a match on a later
-page is never hidden by what the page already fetched. [#557](https://github.com/arcships/dim/issues/557) adds two,
+page is never hidden by what the page already fetched. #557 adds two,
 `withInternal` and `withAcpSessions` (§3.1), which select the creation origin a Session records; what each class means,
 who writes it and why `unknown` is always listed is [Session classification](session-classification.md#35-catalog-visibility).
 A row's position, the cursor and the client's row count stay consistent across refreshes with them in place.

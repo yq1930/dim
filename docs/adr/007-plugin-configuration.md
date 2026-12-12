@@ -2,7 +2,7 @@
 
 Decision status: Accepted by the repository owner (2026-10-27). Implementation: not started; the
 design is [PluginManager](../design/plugins/PluginManager.md), tracked by
-[#3](https://github.com/arcships/dim/issues/3) and [#384](https://github.com/arcships/dim/issues/384).
+#3 and #384.
 [中文](../zh/adr/007-plugin-configuration.md)
 
 Relation to other decisions:

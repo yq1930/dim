@@ -8,7 +8,7 @@ SessionTitle 是一个 Session 插件，为交互式 leader Session 提供经 Se
 
 基础 CLI 从独立的 `dim-session-title` Rust crate 安装 `session-title`。
 `dimcode` 产品 profile 经 AgentBuilder 安装插件；App Server 仅提供通用 CLI profile 回调和既有所有者服务。
-生成契约由独立插件 crate 公开，DimOAuth 从该 crate 引用契约。进程行通过既有部件注册表注册 Settings 来源和
+生成契约由独立插件 crate 公开。进程行通过既有部件注册表注册 Settings 来源和
 Session 部分，每个 Session 挂载一份副本。其可用性不依赖 `--defaults`、打包的 TypeScript 包、
 Node/Python 安装或语言运行时获取。辅助调用和标题元数据仍分别归该配置的模型选择所有者与存储所有者管理。
 
@@ -188,9 +188,8 @@ SessionTitle 拥有分流与降级策略。显式的标题模型直接走 `auxil
 超时先取消并等待活动调用结算；Session 关闭或任务取消时不启动备用请求、不写标题。
 只有 Settings、存储等导致无法完成写入的失败才消耗原有三次尝试预算，账号接口失败本身不消耗。
 
-DimOAuth 自己判断 providerId 是否适用，并拥有专用接口、账号鉴权、刷新和上游错误分类；
-其[运行时契约](../../../../crates/dim-oauth/docs/runtime-contract.md#session-title-generation)定义账号请求。
-SessionTitle 不接触凭据或 issuer，DimOAuth 不写 Session 元数据、不决定降级。
+实现可选生成服务的插件自行处理接口调用、鉴权、刷新和错误分类。无此服务时，Lacus 使用已采纳模型。
+SessionTitle 不接触凭据或 issuer。
 模型选择所有者、AuxiliaryModel、模型执行、Timeline 和 Dispatcher 不增加标题分流策略，也没有额外接线插件。
 
 ## 4. 时序与冲突
@@ -277,13 +276,13 @@ SessionTitle 使用这些已交付合同。
 | 考虑过的现有机制 | `session/titled` Timeline 事件（把进程状态放进 Timeline；总体设计 §7 已否决）；客户端轮询 `session.summaries`（不能实时更新）；标题专用频道（业务专用端口，违反第 8 条）。 |
 | 需要的通用能力 | Session 广播频道上的通知记录 `{source, kind, data}`，由该 Session 进程级状态的所有者在变更提交后发出；不带业务含义。标题通知就是这条记录，`source: "SessionStore"`、`kind: "title"`、`data: {title, titleSource, titleRevision}`（[S5b §7](../appserver/session-title-metadata.md#7-标题通知)）。Rpc 把这条记录原样转发为 `session.notice`，并加上频道的 `sessionId`（[C6 D4](../appserver/session-notices.md#10-决定)），所以 `data` 不重复它。 |
 | 对序号、批次、中断、重载的影响 | 没有序号，不属于批次；不重放：重新订阅的客户端通过所有者的查询（`session.summaries`）读取当前状态；不受中断影响；发出方重载只会让通知停止。 |
-| 由谁实现，对应 issue | 运行时 C6 [#49](https://github.com/arcships/dim/issues/49)，在 [#85](https://github.com/arcships/dim/pull/85) 实现：记录、`session_broadcast::notify` 和 Rpc 的 `session.notice`（[Session 广播通知](../appserver/session-notices.md)）。SessionStore 发出标题通知（[S5b](../appserver/session-title-metadata.md)，即[总体设计附录 B.2](../overview.md#b2-app-server-进程插件) 中的补充）。 |
+| 由谁实现，对应 issue | 运行时 C6 #49，在 #85 实现：记录、`session_broadcast::notify` 和 Rpc 的 `session.notice`（[Session 广播通知](../appserver/session-notices.md)）。SessionStore 发出标题通知（[S5b](../appserver/session-title-metadata.md)，即[总体设计附录 B.2](../overview.md#b2-app-server-进程插件) 中的补充）。 |
 
 **#4：无。** 观察沿用 Session 服务和 Session 通道；历史、Settings、`sessionMetadata` 和辅助模型均为进程服务。SessionTitle 不注入分支服务。
 
 **模型选择所有者（S4）：具名 `auxiliaryModel` 绑定。** Provider（产品）与 ConfiguredModels（model-config）将既有的 `AuxiliaryModelHost` 操作绑定为可供 C4 注入的服务（[S4 §4.3](../appserver/auxiliary-model.md#43-具名绑定)）。配置中没有这样的所有者时，普通的必需依赖让 SessionTitle 行保持 Pending。不需要 core 新机制。
 
-**DimOAuth：**实现 §3.3 定义的可选生成服务；账号请求和结算由其运行时契约定义，不需要修改 Provider 或 Core 机制。
+
 
 ## 附录 A. 接口细节
 

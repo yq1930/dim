@@ -5,7 +5,7 @@
 //! usage. While an account is signed in, it also sends the token count of
 //! each model call to the service (see [`usage`]). It serves no models, so its
 //! catalog is empty. `dimcode` installs it through [`row`] when built with
-//! `LACUS_ACCOUNT_URL` and without Dim account client IDs.
+//! `LACUS_ACCOUNT_URL`.
 mod service;
 mod store;
 mod usage;

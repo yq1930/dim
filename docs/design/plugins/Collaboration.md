@@ -1,6 +1,6 @@
 # Collaboration
 
-Status: Draft ([#551](https://github.com/arcships/dim/issues/551)). Rules: [design rules](../../architecture/rust-agent/principles.md) §1, §4 and §5, [ADR 002](../../adr/002-plugin-scope.md). Scope: Session and branch. Language: Rust. The capability is [collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs).
+Status: Draft (#551). Rules: [design rules](../../architecture/rust-agent/principles.md) §1, §4 and §5, [ADR 002](../../adr/002-plugin-scope.md). Scope: Session and branch. Language: Rust. The capability is [collaboration.rs](../../../crates/dim-app-server/src/collaboration.rs).
 
 This page owns what Collaboration writes for the model — the two markers it writes, the `agent` tool's coordination text and results, and the guide entries its Session part registers — and the delegation's ownership and lifetime (§6). The delegation mechanism — the facts, the member kinds, the settlement and the member-approval route — is the [overview](../overview.md#56-collaboration-delegation-to-an-external-agent) and [ExternalAgent](ExternalAgent.md)'s, and is not restated here.
 
@@ -69,7 +69,7 @@ None to a mechanism owner. The declaration uses ToolRegistry's existing registra
 
 ## 6. Delegation ownership and lifetime
 
-Issue: [#593](https://github.com/arcships/dim/issues/593). This section owns which Agent and Sessions a delegation creates, who owns them, who may address them and when they end. The columns that carry the facts are [native storage format](../appserver/native-storage-format.md)'s.
+Issue: #593. This section owns which Agent and Sessions a delegation creates, who owns them, who may address them and when they end. The columns that carry the facts are [native storage format](../appserver/native-storage-format.md)'s.
 
 ### 6.1 Durable facts
 

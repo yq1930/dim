@@ -1061,7 +1061,7 @@ impl Gateway {
                         if self.rpc.supports("session.delete") {
                             capabilities["sessionCapabilities"]["delete"] = json!({});
                         }
-                        reply.respond(json!({"protocolVersion":1,"agentInfo":{"name":"dimcode","version":self.version},"authMethods":self.auth_methods.iter().map(|method|method.value()).collect::<Vec<_>>(),"agentCapabilities":capabilities}))?;
+                        reply.respond(json!({"protocolVersion":1,"agentInfo":{"name":"lacus","version":self.version},"authMethods":self.auth_methods.iter().map(|method|method.value()).collect::<Vec<_>>(),"agentCapabilities":capabilities}))?;
                     }
                     Err(error) => reply.respond_with_error(error)?,
                 }
@@ -1365,7 +1365,7 @@ impl Gateway {
                         let prompt = session.prompt.take().unwrap();
                         let mut value = json!({"stopReason":"cancelled"});
                         if result.is_err() {
-                            value["_meta"] = json!({"dim":{"nativeCancellation":"unconfirmed"}});
+                            value["_meta"] = json!({"lacus":{"nativeCancellation":"unconfirmed"}});
                         }
                         prompt.reply.respond(value)?;
                     }
@@ -1558,7 +1558,7 @@ impl Gateway {
                             {
                                 let prompt = session.prompt.take().unwrap();
                                 if prompt.cancelled {
-                                    prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"dim":{"nativeCancellation":"unconfirmed"}}}))?;
+                                    prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"lacus":{"nativeCancellation":"unconfirmed"}}}))?;
                                 } else {
                                     prompt.reply.respond_with_error(Error::new(-32001,"Submission outcome is unknown; load this Session before sending again").data(json!({"code":"submission_unknown","sessionId":id,"submissionId":prompt.submission})))?;
                                 }
@@ -1568,7 +1568,7 @@ impl Gateway {
                                 .is_some_and(|prompt| prompt.cancel_uncertain)
                             {
                                 let prompt = session.prompt.take().unwrap();
-                                prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"dim":{"nativeCancellation":"unconfirmed"}}}))?;
+                                prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"lacus":{"nativeCancellation":"unconfirmed"}}}))?;
                             }
                         }
                         if let Some(metadata) = metadata
@@ -1580,7 +1580,7 @@ impl Gateway {
                     Err(error) => {
                         if let Some(prompt) = session.prompt.take() {
                             if prompt.cancelled {
-                                prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"dim":{"nativeCancellation":"unconfirmed"}}}))?;
+                                prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"lacus":{"nativeCancellation":"unconfirmed"}}}))?;
                             } else {
                                 prompt.reply.respond_with_error(error)?;
                             }
@@ -1857,7 +1857,7 @@ impl Gateway {
                     }
                     if let Some(prompt) = session.prompt.take() {
                         if prompt.cancelled {
-                            prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"dim":{"nativeCancellation":"unconfirmed"}}}))?;
+                            prompt.reply.respond(json!({"stopReason":"cancelled","_meta":{"lacus":{"nativeCancellation":"unconfirmed"}}}))?;
                         } else {
                             prompt.reply.respond_with_error(rpc::unavailable())?;
                         }

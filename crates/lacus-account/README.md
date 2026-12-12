@@ -4,7 +4,7 @@ The Lacus account provider (`lacus-account`) as a Rust rutis plugin. A user sign
 
 ## Lacus build
 
-`dimcode` installs the plugin with `lacus_account::row(base)` when it is compiled with `LACUS_ACCOUNT_URL`, the account service's http(s) base URL, and without the Dim account's client IDs; with both, the Dim account wins, as a process binds one managed provider. A URL that is not http(s) stops `dimcode` at start. See the [managed provider boundary](../../docs/architecture/development.md#managed-provider-boundary).
+`dimcode` installs the plugin with `lacus_account::row(base)` when it is compiled with `LACUS_ACCOUNT_URL`, the account service's http(s) base URL. A URL that is not http(s) stops `dimcode` at start. See the [managed provider boundary](../../docs/architecture/development.md#managed-provider-boundary).
 
 ```bash
 LACUS_ACCOUNT_URL=https://account.example.com cargo build --release -p dimcode

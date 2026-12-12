@@ -194,15 +194,15 @@ Only plugins in the control node's process hold `sessions`, and it is never expo
 | Existing mechanisms considered | rutis named services (`TypeKey::named`, `host_key`): work only for services registered by name, and the runtime registers these by Rust type. Hand-written bindings per plugin: rejected by D5. Starting in Rust: the fallback until this lands. |
 | Generic capability | The runtime registers each public typed service also under a stable service name with a data-only method shape, at the same scope and key. |
 | Effect on sequence, batch, interrupt, reload | None: calls by name keep the typed service's ordering, batch and interrupt rules; a named service reloads with its owner. |
-| Owner and issue | Runtime; [#4](https://github.com/arcships/dim/issues/4). |
+| Owner and issue | Runtime; #4. |
 
 ### 9.2 Fixed-prefix read
 
-Withdrawn ([#50](https://github.com/arcships/dim/issues/50)): the existing Session facade composes it, so no runtime change is needed. `Session::sequence(branch)` returns the published head; if it is below `atLeast` the read fails `future_sequence`, otherwise `Session::query(branch, query)` reads that head and below. Both read only published events and the head only grows, so the prefix is fixed (A.5). Process callers page the same prefix with `AgentIndex::history_page` (A.5).
+Withdrawn (#50): the existing Session facade composes it, so no runtime change is needed. `Session::sequence(branch)` returns the published head; if it is below `atLeast` the read fails `future_sequence`, otherwise `Session::query(branch, query)` reads that head and below. Both read only published events and the head only grows, so the prefix is fixed (A.5). Process callers page the same prefix with `AgentIndex::history_page` (A.5).
 
 ### 9.3 Caller source fixed from plugin identity
 
-Withdrawn ([#24](https://github.com/arcships/dim/issues/24)): a caller withdraws by the `input_id` it received when writing the input, so no caller source is needed.
+Withdrawn (#24): a caller withdraws by the `input_id` it received when writing the input, so no caller source is needed.
 
 ### 9.4 Optional parts per enabled plugin
 
@@ -212,7 +212,7 @@ Withdrawn ([#24](https://github.com/arcships/dim/issues/24)): a caller withdraws
 | Existing mechanisms considered | Installing every part and checking inside it: placeholders the ADR rejects. Host-side `AgentBuilder` calls that install each plugin's parts: not language-neutral (D5); a plugin registers its own parts, and the profile only names the parts it requires. |
 | Generic capability | Every plugin is one process row that registers its Session and branch parts with the part registry while it runs ([ADR 006 D3](../../adr/006-plugin-contract.md#d3-a-plugin-is-one-row-each-instance-mounts-the-parts-registered-for-it)). A plugin installed but disabled has no running row and registers nothing, so its parts are not mounted. The profile requires the parts the Session waits for (`AgentBuilder::require_part`); any other registered part is optional: the Session lets one registered when it opens settle before publication but does not require it to be Active, and only that plugin's features are unavailable while it is missing, Pending or Failed. For tools, a part registers them with ToolRegistry when it applies, and ToolRegistry follows the registrations: a tool registered later is offered from the next request and one withdrawn when its part unloads is no longer offered, without a Session reload (session-boundary A.5, ADR 002 D3, #34, #241). No generator chooses its part by `SessionConfig` fields such as `interactive`, so the tool set and prompt prefix stay the same across a fork (#30). A part already loading when its Session is created is settled before publication; one that never settles fails creation at the deadline. |
 | Effect on sequence, batch, interrupt, reload | The first registry read during branch initialization fixes the first request's tools before Session publication. Later activation or retirement of a part changes the tools of later requests only; a bound request keeps its snapshot, and a configuration with a tool part records the change as an adoption. A plugin enabled or disabled while Sessions are open has its parts mounted into or unmounted from each of them, with the same effect on later requests. |
-| Owner and issue | Runtime (part registry and mounters); implemented in [#402](https://github.com/arcships/dim/issues/402). |
+| Owner and issue | Runtime (part registry and mounters); implemented in #402. |
 
 #5, used by the offline rows, in [ExternalAgent §9](../plugins/ExternalAgent.md#9-requirements-raised-to-mechanism-owners). The optional `reason` on `input/withdraw` and the `LaunchRequest.agent` default are changes of InputQueue and Agents, listed in [overview Appendix B](../overview.md#appendix-b-supplements-to-existing-plugins).
 
@@ -275,7 +275,7 @@ Every method can also fail `failed` (A.6). Cancellation: the caller dropping an 
 
 `delete` is Agents' Session delete (S5c): it closes the Session if it is loaded, then removes its rows and files. An absent or already deleted Session replies `{}`, so a caller deletes again after any error ([sessions service §6.8](../appserver/sessions-service.md#68-delete)). The caller that launched a Session deletes it when it drops the last record that names it ([§8.7](../appserver/sessions-service.md#87-deleting-run-sessions)).
 
-Implemented: every method above, served by Agents' directory part (S2, [#98](https://github.com/arcships/dim/pull/98); `delete` after S5c, [#97](https://github.com/arcships/dim/pull/97)). `input` and a `withdraw` that deletes reply once their event is published.
+Implemented: every method above, served by Agents' directory part (S2, #98; `delete` after S5c, #97). `input` and a `withdraw` that deletes reply once their event is published.
 
 ### A.2 Source input conventions
 

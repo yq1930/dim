@@ -7,7 +7,7 @@ shapes change with the phase that needs them, together with this guide.
 
 Dim loads trusted JavaScript/TypeScript plugins through rutis. Match `@arcships/rutis`
 to the host's pinned runtime: main uses 0.19.3.
-Use type-only imports from `dimcode/plugin` for Dim's implemented named services.
+Use type-only imports from `lacus/plugin` for Dim's implemented named services.
 These declarations add no runtime wrapper or service.
 The source declaration is [npm/plugin.d.ts](../npm/plugin.d.ts). The types of the services Dim's
 Rust types serve to other languages are generated into
@@ -56,7 +56,7 @@ provides to place it; the scope it is registered for decides.
 
 ```ts
 import { definePlugin } from '@arcships/rutis'
-import type { BranchEvent, Services } from 'dimcode/plugin'
+import type { BranchEvent, Services } from 'lacus/plugin'
 
 // A Session part: one copy per Session. It closes over the row's config.
 const greeter = (greeting: string) => definePlugin({
@@ -216,7 +216,7 @@ For example:
 
 ```ts
 import { definePlugin } from '@arcships/rutis';
-import type { ManagementMethods } from 'dimcode/plugin';
+import type { ManagementMethods } from 'lacus/plugin';
 
 export default definePlugin({
   name: 'ExampleProcess',
@@ -265,7 +265,7 @@ it does not create directories.
 
 ```ts
 import { definePlugin } from '@arcships/rutis';
-import type { PluginFiles } from 'dimcode/plugin';
+import type { PluginFiles } from 'lacus/plugin';
 
 export default definePlugin({
   name: 'Notebook',
@@ -318,7 +318,7 @@ home. Rows carry no `settings` member.
 
 ```ts
 import { definePlugin } from '@arcships/rutis'
-import type { PartRegistry, Settings, SourceDeclaration } from 'dimcode/plugin'
+import type { PartRegistry, Settings, SourceDeclaration } from 'lacus/plugin'
 
 const settings: SourceDeclaration = {
   source: 'web',
@@ -363,7 +363,7 @@ belong to this process and must not be persisted as project identities.
 For a row declaring the Web source above:
 
 ```ts
-import type { Settings } from 'dimcode/plugin';
+import type { Settings } from 'lacus/plugin';
 
 declare const settings: Settings;
 const current = await settings.read({ source: 'web', scope: 'user' });
@@ -471,7 +471,7 @@ shows the row input and actual Session calls.
 
 ```ts
 import { definePlugin } from '@arcships/rutis';
-import type { SessionMethods, ToolRegistry } from 'dimcode/plugin';
+import type { SessionMethods, ToolRegistry } from 'lacus/plugin';
 
 export const sessionExample = definePlugin({
   name: 'SessionExample',
@@ -615,7 +615,7 @@ A part needs no tool or client method to observe. This one listens to its Sessio
 
 ```ts
 import { definePlugin } from '@arcships/rutis';
-import type { SessionBroadcast, Services } from 'dimcode/plugin';
+import type { SessionBroadcast, Services } from 'lacus/plugin';
 
 export const observer = definePlugin({
   name: 'SessionObserver',
@@ -677,7 +677,7 @@ it to a compatible owner.
 ## Ordered branch consumption
 
 Dim serves its Rust branch services to other languages by name. Import their generated types from
-`dimcode/plugin`; no per-service adapter or branch setup call is needed. A part registered for
+`lacus/plugin`; no per-service adapter or branch setup call is needed. A part registered for
 `branch` runs in each branch of its Session and reads that branch's `dispatcher`, `branchLifecycle`,
 `timeline` and `timelineIdentity`. Keep Session tools, client methods and observers in Session
 parts.
@@ -694,7 +694,7 @@ belongs to the part, so no second event channel or manual unsubscription is need
 
 ```ts
 import { definePlugin } from '@arcships/rutis'
-import type { BranchEvent, Services } from 'dimcode/plugin'
+import type { BranchEvent, Services } from 'lacus/plugin'
 
 const provides = { exampleCounter: { get: 'sync' } } as const
 
@@ -803,7 +803,7 @@ feeds do not deliver them. History keeps them after your plugin is uninstalled.
 
 ```ts
 import { definePlugin } from '@arcships/rutis'
-import type { BranchEvent, Services } from 'dimcode/plugin'
+import type { BranchEvent, Services } from 'lacus/plugin'
 
 export const checkpoints = definePlugin({
   name: 'ExampleCheckpoints',
@@ -874,7 +874,7 @@ pass the plugin module, or its object or function, to `registerDefinition`, and 
 
 ## Packaging and trust
 
-Keep the `dimcode/plugin` import type-only. Use a plugin's own build dependencies
+Keep the `lacus/plugin` import type-only. Use a plugin's own build dependencies
 to resolve it and bundle the rutis SDK/business dependencies, or include them in
 that plugin's package. Module resolution must not rely on the host repository's
 development installation. Pin the rutis SDK to the version the host supports.

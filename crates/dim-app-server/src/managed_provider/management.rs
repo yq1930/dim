@@ -14,6 +14,7 @@ use std::sync::Arc;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LoginBegin {
     pub provider_id: String,
+    #[serde(default)]
     pub directory: String,
     #[serde(
         default,
@@ -26,6 +27,7 @@ pub struct LoginBegin {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BrowserLoginBegin {
     pub provider_id: String,
+    #[serde(default)]
     pub directory: String,
     #[serde(
         default,

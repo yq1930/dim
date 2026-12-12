@@ -315,11 +315,11 @@ fn account_and_logout_follow_the_described_namespace() {
     );
 }
 
-/// #825: a build without the Dim account provider says so and names the
+/// #825: a build without the Lacus account provider says so and names the
 /// API-key alternative, from every account command.
 #[test]
 fn account_commands_name_the_missing_account_provider() {
-    const MISSING: &str = "This build has no Dim account provider, so the Dim account is unavailable; configure an API-key provider instead.";
+    const MISSING: &str = "This build has no Lacus account provider, so the Lacus account is unavailable; configure an API-key provider instead.";
     for command in ["account", "login", "logout"] {
         let home = Home::new();
         let daemon = home.daemon(|wire| {
@@ -347,7 +347,7 @@ fn account_commands_name_the_missing_account_provider() {
         });
         let output = home
             .command()
-            .args([command, "dimcode-api-oauth"])
+            .args([command, "lacus-account"])
             .output()
             .unwrap();
         daemon.join().unwrap();
@@ -369,7 +369,7 @@ fn account_help_prints_usage_without_contacting_a_daemon() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("account PROVIDER"), "{stdout}");
     assert!(
-        stdout.contains("A build without the Dim account provider says so"),
+        stdout.contains("A build without the Lacus account provider says so"),
         "{stdout}"
     );
     assert!(!home.0.join("rust").exists(), "the help started a daemon");

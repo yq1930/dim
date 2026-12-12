@@ -1,7 +1,7 @@
 # Provider management
 
 Status: **Implemented**. Process-owned Provider management for
-[#329](https://github.com/arcships/dim/issues/329).
+#329.
 [中文](../../zh/design/appserver/provider-management.md).
 The [S4 auxiliaryModel](auxiliary-model.md) contract remains unchanged.
 
@@ -44,7 +44,7 @@ with its existing owner; management never writes another owner's state.
 | Surface | Consumers and change |
 | --- | --- |
 | `managementMethods`, process, namespace `provider` | Local v3 Desktop/CLI and trusted process callers; §3 extends this existing namespace |
-| Provider module boundary `stored_selection` (Rust) | Native data-boundary consumers such as Migration; §3.7 adds one pure function over an admitted record, not an RPC, host port or management method |
+| Provider module boundary `stored_selection` (Rust) | Native data-boundary consumers; §3.7 adds one pure function over an admitted record, not an RPC, host port or management method |
 | Provider host port `SelectableModelsHost` (core `dim-agent-capabilities`), provided by the profile's model owner (Provider, or the configured model file) | In-process owners that route by model capability (Modality) and the `agent` tool's `models` action; §3.6 adds one read, not a management method or RPC method |
 | Existing `account`, `account.codex`, `account.grok` namespaces | Existing account operations; no new account method, event or managed host capability |
 | `ProviderConnectionResolver`, `ModelSelectionHost` | Provider implements catalog/route decisions through existing types; no new core port |
@@ -396,7 +396,7 @@ already records:
 | --- | --- | --- |
 | Provider descriptor | `capabilityOverrideFields` on the stored descriptor; a non-positive descriptor value reads as absent | The model that descriptor describes |
 | Bundled catalog | `metadataSource` naming the matched bundled provider: an entry declares a limit only where its `metadata.raw` does, and the bundle drops every other limit when it is loaded; that provider's `contextWindowOverride` and `contextWindowFallback` metadata stay declarations | The models the lookup matches, or every model of the provider |
-| User | The same `capabilityOverrideFields` field on the descriptor override or user model: `models.edit` writes it for each limit it edits, and either legacy importer for an imported value it keeps | The model the override names |
+| User | The same `capabilityOverrideFields` field on the descriptor override or user model: `models.edit` writes it for each limit it edits, and the legacy importer for an imported value it keeps | The model the override names |
 
 Absence is a value of the type, not a number. The catalog carries
 `CatalogCapabilities`, whose two limits are optional and absent when no source
@@ -450,7 +450,7 @@ declares nothing, the model is undeclared again.
 
 Format v24 stored what a client supplied without a mark, and its probe filled
 each missing field with the assumed pair (128000 context, 16384 output). The
-format upgrade and both legacy importers therefore decide each field of a user
+format upgrade and the legacy importer therefore decide each field of a user
 model, a static record's descriptor override or a custom provider's own model
 alone, through one function: a limit `capabilityOverrideFields` marks or
 `metadata.raw` declares is a declaration; an unmarked limit equal to the
@@ -460,16 +460,16 @@ asking again over keeping a possible assumption: a user who typed exactly
 128000 or 16384 sees that field listed as undeclared after the upgrade and
 declares it again with `--set-missing-limits` or `/models`.
 
-These writers set the mark: `models.edit` for each limit it edits, and both
-legacy importers for each imported value they keep, descriptor overrides
+These writers set the mark: `models.edit` for each limit it edits, and the
+legacy importer for each imported value it keeps, descriptor overrides
 included. `provider.create`, `provider.models.create` and the earlier probe set
 none. A static record's descriptor overrides take the per-field rule because
-the importers copy the legacy `modelConfigOverrides` as they are, without a
+the importer copies the legacy `modelConfigOverrides` as they are, without a
 mark, and those values are user input; a managed record's overrides take the
 strict rule because only `models.edit` writes them and it marks every limit it
 edits.
 
-The same split applies in both legacy importers: the `models` of a `bundled` or
+The same split applies in the legacy importer: the `models` of a `bundled` or
 `remote` legacy row are listing output and take the strict rule, while user
 models and the row's descriptor overrides take the per-field rule. The `models`
 of a `user` row is not the row's input but the seed the record starts from — the
@@ -483,15 +483,12 @@ the missing limits named, before credentials or network I/O. After both values a
 declared, selecting the model adopts them. Until that selection `/usage` reports
 the adopted snapshot, as for any descriptor edit (§6).
 
-The managed account catalog follows the same rule. A model that neither the relay
-nor the bundled catalog declares a limit for is projected with that limit absent
-and keeps its `unavailableReason` by the
-[managed catalog projection](../../../crates/dim-oauth/src/models.rs); its own
-family rule still declares a window where it applies. The host admits an absent
-limit only on a model that carries a reason. The
+Managed model catalogs follow the same rule. The host admits an absent limit
+only on a model with an `unavailableReason`. The Lacus account itself supplies
+no models. The
 [model-file profile](../../../crates/dim-cli/README.md#api-key-configuration) is
 unchanged: it already refuses a model entry that lacks either value, naming the
-entry ([#517](https://github.com/arcships/dim/issues/517)).
+entry (#517).
 
 A stored record carries the absence as an absent key. The
 [#522 storage decision](native-storage-format.md#522-v26-格式决定) is the format
@@ -558,7 +555,7 @@ route, disable or preference input, and the read adds no such test: the file's
 validation and its rule are its own page's
 ([aimux](../../../crates/dim-agent-aimux/README.md)).
 
-This read is not [#560](https://github.com/arcships/dim/issues/560)'s validation
+This read is not #560's validation
 contract. That contract (§3.7) takes an admitted persisted static record and an explicit
 model ID and answers whether that selection can execute; this read takes no input and
 enumerates what is available now. Both are defined on the same catalog and selectability
@@ -606,7 +603,7 @@ the configured model profile (`dim-agent-aimux`) provides it from the entries of
 its model file, so both deployments answer the same read. The App Server catalog
 registers it as the Rust-only name `selectableModelsHost`
 (no cross-language binding before
-[#4](https://github.com/arcships/dim/issues/4)):
+#4):
 
 ```rust
 pub trait SelectableModels: Send + Sync + 'static {
@@ -625,7 +622,7 @@ that must load without Provider reads the name when it is provided and gates
 nothing (Collaboration's `models` action); it takes a snapshot at load, so a
 Provider reload does not reload it. No consumer reads `ProviderService` directly.
 A non-Rust consumer reaches the port by name when the runtime-services-by-name requirement
-([#4](https://github.com/arcships/dim/issues/4)) is delivered; that requirement is
+(#4) is delivered; that requirement is
 raised once in [Modality §9](../plugins/Modality.md#9-requirements-raised-to-mechanism-owners)
 and is not raised again here.
 
@@ -633,7 +630,7 @@ and is not raised again here.
 
 A consumer that reads Provider's persisted native records must decide whether an explicit
 provider/model selection can execute without starting Provider or making a live request.
-Migration's provider step is the first such consumer. Provider owns that judgment for an
+Provider owns that judgment for an
 admitted static record, and it exposes it as one side-effect-free projection rather than
 letting the consumer rebuild routes, descriptors or availability rules. The contract
 receives the native record; it imports no legacy row, migration receipt or task state, and
@@ -688,13 +685,8 @@ when this contract accepts it. The two differ in scope, not in rules: §3.6 answ
 is available now", this contract answers "can this stored selection execute". Neither is
 a management method or an RPC.
 
-**Consumer and migration.** Migration reads the target record with Provider's parser and
-converts legacy selections through Provider's frozen selection conversion. That conversion
-is the only offline judgment and currently uses Provider's private catalog predicate; this
-contract is its public form, and the conversion calls it. Migration keeps its legacy
-decoding, conversion, writes and receipts, and owns no route matcher, availability
-predicate or catalog construction. The contract therefore serves any native record consumer
-without a migration-specific owner API, callback or RPC.
+The `provider.import_legacy` selection conversion calls this contract to validate
+the target record offline using the same availability rules.
 
 **Compatibility.** The contract is a Rust module boundary over an already-admitted type,
 not a rutis service, RPC or management method. It adds no service name, generated graph
@@ -948,9 +940,7 @@ Legacy TypeScript import stays explicit, read-only and per-entry:
 `imported`/`already_imported`/`rejected`, and Provider owns the frozen mapping
 below as one pure conversion of a legacy row: the row's fields, the existing
 target record and the bundled catalog in, the native record and the omitted
-source fields out, or a rejection reason. `provider.import_legacy` and the
-Migration provider step both call it; Migration keeps its snapshot, receipts,
-ledger and report. Map
+source fields out, or a rejection reason. `provider.import_legacy` maps
 connections, defaults, user overrides, user models, disables, preferences and
 scoped selections explicitly. `activeModelId` is only a hint and cannot
 overwrite an existing scoped choice. A field with no native counterpart is
@@ -980,17 +970,14 @@ starts from that builtin's bundled definition, exactly as an import over a
 seeded target does, so a `builtin` row whose id has no bundled definition is
 rejected; over an existing target the target must be the pristine seeded
 record. A `custom` row whose id belongs to the bundled catalog is rejected.
-Both entries parse and validate an existing target record with the same
-parser, and a target that does not validate rejects the row. Migration
-classifies a non-pristine target as `Conflict` with no reason before the
-conversion runs; otherwise both entries report the conversion's reason.
+The importer validates an existing target before conversion and rejects the row if validation fails.
 
 `provider_selections` share one conversion as well: a workspace scope is the
 canonical path of an existing directory, and the chosen model must be available
 in Provider's catalog for the imported record. A selection whose directory no
 longer exists is rejected with that reason; it could never be matched. A
-provider row an earlier import recorded stays usable for its selections: both
-entries read that record from the import ledger, and a stored record that
+provider row an earlier import recorded stays usable for its selections: the
+importer reads that record from the import ledger, and a stored record that
 cannot be read rejects the selection with the read error. The
 `provider.import_legacy` reply adds `omitted` to imported items, the source
 field names the conversion dropped, and imports selections without it; the
@@ -1010,7 +997,7 @@ not reported. Source bytes remain unchanged.
 | Preferences | Independent set/clear and restart; empty/unsupported values use typed errors while malformed patches use boundary errors; exact target with preferences; unavailable target fails without fallback; untargeted F3 and consumer choices unchanged |
 | Model limits | A probed model the descriptor leaves without a limit is listed with `missingLimits`, refused by selection, adoption and preferences, and becomes selectable with its declared window in the adopted snapshot after the CLI declares both; a bundled match stays declared; a managed model without limits keeps its reason instead of a substitute window; the model-file profile still refuses an entry that lacks either value |
 | Selectable read | The read equals the set `select`/`configuration` accept at the same snapshot for the same providers; a disabled model, a disabled Provider, an unavailable model, a model with no `text` modality, a non-chat model on another driver, a route-less model and a signed-out account are absent while their Provider still answers; each returned `capabilities.modalities` equals the catalog model's declared set; a model with an undeclared limit is absent rather than making the read fail; managed and static providers both appear; a mock endpoint receives no request; a write changes the next read and not an earlier reply; cancelling the token and Provider close use the existing errors |
-| Stored selection | For one admitted static record and bundled catalog, `stored_selection` accepts exactly the model IDs `select`/`configuration` accept and returns the same protocol and adopted capabilities; fixed drivers and New API explicit, inferred, unsupported and ambiguous routes; missing, disabled, unavailable, non-text, disabled-Provider, missing-credential and undeclared-limit models are refused; an account-owned record is refused; a mock endpoint receives no request; the Migration provider/selection flow and `provider.import_legacy` report the same outcomes through the shared contract |
+| Stored selection | For one admitted static record and bundled catalog, `stored_selection` accepts exactly the model IDs `select`/`configuration` accept and returns the same protocol and adopted capabilities; fixed drivers and New API explicit, inferred, unsupported and ambiguous routes; missing, disabled, unavailable, non-text, disabled-Provider, missing-credential and undeclared-limit models are refused; an account-owned record is refused; a mock endpoint receives no request |
 | Accounts | Existing login/logout/usage; managed same-account refresh preserves preferences, descriptor overrides and disables, while a different-account refresh clears all three; actual advertised-method versus missing-package-method behavior, unchanged Usage DTO, no static usage config |
 | Concurrency/recovery | Two-client typed CAS conflicts on new and retained writes; lost create reply recovered by canonical UUID; noncanonical create IDs fail while existing non-UUID IDs still work with other methods; repeated create conflicts; read errors preserve healthy entries/drafts |
 | Storage/import | New record read and rewritten by old v19 code including reseed; bundled upgrade collides with a user-added builtin model: Provider activates, that record/definition/fingerprint/version remain unchanged, other records update and management reports the collision; explicit deletion keeps a restart-required diagnostic until startup applies the new definition; deleting a disabled user model clears its stale disable so the new bundled model is enabled; a user model created with a disappeared default's ID starts enabled without that default's descriptor override, preferences or endpoint override; valid/invalid/repeated imports and source preservation in disposable databases |
@@ -1034,8 +1021,8 @@ disposable database; see [the storage contract](native-storage-format.md#329-格
 | §4.4 | No Provider branch in core/Rpc/Dispatcher |
 | §4.5 | Owned related selections/models/preferences/routes commit together; existing adoption remains atomic |
 | §4.6 | Management data does not enter model context; only existing adoption paths change configuration |
-| §4.7 | Accounts use public methods; Modality reads selectable models through §3.6's core host port; Migration uses §3.7's Provider-owned judgment; other owners' references are not rewritten |
-| §4.8 | §5 raises no mechanism requirement; existing metadata and v19 top-level JSON suffice; §3.6 and §3.7 add no requirement, and a non-Rust consumer uses [#4](https://github.com/arcships/dim/issues/4) already raised by Modality |
+| §4.7 | Accounts use public methods; Modality reads selectable models through §3.6's core host port; `provider.import_legacy` uses §3.7's Provider-owned judgment; other owners' references are not rewritten |
+| §4.8 | §5 raises no mechanism requirement; existing metadata and v19 top-level JSON suffice; §3.6 and §3.7 add no requirement, and a non-Rust consumer uses #4 already raised by Modality |
 | §4.9 | No new Timeline event or pushed process notification |
 | §1 | Extend the existing process Provider; no Capability or wiring plugin |
 | ADR 002 D1 | Process records belong to Provider; adopted branch state to its owner; drafts to clients |

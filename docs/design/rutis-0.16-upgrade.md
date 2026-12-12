@@ -1,6 +1,6 @@
 # Upgrading to rutis 0.16.0
 
-Status: implemented by phase P1 ([#379](https://github.com/arcships/dim/issues/379)) of the
+Status: implemented by phase P1 (#379) of the
 [plugin contract](plugin-contract.md#10-migration), under [ADR 006](../adr/006-plugin-contract.md). It replaces the
 [rutis 0.15 upgrade design](rutis-0.15-upgrade.md), whose scoped-delivery model rutis 0.15.1 withdrew.
 [中文](../zh/design/rutis-0.16-upgrade.md)
@@ -214,7 +214,7 @@ belong to the catalog phases of the plugin contract (P2, P4), not to this upgrad
 
 Public names keep their spelling. The Skills catalog event `skills/catalog` stays, because the flat
 bus delivers it to every Session row. The `SkillsCatalog::changes()` watch that the 0.15 design required
-([#362](https://github.com/arcships/dim/issues/362)) is not needed.
+(#362) is not needed.
 
 ### U10. The TUI leaf link moves with the binary
 
@@ -289,8 +289,7 @@ Flow checks the suite must cover; extend existing tests only where the contract 
 - [Session](session-typescript.md), [branch](branch-typescript.md) and
   [process](process-typescript.md) TypeScript designs; [management methods](appserver/management-methods.md),
   [sessions service](appserver/sessions-service.md), [P6/P7 bindings](p6-p7-bindings.md),
-  [ExternalAgent](plugins/ExternalAgent.md), the [roadmap](roadmap.md) and the
-  [release notes](../release/README.md): 0.12.1 references.
+  [ExternalAgent](plugins/ExternalAgent.md), the [roadmap](roadmap.md) for 0.12.1 references.
 - The `docs/zh/` counterparts where they exist.
 
 ## 9. Risks

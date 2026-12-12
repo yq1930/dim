@@ -1,6 +1,6 @@
 # Timeline 分支
 
-状态：已采纳（[#427](https://github.com/arcships/dim/issues/427)）。本文同时是需求与设计：§1–§3 回答 #427 的问题，§4 起是设计。范围：TimelineTree 插件（TimelineTree、TreeTimeline、BranchTool，BranchTool 新增一个分支部件）、一个 App Server 内置方法、两种核心事件、CLI TUI，以及[设计规则 §2](../../architecture/rust-agent/principles.md#2-作用域的含义) 的改写。语言：Rust。English: [English](../../design/timeline-branches.md)。
+状态：已采纳（#427）。本文同时是需求与设计：§1–§3 回答 #427 的问题，§4 起是设计。范围：TimelineTree 插件（TimelineTree、TreeTimeline、BranchTool，BranchTool 新增一个分支部件）、一个 App Server 内置方法、两种核心事件、CLI TUI，以及[设计规则 §2](../../architecture/rust-agent/principles.md#2-作用域的含义) 的改写。语言：Rust。English: [English](../../design/timeline-branches.md)。
 
 ## 1. 分支用来做什么
 
@@ -25,7 +25,7 @@
 | 3 | 分支结束时，谁需要它的结果，以什么形式 | 没有哪条线欠另一条线结果。各线在工作过程中把要紧的事告诉对方（§6）。agent 开的线结束时给 main 一条最终消息（§10）。插件开的线按创建者的协议办，例如 Pursuit 的结论 |
 | 4 | 分支什么时候算结束，结束后还能看到吗 | 它自己结束、开它的一方结束它，或者用户结束它（§10）。结束的线留在分支目录里，客户端和 main 仍能读到它的历史 |
 | 5 | 用户能看到什么、做什么 | 跟随任一条线、与它对话、回答它的提问和审批、结束它（§9、§14）。比较和采纳随场景 3 一起做 |
-| 6 | 怎样算"完成" | 验收流程（§20）通过，评估场景（§12.3）已在本地用真实模型跑过，并在实现 PR 里报告。发布演示（[#439](https://github.com/arcships/dim/issues/439)）可以展示它 |
+| 6 | 怎样算"完成" | 验收流程（§20）通过，评估场景（§12.3）已在本地用真实模型跑过，并在实现 PR 里报告。发布演示（#439）可以展示它 |
 
 ## 2. 分支、Collaboration 成员、fork
 
@@ -43,7 +43,7 @@
 
 | # | 场景 | 状态 |
 | --- | --- | --- |
-| S1 | **插件开的线。** 插件按自己的设计开线。例如 [Pursuit](plugins/Pursuit.md) 的评审者：它是 host 来源的子分支，切在执行者那一轮结束处，结论以输入的形式写回（已实现，[#422](https://github.com/arcships/dim/issues/422)；`crates/dim-goal`） | 已交付。本设计给它加上身份块（§7.1）。Goal 对评审者的识别和结束随之改变（[Pursuit §13](plugins/Pursuit.md#13-结束评审者随-427)） |
+| S1 | **插件开的线。** 插件按自己的设计开线。例如 [Pursuit](plugins/Pursuit.md) 的评审者：它是 host 来源的子分支，切在执行者那一轮结束处，结论以输入的形式写回（已实现，#422；`crates/dim-goal`） | 已交付。本设计给它加上身份块（§7.1）。Goal 对评审者的识别和结束随之改变（[Pursuit §13](plugins/Pursuit.md#13-结束评审者随-427)） |
 | S2 | **agent 从 main 开线。** 例如：main 继续读代码时，在两条线上分别验证一个 bug 的两种假设；main 实现的同时，让一条线随改动逐个评审；main 继续工作时，让一条线调研某个 API 或代码的某个区域；在另外的文件上尝试第二种做法 | 本设计 |
 | S3 | **用户从历史某点开线、比较、采纳。** `session.branch_create` 已经能开 host 线。有了本设计，用户可以跟随这些线、与它们对话、结束它们。比较和采纳需要单独设计：采纳一条线，对 main 的上下文和共享的工作区意味着什么 | 以后，在本设计之后 |
 
@@ -396,7 +396,7 @@ WorkspaceTools 不变。
 
 这些文本取代代码里现有的委派措辞：`first_input` 里的 `dim-branch-task` 块（"That branch delegated this task to you"）和工具描述（"works on prompt as a task you delegate"）。各段文本的类别见 [§12.4](#124-文本及其类别)。
 
-### 12.2 交给提示词层的事项（[#429](https://github.com/arcships/dim/issues/429)）
+### 12.2 交给提示词层的事项（#429）
 
 上面的文本是初版，归 TimelineTree 插件所有。下面这些事项属于面向模型的提示词层：
 

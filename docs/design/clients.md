@@ -50,7 +50,7 @@ Dashed boxes are outside this repository (Desktop) or not implemented (remote de
 | --- | --- |
 | Wire protocol v3: framing, `hello` and feature advertisement, notifications | `crates/dim-app-server/src/protocol.rs` (no prose reference exists, §4 item 5); [App Server README](../../crates/dim-app-server/README.md) |
 | Session methods versus management methods, and which entry is served which | [Session boundary](contracts/session-boundary.md) (A.3 entries), [management methods](appserver/management-methods.md) |
-| Reading a Session: `session.attach`, then `session.history` up to a fixed head, then live `session.event`, `session.state`, `session.model.progress`; clients fold these themselves. The attach reply carries that Session's `SessionInfo`, whose `model` follows the Session's latest adopted configuration, so a client that opens a known Session takes the model from it and reads no catalog; `session.summaries` items still report the creation model until [#795](https://github.com/arcships/dim/issues/795) lands. A reload leaves the title fields absent and `running` false, and the notices that follow correct them. The `session.create` and `session.attach` replies also carry `modelPreferences`, the preferences the Session's adopted configuration sends, derived from it and absent when it carries none; `session.summaries` items do not carry it | [Session access](contracts/session-access.md), [CLI commands](cli-commands.md); triage of [#276](https://github.com/arcships/dim/issues/276) |
+| Reading a Session: `session.attach`, then `session.history` up to a fixed head, then live `session.event`, `session.state`, `session.model.progress`; clients fold these themselves. The attach reply carries that Session's `SessionInfo`, whose `model` follows the Session's latest adopted configuration, so a client that opens a known Session takes the model from it and reads no catalog; `session.summaries` items still report the creation model until #795 lands. A reload leaves the title fields absent and `running` false, and the notices that follow correct them. The `session.create` and `session.attach` replies also carry `modelPreferences`, the preferences the Session's adopted configuration sends, derived from it and absent when it carries none; `session.summaries` items do not carry it | [Session access](contracts/session-access.md), [CLI commands](cli-commands.md); triage of #276 |
 | Broadcast notices that are not Timeline facts (`session.notice`, e.g. titles) | [Session notices](appserver/session-notices.md) |
 | Approvals and questions: `approval.request` / `cancelled` / `resolved`; a question is a pending `ask_user` call answered by `session.question.respond` | [ADR 003](../adr/003-approval-scope.md), [Questions](plugins/Questions.md) |
 | MCP App views: the document a tool declares (`session.mcp.app.widget`), a view's tool call (`session.mcp.app.call`), a view's message through `session.submit` | [MCP Apps](appserver/mcp-apps.md) |
@@ -103,7 +103,7 @@ Rows follow the sections of the [feature list](../feature-list.md), which descri
 | API-key Providers, add/edit/test/enable/disable/switch | done; removal: none in the CLI (server supports it); model-list editing: `/models` → `Edit models` and `dimcode models PROVIDER` | done, including the model list and preferences (`provider.models.*`, `provider.preferences.update`) | [Provider management](appserver/provider-management.md) |
 | Switch model | done | done | `session.model.update` |
 | Reasoning effort, fast mode | done (`/effort`, `/fast`, and ←/→ in `/models`) | — | [Model configuration](model-configuration.md) |
-| Subagent model policy | done (`/models` → Subagent models) | — | [Subagent model policy](subagent-model-policy.md), [#263](https://github.com/arcships/dim/issues/263) |
+| Subagent model policy | done (`/models` → Subagent models) | — | [Subagent model policy](subagent-model-policy.md), #263 |
 | Auxiliary models | designed server-side per owner (e.g. SessionTitle); no client UI | — | [AuxiliaryModel](appserver/auxiliary-model.md) |
 
 ### 3.2 Session management
@@ -139,8 +139,8 @@ Rows follow the sections of the [feature list](../feature-list.md), which descri
 | User questions (`ask_user`) | done (line client and terminal UIs) | none | [Questions](plugins/Questions.md) (implemented in #269, #336, #351) |
 | Todo status | out | out | [overview](overview.md) §1 |
 | Background tasks: commands and members (detail, stop one, stop all) | done | — | [Background-task list](background-task-list.md), [output](background-task-output.md), [member conversation](member-conversation.md) |
-| Background tasks: Workflow runs | done | later phase | [Workflow task view](workflow-task-view.md), [#264](https://github.com/arcships/dim/issues/264) |
-| Member transcript cards | done | — | [Member conversation](member-conversation.md) §7–9, [#263](https://github.com/arcships/dim/issues/263) |
+| Background tasks: Workflow runs | done | later phase | [Workflow task view](workflow-task-view.md), #264 |
+| Member transcript cards | done | — | [Member conversation](member-conversation.md) §7–9, #263 |
 
 ### 3.4 System management
 
@@ -150,12 +150,12 @@ Rows follow the sections of the [feature list](../feature-list.md), which descri
 | `/settings`: subagent model, auxiliary model, default multimodal model, execution shell, sandbox, prompt language | designed elsewhere, no client UI | — | overview B.1, [Modality](plugins/Modality.md) |
 | `/settings`: VS Code focus, resource monitoring, plan usage display | none | — | |
 | `/settings`: ACP Session display | done: a saved "Show ACP sessions" switch, off by default; `/resume` labels rows by creation origin | — | [AcpGateway](plugins/AcpGateway.md#a5-client-labels), [Session classification](appserver/session-classification.md) |
-| `/usage` | context usage and, for active Dim OAuth models, account usage | — | [CLI usage report](cli-commands.md#usage-report) |
+| `/usage` | context usage and, when the active model uses the managed account provider, account usage | — | [CLI usage report](cli-commands.md#usage-report) |
 | `/stats` | out | — | [overview](overview.md) App. A |
 | `/debug`, debug-log configuration | none (only the daemon's `daemon.log`) | — | [Web workspace §4.3](web-workspace.md#diagnostics-the-legacy-logging-controls) |
 | `/tui` mode switch | done | — | [Tui](plugins/Tui.md) |
-| Plugin runtimes: see, install, switch source, turn on by configuration | `/runtime` panel and typed forms (designed, [#872](https://github.com/arcships/dim/issues/872)); `dimcode runtime` | — | [CLI commands](cli-commands.md#plugin-runtimes), [RuntimeManager](plugins/RuntimeManager.md) |
-| Version and upgrade | done (upgrade dialog); `dimcode upgrade` subcommand: none | — | |
+| Plugin runtimes: see, install, switch source, turn on by configuration | `/runtime` panel and typed forms (designed, #872); `dimcode runtime` | — | [CLI commands](cli-commands.md#plugin-runtimes), [RuntimeManager](plugins/RuntimeManager.md) |
+| Version | `dimcode --version` | — | |
 | Web access (`/web`, `dimcode web`) | done | — | [Web workspace](web-workspace.md) |
 
 ## 4. Gaps and conflicts
@@ -167,7 +167,7 @@ Undesigned capabilities from §3, in feature-list order:
 3. Retrieving a queued message that has attachments: `QueuedInput` keeps only text, so the attachments are lost. Either the client refuses it, as the feature list says, or the queue keeps the attachments.
 4. A prose reference for protocol v3: the wire is defined only in `protocol.rs`, and its description is spread over the App Server README and per-feature designs.
 5. Questions in the Web workspace: it handles approvals but not `ask_user`, and web-workspace §4 does not list it as deferred.
-6. Session list project/all switch, `/debug`, the remaining `/settings` items, export inside the terminal UIs, `dimcode upgrade`.
+6. Session list project/all switch, `/debug`, the remaining `/settings` items, export inside the terminal UIs.
 
 Documents that disagree with the code or with each other:
 
@@ -181,17 +181,17 @@ Documents that disagree with the code or with each other:
 
 ## 5. This repository and Desktop
 
-Desktop lives in its own repository. This repository owns the App Server contract that Desktop uses and nothing of its UI. The rule from the Desktop triage ([#276](https://github.com/arcships/dim/issues/276)–[#281](https://github.com/arcships/dim/issues/281)) is that the App Server changes only where existing facts and mechanisms cannot back a capability; the triage answered each gap without a protocol change:
+Desktop lives in its own repository. This repository owns the App Server contract that Desktop uses and nothing of its UI. The rule from the Desktop triage (#276–#281) is that the App Server changes only where existing facts and mechanisms cannot back a capability; the triage answered each gap without a protocol change:
 
 | Desktop need | Answer |
 | --- | --- |
-| Current turn, branch head, live Session list | Derived from history and paging `session.catalog` ([#276](https://github.com/arcships/dim/issues/276)) |
-| Rename and goal on the stock daemon | Today `--session-rows` installs SessionTitle and Goal ([#277](https://github.com/arcships/dim/issues/277), #290); with [PluginManager](plugins/PluginManager.md) they are built-in plugins of the default CLI |
-| Approval outcome, pending question | `approval.resolved` (#289); a pending question is read from history ([#278](https://github.com/arcships/dim/issues/278)) |
-| Attachment read, archive, file history | Attachment path from `attachment.put`; archive is client-local; rewind is `session.fork` ([#279](https://github.com/arcships/dim/issues/279)) |
-| Branch metadata, rename, per-branch model | From `branch/*` facts; rename client-local; per-branch model not built ([#280](https://github.com/arcships/dim/issues/280)) |
-| Local tools, edit/retry, usage, subagent relations | Client-run MCP server; `session.fork` + `session.submit`; client-side usage; `collaboration/*` facts ([#281](https://github.com/arcships/dim/issues/281)) |
-| MCP App views (widget document, a view's tool call, its message) | The Session's own MCP connection through `session.mcp.app.*`; rendering and sandboxing stay in the client ([MCP Apps](appserver/mcp-apps.md), [#451](https://github.com/arcships/dim/issues/451)) |
+| Current turn, branch head, live Session list | Derived from history and paging `session.catalog` (#276) |
+| Rename and goal on the stock daemon | Today `--session-rows` installs SessionTitle and Goal (#277, #290); with [PluginManager](plugins/PluginManager.md) they are built-in plugins of the default CLI |
+| Approval outcome, pending question | `approval.resolved` (#289); a pending question is read from history (#278) |
+| Attachment read, archive, file history | Attachment path from `attachment.put`; archive is client-local; rewind is `session.fork` (#279) |
+| Branch metadata, rename, per-branch model | From `branch/*` facts; rename client-local; per-branch model not built (#280) |
+| Local tools, edit/retry, usage, subagent relations | Client-run MCP server; `session.fork` + `session.submit`; client-side usage; `collaboration/*` facts (#281) |
+| MCP App views (widget document, a view's tool call, its message) | The Session's own MCP connection through `session.mcp.app.*`; rendering and sandboxing stay in the client ([MCP Apps](appserver/mcp-apps.md), #451) |
 
 Desktop's own feature coverage and UI acceptance are tracked in its repository. A capability that this repository's contracts cannot back becomes an issue here, under the same rule.
 
@@ -209,5 +209,5 @@ flowchart LR
 2. **Web phase 2 scope**, including whether the loopback web entry may carry management methods for settings pages (web-workspace Q2), and whether Questions is required in the Web workspace.
 3. **Which §4 gaps get designs**, and in which milestone: `/timeline` and message actions, `/queue`, queued attachments.
 4. **A protocol v3 reference** (§4 item 4): write one, or keep the code as the reference.
-5. **Milestones for the open client issues**: [#263](https://github.com/arcships/dim/issues/263) (member transcript cards, subagent model policy runtime), [#264](https://github.com/arcships/dim/issues/264) (Workflow view), [#386](https://github.com/arcships/dim/issues/386) (UI events toward the agent).
+5. **Milestones for the open client issues**: #263 (member transcript cards, subagent model policy runtime), #264 (Workflow view), #386 (UI events toward the agent).
 6. **Owner of the client lane** in the roadmap.

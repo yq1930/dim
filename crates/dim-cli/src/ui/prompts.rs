@@ -103,15 +103,6 @@ pub enum Effect {
     Close,
     Fork,
     Exit,
-    /// Leave and start the updated CLI on this session; `confirmed` once a
-    /// busy session's confirmation said so.
-    Restart {
-        confirmed: bool,
-    },
-    /// Install the offered version.
-    UpgradeInstall(crate::update::Install),
-    /// Never offer this version again.
-    UpgradeSkip(String),
     /// Answer an approval request.
     Approval {
         request_id: String,
@@ -223,8 +214,6 @@ pub enum Effect {
     OauthPaste(String),
     /// A signed-in provider: close the panel and offer its models.
     Connected(String),
-    /// Open the `/models` picker in place of this panel.
-    OpenModels,
     /// Sign this described account out; the host reports its state again.
     Logout(crate::model::session::AccountTarget),
     /// Read this account's state; the host reports it back.
@@ -310,39 +299,18 @@ impl ExitReason {
 #[derive(Debug, Clone)]
 pub struct ExitConfirm {
     pub reason: ExitReason,
-    /// Leaving restarts onto the updated CLI instead of exiting.
-    pub restart: bool,
     /// 0 = exit, 1 = stay (the default).
     pub focused: usize,
 }
 
 impl ExitConfirm {
     pub fn new(reason: ExitReason) -> Self {
-        Self {
-            reason,
-            restart: false,
-            focused: 1,
-        }
-    }
-
-    pub fn restart(reason: ExitReason) -> Self {
-        Self {
-            restart: true,
-            ..Self::new(reason)
-        }
-    }
-
-    fn leave(&self) -> Effect {
-        if self.restart {
-            Effect::Restart { confirmed: true }
-        } else {
-            Effect::Exit
-        }
+        Self { reason, focused: 1 }
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> Effect {
         match key.code {
-            KeyCode::Char('y') | KeyCode::Char('Y') if plain(key) => self.leave(),
+            KeyCode::Char('y') | KeyCode::Char('Y') if plain(key) => Effect::Exit,
             KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc if plain(key) => Effect::Close,
             KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab => {
                 self.focused = 1 - self.focused;
@@ -350,7 +318,7 @@ impl ExitConfirm {
             }
             KeyCode::Enter => {
                 if self.focused == 0 {
-                    self.leave()
+                    Effect::Exit
                 } else {
                     Effect::Close
                 }
@@ -360,25 +328,12 @@ impl ExitConfirm {
     }
 
     pub fn render(&self, width: usize, p: &Palette) -> Vec<String> {
-        let (title, leave, hint) = if self.restart {
-            (
-                t("Restart dimcode?"),
-                t("Restart"),
-                t("y restart · n stay · ←→ move · enter confirm"),
-            )
-        } else {
-            (
-                t("Exit dimcode?"),
-                t("Exit"),
-                t("y exit · n stay · ←→ move · enter confirm"),
-            )
-        };
         confirm_panel(
-            title,
+            t("Exit dimcode?"),
             &[self.reason.text().to_owned()],
-            &[leave.to_owned(), t("Stay").to_owned()],
+            &[t("Exit").to_owned(), t("Stay").to_owned()],
             self.focused,
-            hint,
+            t("y exit · n stay · ←→ move · enter confirm"),
             width,
             p,
         )

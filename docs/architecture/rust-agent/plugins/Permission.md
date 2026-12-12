@@ -177,7 +177,7 @@ candidate result or permission decision is cached. The worktree design owns Git 
 
 ### Write targets without the facts
 
-Decision for [#294](https://github.com/arcships/dim/issues/294): with Workspace read/write
+Decision for #294: with Workspace read/write
 file access, a `write_filesystem` call passes the file gate only when the
 facts say its resolved `path` is inside the Session workspace. Every outside
 write asks for approval for that call, including a model write to a host-owned
@@ -363,7 +363,7 @@ or `session.history`. `approval/request` → `approval.request`, also replayed o
 attach for pending requests; `approval/cancelled` → `approval.cancelled`;
 `approval/respond` → `approval.resolved {sessionId, branchId, requestId, decision}`
 (protocol v3 only: the v1 and v2 notification sets are frozen,
-[#278](https://github.com/arcships/dim/issues/278)).
+#278).
 `approval/respond` is the command, so every committed response is projected.
 Approval accepts the first one it consumes in sequence order: the first
 `approval.resolved` per `requestId` carries the accepted decision, a later one

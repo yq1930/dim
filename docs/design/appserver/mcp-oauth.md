@@ -1,7 +1,7 @@
 # MCP OAuth
 
-Status: Implemented on the daemon side (maintainer review on [#111](https://github.com/arcships/dim/pull/111)) and in the native CLI (§13). Roadmap item F4
-([#75](https://github.com/arcships/dim/issues/75)). Overview:
+Status: Implemented on the daemon side (maintainer review on #111) and in the native CLI (§13). Roadmap item F4
+(#75). Overview:
 [Appendix B.2, Mcp row](../overview.md#b2-app-server-process-plugins). Phase: P2. Language: Rust.
 Scope: inside the existing Mcp process plugin ([ADR 002](../../adr/002-plugin-scope.md)). Basis:
 MCP specification revision **2026-07-28**, the current revision
@@ -36,7 +36,7 @@ flow, and the gaps rmcp leaves, three of them MUSTs of the specification (Append
 | rmcp 3.5.0, feature `auth` (`src/transport/auth.rs`) | The `auth` module covers metadata discovery, DCR and CIMD client selection, PKCE and `state`, code exchange with `resource` and `iss`, and refresh with rotation. The `CredentialStore` and `StateStore` traits are pluggable. It shares the reqwest 0.13 already used by the transport | The protocol engine; gaps in Appendix A |
 | Claude Code (`/mcp`, `claude mcp login`, [docs](https://code.claude.com/docs/en/mcp)) | The `oauth` object in `.mcp.json`: `clientId`, `callbackPort`, `authServerMetadataUrl`, `scopes`. Redirect `http://localhost:PORT/callback`; a switch to `127.0.0.1` broke servers that match the registered URI exactly and was reverted. Paste the callback URL when the redirect fails. The client secret is kept out of config. Refresh, then retry once, on `401` | The `oauth` field names and types, the redirect form, the paste fallback, the secret outside config |
 | MCP TypeScript and Python SDKs (`OAuthClientProvider`, `TokenStorage`) | Storage and redirect handling are injected by the host. Credentials carry an issuer stamp and are discarded on mismatch. `invalid_client` clears the registration and `invalid_grant` clears the tokens | Owner-supplied storage, issuer binding, clearing rules |
-| Dim account login (`account.login.browser.begin/complete`, `managed_oauth.rs`, `dim-cli/src/login.rs`) | The daemon returns `{attemptId, authorizationUrl, expiresAt}`. The client sends back the pasted callback URL, read with hidden input. Tokens live in `auth.json` under the home root, through a FileStorage lease with atomic 0600 replace | The attempt shape, paste input, the storage pattern |
+| Managed provider browser login (`account.login.browser.begin/complete`, `dim-cli/src/login.rs`) | The daemon returns `{attemptId, authorizationUrl, expiresAt}`. The client sends back the pasted callback URL, read with hidden input. Tokens live in `auth.json` under the home root, through a FileStorage lease with atomic 0600 replace | The attempt shape, paste input, the storage pattern |
 
 ## 3. Structure
 
@@ -490,7 +490,7 @@ entry's `id` is `<plugin id>:<server>`, as `mcp.catalog` lists it
 | `mcp.auth.cancel` | `{attemptId}` | `{}` | Closes only the named current attempt; it does not sign out an existing grant. A sent exchange still settles under §7, revoking any tokens it can no longer publish. An already published grant is not undone |
 | `mcp.auth.logout` | `{source, id, cwd?}` | `{revoked: boolean}` | Allowed for disabled entries and for remote entries that no longer use OAuth. No record: `{revoked: false}` |
 
-Per-call progress (C1, PR [#83](https://github.com/arcships/dim/pull/83)) is not needed:
+Per-call progress (C1, PR #83) is not needed:
 `start` returns the URL directly, and nothing completes an attempt in the background.
 
 ### 9.2 Additions to existing replies

@@ -1,8 +1,8 @@
 # SessionStore title metadata
 
-Status: Implemented in roadmap item S5b ([#60](https://github.com/arcships/dim/issues/60),
-[#96](https://github.com/arcships/dim/pull/96)), after C6 ([#49](https://github.com/arcships/dim/issues/49),
-[#85](https://github.com/arcships/dim/pull/85)); the implementation follows this design. Review refined when a write
+Status: Implemented in roadmap item S5b (#60,
+#96), after C6 (#49,
+#85); the implementation follows this design. Review refined when a write
 is admitted and how unload settles it (§6, D14). Requirement: [SessionTitle](../plugins/SessionTitle.md) §2, §4 and
 [A.2](../plugins/SessionTitle.md#a2-depended-on-shapes-owners-define-them). Overview:
 [Appendix B.2](../overview.md#b2-app-server-process-plugins), SessionStore and Rpc rows. Scope:
@@ -277,7 +277,7 @@ after the upgrade commits (S5a's log line, with the version the store came from)
 | Reload | A consuming row reloads with SessionStore. SessionStore reloads only with SqliteStorage, so no directory part that never reloads is needed, unlike `sessions`, whose index reloads with Settings ([sessions D1](sessions-service.md#3-decisions)) |
 | Missing provider | A daemon without a native store has no SessionStore, so a row that injects `sessionMetadata` stays Pending under the existing rules; native Sessions continue |
 
-This uses only the existing catalog and `HostDispatch` mechanisms ([#4](https://github.com/arcships/dim/issues/4)
+This uses only the existing catalog and `HostDispatch` mechanisms (#4
 named-service rules). S5b leaves nothing for C4 or S4 to add; S4's own named auxiliary binding is a separate
 SessionTitle gate.
 

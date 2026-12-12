@@ -1,146 +1,35 @@
-<div align="center">
+# Lacus
 
-<img src="docs/design/assets/dimagent-banner.png" alt="DimAgent logo above a green wave of light" width="760">
+Lacus 是一个面向 macOS 的本地编程助手。你可以按工作区管理会话，查看代码变更，运行终端命令，并通过 MCP 和插件扩展工具。桌面端、终端界面和 ACP 客户端共用 Rust App Server。
 
-# Dim
+## 本地开发
 
-**Dim is a paradigm for general-purpose agents that grow into the environments they inhabit.**
-
-[![Rust toolchain 1.98.1](https://img.shields.io/badge/Rust-1.98.1-93450a.svg?logo=rust)](rust-toolchain.toml) [![npm alpha version](https://img.shields.io/npm/v/dimcode-alpha/alpha.svg?label=npm%20alpha)](https://www.npmjs.com/package/dimcode-alpha?activeTab=versions) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
-</div>
-
-An event-driven Timeline connects what an agent senses to what it does next. The runtime is built entirely from plugins. A plugin written in Rust, TypeScript or Python can give the agent a new way to act and the vocabulary to understand when to use it.
-
-In the Rust alpha, you can ask Dim to write a TypeScript tool for itself in a session with permission to do so. Once the plugin loads, Dim can call the tool on its next model request, edit the implementation and reload it in the same session. [Plugin authoring inside Dim](runtime/plugins/plugin-authoring/skills/plugin-authoring/SKILL.md)
-
-## Install
-
-Install the **Rust alpha** from `dimcode-alpha` and launch it with `dima`. We plan to ship the Rust implementation through the existing `dimcode` npm package and its `dim` command. Today that package distributes the earlier TypeScript CLI.
-
-With Node.js `^22.19.0 || >=23.11.0` and npm optional dependencies enabled, run this from a repository you want to explore:
+使用 `rust-toolchain.toml` 指定的 Rust 工具链。开发脚本 `./dev` 使用独立的数据目录。传入自己的模型配置文件即可启动终端界面。
 
 ```sh
-npm install -g dimcode-alpha@alpha
-dima
+./dev help
+./dev --model-config /path/to/models.json
+./dev stop
 ```
 
-Sign in with `/login` or select a configured model with `/models`. Type `ls` in the chat and press Enter. In this session Dim asks to run `ls -la` in `runtime/plugins`. Choosing **Allow once** lets it list the three plugin directories.
+如需登录 Lacus 账户，在编译前通过环境变量 `LACUS_ACCOUNT_URL` 指定账户服务地址。账户用于登录和查看用量，模型提供商需要另行配置。请勿将服务地址或凭据提交到仓库。
 
-<img src="docs/design/assets/cli-ls.gif" alt="A user sends ls in Dim chat, approves one directory listing, and gets goal, plugin-authoring and workflow." width="760">
-
-For a read-only investigation, start `dima --permission read-only` in the [retry example workspace](xtask/scenario-eval/timeline-branches/sibling-relay/workspace) and ask:
-
-> Read src/retry.py to see what happens when every attempt fails. Open a branch to read tests/test_retry.py. Does the existing test cover that case?
-
-Use `/lines` to follow either investigation. To inspect the events that connect them, see [Timeline export](docs/design/appserver/timeline-export.md).
-
-**Safety.** Read-only mode allows workspace reads and refuses agent file writes and shell commands. Process isolation is configured separately. Plugins, hooks and MCP servers can execute code when enabled. Project-supplied entries start disabled until you enable them locally. [Permission controls](docs/design/cli-commands.md#permission-controls) · [Plugin and command trust](docs/adr/003-approval-scope.md)
-
-## How Dim adapts
-
-- **Grow across languages.** A Python plugin can provide a service that a TypeScript or Rust part calls by name. The service contract stays the same when its implementation changes. [How Dim uses rutis](docs/design/rutis-usage.md) · [TypeScript authoring guide](docs/typescript-plugin-authoring.md)
-- **Let events drive behavior.** Each branch commits facts to its Timeline in sequence. Subscribed parts act on those facts and record the outcome, so a later part can pick up where the first left off. On restart, a part can recover its state without repeating a past action. [Timeline](docs/architecture/rust-agent/time-bus.md) · [Event flows](docs/architecture/rust-agent/event-driven-flows.md)
-- **Discover what the environment means.** A plugin can introduce an action, describe when to use it, and register a guide entry for the signals it sends. Each branch adopts its own tool declarations. An input guide explains the eight channels of model-facing text, including how to distinguish an operator’s instruction from a reading or a tool result. A plugin can also record an event for another part to consume without putting it in the model’s context. [Tool declarations](docs/architecture/rust-agent/plugins/ToolRegistry.md) · [Model-facing text](docs/design/model-prompts.md) · [Event contract](docs/design/plugin-contract.md#51-timeline-facts)
-- **Follow two leads as one agent.** A child branch inherits the parent’s history through a specific event. From there each line builds and compacts its own model context. Parent and child share a workspace and can exchange findings while they work. [Branch design](docs/design/timeline-branches.md)
-
-## Clients, tools and model protocols
-
-The Rust harness can be embedded as a library. The App Server hosts it with persistence and workspace tools, and exposes sessions to clients. The terminal CLI is one such client. [Architecture](docs/architecture/README.md) · [Harness foundation](docs/adr/001-harness-foundation.md)
-
-| Entry point | What it connects |
-| --- | --- |
-| Native CLI and Web | The CLI keeps output in terminal scrollback. Open `/web` for the Web workspace, `/resume` to reconnect to a saved session, or use `dima --prompt TEXT` for a single turn. [CLI contract](crates/dim-cli/README.md) · [Web workspace](docs/design/web-workspace.md) |
-| Agent Client Protocol (ACP) | ACP clients such as acpx can launch `dima acp` over stdio. The gateway connects to the local App Server and handles protocol I/O, session projection and reconnection. Model selection and managed login depend on the daemon’s capabilities. [ACP implementation](docs/design/acp-gateway-implementation.md) · [Client acceptance, including Lody](docs/design/acp-gateway-acceptance.md) |
-| Model Context Protocol (MCP) | MCP servers supply tools alongside native tools. Servers supplied by an ACP client are scoped to its session and their configuration is discarded afterwards. Older daemons without this capability ignore the list. The gateway supports one workspace root. [Session-scoped MCP](docs/design/plugins/TemporaryMcp.md) · [MCP OAuth](docs/design/appserver/mcp-oauth.md) |
-| Model providers | Aimux connects the harness to OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini GenerateContent and compatible chat endpoints. The optional Dim account plugin supplies managed login. [Model host](crates/dim-agent-aimux/README.md) · [Dim account plugin](crates/dim-oauth/README.md) |
-
-An ACP client can also start a source-built binary with an explicit home and model configuration:
+前端使用 `.node-version` 指定的 Node.js，在仓库根目录运行以下命令。
 
 ```sh
-./target/debug/dimcode acp \
-  --home /absolute/path/to/isolated-home \
-  --model-config /absolute/path/to/model.json
+npm ci --prefix web
+npm run build --prefix web
+npm test --prefix web
 ```
 
-## API-key setup
+## 构建桌面端
 
-For Bash, from a source checkout:
+在 Apple Silicon Mac 上安装 Xcode 命令行工具、Rust、Node.js 和 Python 3。确保 `master` 工作区干净、与 `origin/master` 一致，并已设置 `LACUS_ACCOUNT_URL`。在仓库根目录运行 `node scripts/build-macos-app.mjs`，产物位于 `dist/macos/Lacus.app`。应用内含 Web 界面、命令行工具、默认插件和供 SSH 连接使用的 Linux 后端。
 
-```sh
-mkdir -p .dev
-cp crates/dim-agent-aimux/examples/openai.json .dev/model.json
-export OPENAI_API_KEY=your-key
-```
+## 文档与许可
 
-In `.dev/model.json`, set the provider endpoint and credential environment-variable name. Set both `defaultModel.modelId` and the corresponding model entry’s `id` to a model your account can use. Start the installed alpha with that configuration:
+- [开发环境](docs/architecture/build.md) · [本地开发与账户配置](docs/architecture/development.md)
+- [功能清单](docs/feature-list.md) · [命令行](docs/zh/design/cli-commands.md) · [插件开发](docs/typescript-plugin-authoring.md)
+- [架构](docs/architecture/README.md) · [文档索引](docs/INDEX.md)
 
-```sh
-dima --model-config "$PWD/.dev/model.json" --permission read-only
-```
-
-The alpha keeps its state in `~/.dimcode-alpha` and can coexist with the earlier CLI. Non-alpha Rust builds use `~/.dimcode` by default. Sessions and account files are not automatically migrated. API-key providers work independently of the account plugin. [Alpha package and platform details](npm/README.alpha.md) · [App Server](crates/dim-app-server/README.md)
-
-## Daily development
-
-Install Rust through rustup. Cargo selects the version pinned in `rust-toolchain.toml`. The native API-key build needs no Node or pnpm. Run the following from the repository root. [Build prerequisites](docs/architecture/build.md)
-
-```sh
-./dev --model-config "$PWD/.dev/model.json"
-```
-
-To use the same configuration on later runs, copy `.env.example` to the ignored `.env.dev` and set `DIMCODE_MODEL_CONFIG` to the absolute JSON path. Leave `DIMCODE_PROVIDER` and `DIMCODE_MODEL` unset to use its default, or set both to select a catalog entry. The launcher rebuilds the native executable, restarts the development daemon and retains sessions under `~/.dimcode-dev`. Use `DIMCODE_HOME` or `--home` for another isolated home and `--cwd` for another workspace. [Development contract](docs/architecture/development.md)
-
-```sh
-./dev --prompt "Explain this project"  # run one turn, then detach
-./dev --resume SESSION_ID             # reconnect to the saved session
-./dev restart                         # rebuild and restart
-./dev stop                            # stop without building
-./dev web                             # serve the Web workspace until Ctrl+C
-./dev check                           # run formatting and compilation checks
-```
-
-To build without the launcher:
-
-```sh
-cargo build --locked -p dimcode
-./target/debug/dimcode --home /absolute/path/to/isolated-home \
-  --model-config "$PWD/.dev/model.json"
-```
-
-The CLI also accepts redirected stdin for a single turn. Ctrl+C during a turn requests a stop and waits for it to settle. At idle, Ctrl+C or EOF detaches. Empty approval answers deny the action, and a noninteractive run that needs approval exits with a nonzero status. `dimcode --help` and `--version` work without starting a daemon.
-
-### Workspace
-
-For an Apple Silicon macOS desktop application, run `node scripts/build-macos-app.mjs` on macOS 14 or later with `LACUS_ACCOUNT_URL` set to the Lacus account service. It builds `dist/macos/Lacus.app`, which carries the local backend and opens the Web workspace in a native window. See the [desktop build and data-directory guide](desktop/README.md).
-
-| Code | Responsibility |
-| --- | --- |
-| [Runtime](crates/dim-agent-runtime), [types](crates/dim-agent-types), [capabilities](crates/dim-agent-capabilities) | Agent and session lifecycles, Timelines, event contracts, input, model execution, permissions and branches |
-| [App Server](crates/dim-app-server), [client](crates/dim-client), [ACP gateway](crates/dim-acp) | Session hosting, persistence, RPC transport, product events, questions and protocol adapters |
-| [dimcode](crates/dimcode), [native CLI](crates/dim-cli), [npm](npm/) | One executable for the CLI and its `app-server` subcommand, plus platform packaging and command aliases |
-| [Model host](crates/dim-agent-aimux), [Dim account](crates/dim-oauth), [Lacus account](crates/lacus-account) | Model protocols and account-enabled builds. Account OAuth client IDs, or the Lacus account service's URL, are supplied at build time |
-| [Tests](tests/), [xtask](xtask/) | Extension and integration flows, architecture boundary checks, generated graphs and measurements |
-
-### Verify
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo run --locked -p xtask -- check
-node --test scripts/*.test.mjs
-```
-
-Public source verification uses local HTTP fixtures for model flows. For standalone binaries, `node scripts/build-all.mjs` builds the release targets or accepts a single target such as `--target darwin-arm64`. The resulting `dist/dimcode-<platform>` executable includes the App Server. Web assets can be installed separately or compiled in with the `embedded-web` Cargo feature. Cross-compiling the script’s Linux and Windows targets requires Zig, `cargo-zigbuild` and the corresponding Rust target. GitHub-hosted runners build the draft GitHub Releases. [Build environment](docs/architecture/build.md) · [Release packaging and cross-compilation](docs/release/README.md) · [Release procedure](.agents/skills/dim-release/SKILL.md) · [Documentation index](docs/INDEX.md)
-
-## Third-party components and licenses
-
-Dim’s original source is licensed under [MIT](LICENSE). The distribution retains upstream licenses and copyright notices. [Distribution notices](NOTICE)
-
-| Component | Use and attribution |
-| --- | --- |
-| rutis | Plugin loading, named services and cross-language bindings. [Dim’s rutis integration](docs/design/rutis-usage.md) |
-| Aimux | Vendored model protocol implementations, distributed under MIT. [Pinned source](vendor/aimux/SOURCE.md) · [Local patches](vendor/aimux/PATCHES.md) · [License](vendor/aimux/LICENSE) |
-| grok-build and Ratatui | The native terminal uses components from xAI’s grok-build, including its Ratatui-derived inline terminal. The distribution carries the Apache-2.0 license and upstream attributions under `licenses/grok-build/`. [Source and revision](vendor/grok-build/SOURCE.md) · [Notices](vendor/grok-build/NOTICE) |
-| Rust, Web and plugin dependencies | Native archives include `licenses/RUST-THIRD-PARTY-NOTICES.txt` and `licenses/aimux/`. The Web workspace ships `THIRD-PARTY-NOTICES.txt`, including the SIL Open Font License for Geist and Geist Mono. Bundled TypeScript plugins retain their npm license files. [Full inventory](NOTICE) |
+Lacus 派生自 arcships 以 MIT 许可证发布的源码。版权与第三方声明见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。

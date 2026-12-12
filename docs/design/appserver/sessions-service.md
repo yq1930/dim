@@ -1,10 +1,10 @@
 # Agents `sessions` service
 
-Status: Implemented in S2 ([#98](https://github.com/arcships/dim/pull/98)); `sessions.delete` (§6.8) was added once S5c
-([#97](https://github.com/arcships/dim/pull/97)) had merged. Informed by a spike (§2); the changes made during
-implementation are in §17. Roadmap item S2 ([#62](https://github.com/arcships/dim/issues/62)), after C2
-([#48](https://github.com/arcships/dim/issues/48), merged) and S1 ([#58](https://github.com/arcships/dim/issues/58),
-merged in [#94](https://github.com/arcships/dim/pull/94)). Contract:
+Status: Implemented in S2 (#98); `sessions.delete` (§6.8) was added once S5c
+(#97) had merged. Informed by a spike (§2); the changes made during
+implementation are in §17. Roadmap item S2 (#62), after C2
+(#48, merged) and S1 (#58,
+merged in #94). Contract:
 [session access A.1](../contracts/session-access.md#a1-the-sessions-service). Overview:
 [Appendix B.2](../overview.md#b2-app-server-process-plugins), Agents row. Scope: [ADR 002](../../adr/002-plugin-scope.md)
 process scope, inside the existing Agents plugin. Consumers: [Scheduler](../plugins/Scheduler.md) (P6) and
@@ -46,7 +46,7 @@ Each one maps onto Agents' existing Session creation and admission (`AgentIndex`
 - **Withdraw.** `withdraw` forwards to S1's branch withdrawal service. S1 owns the semantics; a deletion replies once
   `input/deleted` is published, as `input` does.
 - **Lifecycle.** Agents owns launched Sessions like any other Session; `sessions` neither closes nor unloads them.
-  Loaded Sessions accumulated (§2, finding 6) until idle unload ([#126](https://github.com/arcships/dim/issues/126)):
+  Loaded Sessions accumulated (§2, finding 6) until idle unload (#126):
   Agents now unloads a Session that no lease has held for the grace period, and the next call restores it (§8.6).
   Stored Sessions accumulate too, so a consumer deletes each run's Session when it drops the run's record, through
   `sessions.delete`, which forwards to S5c's delete (§6.8, §8.7).
@@ -66,7 +66,7 @@ The throwaway tests and measurements were deleted; nothing from them is committe
 | 3 | Can `idle` return before a just-written input runs? | Code: `TimelineContext::idle` waits for Loop `Idle`, no pending publication and dispatch at the tail. InputQueue applies an input, and Loop starts a turn, while the preceding event is being dispatched. Test, 40 runs: three Queue inputs, then `idle` | No. Every input is consumed and followed by `turn/end` at or before the cutoff. `idle` on an idle branch returns the same cutoff at once. An Append input is applied but not consumed at the cutoff | `idle` is the facade call, raced only against close and reload (§6.4) |
 | 4 | What does a pending approval do to `idle`? | Test: a non-interactive workspace-write Session whose model calls `exec` | `approval/request` is written and `idle` has not returned after 500 ms. `stop` ends the turn and `idle` returns; `exec` never ran. Nothing reads `interactive` for approvals | Approvals keep `idle` open; callers bound a run with `stop` (§6.4) |
 | 5 | How does a TypeScript consumer reach a Rust service? | The `pluginFiles` precedent and the rutis 0.10 sources | A `dyn HostDispatch` at `host_key(name)` plus `ServiceCatalog::register_shared(name)` is visible to JavaScript rows. `HostDispatch::invoke(method, args)` carries no caller identity. The JavaScript plugin API has only `inject`, a hard dependency with no per-use lookup. rutis 0.10 does not carry a JavaScript `AbortSignal` into a Rust call ([App Server README](../../../crates/dim-app-server/README.md#trusted-plugin-storage)) | `sessions` comes from the directory part (§5). "Source fixed by Agents" leaves A.1. Cancellation from JavaScript is raised to C4 (§14) |
-| 6 | What does a loaded Session cost? | `xtask measure`, release build, mock model, Apple M4 | About 300 KB of Rust allocations and 43 Tokio tasks per loaded idle Session. Mean creation time is 1.5 ms with 10 Sessions loaded, 4.0 ms with 100 and 57 ms with 1000. The App Server never unloads idle Sessions ([#57](https://github.com/arcships/dim/issues/57)) | Launched Sessions accumulate until restart; idle unload is raised as a follow-up (§8.6) |
+| 6 | What does a loaded Session cost? | `xtask measure`, release build, mock model, Apple M4 | About 300 KB of Rust allocations and 43 Tokio tasks per loaded idle Session. Mean creation time is 1.5 ms with 10 Sessions loaded, 4.0 ms with 100 and 57 ms with 1000. The App Server never unloads idle Sessions (#57) | Launched Sessions accumulate until restart; idle unload is raised as a follow-up (§8.6) |
 | 7 | When can readers see an input? | Code: `Session::input` returns at commit, before publication; protocol v3 `session.submit` waits for publication | A caller that reads right after `Session::input` can miss its own input | `input` replies after publication, and `lookup` waits for pending publication first (§6.2, §6.3) |
 | 8 | Where does lookup by `submissionId` live? | Code | Only in Rpc: `session.input_lookup` scans the published pages, O(n) | Agents owns one lookup and Rpc calls it (§6.3) |
 
@@ -89,7 +89,7 @@ the contract refinements in §12.
 | D10 | `idle` is the facade's `Session::idle`, and S2 keeps today's behaviour: while an approval is pending, `idle` keeps waiting, and the caller ends the wait with `stop`. It takes no timeout | A "blocked" status, deciding in S2 what happens to asks in non-interactive Sessions (for example denying them), or `idle {timeoutMs}` | How asks in a non-interactive Session are handled is Approval's decision, tied to the Questions redesign. It is not designed yet, and S2 presumes no outcome: `idle` follows the turn however Approval settles it. Callers already own their deadlines and end runs with `stop` |
 | D11 | `history` pages the branch's own events with `after`, `limit` and a fixed `through`, as `AgentEvent` records | One reply with the whole history, ancestors included | That reply has no size bound across the bridge. Each branch numbers its own sequences, so one cursor cannot page across ancestors. Launched Sessions are read on `main`, which has no ancestors |
 | D12 | `sessions` has no `close` or `release`; Agents owns launched Sessions | Closing a run's Session when the caller is done; counting releases | Closing ends the Session for every user of it (design rules §4 rule 8: detaching is not closing). Unloading is a host decision, and it must cover client Sessions too (§8.6) |
-| D13 | No `sessions.fork` | Adding one with S2 | It has no consumer. S5c owns creation from a cut (`AgentIndex::fork`, [#97](https://github.com/arcships/dim/pull/97)) |
+| D13 | No `sessions.fork` | Adding one with S2 | It has no consumer. S5c owns creation from a cut (`AgentIndex::fork`, #97) |
 | D14 | The consumer that launched a Session deletes it when it drops the last record that names it, through `sessions.delete`, which forwards to S5c's `AgentIndex::delete` (§8.7) | The user cleans up by hand; deleting the Session when its run ends | One job every five minutes adds about 288 Sessions a day to every client's list, and once a run record expires nothing ties its Session to the job. A run must stay readable while its record exists. The consumer's run retention (Scheduler A8, Workflow A9) already decides how long that is, so Sessions are bounded by it and none is left that no record names |
 
 ## 4. Structure
@@ -282,7 +282,7 @@ field of the input itself; no other record holds it ([below](#where-the-submissi
 
 #### Where the submission identity lives
 
-Status: decided for [#32](https://github.com/arcships/dim/issues/32): `submission_id` stays a field of
+Status: decided for #32: `submission_id` stays a field of
 `input/message`, and nothing else records it. Checked against main at `bb4028d`. The native format stays v18
 ([format decision](native-storage-format.md#32-格式决定)).
 
@@ -298,8 +298,8 @@ recovery from it:
 | The branch Timeline ([core/timeline.rs](../../../crates/dim-agent-runtime/src/core/timeline.rs)), through `Session::input` and `Session::lookup` (`sessions.input`, `sessions.lookup`, Rpc's `session.submit` and `session.input_lookup`) | — | Accepts each id once per branch; `accepted`, `unknown` or `ambiguous` for lookup |
 | Goal parts ([crates/dim-goal](../../../crates/dim-goal)) | `goal:<uuid>`, through `TreeCommands::input` | Nothing |
 | Workflow ([engine.ts](../../../runtime/plugins/workflow/engine.ts)) | `workflow:<uuid>` for each stage input and report, stored in its run file before the write | A retry, by the same or a replacement generation, resubmits the same id and settles from the reply |
-| Scheduler ([A.5](../plugins/Scheduler.md#a5-timeline-and-capability-mechanics); runtime in draft [#317](https://github.com/arcships/dim/pull/317)) | `scheduler:<run_id>` and `scheduler-report:<run_id>` | `submitted` or `lost`, never a second write; a report is never written twice |
-| `dimcode` and the Rust TUI ([#312](https://github.com/arcships/dim/pull/312)) | A new UUID for each submit | Nothing yet: an uncertain submit is reported to the user, not looked up |
+| Scheduler ([A.5](../plugins/Scheduler.md#a5-timeline-and-capability-mechanics); runtime in draft #317) | `scheduler:<run_id>` and `scheduler-report:<run_id>` | `submitted` or `lost`, never a second write; a report is never written twice |
+| `dimcode` and the Rust TUI (#312) | A new UUID for each submit | Nothing yet: an uncertain submit is reported to the user, not looked up |
 | S5c fork ([§6.6](session-deletion-and-fork.md#66-identity-provenance-and-paths)) | Copies it with the event | — (lookup on the fork finds copied inputs) |
 | InputQueue, Loop, the history projection, Goal's fold, the model | — | Never read it |
 
@@ -527,7 +527,7 @@ own work, not a `sessions` rule.
 
 ### 8.5 Delete (S5c)
 
-A delete ([#97](https://github.com/arcships/dim/pull/97)), by a client through `session.delete` or by a process plugin
+A delete (#97), by a client through `session.delete` or by a process plugin
 through `sessions.delete` (§6.8), takes the Session's admission gate and closes it. Calls in flight on that Session,
 `idle` included, end `session_closed`, and so do later calls. A launch whose starter was
 deleted fails `session_closed`. A launched Session whose starter is deleted keeps running.
@@ -543,13 +543,13 @@ roughly 86 MB of allocations and 12,000 tasks, and each later creation is slower
 - **Scope.** It applies to every Session, not only launched ones.
 - **Open questions it owns.** Those #57 left open: whether detached work blocks the unload, and when to check (when
   the last lease drops, and when a Session without leases becomes idle).
-- **Dependency order.** S2, then idle unload (Agents lane, [#126](https://github.com/arcships/dim/issues/126); it
+- **Dependency order.** S2, then idle unload (Agents lane, #126; it
   reopens S3/#57 with this measurement), then Scheduler's `create`-mode jobs at volume (P6).
 
 S2 needs no change for it. Every call holds a lease, `sessions` keeps no state in a loaded Session, and an `idle` wait
 ends at the first idle point, so a stale wait never pins a Session past it.
 
-The design is [Idle Session unload](idle-unload.md), implemented in [#331](https://github.com/arcships/dim/pull/331).
+The design is [Idle Session unload](idle-unload.md), implemented in #331.
 It narrows the relation bullet above: an open Collaboration request holds its member, a relation alone does not (its
 D2).
 
@@ -572,14 +572,14 @@ job every five minutes adds about 288 a day. So the consumers delete them (D14):
   the fork, so it stays until the user deletes it.
 - **Left to the user.** A Session left by a lost `launch` reply (§6.1) is named by no record. The user removes it
   with the CLI's cleanup by age or count, composed from `session.summaries` and `session.delete` (S5c §5.1; F6,
-  [#77](https://github.com/arcships/dim/issues/77)).
+  #77).
 - **Method.** `sessions.delete {sessionId}` → `{}` forwards to S5c's `AgentIndex::delete`
-  ([#97](https://github.com/arcships/dim/pull/97)): admission gate, close, then the Session's rows and files (§6.8).
+  (#97): admission gate, close, then the Session's rows and files (§6.8).
   S5c's `session.delete` is an Rpc built-in, which a process plugin cannot call. Like every `sessions` method it
   carries no caller identity, so it does not check that the caller launched the Session (§11).
 - **Dependency order.** S5c's `AgentIndex::delete`, then `sessions.delete` in the Agents lane (§6.8), added with its
   A.1 row once S5c and S2 had both merged (nothing was stubbed, roadmap §3.6). The consumers' deletes come next (P6
-  [#70](https://github.com/arcships/dim/issues/70), P7 [#71](https://github.com/arcships/dim/issues/71)).
+  #70, P7 #71).
 
 ## 9. Errors
 
@@ -690,9 +690,9 @@ contract proposal is needed.
 
 ## 14. Requirements raised to mechanism owners
 
-### 14.1 S1, InputQueue withdrawal (eric8810, [#58](https://github.com/arcships/dim/issues/58))
+### 14.1 S1, InputQueue withdrawal (eric8810, #58)
 
-Delivered in [#94](https://github.com/arcships/dim/pull/94) as `InputQueue::withdraw(InputWithdrawData { input_id,
+Delivered in #94 as `InputQueue::withdraw(InputWithdrawData { input_id,
 reason }, steer: Option<InputMessageData>) -> Result<(Withdrawal, Option<Arc<AgentEvent>>)>`, with
 `Withdrawal::{Deleted { sequence }, NotHeld}`. It replies once its decision is written, and fails `InvalidInput` (its own
 checks) or `Reloading` (InputQueue unloaded after the append). `sessions` passes no `steer`. The table is the request as
@@ -704,9 +704,9 @@ it was raised; §17 lists what S2 adapted.
 | Existing mechanisms considered | Writing `input/withdraw` from Agents: Agents would have to wait for and interpret InputQueue's result (§4 rules 1 and 7). `session.input.withdraw` through `sessionMethods`: a client method, not reachable from a process plugin without a connection |
 | Generic capability | A branch-scoped public service (a `PublicService` whose name is registered in the branch group) reachable from outside the branch through `Session::service`, with `withdraw(input_id, reason: Option<String>) -> Result<WithdrawOutcome, AgentError>`. It appends `input/withdraw` and resolves with InputQueue's decision for that command only: `Deleted { sequence }` once `input/deleted` is dispatched, or `NotHeld` with nothing written. It fails with `Closed`, `UnknownBranch`, `Reloading` (InputQueue reloading after the append; the successor decides from history) or `InvalidInput` (its own checks, including the `reason` limit, defined once with the event). It decides correctly on a restored Session, from the held set rebuilt from history |
 | Effect on sequence, batch, interrupt, reload | None beyond A.4: one command event, decided in sequence order |
-| Owner and issue | S1, [#58](https://github.com/arcships/dim/issues/58). The `input/withdraw`/`input/deleted` format decision is S1's; S2 needs none |
+| Owner and issue | S1, #58. The `input/withdraw`/`input/deleted` format decision is S1's; S2 needs none |
 
-### 14.2 C4, TypeScript bridge (zerob13, [#63](https://github.com/arcships/dim/issues/63))
+### 14.2 C4, TypeScript bridge (zerob13, #63)
 
 | Item | Content |
 | --- | --- |
@@ -714,7 +714,7 @@ it was raised; §17 lists what S2 adapted.
 | Existing mechanisms considered | `pluginFiles`' extra cancellation Promise argument: a convention of one service, not a binding rule. `stop` or `withdraw`: they end the run as well as the wait |
 | Generic capability | In the neutral binding, a TypeScript caller that abandons a call to a Rust-provided shared service drops the Rust future. The binding also keeps the App Server envelope (§5) for process services, so `SessionsError` arrives as data |
 | Effect on sequence, batch, interrupt, reload | None: dropping a wait writes nothing |
-| Owner and issue | C4, [#63](https://github.com/arcships/dim/issues/63) / [#4](https://github.com/arcships/dim/issues/4). Not blocking S2: without it, waits end as in §8.4 |
+| Owner and issue | C4, #63 / #4. Not blocking S2: without it, waits end as in §8.4 |
 
 ### 14.3 Agents lane: idle unload (follow-up)
 
@@ -724,7 +724,7 @@ it was raised; §17 lists what S2 adapted.
 | Existing mechanisms considered | Closing runs: ends the Session for every user of it (D12). `Session::unload_if_idle`: exists, but has no caller |
 | Generic capability | §8.6: the host unloads a loaded Session when it is idle and no lease holds it; `acquire` restores it |
 | Effect on sequence, batch, interrupt, reload | None on the Timeline: idle release records no events, and the next use restores the Session |
-| Owner and issue | Agents lane (yyhhyyyyyy), [#126](https://github.com/arcships/dim/issues/126), reopening S3 ([#57](https://github.com/arcships/dim/issues/57)); due before Scheduler's create-mode jobs ship |
+| Owner and issue | Agents lane (yyhhyyyyyy), #126, reopening S3 (#57); due before Scheduler's create-mode jobs ship |
 
 Nothing is raised to rutis.
 
@@ -745,7 +745,7 @@ For the Scheduler and Workflow design reviews (zerob13); S2 does not edit those 
   `interrupted` on an Agents reload; an in-flight call fails `reloading`, except an admitted `launch` and a `delete`,
   which reply their own outcome (§8.3).
 - **Loaded Sessions.** Agents unloads a run Session that no lease has held for the grace period, and the next call
-  restores it (§8.6, [#126](https://github.com/arcships/dim/issues/126)). `launch` is not idempotent (§6.1).
+  restores it (§8.6, #126). `launch` is not idempotent (§6.1).
 - **Deleting run Sessions.** A requirement on both designs (§8.7): Scheduler and Workflow delete each Session they
   launched when they drop the last record that names it (Scheduler: a run leaving the last 100 of its job, or the job
   deleted; Workflow: a run leaving the last 100), once the run is terminal, Session first and record after, through
@@ -756,7 +756,7 @@ For the Scheduler and Workflow design reviews (zerob13); S2 does not edit those 
 
 ## 16. Implementation and acceptance
 
-Implemented on [#98](https://github.com/arcships/dim/pull/98) after S1 merged, and `sessions.delete` after S5c; nothing
+Implemented on #98 after S1 merged, and `sessions.delete` after S5c; nothing
 was stubbed (roadmap §3.6).
 
 1. Done. Types and the seven `AgentIndex` methods in the Agents lane (Appendix A).
@@ -765,7 +765,7 @@ was stubbed (roadmap §3.6).
 3. Done. Lookup is the branch's (`Session::lookup`, §6.3); `sessions.lookup` and Rpc's `session.input_lookup` both
    call it.
 4. Done. `xtask graph` records the new module and the `sessions` binding; `xtask check` passes.
-5. Done. `sessions.delete` forwards to S5c's `AgentIndex::delete` ([#97](https://github.com/arcships/dim/pull/97))
+5. Done. `sessions.delete` forwards to S5c's `AgentIndex::delete` (#97)
    and has its row in A.1 (§6.8).
 
 The flow tests are in
@@ -836,8 +836,8 @@ Each change stays within S2 (roadmap §5.3); the contract's `sessions` part is u
 
 ### 17.1 Stored ownership before index publication
 
-Status: Implemented in [#327](https://github.com/arcships/dim/pull/327), correcting
-[#318](https://github.com/arcships/dim/issues/318). Before it, the implementation
+Status: Implemented in #327, correcting
+#318. Before it, the implementation
 published `AgentIndex` before `serve` or `restart` called `install_default`. That
 interval let a process owner query a healthy stored Session before its owning Agent
 and protocol-version mapping were loaded. `acquire` then returned a non-retryable

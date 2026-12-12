@@ -1,7 +1,7 @@
 # Recall
 
 Status: Ready (approved 2026-10-21, §15). Issue:
-[#129](https://github.com/arcships/dim/issues/129). Milestone: M2. Language: Rust. Scope:
+#129. Milestone: M2. Language: Rust. Scope:
 [ADR 002](../../adr/002-plugin-scope.md) (Session). Depends on
 [ContextCompaction](ContextCompaction.md) (F1, implemented) and tool registration with `toolRegistry`
 ([session-boundary A.5](../contracts/session-boundary.md#a5-tool-contribution), implemented).

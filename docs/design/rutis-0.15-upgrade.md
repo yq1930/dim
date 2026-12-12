@@ -406,7 +406,7 @@ silently wrong.
 | Phase | Work | Gate |
 | --- | --- | --- |
 | P0 | Bump `Cargo.toml` (3 crates), `cargo update -p rutis -p rutis-loader -p rutis-bridge`; bump `runtime/package.json`, the three plugin `package.json`s and lock files (`npm install` in each); update the authoring pin | `cargo metadata` resolves; locks name 0.15.0 |
-| P1 | Kernel event migration: serde derives and payload changes (D5), listener signatures (D6), `on_sync`/`SyncCall`/`Option` (timeline), `serial(Arc)`, `on_pattern(&)`, drop instance keys (D2), topology (D3 contracts). **Blocked on R1** ([#362](https://github.com/arcships/dim/issues/362)): the `SkillsCatalog` watch contract must land before the first `skills.catalog_changed` consumer is removed | `cargo test --workspace --locked` for the affected flows: timeline batch, tool binding, skills, settings, session broadcast |
+| P1 | Kernel event migration: serde derives and payload changes (D5), listener signatures (D6), `on_sync`/`SyncCall`/`Option` (timeline), `serial(Arc)`, `on_pattern(&)`, drop instance keys (D2), topology (D3 contracts). **Blocked on R1** (#362): the `SkillsCatalog` watch contract must land before the first `skills.catalog_changed` consumer is removed | `cargo test --workspace --locked` for the affected flows: timeline batch, tool binding, skills, settings, session broadcast |
 | P2 | Bridge/runtime migration: remove `.emits(..)`; replace both `Process::emit` sites with `parallel` dispatched from the agent context (D4); confirm rows join the bus and receive events in a test that loads a real Node row | `cargo test --workspace --locked`; the Node-backed profile tests |
 | P3 | TypeScript: drop `emits: [..]`, replace awaited `emit` with `parallel`, assert failures through `t.reported`; update `docs/typescript-plugin-authoring.md` (version, event semantics) | plugin tests in `runtime/plugins/*`; `runtime/plugin-sdk.test.mjs` |
 | P4 | Tooling and docs: `cargo run --locked -p xtask -- graph` and `check`; update 0.12.1 references (§8); note the scope rule in the architecture docs | `xtask check`; `node --test scripts/*.test.mjs` |
@@ -495,7 +495,7 @@ Rollback: revert the upgrade change and the four pins; no persisted format moves
 
 ## 10. Requirements raised to mechanism owners
 
-### R1 — `SkillsCatalog` owner-state watch (blocks P1, [#362](https://github.com/arcships/dim/issues/362))
+### R1 — `SkillsCatalog` owner-state watch (blocks P1, #362)
 
 - **Problem**: the Skills session row learns about catalog advances only from the
   bus event `skills.catalog_changed`; under 0.15 scopes that event is emitted
@@ -511,7 +511,7 @@ Rollback: revert the upgrade change and the four pins; no persisted format moves
   coalescing and post-publication: the row already defers its first update until
   `SessionLifecycle::activated()`.
 - **Owner and issue**: `dim-agent-capabilities`, `SkillsCatalog`:
-  [#362](https://github.com/arcships/dim/issues/362). Until it lands, P1 keeps the
+  #362. Until it lands, P1 keeps the
   event.
 
 Nothing else in this upgrade needs a mechanism that 0.15 lacks: host-to-row

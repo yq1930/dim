@@ -1,12 +1,12 @@
 # Questions
 
-状态：已实现（[#262](https://github.com/arcships/dim/issues/262)：#269、#336、#351；重新设计 [#144](https://github.com/arcships/dim/issues/144)）；维护者的确认记录在 [§12](#12-ready-确认)。总体设计：[overview §4](../overview.md#4-插件目录)。里程碑：M2。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。
+状态：已实现（#262：#269、#336、#351；重新设计 #144）；维护者的确认记录在 [§12](#12-ready-确认)。总体设计：[overview §4](../overview.md#4-插件目录)。里程碑：M2。语言：Rust。作用域：Session（[ADR 002](../../adr/002-plugin-scope.md)）。
 
 模型通过 `ask_user` 工具向用户提出一个或多个问题并等待回答：单选、多选、一次调用多个问题、自定义回答或拒绝回答。**问题就是待完成的工具调用，回答就是它的工具结果。** 客户端把已提交、尚无 `step/tool-result` 的 `ask_user` 的 `step/tool-call` 视为问题，用 Session 方法 `session.question.respond` 回答；等待中的处理函数把回答作为自己的 `ToolResult` 返回，ToolExecutor 像发布其他工具输出一样把它写进该批次的 `step/tool-result`。模型只从 `ToolResult.content` 得知用户的选择。
 
 Questions **不定义任何 Timeline 事件**，只有**一个部分**，即一个 Session Capability。它把 `ask_user` 工具注册到本 Session 的 `toolRegistry`，并把命名空间 `session.question` 注册到 `sessionMethods`，以此提供方法 `session.question.respond`（[session-boundary](../contracts/session-boundary.md)），并在内存中持有本 Session 正在运行的 `ask_user` 调用的等待者，如同运行中的工具持有自己的 I/O。中断、关闭、重载、重启和 fork 都由 [ToolExecutor](../../../architecture/rust-agent/plugins/ToolExecution.md#toolexecutor) 现有的工具调用生命周期结算。
 
-相对已合入的重新设计（[#178](https://github.com/arcships/dim/pull/178)）的修改，全部来自对照当前 `main` 的核对和消融审查（§11）：
+相对已合入的重新设计（#178）的修改，全部来自对照当前 `main` 的核对和消融审查（§11）：
 
 - 删除分支部分。等待者是 `ask_user` 处理函数自己的调用，而处理函数本来就运行在 Session 部分，所以表移到 Session 部分，以 `(branchId, requestId, callId)` 为键。条目的存在时间恰好等于处理函数等待的时间；对 `step/tool-result` 的 Dispatcher 订阅以及 `already_answered`、`cancelled` 两种回复随之删除（§11）。
 - 等待中的调用以 `(branchId, requestId, callId)` 命名，其中 `requestId` 是该调用所在 `step/tool-call` 的 `request_id`。调用 id 可能在之后的模型请求中重复出现；没有它，对已结算调用的迟到回答可能成为后一个调用的结果（§4.3）。
@@ -89,7 +89,7 @@ Timeline 已经有什么，以及为什么不再写别的：
 
 **事件声明**（[ADR 001](../../../adr/001-harness-foundation.md#events-and-ownership-issue-2)）：Questions 不写事件，它的状态和决定也不依赖任何事件。它不读历史，没有 Dispatcher 订阅；ToolExecutor 的取消令牌是服务合同，不是读事件。客户端通过待答问题规则（§3.2）依赖 `step/tool-call` 和 `step/tool-result`，这是客户端合同，不是某个能力的合同。
 
-**动态事件（[#2](https://github.com/arcships/dim/issues/2)）：** 已于 2026-10-20 决定（[ADR 001](../../../adr/001-harness-foundation.md#events-and-ownership-issue-2)、[#233](https://github.com/arcships/dim/pull/233)）。Questions 不写事件，既不需要扩展事件类型，也不需要未来的动态协议；上一版草案的 R1 继续撤回。
+**动态事件（#2）：** 已于 2026-10-20 决定（[ADR 001](../../../adr/001-harness-foundation.md#events-and-ownership-issue-2)、#233）。Questions 不写事件，既不需要扩展事件类型，也不需要未来的动态协议；上一版草案的 R1 继续撤回。
 
 ## 3. 流程
 
@@ -275,7 +275,7 @@ Session fork 只在没有缺少结果的工具提议的静止点切 `main`（[se
 
 | 候选 | 为什么不提 |
 | --- | --- |
-| 客户端可见的动态事件（[#2](https://github.com/arcships/dim/issues/2)，原 R1） | Questions 不写事件；#2 已独立决定（[ADR 001](../../../adr/001-harness-foundation.md#events-and-ownership-issue-2)） |
+| 客户端可见的动态事件（#2，原 R1） | Questions 不写事件；#2 已独立决定（[ADR 001](../../../adr/001-harness-foundation.md#events-and-ownership-issue-2)） |
 | 按启用的插件安装可选部分（原 R2） | 已写在 [session access §9.4](../contracts/session-access.md#94-按启用状态安装可选部分)；Questions 是其使用者之一 |
 | 问题已被回答的通知（F1） | C6 Session 广播通知已实现（[session 通知](../appserver/session-notices.md)）；如需要，Questions 用 `session_broadcast::notify` 发出 `{source: "Questions", kind: "answered", data: {branchId, requestId, callId}}`，不改机制 |
 | 问题超时（A7） | 超时是 Questions 自己的计时器在同一把锁下与取消竞争；不需要机制 |
@@ -306,7 +306,7 @@ Session fork 只在没有缺少结果的工具提议的静止点切 `main`（[se
 
 ## 12. Ready 确认
 
-没有被机制阻塞的事项。维护者已按推荐确认以下各项（[#251](https://github.com/arcships/dim/pull/251#issuecomment-6316300432)）：
+没有被机制阻塞的事项。维护者已按推荐确认以下各项（#251）：
 
 1. 本次修订的单一 Session 部分（§11），取代 #178 的分支部分。
 2. A6：用户可以拒绝整个调用，以及拒绝文本（A.1）。

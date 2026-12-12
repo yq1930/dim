@@ -1,6 +1,6 @@
 # Prompt
 
-状态：草案（[#548](https://github.com/arcships/dim/issues/548)）。需求：[面向模型的提示词 §6 与 §9.1](../model-prompts.md#6-输入指南)。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4 与 §5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：分支，以及它的 Session 持有的条目表。语言：Rust。当前能力见 [Prompt](../../../architecture/rust-agent/plugins/Prompt.md) 的能力页。English: [English](../../../design/plugins/Prompt.md)。
+状态：草案（#548）。需求：[面向模型的提示词 §6 与 §9.1](../model-prompts.md#6-输入指南)。规则：[设计规则](../../../architecture/rust-agent/principles.md) §1、§4 与 §5，[ADR 002](../../adr/002-plugin-scope.md)。作用域：分支，以及它的 Session 持有的条目表。语言：Rust。当前能力见 [Prompt](../../../architecture/rust-agent/plugins/Prompt.md) 的能力页。English: [English](../../../design/plugins/Prompt.md)。
 
 Prompt 拥有输入指南：每次请求都会带给模型的、关于它自己输入的那段文字。它拥有指南的框架，把框架与生效的条目组合成一段文字，并承载各个能力贡献的条目。它不拥有任何条目的措辞：写某个标记的能力贡献解释该标记的那一条。框架说明各条通道及其信任类别、通道规则、转义，以及摘要之后的重述，使模型能把操作者的话、运行时添加的内容和材料分开。
 

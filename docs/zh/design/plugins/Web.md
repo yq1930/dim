@@ -122,7 +122,7 @@ sequenceDiagram
   end
 ```
 
-Web 启用时 `web_search` 始终被声明；默认（`searchService` 缺省或为 `{"kind": "dim-oauth"}`）经 `managedProviders` 使用已登录的 Dim 账号搜索，在有可用账号或配置可用服务之前以 `search_unavailable` 失败（A3）。更换服务或账号登录状态变化在下一次调用生效。
+Web 启用时 `web_search` 始终被声明；默认（`searchService` 缺省或为 `{"kind": "dim-oauth"}`）经 `managedProviders` 向托管提供方请求账户搜索，在有可用账号或配置可用服务之前以 `search_unavailable` 失败（A3）。Lacus 账户本身不提供搜索服务，请在设置中配置支持的搜索适配器。更改在下一次调用时生效。
 
 ## 4. 时序与冲突
 

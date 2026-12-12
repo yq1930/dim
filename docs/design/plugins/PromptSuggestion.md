@@ -1,6 +1,6 @@
 # PromptSuggestion
 
-Status: Design. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session). Language: Rust. Phase: P1; [#943](https://github.com/arcships/dim/issues/943).
+Status: Design. Scope: [ADR 002](../../adr/002-plugin-scope.md) (process and Session). Language: Rust. Phase: P1; #943.
 
 PromptSuggestion offers the message the user would plausibly send next. When a client that witnessed a completed turn has an empty composer, it asks the Session with `session.suggestion.request {sessionId, turnId}`; the Session part clones the turn's last `ModelCall` request, appends the assistant message that request produced and one instruction, and invokes the same model through the model host and the provider connection resolver. The reply is one validated line, delivered as a Session broadcast notice (`session.notice`, source `PromptSuggestion`). The offer is display-only: it enters no Timeline event, no storage and no model context, and the next real request is the same with or without it. A suggestion is only ever inserted into a client's composer, never sent.
 

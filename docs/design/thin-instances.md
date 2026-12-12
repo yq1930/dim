@@ -3,14 +3,14 @@
 Status: Draft.
 
 Scope: Session, branch.
-Issue: [#594](https://github.com/arcships/dim/issues/594).
+Issue: #594.
 Rules: [design rules](../architecture/rust-agent/principles.md), [ADR 002](../adr/002-plugin-scope.md),
 [ADR 004](../adr/004-loader-plugin-management.md), [ADR 006](../adr/006-plugin-contract.md) D3, D4 and D6,
 [How Dim uses rutis §2](rutis-usage.md#2-plugins-are-rows-instances-mount-their-parts).
 
-Builds on: rutis 0.19.3, which the 0.19 upgrade ([#730](https://github.com/arcships/dim/pull/730)) pins
+Builds on: rutis 0.19.3, which the 0.19 upgrade (#730) pins
 and has landed. It replaces the "one row per instance" draft of this design, and the row-handle
-read [#645](https://github.com/arcships/dim/pull/645) added goes with it.
+read #645 added goes with it.
 Decision: [ADR 015](../adr/015-scopes-are-plugins.md) (Proposed).
 
 ## 1. Scope and non-goals
@@ -30,7 +30,7 @@ costs this:
 
 - the mounters, the extension launcher and the extension plugins are rows of the instance, and
   creation finds them, and judges readiness, by scanning every loader entry
-  ([#594](https://github.com/arcships/dim/issues/594));
+  (#594);
 - per-Session content (Skills contents, MCP connections) is a nested loader instance, created from
   the Session scope row through `SessionLoader`, because the loader creates an instance only from a
   row's context.

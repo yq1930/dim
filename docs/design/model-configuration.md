@@ -1,6 +1,6 @@
 # Model preferences and Agent configuration
 
-Implementation contract for [F3 #74](https://github.com/arcships/dim/issues/74).
+Implementation contract for F3 #74.
 It follows the [design rules](../architecture/rust-agent/principles.md),
 [plugin scope](../adr/002-plugin-scope.md) and existing
 [Prompt](../architecture/rust-agent/plugins/Prompt.md) contracts.

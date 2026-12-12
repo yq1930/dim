@@ -1,7 +1,7 @@
 # Owner-independent Timeline instances
 
 Status: Proposed; not implemented. Mechanism proposal tracked in
-[#335](https://github.com/arcships/dim/pull/335). Architecture and storage approval
+#335. Architecture and storage approval
 are required before runtime implementation. Existing Collaboration, Workflow and
 Agent contracts remain authoritative.
 
@@ -265,7 +265,7 @@ where the contract changes; no unrelated test framework is required.
   commit/publication remain; business cancellation belongs to its initiator;
   rebuild does not replay side effects; close settles accepted work.
 - **Owner and tracking:** runtime and native-storage owners;
-  [#335](https://github.com/arcships/dim/pull/335) tracks this proposed decision.
+  #335 tracks this proposed decision.
   Implementation is gated on its approved scope and storage-format decision.
 
 ## 8. Ablation review

@@ -1,13 +1,13 @@
 # Cold first `session.attach`
 
-Status: Draft for review ([#713](https://github.com/arcships/dim/issues/713)).
+Status: Draft for review (#713).
 Scope: the first `session.attach` after daemon start for a stored, unloaded Session: what is measured,
 the release-build cost split, and whether the restore before the reply needs a bound. It changes no
 event, service, capability, protocol, configuration or storage format.
 
-Related: [#601](https://github.com/arcships/dim/issues/601) (restore validation reuse), [#588](https://github.com/arcships/dim/issues/588)
-(storage and IO audit), [#193](https://github.com/arcships/dim/issues/193) (restore profile),
-[#712](https://github.com/arcships/dim/issues/712) (latest-turn window), [idle unload](idle-unload.md),
+Related: #601 (restore validation reuse), #588
+(storage and IO audit), #193 (restore profile),
+#712 (latest-turn window), [idle unload](idle-unload.md),
 [restore-scoped shared history read](restore-shared-read.md), [sessions service §6](sessions-service.md#6-methods).
 
 ## 1. Summary
@@ -46,7 +46,7 @@ budget breach.
 | Term | Meaning in this design |
 | --- | --- |
 | Cold first attach | The first `session.attach` for a Session id in a new App Server generation (daemon start or an Agents reload) with a native store, while the Session is not loaded and its store has not validated it in that generation |
-| Re-acquisition | A later attach in the same generation after idle unload; [#601](https://github.com/arcships/dim/issues/601) makes it reuse the earlier validation while the directory is unchanged |
+| Re-acquisition | A later attach in the same generation after idle unload; #601 makes it reuse the earlier validation while the directory is unchanged |
 | Warm attach | A second attach in the same generation while the Session is loaded and leased; no restore |
 
 The first request that names a Session gets a lease through `Agents::acquire`
@@ -223,7 +223,7 @@ shows:
    *second* use pay a restore too, and #601 removes its validation pass; the first use is the one this
    design owns.
 2. The first open must validate. Skipping or deferring that changes when damage is reported and what
-   `session.attach` may answer; the [#601](https://github.com/arcships/dim/issues/601) design keeps it
+   `session.attach` may answer; the #601 design keeps it
    and the issue keeps it.
 3. The two dominant steps are storage reads of immutable events. The opening read is already shared
    across the branch's readers; validation's decode is the only duplicate.
@@ -316,7 +316,7 @@ None in this design. If §7 is adopted, the requirement is one sentence to the r
 a `TimelineStore` implementation may keep the events and batch ends a successful validation pass
 already decoded until the next read of that branch, and must drop them when its opening ends. The
 problem, the generic capability, the ordering impact and the verification are in §7; the owner and
-issue are the runtime mechanism owner and [#713](https://github.com/arcships/dim/issues/713).
+issue are the runtime mechanism owner and #713.
 
 ## 9. Rule check
 

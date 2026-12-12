@@ -68,8 +68,8 @@ core-foundation = "0.10.1"
 [features]
 # Hooks that race flow tests use to hold an operation open.
 testing = []
-# Build `web/` with npm and compile it into the binary (web-workspace.md §2.4);
-# off, the Web workspace is the separate dimcode-web artifact.
+# Build `web/` with npm and compile it into the binary (web-workspace.md §2.4).
+# Lacus.app bundles the frontend in `Resources/web` with this feature off.
 embedded-web = []
 
 [dev-dependencies]

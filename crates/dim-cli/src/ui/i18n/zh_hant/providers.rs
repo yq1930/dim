@@ -25,11 +25,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "未連線",
         "Add custom provider" => "新增自訂模型供應商",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "目前版本不支援 Lacus 帳戶登入，請設定使用 API 金鑰的模型服務。"
+        }
+        "Lacus account" => "Lacus 帳戶",
         "Checking account…" => "正在查詢帳號…",
         "Not signed in" => "未登入",
         "Signed in as {account}" => "已登入：{account}",
-        "Open models" => "開啟模型清單",
-        "View plan" => "檢視方案",
         "Sign out" => "登出",
         "Checking usage…" => "正在查詢用量…",
         "Usage: {reason}" => "用量：{reason}",
@@ -43,12 +45,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ 移動 · enter 執行 · ctrl+r 重新整理 · esc 關閉"
         }
-        "Login with DimAgent" => "使用 DimAgent 登入",
         "Login with {name}" => "登入 {name}",
-        "Enterprise login" => "企業登入",
         "Device login" => "裝置登入",
-        "Email" => "電子郵件",
-        "Continue" => "繼續",
         "Browser login" => "瀏覽器登入",
         "Restart device login" => "重新開始裝置登入",
         "Select to copy · Enter opens link" => "拖選手動複製 · Enter 開啟連結",
@@ -65,7 +63,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "Scan with WeChat to sign in · code {code}" => "用微信掃一掃登入 · 驗證碼 {code}",
         "Waiting after server slow-down" => "伺服器要求放慢頻率，繼續等待",
         "OAuth login cancelled" => "已取消 OAuth 登入",
-        "Enter your work email" => "輸入公司電子郵件",
         "Invalid OAuth state - possible CSRF attempt" => "無效的 OAuth state - 可能為 CSRF 攻擊",
         "Preparing login... · esc cancel" => "準備登入… · esc 取消",
         "Completing login... · esc cancel" => "完成登入… · esc 取消",

@@ -21,8 +21,8 @@ fn unused<T: Send + 'static>() -> ManagedFuture<T> {
 impl ManagedProvider for SearchProvider {
     fn providers(&self) -> Vec<ProviderDescriptor> {
         vec![ProviderDescriptor {
-            provider_id: "dimcode-api-oauth".into(),
-            display_name: "Dim OAuth".into(),
+            provider_id: "lacus-account".into(),
+            display_name: "Lacus 账户".into(),
             login_methods: vec!["device".into()],
             default_directory: None,
         }]

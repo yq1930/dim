@@ -1,7 +1,7 @@
 # Branch TypeScript binding
 
-Status: implemented for [C5 / #64](https://github.com/arcships/dim/issues/64), the branch portion of
-[#4](https://github.com/arcships/dim/issues/4), on rutis 0.16.0 `build::Exports`
+Status: implemented for C5 / #64, the branch portion of
+#4, on rutis 0.16.0 `build::Exports`
 ([arcships/rutis#440](https://github.com/arcships/rutis/issues/440)). Goal (#69) is its consumer;
 its Session part writes input by branch id and the branch owner decides (§Open).
 
@@ -15,7 +15,7 @@ marked `#[rutis::service]` on their Rust types; rutis generates their dispatch a
 declarations from the Rust definitions.
 
 The generated declarations are published in `npm/branch-services.d.ts` and re-exported as
-`Services` and the service types by `dimcode/plugin`. The SDK's `BranchEvent` reuses the
+`Services` and the service types by `lacus/plugin`. The SDK's `BranchEvent` reuses the
 existing event envelope with native bridge sequences and owner-defined data. The
 [authoring guide](../typescript-plugin-authoring.md#ordered-branch-consumption) shows the row,
 subscription and rebuild. Regenerate with `cargo run --locked -p xtask -- types`; `xtask check`

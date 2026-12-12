@@ -1,15 +1,15 @@
 # 空闲 Session 卸载
 
-状态：已在 [#331](https://github.com/arcships/dim/pull/331) 实现。实现在原处修正了一处表述：检查轮次在准入闸门下再次确认的是 acquire
+状态：已在 #331 实现。实现在原处修正了一处表述：检查轮次在准入闸门下再次确认的是 acquire
 计数，而不是 `uses`（§6.1 第 4 步）。实现还在 §7 补充了两种情况：被拥有 Agent 的一个 Session 关闭时，另一个已卸载；以及删除已卸载的
 Session，Agents 用一个进程事件告知 Collaboration。被拥有 Agent 的记录随其成员 Session 的行存在
 （[Collaboration §6](../plugins/Collaboration.md#6-委派的所有权与寿命)），因此关闭会保留它，删除最后一个成员时会删除它。§2 末尾是实现的测量。
-[#345](https://github.com/arcships/dim/issues/345) 让准入槽有界：标记持有其 Session 的槽，每一轮结束时移除不再需要的槽（§6.1、§6.4、D12）。路线图：Agents 负责线（[#126](https://github.com/arcships/dim/issues/126)），即
+#345 让准入槽有界：标记持有其 Session 的槽，每一轮结束时移除不再需要的槽（§6.1、§6.4、D12）。路线图：Agents 负责线（#126），即
 [S2 §8.6](sessions-service.md#86-目标空闲卸载后续项) 的目标。它把 S3 的 Session 活动句柄
-（[#57](https://github.com/arcships/dim/issues/57)、[ShellInput A.5](../plugins/ShellInput.md#a5-对其他插件的改动)）
+（#57、[ShellInput A.5](../plugins/ShellInput.md#a5-对其他插件的改动)）
 以运行时活动持有的形式重新打开。必须在 Scheduler 的 `create` 模式任务（[P6](../plugins/Scheduler.md)，
-[#70](https://github.com/arcships/dim/issues/70)）和 Workflow 反复创建阶段 Session（[P7](../plugins/Workflow.md)，
-[#71](https://github.com/arcships/dim/issues/71)）上线之前完成。范围：[ADR 002](../../adr/002-plugin-scope.md) 进程作用域，
+#70）和 Workflow 反复创建阶段 Session（[P7](../plugins/Workflow.md)，
+#71）上线之前完成。范围：[ADR 002](../../adr/002-plugin-scope.md) 进程作用域，
 在现有 Agents 插件内，另有一项运行时需求和三项所有者采用（§11）。
 
 ## 1. 概要
@@ -71,7 +71,7 @@ Session，卸载并恢复七次；创建在同一存储上测量以便对比；�
 每次要花几十毫秒到几秒，并且每次多写一个 `branch/resume`，这正是宽限期要避免的（§6.2）；卸载之后的第一次使用要付出一次恢复，和今天重启之后的第一次使用一样。
 恢复耗时的增长快于历史长度（最后两行之间事件数增加十倍，耗时增加约 45 倍）。这是恢复性能的问题，归其所有者，不是本设计的前置条件。
 
-用实现测得的数据（[#331](https://github.com/arcships/dim/pull/331)；release 构建，mock 模型，原生存储，Apple M4；经 `sessions`
+用实现测得的数据（#331；release 构建，mock 模型，原生存储，Apple M4；经 `sessions`
 启动并丢下的运行）：一个已装载的运行 Session 占 51 个 Tokio 任务、约 342 KB。卸载后 51 个任务全部回收，每次装载仍有约 100 KB 分配留下。
 关闭留下的也是这么多，裸运行时同样如此（`xtask measure` 的 `allocationBytesAfterClose`），所以这部分是运行时按 Session
 装载保留的内存，属于运行时的后续项，不在本设计范围内。
@@ -91,7 +91,7 @@ Session，卸载并恢复七次；创建在同一存储上测量以便对比；�
 | D9 | 由 [ADR 005](../../../adr/005-observability.md) 撤销：它删除了 trace 归档，不再有 Session 为观测而持有租约 | — | 运行事后经 Timeline 与进程日志读取，卸载与恢复都不会打断它们 |
 | D10 | SessionTitle 的生成和 S5b 的 `setTitle` 不取持有 | 持有到标题写入 | SessionTitle 的设计接受卸载在交给存储之前取消生成，并在下一个被采纳的输入时重试（[SessionTitle §4](../plugins/SessionTitle.md#4-时序与冲突)）。它的 30 s 预算低于 `G`，所以提交后离开的 Session 在卸载可能开始之前就已生成完标题。已受理的 `setTitle` 是 SessionStore 的进程级操作，无论 Session 是否装载都会结算 |
 | D11 | 不加客户端接口，不加指标；每次卸载记一行 debug 日志，每次失败记一条警告 | `session.unload` 方法、卸载事件或计数器 | 没有使用方。`agent.list` 已经报告每个 Agent 的已装载 Session 数 |
-| D12 | 准入槽一旦不再被需要，Agents 就移除它：没有任何东西持有它，其 Session 未装载，且它没有记着进程必须保留的关闭（§6.4）。每一轮检查、每次删除和每次失败的创建结束时都移除这样的槽 | (a) 像 [#345](https://github.com/arcships/dim/issues/345) 之前那样保留每个槽；(b) 行仍保留的已关闭 Session，用比槽更小的记录保存其关闭事实；(c) 最后一个租约释放时移除槽，或用单独的任务移除 | (a) 进程见过多少个 Session id，映射就有多少个槽，而 Scheduler 和 Workflow 持续创建 Session。(b) 每个已关闭的 Session 省不到一百字节，但读取该标志的每一处（包括在闸门下读取的 `acquire`）都要再读第二个结构，而且任何重新创建的槽都必须与它一致。这类槽只随行仍保留的已关闭 Session 增长。(c) Session 装载期间槽不能移除，而只有检查轮次会卸载；每次释放租约时检查只会白白取一次索引锁，`SessionUse` 还得带上目录。单独的任务只会重复检查轮次的周期 |
+| D12 | 准入槽一旦不再被需要，Agents 就移除它：没有任何东西持有它，其 Session 未装载，且它没有记着进程必须保留的关闭（§6.4）。每一轮检查、每次删除和每次失败的创建结束时都移除这样的槽 | (a) 像 #345 之前那样保留每个槽；(b) 行仍保留的已关闭 Session，用比槽更小的记录保存其关闭事实；(c) 最后一个租约释放时移除槽，或用单独的任务移除 | (a) 进程见过多少个 Session id，映射就有多少个槽，而 Scheduler 和 Workflow 持续创建 Session。(b) 每个已关闭的 Session 省不到一百字节，但读取该标志的每一处（包括在闸门下读取的 `acquire`）都要再读第二个结构，而且任何重新创建的槽都必须与它一致。这类槽只随行仍保留的已关闭 Session 增长。(c) Session 装载期间槽不能移除，而只有检查轮次会卸载；每次释放租约时检查只会白白取一次索引锁，`SessionUse` 还得带上目录。单独的任务只会重复检查轮次的周期 |
 
 ## 4. 什么持有 Session
 
@@ -313,7 +313,7 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 | 删除已卸载 Session 的 `session.delete` / `sessions.delete` | 在闸门下删除；S 在本进程中既未装载也未关闭 | Agents 删除 S 的行并发出带 Agent id 和 Session id 的 `UnloadedSessionDeleted`，与恢复时发出 `SessionRestored` 相同。删除 S 的最后一个成员 Session 时还会关闭该 Agent 并删除其记录。Collaboration 在观察到事件时移除 S 的关系；没有成员的被拥有 Agent 在启动时清理 | Agents、Collaboration |
 | 已卸载 Session 的删除在 Agents 重载期间结束 | `sessions.delete` 跨重载执行到它自己的结果，而 Agents 重载会连带重载 Collaboration | Agents 在进程根上发出 `UnloadedSessionDeleted`，因此在下一代 Collaboration 订阅之后结束的删除仍会送达。在 Collaboration 重载期间结束的删除没有监听者，因此 Collaboration 在订阅之后、提供服务之前做一次核对：从存储的 leader 重建关系，行已消失的成员不再是成员 | Agents、Collaboration |
 | C4 leaf 观察者 | 任意 | 这些行在各自的 `closing` 结算时停止接纳工作，并随 Session 卸载；恢复后的 Session 的行重新监听 | C4 |
-| 卸载期间的 C6 通知 | 没有监听者 | 丢弃，与任何没有 attach 客户端的 Session 一样；之后 attach 的客户端经 `session.summaries` 读取当前状态（[C6](https://github.com/arcships/dim/pull/85)） | C6 |
+| 卸载期间的 C6 通知 | 没有监听者 | 丢弃，与任何没有 attach 客户端的 Session 一样；之后 attach 的客户端经 `session.summaries` 读取当前状态（C6） | C6 |
 | 卸载前已受理的 S5b `setTitle` | 任意 | 照常由 SessionStore 结算；如果那时 S 已卸载，其通知被丢弃 | SessionStore |
 | 无人观察的启动 Session 有待处理的审批 | turn 未闭合 | 永不卸载；Scheduler 或 Workflow 用 `stop` 结束这次运行 | 运行时 |
 | 按 S2 §6.4 第 2 项被扣住的 Queue 输入（Loop 在 `input/applied` 与 `stop/interrupt` 之间重载） | Loop 空闲 | 卸载可以进行；恢复从历史重建 InputQueue 和 Loop，像重启后一样决定这些被扣住的输入 | InputQueue、Loop |
@@ -328,7 +328,7 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 
 | 部件 | 文件 | 改动 |
 | --- | --- | --- |
-| `SessionSlot` | [agents.rs](../../../../crates/dim-app-server/src/agents.rs) | 在 `uses` 旁增加 acquire 计数器，每次 `acquire` 加一。自 [#345](https://github.com/arcships/dim/issues/345) 起增加已删除标志，槽不再被需要时移除（§6.4） |
+| `SessionSlot` | [agents.rs](../../../../crates/dim-app-server/src/agents.rs) | 在 `uses` 旁增加 acquire 计数器，每次 `acquire` 加一。自 #345 起增加已删除标志，槽不再被需要时移除（§6.4） |
 | 卸载检查 | agents.rs | 有原生存储时由 `AgentsPlugin` 为本代索引启动；本代的清理停止它并等待其完成。其标记持有各自的槽，每一轮结束时移除可以移除的槽（§6.1、§6.4） |
 | 读取关闭标志 | agents.rs `session_catalog`、`session_available` | 查找槽而不是创建槽（§6.4） |
 | 不取租约的读取 | agents.rs `session_catalog`、`session_summary` | 已装载的 Session 在读取过程中被释放时，改读存储（D8） |
@@ -376,7 +376,7 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 | 需要的通用能力 | `SessionLifecycle::take_hold() -> Option<SessionHold>`，Session 部件和分支部件经 `Keyed<SessionLifecycle>` 取得。Session 正在关闭或正在释放时为 `None`。释放持有即丢弃它。它不带身份，也不带业务含义。只要有任何持有，`Session::unload_if_idle()` 返回 `false`；持有检查与释放决定在同一步完成（决定之前取得的持有让释放被拒绝，之后请求的得到 `None`）。因持有而拒绝时不取提交锁。`close()`、`idle()` 和门面的其他调用不变。生命周期 §4 的“没有共享的在途计数”对执行仍然成立：持有不报告任何东西，也不取消任何东西，只否决空闲释放 |
 | 对序号、批次、中断、重载的影响 | 序号与批次：无，没有事件。中断：不变；分支关闭取消该分支的脱离工作，所有者在工作结束时释放持有。重载：重载中的所有者照旧结束工作，持有随之释放。关闭：从不被持有推迟或拒绝 |
 | 验证 | 用一个测试能力做运行时测试：持有期间 `unload_if_idle()` 为 `false`，释放后为 `true`；释放开始后请求的持有为 `None`；持有期间 `close()` 成功。生命周期 §4/§5 与事件驱动流程 §3 随之更新；BackgroundExec 页面随 R2 更新（§14） |
-| 负责方与 issue | 运行时生命周期，核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）；拆分之前在 [#126](https://github.com/arcships/dim/issues/126) 中跟踪 |
+| 负责方与 issue | 运行时生命周期，核心机制负责线（eric8810，[路线图 §3.5](../../../design/roadmap.md#35-按人按批次)）；拆分之前在 #126 中跟踪 |
 
 ### 11.2 R2 到 R4：所有者取得持有
 
@@ -388,20 +388,20 @@ Agents 为每个 Session id 保留一个准入槽（`SessionSlot`），存放该
 | R3 | ShellInput（[shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs)） | 每次运行一个持有，在第二次准入时与 spawn 和登记一起取得，运行任务结束时释放；`None` 时以 `session_closed` 拒绝运行 | 流程测试：客户端断开后 `!` 运行继续，宿主的卸载被拒绝，运行结果被记录。ShellInput §3.2、§4.1、附录 B 和 A.5 去掉“宿主的空闲卸载”这一结束运行的途径 |
 | R4 | Collaboration（[collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs)） | leader 的 `CollaborationSession` 注入 `Keyed<SessionLifecycle>`；每个 `Request` 在持有成员租约的同时持有 leader 的一个持有，请求结算并移除时释放。只有 leader 正在关闭时才会得到 `None`，Collaboration 已经会结算这种情况 | 流程测试：有未结束请求、没有客户端的 leader 一直装载到成员给出结果，然后两者在 `G` 之后卸载 |
 
-R2 已实现（[#201](https://github.com/arcships/dim/pull/201)）。
+R2 已实现（#201）。
 [background.rs](../../../../crates/dim-agent-capabilities/src/workspace_tools/background.rs) 在 `start` 中、
 `exec/started` 之前取得持有，由任务的监管任务保存，在 `exec/ended` 追加之后释放，启动被拒绝时随之释放；验证在
 [local_execution.rs](../../../../tests/integration/tests/local_execution.rs)
 （`idle_unload_waits_for_tasks_and_a_restart_wakes_for_every_unreported_end`，原名
 `idle_unload_stops_tasks_and_a_restart_wakes_for_every_unreported_end`）。
 
-R3 已实现（[#200](https://github.com/arcships/dim/pull/200)）。
+R3 已实现（#200）。
 [shell_input.rs](../../../../crates/dim-agent-capabilities/src/shell_input.rs) 在第二次准入时取得持有，
 保存在运行的登记项中，运行任务在运行的最后一个事实之后清除该登记项；验证在
 [transport_flow/shell_input.rs](../../../../crates/dim-app-server/tests/transport_flow/shell_input.rs)
 （`a_run_outlives_its_caller_and_holds_the_session_until_recorded`）。
 
-R4 已实现（[#202](https://github.com/arcships/dim/pull/202)）。
+R4 已实现（#202）。
 [collaboration.rs](../../../../crates/dim-app-server/src/collaboration.rs) 在每个 `Request` 持有成员租约的同时取得 leader
 的持有，在 `collaboration/result` 追加之后、`Request` 移除时释放；正在关闭的 leader 给不出持有，请求在成员收到之前以 `closed`
 拒绝。验证在 [transport_flow/collaboration.rs](../../../../crates/dim-app-server/tests/transport_flow/collaboration.rs)，用显式的
@@ -444,7 +444,7 @@ C4、SessionTitle、Scheduler 和 Workflow 不需要改动。不向 rutis 提需
 9. **索引重载。** 在按第 3 项扣住释放的同时重载 Agents 索引：释放完成，没有丢失 Session，新一代卸载其余没有租约的 Session，重载之后的 `acquire` 能恢复。
 10. **删除与分叉。** 对已卸载 Session 的 `sessions.delete` 删除其行而不恢复它。分叉一个已卸载的源会恢复源；宽限期之后两者都被卸载。
 11. **没有原生存储。** 使用内存存储时不卸载任何 Session。
-12. **准入槽（[#345](https://github.com/arcships/dim/issues/345)）。** 经 Rpc 创建、列出、卸载、关闭和删除 Session。每一步之后，Agents 只保留已装载
+12. **准入槽（#345）。** 经 Rpc 创建、列出、卸载、关闭和删除 Session。每一步之后，Agents 只保留已装载
     Session 的槽、行仍保留的已关闭 Session 的槽，以及调用方持有的槽；列出不创建槽。已关闭的 Session 经过多轮检查仍保持关闭；删除时仍持有的租约让槽一直
     保留到租约结束后的第一轮。两种竞争：在检查轮次之外被释放的 Session，其标记保留它的槽，因此宽限期内的恢复不会被卸载；恢复进行时运行的检查保留恢复所持
     有的槽，恢复结束时的租约随后持有该 Session。客户端看不到槽，所以这些测试（[slots.rs](../../../../crates/dim-app-server/src/agents/tests/slots.rs)）

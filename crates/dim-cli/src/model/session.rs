@@ -11,12 +11,8 @@ use crate::model::shell::ShellResult;
 use crate::model::view::{MemberConversationState, TaskOutputState, TaskTarget, ViewSnapshot};
 use crate::wire::Configuration;
 
-/// The Dim account provider, signed in with `/login`.
-pub const DIM_OAUTH_ID: &str = "dimcode-api-oauth";
-
-/// The namespace of the Dim account's calls: they target a provider id and
-/// name the account directory. A native OAuth namespace has one account and
-/// takes no target.
+/// The managed account namespace targets a provider by id.
+/// A native OAuth namespace has one account and takes no target.
 pub const ACCOUNT_NAMESPACE: &str = "account";
 
 /// One piece of a draft sent with [`Command::SubmitDraft`], in order.
@@ -257,8 +253,10 @@ pub enum Command {
         model_id: String,
         expected_version: u32,
     },
-    /// Produce the `/usage` report.
-    Usage,
+    /// Produce the `/usage` report, including the managed account when its model is active.
+    Usage {
+        account_provider: Option<String>,
+    },
     /// `/compact`: ask the shown line to compact its context.
     Compact,
     /// `/rename`: set the shown Session's manual title, or clear it when
@@ -335,8 +333,6 @@ pub enum Command {
         expected_revision: String,
         policy: SubagentModelPolicy,
     },
-    /// Install the offered version (the update dialog's "Update now").
-    UpgradeInstall(crate::update::Install),
 }
 
 /// One management area: an owner's management methods, drawn by the native
@@ -756,7 +752,6 @@ pub struct OauthStart {
     /// The account namespace the provider's sign-in methods belong to.
     pub namespace: String,
     pub device: bool,
-    pub email: Option<String>,
 }
 
 /// A described account operation: the provider and its account namespace.
@@ -774,8 +769,7 @@ pub struct AccountDescriptor {
     pub login_methods: Vec<String>,
 }
 
-/// The provider bound to the account namespace (`account.providers`):
-/// Dim's, or the account service another build names.
+/// The provider bound to the account namespace (`account.providers`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManagedAccount {
     pub provider_id: String,
@@ -827,10 +821,9 @@ pub enum ProviderAction {
     },
 }
 
-/// The signed-in Dim account, as `account.status` reports it.
+/// The signed-in managed account, as `account.status` reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
-    pub issuer: String,
     pub subject: String,
     pub email: Option<String>,
     pub name: Option<String>,
@@ -1122,13 +1115,6 @@ pub enum Update {
     RepositoryWorkspaces(Vec<String>),
     /// A command failed without ending the session.
     Notice(String),
-    /// A newer version the user has not skipped, once per start.
-    Upgrade(crate::update::Offer),
-    /// What installing the offered version came to.
-    UpgradeInstalled {
-        version: String,
-        result: Result<(), String>,
-    },
     Models(Result<ModelList, String>),
     EffortChoices(Result<crate::configure::EffortChoices, String>),
     /// A catalog `models()` asked `provider.refresh` to fill holds models
@@ -1194,7 +1180,7 @@ pub enum Update {
     Login(Result<Option<Account>, String>),
     /// The usage of the `/login` panel's account.
     Usage(Result<Usage, String>),
-    /// The Dim account usage requested by `/usage`.
+    /// The managed account usage requested by `/usage`.
     UsageReport(Result<Usage, String>),
     /// The main branch's context use; none while the session's usage is
     /// unknown.

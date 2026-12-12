@@ -27,11 +27,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "연결 안 됨",
         "Add custom provider" => "사용자 지정 프로바이더 추가",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "이 버전은 Lacus 계정 로그인을 지원하지 않습니다. API 키를 사용하는 제공업체를 설정하세요."
+        }
+        "Lacus account" => "Lacus 계정",
         "Checking account…" => "계정 확인 중…",
         "Not signed in" => "로그인 안 됨",
         "Signed in as {account}" => "{account}(으)로 로그인됨",
-        "Open models" => "모델 열기",
-        "View plan" => "요금제 보기",
         "Sign out" => "로그아웃",
         "Checking usage…" => "사용량 확인 중…",
         "Usage: {reason}" => "사용량: {reason}",
@@ -45,12 +47,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ 이동 · enter 실행 · ctrl+r 새로고침 · esc 닫기"
         }
-        "Login with DimAgent" => "DimAgent로 로그인",
         "Login with {name}" => "{name} 로그인",
-        "Enterprise login" => "기업 로그인",
         "Device login" => "기기 로그인",
-        "Email" => "이메일",
-        "Continue" => "계속",
         "Browser login" => "브라우저 로그인",
         "Restart device login" => "기기 로그인 재시작",
         "Select to copy · Enter opens link" => "선택하여 복사 · Enter로 링크 열기",
@@ -67,7 +65,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "Scan with WeChat to sign in · code {code}" => "WeChat으로 스캔하여 로그인 · 코드 {code}",
         "Waiting after server slow-down" => "서버 감속 요청으로 대기 중",
         "OAuth login cancelled" => "OAuth 로그인 취소됨",
-        "Enter your work email" => "회사 이메일 입력",
         "Invalid OAuth state - possible CSRF attempt" => "잘못된 OAuth state - CSRF 시도 가능성",
         "Preparing login... · esc cancel" => "로그인 준비 중… · esc 취소",
         "Completing login... · esc cancel" => "로그인 완료 중… · esc 취소",

@@ -31,11 +31,13 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "not connected" => "non connecté",
         "Add custom provider" => "Ajouter un fournisseur personnalisé",
         // oauth_view.rs
+        crate::login::ACCOUNT_UNAVAILABLE => {
+            "La connexion au compte Lacus est indisponible dans cette version. Configurez un fournisseur avec une clé API."
+        }
+        "Lacus account" => "Compte Lacus",
         "Checking account…" => "Vérification du compte…",
         "Not signed in" => "Non connecté",
         "Signed in as {account}" => "Connecté: {account}",
-        "Open models" => "Ouvrir les modèles",
-        "View plan" => "Voir l'offre",
         "Sign out" => "Se déconnecter",
         "Checking usage…" => "Vérification de l'usage…",
         "Usage: {reason}" => "Usage: {reason}",
@@ -49,12 +51,8 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         "↑↓ move · enter activate · ctrl+r refresh · esc close" => {
             "↑↓ déplacer · enter activer · ctrl+r actualiser · esc fermer"
         }
-        "Login with DimAgent" => "Connexion avec DimAgent",
         "Login with {name}" => "Connexion avec {name}",
-        "Enterprise login" => "Connexion entreprise",
         "Device login" => "Connexion par appareil",
-        "Email" => "E-mail",
-        "Continue" => "Continuer",
         "Browser login" => "Connexion par navigateur",
         "Restart device login" => "Relancer la connexion",
         "Select to copy · Enter opens link" => "Sélectionner pour copier · Entrée ouvre le lien",
@@ -73,7 +71,6 @@ pub fn lookup(english: &str) -> Option<&'static str> {
         }
         "Waiting after server slow-down" => "Attente (serveur ralenti)",
         "OAuth login cancelled" => "Connexion OAuth annulée",
-        "Enter your work email" => "Saisir votre e-mail pro",
         "Invalid OAuth state - possible CSRF attempt" => "État OAuth invalide - CSRF possible",
         "Preparing login... · esc cancel" => "Préparation… · esc annuler",
         "Completing login... · esc cancel" => "Finalisation… · esc annuler",

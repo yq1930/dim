@@ -3,7 +3,7 @@
 Status: Draft.
 
 Scope: Session, with one process decision (§3 D8).
-Issue: [#451](https://github.com/arcships/dim/issues/451).
+Issue: #451.
 Rules: [design rules](../../architecture/rust-agent/principles.md), [ADR 002](../../adr/002-plugin-scope.md), [ADR 003](../../adr/003-approval-scope.md).
 
 ## 1. Scope and non-goals
@@ -39,7 +39,7 @@ It does not own:
 
 | Surface | Owner |
 | --- | --- |
-| Sandboxing, CSP construction, `ui/initialize` and host context, display modes, theming, `ui/open-link`, `ui/resource-teardown`, `ui/notifications/*` | The client (Desktop, `arcships/dim-electron`) |
+| Sandboxing, CSP construction, `ui/initialize` and host context, display modes, theming, `ui/open-link`, `ui/resource-teardown`, `ui/notifications/*` | The client (Desktop, 上游 Electron 版) |
 | MCP entry configuration, the `mcp` management namespace, the `mcp.test` probe | [MCP configuration management](mcp-management.md) |
 | `session.mcp`, `mcp.auth.*`, the catalog's `auth` field, the credential store | [MCP OAuth](mcp-oauth.md#9-interfaces) |
 | The agent's tool loop: admission, the `tool/*` facts, model context | [ADR 003](../../adr/003-approval-scope.md), [Session boundary](../contracts/session-boundary.md) |
@@ -465,7 +465,7 @@ through this contract is fixed by one binding, and nothing else is reachable.
   asked to confirm is the client's decision.
 - A connection with a `deviceId` cannot mount a document or call one (§4, §5): a remote client renders
   no views until RemoteGateway decides its own boundary.
-- The Desktop client (`arcships/dim-electron#20`) replaces its local MCP Apps host's document read and
+- The Desktop client (上游 Electron 版 #20) replaces its local MCP Apps host's document read and
   tool call with §4 and keeps its sandbox, bridge and rendering.
 - The native CLI and the Web workspace render no views. Their MCP tool results keep their text content,
   so a session they view is unaffected; the web entry is served the methods but its phase-1 UI mounts

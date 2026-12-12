@@ -1,6 +1,6 @@
 # CLI feature list
 
-This list describes target capabilities and interfaces for `dimcode`, not implementation status. The npm launcher also exposes the `dim` alias.
+This list describes the target capabilities of the native `dimcode` CLI. Lacus.app bundles it as `Contents/MacOS/lacus-cli`.
 
 The CLI owns terminal and command interactions; the App Server owns host configuration, external protocols and persisted Sessions; Agent v4 Capabilities own branch execution. The [architecture](architecture/README.md) and [foundation ADR](adr/001-harness-foundation.md) define the existing contracts. Provider-specific account behavior belongs to separately maintained plugins under the [managed provider boundary](architecture/development.md#managed-provider-boundary).
 
@@ -9,8 +9,8 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - OAuth Providers: sign in, sign out and refresh account state.
 - API-key Providers: configure API keys, service URLs and models.
 - Provider management: add, edit, test, enable, disable, remove and switch Providers.
-- `/connect`: connect and manage Providers; alias `/provider`. The Dim account is not listed here.
-- `/login`: sign in to the Dim account (managed provider) by browser, enterprise email or device code, or, in a Lacus build, to the Lacus account with a code sent by email; `/logout` signs it out.
+- `/connect`: connect and manage Providers; alias `/provider`. Use `/login` for the Lacus account.
+- `/login` signs in to the Lacus account with a code sent by email. `/logout` signs out.
 - `/models`: view and switch models, and adjust supported reasoning effort.
 - `/effort`: adjust the current model's reasoning effort; alias `/reasoning`. Fullscreen TUI has a separate entry; scrollback adjusts effort through `/models`.
 - `/fast`: toggle fast mode when supported by the current model.
@@ -117,7 +117,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - `/keys`: keyboard shortcut help; scrollback only.
 - `/debug`: model-run diagnostics.
 - `/tui`: switch between fullscreen TUI and scrollback while preserving the current Session and running tasks.
-- Version and upgrades: view the version, check for upgrades and self-update.
+- Show the current version with `--version`.
 - Debug logs: configure logging and runtime tracing.
 
 ## Branch Agent behavior
@@ -158,7 +158,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - External Agents: integrate locally available Claude Code, Codex, Cursor, OpenCode, ZCode and similar tools.
 - Parallel subagents: delegate tasks, choose models, control concurrency, view results and cancel tasks.
 - Hooks: review, enable, disable or globally disable command Hooks.
-- Web search and fetching: search information and read webpage text, with the required configuration or account permissions. Search runs through the Dim account or a configured DeepSeek, Tavily or Brave Search key; the Web workspace configures it under Settings.
+- Web search and fetching: search information and read webpage text, with the required configuration or account permissions. Configure a DeepSeek, Tavily or Brave Search key in Web workspace Settings.
 - Slack and Feishu: send messages and task completion notifications when the corresponding service is enabled and configured.
 
 ## Workspace tools
@@ -197,7 +197,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - `dimcode acp`: start the ACP service.
 - `dimcode provider`: manage Providers.
 - `dimcode model`: view and refresh models, and configure subagent model policies.
-- `dimcode auth`: sign in, sign out, refresh, query and repair account state.
+- `dimcode login [PROVIDER]`, `dimcode account PROVIDER` and `dimcode logout PROVIDER` sign in, show account status and sign out.
 - `dimcode session`: view, rename, export, delete and clean up Sessions.
 - `dimcode export`: export a Session's whole Timeline, including every final model request ([ADR 005](adr/005-observability.md) D3).
 - `dimcode plugin`: manage plugin installations and marketplaces.
@@ -205,9 +205,7 @@ The CLI owns terminal and command interactions; the App Server owns host configu
 - `dimcode hooks`: review and manage command Hooks.
 - `dimcode web`: start the Web workspace.
 - `dimcode remote`: manage the Remote service and phone authorization.
-- `dimcode usage`: query plan usage through an optional account Provider.
-- `dimcode upgrade` / `dimcode update`: upgrade the CLI.
-- `dimcode version`: view the version.
+- `dimcode --version` displays the build version.
 - `dimcode help`: command help.
 
 ## Multimodal

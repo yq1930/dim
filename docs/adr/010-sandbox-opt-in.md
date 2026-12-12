@@ -35,7 +35,7 @@ network switch applies only when the sandbox is on.
   the user leaves it off or installs the backend.
 
 The setting is user configuration, not a policy file. The storage and management of the setting
-are a follow-up ([#691](https://github.com/arcships/dim/issues/691)); this decision fixes its
+are a follow-up (#691); this decision fixes its
 default and its user surface.
 
 An existing `host-isolation.json` is not read. A startup diagnostic shown while the file exists
@@ -73,7 +73,7 @@ Sandbox switch. There is no node policy file and no `host-platform.json`.
 - An existing `host-isolation.json` produces a startup diagnostic and is not read.
 - The setting's storage and management, session grants, command-output ownership, the file
   access table and the owner-document updates are separate follow-ups:
-  [#691](https://github.com/arcships/dim/issues/691).
+  #691.
 - ADR 009 updates AGENTS.md rule 11's permission-preset clause. This decision does not change
   file-root authorization.
 

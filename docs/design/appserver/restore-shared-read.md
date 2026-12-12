@@ -1,15 +1,15 @@
 # Restore-scoped shared history read
 
-Status: Implemented in [#235](https://github.com/arcships/dim/pull/235); §17 (TimelineTree's restore facts,
-[#239](https://github.com/arcships/dim/issues/239)) extends it. Phase 3 of
-[#193](https://github.com/arcships/dim/issues/193). Phase 1, a bounded content cache shared across the pages of a read,
-merged as [#213](https://github.com/arcships/dim/pull/213); phase 2, request message lists (native format v17), merged
-as [#224](https://github.com/arcships/dim/pull/224), and §15 of its [design](request-delta-storage.md) leaves this
+Status: Implemented in #235; §17 (TimelineTree's restore facts,
+#239) extends it. Phase 3 of
+#193. Phase 1, a bounded content cache shared across the pages of a read,
+merged as #213; phase 2, request message lists (native format v17), merged
+as #224, and §15 of its [design](request-delta-storage.md) leaves this
 phase to the runtime. The numbers in §2 to §8 were measured on #224's branch with a prototype; §8 ends with the
 implementation's.
 
 > **The opening copy is withdrawn.** [ADR 021](../adr/021-reads-follow-the-state-owner.md) D6 and
-> [#1063](https://github.com/arcships/dim/issues/1063) removed the shared decoded copy of a branch's opening: no read
+> #1063 removed the shared decoded copy of a branch's opening: no read
 > fills or serves a copy while a branch opens, and `Agent::live_openings` is gone. §4, §5, §8, §14 and §17 describe it
 > and are kept for reference only. The bounded content cache across the pages of one read and the request message
 > lists of phases 1 and 2 are separate mechanisms and remain in force.
@@ -500,7 +500,7 @@ product) on #235 against 10.1, 8.9 and 35.3 ms on v17; with a 40 ms pause before
 product) against 8.9 and 32.5 ms. The difference is the writer's round pacing described above, not the create's own
 work, and it appears only when a create starts within 20 ms of a restore's last write round. The pacing is a storage
 convention outside this change, so the difference is accepted rather than worked around.
-[#238](https://github.com/arcships/dim/issues/238) later changed that convention ([#243](https://github.com/arcships/dim/pull/243)):
+#238 later changed that convention (#243):
 a write round now starts as soon as the previous one has committed unless every pending batch is streamed output
 ([timeline-storage §3](../../architecture/rust-agent/timeline-storage.md#3-写入与发布)). Measured on that change, a
 create after the restores takes 7.8 and 12.0 ms (plain, product) against 24.6 and 51.0 ms before it.
@@ -551,7 +551,7 @@ None to rutis. The change itself is to the runtime, so it answers rule 8's items
 | Generic capability | A Timeline serves reads of the history it was built with from one decoded copy while its branch opens. No business meaning: branch, sequence ranges and the lifecycle phase only |
 | Effect on sequence, batch, interrupt, reload | Sequence and batch: none; reads return the same events and errors, and an end inside an atomic batch is rejected from the copy's batch ends as the store rejects it (§4.3). Interrupt: none; an interrupt during an opening is an event past `h`. Reload: a capability reloaded while its branch is still opening reads the same copy; one reloaded later reads the store as today |
 | Verification | Inside the runtime and its flows (§14) |
-| Owner and issue | Runtime, core mechanisms lane (eric8810, [roadmap §3.5](../roadmap.md#35-按人按批次)); [#193](https://github.com/arcships/dim/issues/193) |
+| Owner and issue | Runtime, core mechanisms lane (eric8810, [roadmap §3.5](../roadmap.md#35-按人按批次)); #193 |
 
 ## 12. Decisions
 
@@ -639,11 +639,11 @@ of [single-tree](../../architecture/rust-agent/single-tree.md#能力重载协议
    which also speeds up branch creation at runtime.
 2. **TimelineTree's restore scan (read B).** It reads each branch's whole history to find `branch/start`, the first
    queued input and `branch/create-failed`. Left to TimelineTree's owner as a follow-up; this change does not touch it.
-   Taken up in [#239](https://github.com/arcships/dim/issues/239), §17.
+   Taken up in #239, §17.
 
 ## 17. TimelineTree's restore facts
 
-Follow-up [#239](https://github.com/arcships/dim/issues/239) to §16 item 2. Owner: TimelineTree
+Follow-up #239 to §16 item 2. Owner: TimelineTree
 ([timeline_tree.rs](../../../crates/dim-agent-capabilities/src/timeline_tree.rs)), core mechanisms lane.
 
 **Problem.** With §4, a restore still read each branch's own history `1..=h` from the store twice: TimelineTree's scan
@@ -711,4 +711,4 @@ Store reads per restore besides validation: plain 3 calls and 2.0 full-history r
 to 7 and 1.0, with a child 8 and 4.0 to 7 and 3.0 (the child's ancestry is still read by read C and its fill). The
 peak heap and the heap at the first idle were unchanged within 0.01 MB, and no opening was alive at the first idle.
 At plain 1k the time saved goes to the storage writer's round pacing: the `branch/resume` append waits 7.9 ms instead
-of 4.0 ([#238](https://github.com/arcships/dim/issues/238)).
+of 4.0 (#238).

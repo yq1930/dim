@@ -1,6 +1,6 @@
 # Timeline 优先的 TUI：branch 与 fork 从时间线派生
 
-状态：提案。依赖 [Timeline branches](timeline-branches.md)（[#427](https://github.com/arcships/dim/issues/427)）与 [Session fork](appserver/session-deletion-and-fork.md)。范围：CLI TUI 的信息层级、交互，以及它在客户端折叠的数据；不改 runtime、事件、存储或 App Server 方法。English: [英文](../../design/timeline-ui.md)。
+状态：提案。依赖 [Timeline branches](timeline-branches.md)（#427）与 [Session fork](appserver/session-deletion-and-fork.md)。范围：CLI TUI 的信息层级、交互，以及它在客户端折叠的数据；不改 runtime、事件、存储或 App Server 方法。English: [英文](../../design/timeline-ui.md)。
 
 ## 1. 问题
 

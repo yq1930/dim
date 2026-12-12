@@ -131,7 +131,7 @@ Cannot open native store <path>.
 
 ## SQLite 运行参数与空间回收
 
-进程用一个写连接打开本库，另有四个只读连接服务读取（[#599](https://github.com/arcships/dim/issues/599)）：写连接在格式门禁及其准入事务提交后才设置连接级 PRAGMA：`journal_mode=WAL`、`synchronous=FULL`（macOS 另加 `fullfsync`）、`foreign_keys=ON`、`wal_autocheckpoint=0`、`journal_size_limit=64 MiB`、`cache_size=-32768`（32 MiB）。只读连接以 `SQLITE_OPEN_READ_ONLY` 打开，只设 `busy_timeout=5s`、`cache_size=-32768` 和 `catalog_fold` 函数，不设 `journal_mode`、`synchronous`、`foreign_keys`、`wal_autocheckpoint`、`journal_size_limit` 或 `fullfsync`。每次读取在其语句开始时的最后提交上运行，不等待写事务或 fsync；调用按顺序轮换连接，目录扫描等长读不会占住其他读取。写连接与 fork/delete 的复制连接用 `sqlite3_busy_handler`：每 1 ms 重试一次、约 5 秒后放弃，两者因此轮流取得写锁，而不是一方在另一方退避期间长期占有。
+进程用一个写连接打开本库，另有四个只读连接服务读取（#599）：写连接在格式门禁及其准入事务提交后才设置连接级 PRAGMA：`journal_mode=WAL`、`synchronous=FULL`（macOS 另加 `fullfsync`）、`foreign_keys=ON`、`wal_autocheckpoint=0`、`journal_size_limit=64 MiB`、`cache_size=-32768`（32 MiB）。只读连接以 `SQLITE_OPEN_READ_ONLY` 打开，只设 `busy_timeout=5s`、`cache_size=-32768` 和 `catalog_fold` 函数，不设 `journal_mode`、`synchronous`、`foreign_keys`、`wal_autocheckpoint`、`journal_size_limit` 或 `fullfsync`。每次读取在其语句开始时的最后提交上运行，不等待写事务或 fsync；调用按顺序轮换连接，目录扫描等长读不会占住其他读取。写连接与 fork/delete 的复制连接用 `sqlite3_busy_handler`：每 1 ms 重试一次、约 5 秒后放弃，两者因此轮流取得写锁，而不是一方在另一方退避期间长期占有。
 
 | 参数 | 值 | 作用 |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ SessionStore 是唯一写入者；存在一行表示已归档，没有行表示�
 | `agent_sessions.created_at_ms` | `INTEGER` | 否 | — | `CHECK(created_at_ms >= 0)`；创建事务写入真实 Unix 毫秒 |
 | `agent_sessions.config` | `TEXT` | 否 | — | `SessionConfig` JSON，创建时的配置 |
 | `agent_sessions.leader_session_id` | `TEXT` | 是 | — | 外键到 `agent_sessions(session_id)`；非空表示这个 Session 是那个 leader Session 的委派成员，NULL 表示不是成员 |
-| `agent_sessions.origin` | `TEXT` | 否 | `'unknown'` | `CHECK (origin IN ('client', 'acp', 'internal', 'unknown'))`；创建来源，创建事务写入一次；默认值只为让 `ALTER TABLE` 能加非空列，写入方一律显式给出（v30，[#557](https://github.com/arcships/dim/issues/557)） |
+| `agent_sessions.origin` | `TEXT` | 否 | `'unknown'` | `CHECK (origin IN ('client', 'acp', 'internal', 'unknown'))`；创建来源，创建事务写入一次；默认值只为让 `ALTER TABLE` 能加非空列，写入方一律显式给出（v30，#557） |
 | `session_owners.session_id` | `TEXT` | **SQL 允许** | — | 主键，外键到 `agent_sessions(session_id)`；业务要求每个 Session 恰有一条非空 owner |
 | `session_owners.agent_id` | `TEXT` | 否 | — | 外键到 `agents(agent_id)` |
 | `session_owners.protocol_version` | `INTEGER` | 否 | — | `CHECK(protocol_version IN (1, 2, 3))`；Session 所属协议版本 |
@@ -400,7 +400,7 @@ ProjectionCheckpoint = {
 
 ### #1002 格式决定
 
-[#1002](https://github.com/arcships/dim/issues/1002)（[ADR 020](../adr/020-timeline-read-convergence.md) D5）的格式决定：**不改格式**，v33 不变，不迁移；只升检查点解释器，并改 `ProjectionCheckpoint.resume` 的形状。
+#1002（[ADR 020](../adr/020-timeline-read-convergence.md) D5）的格式决定：**不改格式**，v33 不变，不迁移；只升检查点解释器，并改 `ProjectionCheckpoint.resume` 的形状。
 
 - **只改可丢弃快照的 payload**：`resume` 从 `{branch_id, sequence}` 变为 `{branch_id, sequence, event_id}`，`event_id` 是该 resume 点的 Timeline 事件 ID。读取按 `event_id`（`from_event`）定位该事件并从此处续读祖先链，记录的位置只在按 ID 查不到该事件时使用。SQL 结构、`timeline_snapshots` 的列、其余持久化 JSON、内容寻址与事实字节都不变。
 - **不改版本**：`timeline_snapshots.state` 对 SQLite 是不透明 `TEXT`，快照是可丢弃的派生缓存，标识它编码的是 `interpreter` 而不是存储版本。旧读取器不解析 `state`，旧写入器不重写已有快照行，存储不变量不变，因此保持版本的条件都成立。
@@ -512,7 +512,7 @@ ProjectionCheckpoint = {
 
 ### #32 格式决定
 
-[#32](https://github.com/arcships/dim/issues/32) 的格式决定：**不改格式**，v18 不变。`submission_id` 留在 `input/message` 的 `data` 中，不另建提交记录表（[sessions 服务 §6.3](sessions-service.md#where-the-submission-identity-lives)）。
+#32 的格式决定：**不改格式**，v18 不变。`submission_id` 留在 `input/message` 的 `data` 中，不另建提交记录表（[sessions 服务 §6.3](sessions-service.md#where-the-submission-identity-lives)）。
 
 - **已有库**：已写入的行原样有效，不迁移，不改写。
 - **冻结样本**：`crates/dim-agent-types/tests/fixtures/` 不变。v1 wire 的 `input/message` 只有 `{text,mode?}`，没有该字段的视图。
@@ -520,7 +520,7 @@ ProjectionCheckpoint = {
 
 ### #329 格式决定
 
-[Provider 完整管理 #329](https://github.com/arcships/dim/issues/329) 的格式决定沿用当时当前的 **v19，不额外改变格式号或 SQL 结构**（#364 已决定 v18 → v19；其后 #427 升到 v20、#527 升到 v21、#556 升到 v23、#555 升到 v24，本决定随之保持）；具体合同见[Provider 管理 §6](provider-management.md#6-persistence-existing-sessions-and-migration)。
+Provider 完整管理 #329 的格式决定沿用当时当前的 **v19，不额外改变格式号或 SQL 结构**（#364 已决定 v18 → v19；其后 #427 升到 v20、#527 升到 v21、#556 升到 v23、#555 升到 v24，本决定随之保持）；具体合同见[Provider 管理 §6](provider-management.md#6-persistence-existing-sessions-and-migration)。
 这是对上文保持版本条件中“旧写入器不会重写丢失新值”的明确例外，按首次发布前的开发阶段兼容范围接受。
 
 - 只增加三个可选顶层 JSON 字段：静态记录的 `userModels: ModelEntry[]`、静态/托管记录的 `modelPreferences: Record<modelId, ModelPreferences>`，以及静态记录的 `endpointOverrides: Record<modelId, NewApiEndpoint>`。缺失表示无对应用户数据；默认模型与用户新增列表分开。
@@ -615,7 +615,7 @@ ProjectionCheckpoint = {
 
 ### #605 v32 格式决定
 
-[#605](https://github.com/arcships/dim/issues/605) 的存储格式决定：升级到 **v32**，从 v31 原地升级。v31 为两个上下文读取开关各建一个部分索引，键都是 `(session_id, branch_id, sequence)`；同一行两个开关都为 1 时，一次插入维护两个键相同的索引，WAL 多写一页。
+#605 的存储格式决定：升级到 **v32**，从 v31 原地升级。v31 为两个上下文读取开关各建一个部分索引，键都是 `(session_id, branch_id, sequence)`；同一行两个开关都为 1 时，一次插入维护两个键相同的索引，WAL 多写一页。
 
 - **结构变化**：删除 `timeline_events_render`、`timeline_events_state`，新增 `timeline_events_context (session_id, branch_id, sequence) WHERE context_render = 1 OR context_state = 1`。列、其他索引、持久化 JSON、内容寻址与事件引用均不变。上下文读取的条件本就是 `context_render=1 OR context_state=1`，新索引与它逐字对应；`EXPLAIN QUERY PLAN` 仍按 `(session_id, branch_id, sequence)` 定位并按 `sequence` 顺序返回，不需要临时 B 树。
 - **升级**：沿用 `IMMEDIATE` 启动准入事务。空库直接建 v32。精确匹配且标记相符的 v31 库删除 `timeline_events_render`、`timeline_events_state`，创建 `timeline_events_context` 并重建标记表。v30 及更早的受支持格式先执行已有步骤：v30 步骤只添加两列、按 key 回填两个开关并创建 `timeline_events_positions`，不再创建两个旧索引；本步只创建合并索引，因此不存在“先建旧索引再删”的中间状态。失败回滚，旧业务行与开关值不变。
@@ -625,7 +625,7 @@ ProjectionCheckpoint = {
 
 ### #708 v31 格式决定
 
-[#708](https://github.com/arcships/dim/issues/708) 的读取边界：`timeline_events` 增加两个 0/1 冗余开关，从 v30 原地升级。
+#708 的读取边界：`timeline_events` 增加两个 0/1 冗余开关，从 v30 原地升级。
 
 - **新增结构**：`context_render`、`context_state` 两列（`INTEGER NOT NULL DEFAULT 0`）和 `timeline_events_render`、`timeline_events_state`、`timeline_events_positions` 三个部分索引。
 - **填充**：核心事件的两列是其 key 的纯函数（`dim_agent_types::context_flags`）；扩展事件的两列取事件自己的值——信封多两个可选布尔 `context_render`、`context_state`，缺省 false，为 false 时不写，由写事件的插件给出，核心不推算。CORE 事件的 wire 结构不变，扩展事件的 payload 契约不变。
@@ -691,7 +691,7 @@ ProjectionCheckpoint = {
 
 ### #596 v25 格式决定
 
-[SessionStore #596](https://github.com/arcships/dim/issues/596) 的格式决定：升级到 **v25**，从 v24 原地升级。
+SessionStore #596 的格式决定：升级到 **v25**，从 v24 原地升级。
 
 - **删除索引**：删除 `timeline_events_by_end`（`CREATE INDEX timeline_events_by_end ON timeline_events(session_id, branch_id, last_sequence, sequence)`）。正向区间读取已按主键限定上下界，该索引没有读取方；合并输出行不再为它维护每次 `last_sequence` 更新。其他表、列、索引、持久化 JSON 与内容寻址不变。
 - **版本边界**：`agent_store_format` 改为 `CHECK (version = 25)`，唯一标记为 25。不能在 v24 内删除索引，因为启动门禁要求精确 SQL 结构；v24 守护进程拒绝 v25 库并保留数据。
@@ -733,7 +733,7 @@ ProjectionCheckpoint = {
 - **创建即写行**：`session.create` 在写 `agent_sessions` 的同一事务里写下这一行：`updated_at_ms` 为 `created_at_ms`，`preview` 为 NULL，`cwd` 取自创建的配置。因此新 Session 从创建那一刻起就按目录列出，与今天的 `session.summaries` 相同：创建时间、没有预览。
 - **同一事务写入**：SessionStore 在提交 `main` 每个批次的同一个写入事务里写这一行，写下该批次的最后一个事件，因此这一行与事件不会有一半可见。`updated_at_ms` 跟着批次走；`preview` 只在仍未决定时按上面的规则写入，之后的批次只更新 `updated_at_ms`。实时写入没有单独的规则：一个批次带用户消息、该消息在上面按批次完整的窗口内、且窗口里没有更早的带用户部分的 `input/message` 时，它写入 `preview`（文字为空时写 NULL）。这个判断用与回填相同的窗口读一次已提交事件——读取的批次止于第 256 个事件所在的批次；Session 的 `main` 事件不足 256 个时，止于它最后一个已提交批次——且只在 `preview` 仍为 NULL 时发生；因此回填行与实时行逐列相同。
 - **删除、回滚与分叉**：删除与创建回滚在 S5c 的同一事务里、在 `agent_sessions` 之前删除这一行；分叉在分叉事务内写新行，与按 F 的事件回填逐列相同：`updated_at_ms` 是该事务写入的最后一个事件的 `create_at`——`0` 以外的分叉就是 `at + 1` 处那条 `session/forked`，其 `create_at` 是分叉当时的时刻；`0` 处分叉不写事件，取创建时间——`preview` 是同一按批次完整的窗口里第一条用户输入的文字或 NULL，`0` 处分叉为 NULL。
-- **不记分类**：本步不记录子 Session 或创建来源。[#557](https://github.com/arcships/dim/issues/557) 的分类字段连同它自己的格式决定一起加入，与上文不记分叉来源相同。
+- **不记分类**：本步不记录子 Session 或创建来源。#557 的分类字段连同它自己的格式决定一起加入，与上文不记分叉来源相同。
 - **不能留在 v22**：启动要求精确的 SQL 结构，v22 的守护进程会拒绝多出表和索引的库，不满足"旧读取器能正确解释新值"的保持条件。
 - **读取或转换路径**：在现有的启动准入事务（`IMMEDIATE`，写入型 PRAGMA 之前）内处理：
   - 空库直接建 v23，`session_catalog` 为空。
@@ -759,14 +759,14 @@ ProjectionCheckpoint = {
 
 ### #522 v26 格式决定
 
-[Provider 管理 §3.5](provider-management.md#35-declared-model-limits)（#522）的格式决定：升级到 **v26**，从 v25 原地升级（[#596 v25 格式决定](#596-v25-格式决定) 先占用 v25，本步在其基础上顺延；版本分配见 [#596 的格式分配](https://github.com/arcships/dim/issues/596#issuecomment-6512499424)）。
+[Provider 管理 §3.5](provider-management.md#35-declared-model-limits)（#522）的格式决定：升级到 **v26**，从 v25 原地升级（[#596 v25 格式决定](#596-v25-格式决定) 先占用 v25，本步在其基础上顺延；版本分配见 #596 的格式分配）。
 
 - **改变的已存值**：`providers.record` 内每个模型描述的两项上限 `contextWindow`、`maxOutputTokens` 变成可选。没有来源声明时该键缺省，不再存假定值。这是 [Provider 管理 §3.5](provider-management.md#35-declared-model-limits) 的缺失语义在存储上的表示。
 - **为什么不能沿用 v25**：v25 读取器要求两项上限都是正整数，遇到缺键的 Provider 记录会解析失败；那是升级后到读取某个 Provider 才失败，违反本文件的启动拒绝规则。启动门禁比较精确的 SQL 结构，所以格式号必须改变。
 - **升级路径**：沿用 `IMMEDIATE` 启动准入事务，在改写标记的同一事务内改写 Provider 记录：
   - 空库直接建新版本。
   - 结构恰为 v25 且标记相符的库，在同一事务内处理；标记相符的更旧库先走既有各步，再走本步。
-  - 对每条 `providers.record`，只有投影输出可能失去没有来源声明的上限：静态记录中 `remoteModels` 为真时的 `models`（远程清单）、内置记录由捆绑目录生成的 `models` 与托管记录的 `models[].entry`（中继）删除既未在 `metadata.capabilityOverrideFields` 中列出、也未被该条目的 `metadata.raw` 声明的值，因为它们都从各自来源重新生成。静态记录的描述覆盖、`remoteModels` 为假时的 `models` 与每个 `userModels` 条目保存客户端或旧版导入器给出的值，与两个旧版导入器共用同一个函数，按每项上限分别判定：已列入 `capabilityOverrideFields` 或由 `metadata.raw` 声明的上限是声明，保留并补上标记；未列为标记、未被 `metadata.raw` 声明、且数值恰为该字段旧假定值（`contextWindow` 128000、`maxOutputTokens` 16384）的上限可能来自探测投影的填充，删除该键使其未声明；其余数值只可能来自用户输入或清单声明，保留并补上标记。每项各自判定，所以存下的 `32000`/`16384` 保留窗口、删除输出上限。v25 的 `provider.create` 与 `provider.models.create` 要求客户端给出两个数值，却从不写标记，而探测为每个缺失字段分别补上假定值，因此恰好等于假定值的未标记数字无法与用户输入区分；本决定选择宁可再次询问，也不保留可能的假定值——用户若恰好输入 128000 或 16384，升级后该项显示为未声明，用 `--set-missing-limits` 或 `/models` 重新声明即可。第二个代价落在静态记录只改名的编辑上：v25 的 `models.edit` 只改显示名时会把生效条目复制成不带标记的描述覆盖，若该条目原有的上限来自捆绑目录或清单、不等于假定值且 `metadata.raw` 未声明，本步会保留它并补上标记，等于把升级时的取值冻结为用户声明——升级当场取值正确，但此后捆绑目录的更正不会再到达该模型，直到用户重置这条覆盖。标记由这些写入者写下：v25 的 `models.edit` 为它编辑的每项上限写标记；两个旧版导入器在导入时为保留的上限补标记，描述覆盖也补，本步对静态记录的描述覆盖与用户模型按同一规则补标记。`provider.create`、`provider.models.create` 与旧版探测都不写标记。描述覆盖不能套用严格规则：它不只由 `models.edit` 写入，两个旧版导入器把旧库的 `modelConfigOverrides` 原样复制、不写标记，其中的上限是用户输入的值；若本步删除，同一份旧数据全新导入却会保留并补上标记，两条升级路径对同一份数据给出不同结果。托管记录的描述覆盖仍按严格规则：它只由 `models.edit` 写入，而 v25 的 `models.edit` 已为它编辑的上限写标记。`metadata.raw` 保留清单项目的原文，升级与投影用同一组键和同一函数读取它（`context_window`/`contextWindow`/`inputTokenLimit`、`max_output_tokens`/`maxOutputTokens`/`outputTokenLimit`，`limit.context`/`limit.output` 与 `capabilities.contextWindow`/`capabilities.maxOutputTokens`，以及 OpenRouter 的 `context_length` 与 `top_provider.max_completion_tokens`、vLLM 的 `max_model_len`、LM Studio 的 `max_context_length`），不另列清单。投影输出只删除没有任何来源声明的上限，不比较数值，也不补齐替代值；两个旧版导入器中 `modelsSource` 为 `bundled`/`remote` 的 `models` 同属投影输出，按同一严格规则处理。
+  - 对每条 `providers.record`，只有投影输出可能失去没有来源声明的上限：静态记录中 `remoteModels` 为真时的 `models`（远程清单）、内置记录由捆绑目录生成的 `models` 与托管记录的 `models[].entry`（中继）删除既未在 `metadata.capabilityOverrideFields` 中列出、也未被该条目的 `metadata.raw` 声明的值，因为它们都从各自来源重新生成。静态记录的描述覆盖、`remoteModels` 为假时的 `models` 与每个 `userModels` 条目保存客户端或旧版导入器给出的值，与旧版提供方导入器共用同一个函数，按每项上限分别判定：已列入 `capabilityOverrideFields` 或由 `metadata.raw` 声明的上限是声明，保留并补上标记；未列为标记、未被 `metadata.raw` 声明、且数值恰为该字段旧假定值（`contextWindow` 128000、`maxOutputTokens` 16384）的上限可能来自探测投影的填充，删除该键使其未声明；其余数值只可能来自用户输入或清单声明，保留并补上标记。每项各自判定，所以存下的 `32000`/`16384` 保留窗口、删除输出上限。v25 的 `provider.create` 与 `provider.models.create` 要求客户端给出两个数值，却从不写标记，而探测为每个缺失字段分别补上假定值，因此恰好等于假定值的未标记数字无法与用户输入区分；本决定选择宁可再次询问，也不保留可能的假定值——用户若恰好输入 128000 或 16384，升级后该项显示为未声明，用 `--set-missing-limits` 或 `/models` 重新声明即可。第二个代价落在静态记录只改名的编辑上：v25 的 `models.edit` 只改显示名时会把生效条目复制成不带标记的描述覆盖，若该条目原有的上限来自捆绑目录或清单、不等于假定值且 `metadata.raw` 未声明，本步会保留它并补上标记，等于把升级时的取值冻结为用户声明——升级当场取值正确，但此后捆绑目录的更正不会再到达该模型，直到用户重置这条覆盖。标记由这些写入者写下：v25 的 `models.edit` 为它编辑的每项上限写标记；旧版提供方导入器在导入时为保留的上限补标记，描述覆盖也补，本步对静态记录的描述覆盖与用户模型按同一规则补标记。`provider.create`、`provider.models.create` 与旧版探测都不写标记。描述覆盖不能套用严格规则：它不只由 `models.edit` 写入，旧版提供方导入器把旧库的 `modelConfigOverrides` 原样复制、不写标记，其中的上限是用户输入的值；若本步删除，同一份旧数据全新导入却会保留并补上标记，两条升级路径对同一份数据给出不同结果。托管记录的描述覆盖仍按严格规则：它只由 `models.edit` 写入，而 v25 的 `models.edit` 已为它编辑的上限写标记。`metadata.raw` 保留清单项目的原文，升级与投影用同一组键和同一函数读取它（`context_window`/`contextWindow`/`inputTokenLimit`、`max_output_tokens`/`maxOutputTokens`/`outputTokenLimit`，`limit.context`/`limit.output` 与 `capabilities.contextWindow`/`capabilities.maxOutputTokens`，以及 OpenRouter 的 `context_length` 与 `top_provider.max_completion_tokens`、vLLM 的 `max_model_len`、LM Studio 的 `max_context_length`），不另列清单。投影输出只删除没有任何来源声明的上限，不比较数值，也不补齐替代值；旧版提供方导入器中 `modelsSource` 为 `bundled`/`remote` 的 `models` 同属投影输出，按同一严格规则处理。
   - 其余取值不变：改写会按当前结构重新序列化每条记录，空的可选字段与字段顺序可能不同，但除上面删除与补上的上限及其标记外，`capabilityOverrideFields` 的其他项、其他能力位、metadata、凭据、偏好、路由与选择都不改；任何一步失败则回滚，原库保持不变。
   - 恰为新版本的库直接打开；其他库（标记不符、升级到一半、更旧格式、分支专用 v14、未知结构）照旧拒绝并保留。
 - **改写的位置**：`providers.record` 的 JSON 由 Provider 拥有的记录转换函数改写，存储层只负责在准入事务内对每条记录调用它，不解析 Provider 的字段。
@@ -774,7 +774,7 @@ ProjectionCheckpoint = {
 - **单向**：旧二进制按既有精确 SQL 结构检查拒绝整个新库，报现有的 "unsupported SQLite schema … preserved" 错误；不会到读取某个 Provider 时才失败。不做降级或备份。
 - **升级日志**：沿用 S5a 的那一行：`Upgraded native store <path> from format v25 to v26; earlier dimcode versions cannot open it.`
 - **验证**：
-  - 在一次性 v25 库中写入 Provider 记录，覆盖远程清单（`remoteModels` 为真）中声明了两项、仅窗口与两项皆无的条目，只改名的描述覆盖，带标记的覆盖，导入器原样复制的描述覆盖（不写标记，两项为 `200000`/`32000` 的输入值），`remoteModels` 为假的自建模型的条目，带标记与不带标记的用户模型（不含标记的分别持有旧假定值对、`32000`/`16384` 的混合对与 `64000`/`8000` 的输入值），一个与捆绑目录同 ID 但窗口不同的用户模型，以及一条托管记录；升级后按写在测试里的固定 JSON 值逐条核对：清单与托管记录只删除没有任何来源声明的上限（未列入标记且 `metadata.raw` 未声明），描述覆盖、自建模型与用户模型按每项上限判定（输入值保留并补标记，恰好等于假定值的字段删除为未声明），标记与结构为新版本，其余取值不变，再次打开不再升级。两个旧版导入器对同一规则的执行由 `provider_flow.rs` 的 `provider.import_legacy` 流程与 `dim-migration` 的迁移流程各自核对。
+  - 在一次性 v25 库中写入 Provider 记录，覆盖远程清单（`remoteModels` 为真）中声明了两项、仅窗口与两项皆无的条目，只改名的描述覆盖，带标记的覆盖，导入器原样复制的描述覆盖（不写标记，两项为 `200000`/`32000` 的输入值），`remoteModels` 为假的自建模型的条目，带标记与不带标记的用户模型（不含标记的分别持有旧假定值对、`32000`/`16384` 的混合对与 `64000`/`8000` 的输入值），一个与捆绑目录同 ID 但窗口不同的用户模型，以及一条托管记录；升级后按写在测试里的固定 JSON 值逐条核对：清单与托管记录只删除没有任何来源声明的上限（未列入标记且 `metadata.raw` 未声明），描述覆盖、自建模型与用户模型按每项上限判定（输入值保留并补标记，恰好等于假定值的字段删除为未声明），标记与结构为新版本，其余取值不变，再次打开不再升级。旧版提供方导入由 `provider_flow.rs` 的 `provider.import_legacy` 流程核对。
   - 有效目录中与捆绑目录同 ID 的用户模型仍取用户声明的窗口，命中捆绑目录的模型取值与升级前相同；扫描不到的模型带 `missingLimits` 且不可选；前者由本步的存储测试经投影核对，其余由 Provider 流程测试保护。
   - 用本决定之前的基线构建的旧二进制打开升级后的库，在启动时以 "unsupported SQLite schema … preserved" 拒绝并保留，不读取任何 Provider。
   - 对应 `storage_flow.rs` 的 `a_v25_provider_record_keeps_supplied_limits_and_drops_assumed_ones` 与 `unsupported_legacy_or_changed_schema_is_rejected_without_migration`，以及 `provider_flow.rs` 的目录流程。

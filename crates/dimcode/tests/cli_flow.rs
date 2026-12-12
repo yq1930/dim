@@ -24,8 +24,6 @@ mod hooks;
 #[path = "cli_flow/mcp.rs"]
 mod mcp;
 
-#[path = "cli_flow/migration.rs"]
-mod migration;
 #[path = "cli_flow/models.rs"]
 mod models;
 #[path = "cli_flow/permission.rs"]
@@ -134,7 +132,6 @@ impl Home {
     fn command(&self) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dimcode"));
         command.args(["--home", self.0.to_str().unwrap()]);
-        command.env("DIMCODE_UPDATE_CHECK", "0");
         command
     }
 }
@@ -5605,17 +5602,17 @@ fn fullscreen_login_releases_mouse_for_the_link_and_restores_the_preference_on_c
             wire.reply(&history, json!({"events":[],"through":8,"nextAfter":8,"done":true}));
             wire.no_context();
             let providers = wire.read("account.providers");
-            wire.reply(&providers, json!([]));
-            let providers = wire.read("account.providers");
-            wire.reply(&providers, json!([{"providerId":"dimcode-api-oauth","displayName":"DimAgent","loginMethods":["browser"]}]));
-            let status = wire.read("account.status");
-            assert_eq!(status["params"], json!({"providerId":"dimcode-api-oauth"}));
-            wire.reply(&status, json!({"account":null}));
+            wire.reply(&providers, json!([{"providerId":"lacus-account","displayName":"Lacus 账户","loginMethods":["browser"]}]));
+            for _ in 0..2 {
+                let status = wire.read("account.status");
+                assert_eq!(status["params"], json!({"providerId":"lacus-account"}));
+                wire.reply(&status, json!({"account":null}));
+            }
             let begin = wire.read("account.login.browser.begin");
-            assert_eq!(begin["params"]["providerId"], "dimcode-api-oauth");
+            assert_eq!(begin["params"]["providerId"], "lacus-account");
             wire.reply(&begin, json!({"attemptId":"attempt","authorizationUrl":URL,"expiresAt":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() + 60_000}));
             let cancel = wire.read("account.login.cancel");
-            assert_eq!(cancel["params"], json!({"providerId":"dimcode-api-oauth","attemptId":"attempt"}));
+            assert_eq!(cancel["params"], json!({"providerId":"lacus-account","attemptId":"attempt"}));
             wire.reply(&cancel, json!({}));
             wire.hold();
         });
@@ -5752,76 +5749,6 @@ fn device_login_polls_and_cancels_the_attempt_on_ctrl_c() {
     let status = terminal.wait();
     daemon.join().unwrap();
     assert_eq!(status.code(), Some(130));
-}
-
-#[test]
-#[ignore = "requires DIM_TEST_NPM_WRAPPER pointing to npm/bin/dimcode.mjs"]
-fn unix_npm_wrapper_preserves_the_native_terminal_and_interrupt_flow() {
-    let source =
-        PathBuf::from(std::env::var("DIM_TEST_NPM_WRAPPER").expect("DIM_TEST_NPM_WRAPPER"));
-    let home = Home::new();
-    let node_platform = Command::new("node")
-        .args(["-p", "process.platform+'-'+process.arch"])
-        .output()
-        .unwrap();
-    assert!(node_platform.status.success());
-    let platform = String::from_utf8(node_platform.stdout).unwrap();
-    let package = home
-        .0
-        .join(format!("wrapper/node_modules/dimcode-{}", platform.trim()));
-    fs::create_dir_all(package.join("bin")).unwrap();
-    fs::write(
-        package.join("package.json"),
-        format!("{{\"name\":\"dimcode-{}\"}}", platform.trim()),
-    )
-    .unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_dimcode"), package.join("bin/dimcode")).unwrap();
-    let wrapper = home.0.join("wrapper");
-    let launcher = wrapper.join("bin").join("dimcode.mjs");
-    fs::create_dir_all(launcher.parent().unwrap()).unwrap();
-    fs::copy(&source, &launcher).unwrap();
-    fs::copy(
-        source
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .join("package.json"),
-        wrapper.join("package.json"),
-    )
-    .unwrap();
-    let daemon = home.daemon(|wire| {
-        wire.start(false);
-        let submit = wire.read("session.submit"); wire.reply(&submit,json!({"event":{}}));
-        let idle = wire.read("session.idle");
-        wire.notice("session.model.progress",json!({"sessionId":"session","branchId":"main","requestId":"request","textOffset":0,"text":"streaming","thinking":"","thinkingOffset":0}));
-        let stop = wire.read("session.stop");
-        wire.end(json!({"turn_id":"turn","status":"cancelled","reason":"interrupted"}));
-        thread::sleep(Duration::from_millis(100));
-        wire.reply(&stop,json!({"sequence":30})); wire.reply(&idle,json!({"sequence":30}));
-        wire.detach();
-    });
-    let mut command = Command::new("node");
-    command
-        .arg(launcher)
-        .arg("--no-tui")
-        .arg("--home")
-        .arg(&home.0)
-        .env("DIMCODE_UPDATE_CHECK", "0");
-    let mut terminal = Terminal::launch(command);
-    terminal.until("\n> ");
-    terminal.write(b"hello\n");
-    terminal.until("streaming");
-    assert_eq!(
-        unsafe { libc::kill(-(terminal.child.id() as i32), libc::SIGINT) },
-        0
-    );
-    terminal.until("Waiting for resource settlement");
-    terminal.until("\n> ");
-    terminal.write(&[4]);
-    let status = terminal.wait();
-    daemon.join().unwrap();
-    assert!(status.success(), "{}", terminal.transcript);
 }
 
 struct OwnedDaemon(PathBuf);
@@ -7523,45 +7450,6 @@ fn web_without_the_web_workspace_says_how_to_get_it() {
         assert!(output.stdout.is_empty());
         assert_eq!(stderr, expected);
     }
-}
-
-/// A registry that records the requests it receives; its base URL.
-fn recording_registry() -> (String, Arc<Mutex<Vec<String>>>) {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let requests = Arc::new(Mutex::new(Vec::new()));
-    let recorded = requests.clone();
-    thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut wire = BufReader::new(stream.unwrap());
-            let mut request = String::new();
-            wire.read_line(&mut request).unwrap();
-            recorded.lock().unwrap().push(request);
-        }
-    });
-    (base, requests)
-}
-
-#[test]
-fn web_install_refuses_for_a_build_from_source() {
-    let home = Home::new();
-    let (registry, requests) = recording_registry();
-    let output = home
-        .command()
-        .args(["web", "install"])
-        .env("DIMCODE_NPM_REGISTRY", registry)
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("A build from source has no published Web workspace"),
-        "{stderr}"
-    );
-    assert!(
-        requests.lock().unwrap().is_empty(),
-        "a build from source sent a registry request"
-    );
 }
 
 #[test]

@@ -1,14 +1,14 @@
 # Read-only member conversations in the CLI
 
-Base detail contract: accepted in [#300](https://github.com/arcships/dim/pull/300),
-implemented in [#324](https://github.com/arcships/dim/pull/324).
+Base detail contract: accepted in #300,
+implemented in #324.
 Sections 1–6 describe that single selected Session-member view. Their base-only
 observation-count and selection-lifetime constraints are identified below;
 §7 replaces that lifetime.
 
 Sections 7–9 define the transcript-card slice of
-[#263](https://github.com/arcships/dim/issues/263), accepted in
-[#333](https://github.com/arcships/dim/pull/333) and implemented in the CLI;
+#263, accepted in
+#333 and implemented in the CLI;
 §8 records what the flows verify. Model-policy configuration is separate
 business scope in #263.
 
@@ -18,7 +18,7 @@ For a Session member, `collaboration/delivered` binds a delegation's request
 event to its actual Agent and Session. The task panel retains that identity.
 The following methods apply only to this kind of member.
 
-The provider-member boundary proposed in [ExternalAgent #254](https://github.com/arcships/dim/pull/254)
+The provider-member boundary proposed in ExternalAgent #254
 distinguishes a delivered `agent_id` containing `:` (`<kind>:<rest>`) from the
 native Agents' IDs, which never contain `:`. For a provider member, the field
 named `session_id` carries an opaque member ID, not a dim Session. Never pass

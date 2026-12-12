@@ -1,24 +1,25 @@
-Dim
+Lacus
 Copyright (c) 2026 arcships
 
-Dim's original source is licensed under MIT; see LICENSE.
+Lacus is derived from source code by arcships, licensed under MIT; see LICENSE.
 Third-party components retain their own copyright notices and licenses.
 
-Native distributions include:
-- Rust dependency licenses and copyright files:
-  licenses/RUST-THIRD-PARTY-NOTICES.txt.
-- Aimux (MIT): licenses/aimux/LICENSE.
-- Vendored xai-org/grok-build terminal libraries (Apache-2.0), including
-  their Ratatui attribution: licenses/grok-build/LICENSE and NOTICE,
-  licenses/grok-build/xai-ratatui-inline/NOTICE, and
-  licenses/grok-build/xai-ratatui-textarea/NOTICE.
-- Default TypeScript plugins and their installed dependencies, with the
-  license files supplied by each npm package under plugins/<name>/node_modules/.
+The app bundle does not include a Rust dependency notices file.
+To generate one from the source tree, install cargo-about 0.9.3 and run
+node scripts/rust-notices.mjs RUST-THIRD-PARTY-NOTICES.txt.
 
-The optional Web workspace includes third-party JavaScript and font assets.
-Its web/THIRD-PARTY-NOTICES.txt contains the production dependency license
-texts, including the SIL Open Font License 1.1 for Geist and Geist Mono.
-An embedded Web build includes the same notices with its Web assets.
+Lacus.app includes the following under Contents/Resources:
+- Aimux (MIT) in licenses/aimux-LICENSE.
+- Vendored xai-org/grok-build terminal libraries (Apache-2.0) in
+  licenses/grok-build-LICENSE and licenses/grok-build-NOTICE.
+- Default TypeScript plugins and their installed dependencies, with the
+  license files supplied by each npm package under
+  plugins-payload/plugins/<name>/node_modules/.
+- Web assets with production dependency license texts in
+  web/THIRD-PARTY-NOTICES.txt, including the SIL Open Font License 1.1
+  for Geist and Geist Mono.
 
 In the source tree, vendored licenses and attribution are under vendor/.
+Ratatui attribution is in vendor/grok-build/xai-ratatui-inline/NOTICE and
+vendor/grok-build/xai-ratatui-textarea/NOTICE.
 The extra Swift grammar from grok-build is excluded from distributions.

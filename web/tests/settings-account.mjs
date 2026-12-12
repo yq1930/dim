@@ -53,7 +53,7 @@ test("an uncertain reset reuses its key after a usage refresh, even when no cred
   const requests = []
   globalThis.settingsConnection = { phase: "connected", client: { call: async (method, params, read) => {
     if (method === "provider.management") return read({ drivers: [], errors: [], providers: [{
-      providerId: "dimcode-api-oauth", displayName: "Dim", source: "managed", credentialAuthority: "account", version: null, enabled: true, actions: [], connection: null, models: null, preferences: {},
+      providerId: "lacus-account", displayName: "Lacus 账户", source: "managed", credentialAuthority: "account", version: null, enabled: true, actions: [], connection: null, models: null, preferences: {},
       account: { namespace: "account", loginMethods: ["browser"], state: { account: { issuer: "https://example.test", subject: "42" } } },
     }] })
     if (method === "account.usage") return read({ subscriptionId: 7, resets: { window: { availableCount: requests.length ? 0 : 1 }, monthlyFull: { availableCount: 2 } }, windows: [], features: [] })
@@ -90,7 +90,7 @@ test("account refresh retains usage on failure and reconnect never exposes the p
   let resolveUsage, rejectUsage
   globalThis.settingsConnection = reactive({ phase: "connected", client: { call: async (method, params, read) => {
     if (method === "provider.management") return read({ drivers: [], errors: [], providers: [{
-      providerId: "dimcode-api-oauth", displayName: "Dim", source: "managed", credentialAuthority: "account", version: null, enabled: true, actions: [], connection: null, models: null, preferences: {},
+      providerId: "lacus-account", displayName: "Lacus 账户", source: "managed", credentialAuthority: "account", version: null, enabled: true, actions: [], connection: null, models: null, preferences: {},
       account: { namespace: "account", loginMethods: ["browser"], state: { account: { issuer: "https://example.test", subject } } },
     }] })
     if (method === "account.usage") {

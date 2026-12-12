@@ -583,7 +583,7 @@ fn acp_stdio_recovery_deadline_settles_cancel_without_claiming_native_stop() {
     let result = peer.response(3);
     assert_eq!(result["result"]["stopReason"], "cancelled");
     assert_eq!(
-        result["result"]["_meta"]["dim"]["nativeCancellation"],
+        result["result"]["_meta"]["lacus"]["nativeCancellation"],
         "unconfirmed"
     );
     let Peer {
@@ -1229,7 +1229,6 @@ fn acp_stdio_discovers_managed_auth_without_starting_an_existing_login() {
 #[test]
 fn acp_terminal_auth_helper_rediscovers_the_method_and_uses_the_same_home() {
     for directory in [Some("https://fixture.invalid/directory"), None] {
-        let expected_directory = directory.unwrap_or("https://dimagent.com");
         let home = Home::new();
         let app_server = home.0.join("dim-app-server");
         fs::write(&app_server, "").unwrap();
@@ -1267,7 +1266,10 @@ fn acp_terminal_auth_helper_rediscovers_the_method_and_uses_the_same_home() {
             );
             let begin = wire.read("account.login.begin");
             assert_eq!(begin["params"]["providerId"], "fixture");
-            assert_eq!(begin["params"]["directory"], expected_directory);
+            assert_eq!(
+                begin["params"].get("directory").cloned(),
+                directory.map(Value::from)
+            );
             wire.reply(&begin,json!({"attemptId":"terminal-attempt","verificationUri":"https://fixture.invalid/device","userCode":"FIXTURE-CODE"}));
             let status = wire.read("account.login.status");
             assert_eq!(status["params"]["attemptId"], "terminal-attempt");
@@ -1275,7 +1277,7 @@ fn acp_terminal_auth_helper_rediscovers_the_method_and_uses_the_same_home() {
             detached_eof(&mut wire);
         });
         let mut command = home.command();
-        command.env("DIMCODE_NPM_PACKAGE", "dimagent").args([
+        command.args([
             "acp",
             "--redirect-uri",
             "http://localhost:54322/auth/callback",
@@ -1299,9 +1301,11 @@ fn acp_terminal_auth_helper_rediscovers_the_method_and_uses_the_same_home() {
         let args: Vec<String> =
             serde_json::from_value(initialized["result"]["authMethods"][0]["args"].clone())
                 .unwrap();
-        assert!(
+        assert_eq!(
             args.windows(2)
-                .any(|pair| pair == ["--directory", expected_directory])
+                .find(|pair| pair[0] == "--directory")
+                .map(|pair| pair[1].as_str()),
+            directory
         );
         assert_eq!(&args[args.len() - 2..], ["--auth-setup", &method]);
         assert!(
@@ -1316,7 +1320,6 @@ fn acp_terminal_auth_helper_rediscovers_the_method_and_uses_the_same_home() {
         peer.close();
         let result = Command::new(env!("CARGO_BIN_EXE_dimcode"))
             .env_remove("DIMCODE_HOME")
-            .env("DIMCODE_NPM_PACKAGE", "dimcode")
             .current_dir(&home.0)
             .args(args)
             .output()

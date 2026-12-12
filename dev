@@ -4,7 +4,7 @@ set -euo pipefail
 repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 inherited_names=()
 inherited_values=()
-for setting in DIM_OAUTH_CLIENT_ID_CN DIM_OAUTH_CLIENT_ID_GLOBAL DIMCODE_HOME DIMCODE_MODEL_CONFIG DIMCODE_PROVIDER DIMCODE_MODEL DIMCODE_WEB_ASSETS DIMCODE_DEFAULT_PLUGINS; do
+for setting in LACUS_ACCOUNT_URL DIMCODE_HOME DIMCODE_MODEL_CONFIG DIMCODE_PROVIDER DIMCODE_MODEL DIMCODE_WEB_ASSETS DIMCODE_DEFAULT_PLUGINS; do
   if declare -p "$setting" >/dev/null 2>&1; then
     inherited_names+=("$setting")
     inherited_values+=("${!setting}")
@@ -30,16 +30,12 @@ if [[ "$action" == help ]]; then
   cat <<'USAGE'
 Usage: ./dev [CLI arguments]
        ./dev restart [CLI arguments] | stop | check
-       ./dev migration
 
-With DIM_OAUTH_CLIENT_ID_CN and DIM_OAUTH_CLIENT_ID_GLOBAL set, dimcode is
-built as the account build; otherwise as the API-key build.
+Set LACUS_ACCOUNT_URL at build time to enable Lacus account sign-in.
 Use --model-config PATH for independent API-key development.
 A run that can start the daemon stages the default plugins into
 staging/dev-plugins when Node and npm are available, and passes them on.
-Migration follows the built version's channel; alpha imports .dimcode/v2
-into .dimcode-alpha. See docs/design/cli-commands.md for migration routing.
-Other commands use the isolated development home.
+Commands use the isolated development home.
 Optional local configuration: .env.dev (see .env.example).
 A new development home runs commands without OS isolation: the Sandbox
 switch defaults to off, and no host-isolation.json is written.
@@ -51,7 +47,7 @@ if [[ "$action" == check ]]; then
   (
     cd -- "$repository"
     cargo fmt --all -- --check
-    cargo clippy --locked -p dim-cli -p dim-app-server -p dim-oauth -p dimcode --all-targets -- -D warnings
+    cargo clippy --locked -p dim-cli -p dim-app-server -p lacus-account -p dimcode --all-targets -- -D warnings
   ) >&2
   exit 0
 fi
@@ -62,8 +58,6 @@ product_home=${DIMCODE_HOME:-}
 explicit_model_config=false
 explicit_selection=false
 chat=true
-migration=false
-explicit_home=false
 native_help=false
 resumed=false
 while [[ $# -gt 0 ]]; do
@@ -75,7 +69,6 @@ while [[ $# -gt 0 ]]; do
         explicit_model_config=true
       else
         product_home=$2
-        explicit_home=true
       fi
       shift
       ;;
@@ -98,7 +91,6 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     login|account|logout|models|daemon|web) chat=false ;;
-    migration) chat=false; migration=true ;;
     --help|-h|--version|-V) native_help=true ;;
   esac
   shift
@@ -123,11 +115,8 @@ if [[ "$action" == stop ]]; then
   exec "$binary" --home "$product_home" daemon stop
 fi
 
-options=()
-if [[ "$migration" == false || "$explicit_home" == true ]]; then
-  options+=(--home "$product_home")
-fi
-if [[ "$native_help" == false && "$migration" == false && -n "$model_config" && "$explicit_model_config" == false ]]; then
+options=(--home "$product_home")
+if [[ "$native_help" == false && -n "$model_config" && "$explicit_model_config" == false ]]; then
   options+=(--model-config "$model_config")
 fi
 if [[ "$chat" == true && "$resumed" == false && "$explicit_selection" == false ]]; then
@@ -141,9 +130,9 @@ if [[ "$chat" == true && "$resumed" == false && "$explicit_selection" == false ]
 fi
 
 (cd -- "$repository" && cargo build --locked -p dimcode) >&2
-# The run path can start the daemon; only --help/--version, migration and
+# The run path can start the daemon; only --help/--version and
 # `daemon stop` cannot, and they stage nothing.
-if [[ "$native_help" == false && "$migration" == false && -z "${DIMCODE_DEFAULT_PLUGINS:-}" ]]; then
+if [[ "$native_help" == false && -z "${DIMCODE_DEFAULT_PLUGINS:-}" ]]; then
   if [[ "${caller_args[0]:-}" == daemon && "${caller_args[1]:-}" == stop ]]; then
     :
   elif ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
@@ -155,7 +144,7 @@ if [[ "$native_help" == false && "$migration" == false && -z "${DIMCODE_DEFAULT_
     echo 'The default plugins were not staged; running without them.' >&2
   fi
 fi
-if [[ "$native_help" == false && "$migration" == false ]]; then
+if [[ "$native_help" == false ]]; then
   mkdir -p -m 700 -- "$product_home"
   product_home=$(cd -- "$product_home" && pwd)
   "$binary" --home "$product_home" daemon stop >&2

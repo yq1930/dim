@@ -22,9 +22,9 @@ use crate::args::Options;
 use crate::client::{self, Client, Message};
 use crate::model::session::{
     ACCOUNT_NAMESPACE, Account, AccountDescriptor, Command, CompactReply, ContextReading,
-    DIM_OAUTH_ID, DraftPart, EmptyProvider, EmptyReason, ExecutionSnapshot, ManagedAccount,
-    ManagementReply, ModelItem, ModelList, ModelPolicyUpdate, NeedsLimitsProvider, OauthEvent,
-    OauthStart, PluginItem, PluginReply, ProviderAction, ProviderEntry, RuntimeAction, RuntimeItem,
+    DraftPart, EmptyProvider, EmptyReason, ExecutionSnapshot, ManagedAccount, ManagementReply,
+    ModelItem, ModelList, ModelPolicyUpdate, NeedsLimitsProvider, OauthEvent, OauthStart,
+    PluginItem, PluginReply, ProviderAction, ProviderEntry, RuntimeAction, RuntimeItem,
     RuntimesError, SandboxBackend, SessionItem, SessionPort, SessionsScope, SubagentModelPolicy,
     SuggestionSetting, SwitchKind, Update, Usage, stored_title,
 };
@@ -36,9 +36,7 @@ use crate::wire::{
     Attached, CatalogModel, Configuration, Created, Event, EventContent, Progress,
     ProviderCatalogSnapshot,
 };
-use crate::{
-    configure, mcp, permission, session_create_from_options, session_create_params, update,
-};
+use crate::{configure, mcp, permission, session_create_from_options, session_create_params};
 
 mod member;
 mod tasks;
@@ -128,7 +126,7 @@ const MODEL_POLICY_METHODS: [&str; 2] = [
 ];
 const LOGIN_POLL: Duration = Duration::from_secs(1);
 const NO_SESSION: &str = "Sign in with /login or choose a model with /models to start a session.";
-const PLUGIN_MISSING: &str = "The DimAgent account plugin is not installed in this build";
+const PLUGIN_MISSING: &str = "This build has no Lacus account provider";
 const USAGE_MISSING: &str = "This account plugin does not report usage";
 const QUEUE_LEFT: &str = "That message has already left the queue.";
 
@@ -380,15 +378,6 @@ async fn run(
     mut commands: UnboundedReceiver<Command>,
     updates: mpsc::Sender<Update>,
 ) {
-    if update::enabled() {
-        let offers = updates.clone();
-        let home = options.home.clone();
-        tokio::spawn(async move {
-            if let Some(offer) = update::available(&home, env!("CARGO_PKG_VERSION")).await {
-                let _ = offers.send(Update::Upgrade(offer));
-            }
-        });
-    }
     let mut worker = Worker {
         options,
         client,
@@ -1338,7 +1327,7 @@ impl Worker {
                 }
             }
             Command::CloseSessions => self.cancel_catalog().await?,
-            Command::Usage => {
+            Command::Usage { account_provider } => {
                 let reading = self.context_usage().await;
                 // Pages land oldest first: until `main`'s history has
                 // finished loading, an earlier page's older request is not
@@ -1362,12 +1351,13 @@ impl Worker {
                     }
                     Err(error) => self.report(error.to_string(), true),
                 }
-                if self
-                    .model
-                    .as_ref()
-                    .is_some_and(|model| model.provider_id == DIM_OAUTH_ID)
+                if let Some(provider_id) = account_provider
+                    && self
+                        .model
+                        .as_ref()
+                        .is_some_and(|model| model.provider_id == provider_id)
                 {
-                    let usage = self.account_usage(DIM_OAUTH_ID).await;
+                    let usage = self.account_usage(&provider_id).await;
                     self.send(Update::UsageReport(usage));
                 }
             }
@@ -1635,23 +1625,9 @@ impl Worker {
             }
             Command::OauthStart(start) => self.login_start(start).await,
             Command::OauthCancel => self.login_cancel().await,
-            Command::UpgradeInstall(install) => {
-                let updates = self.updates.clone();
-                tokio::spawn(async move {
-                    let version = install.version.clone();
-                    let result = update::install(install).await;
-                    let _ = updates.send(Update::UpgradeInstalled { version, result });
-                });
-            }
             Command::OauthPaste(url) => self.login_complete(url, None).await,
             Command::AccountProvider => {
-                let provider = self
-                    .managed_accounts()
-                    .await
-                    .ok()
-                    .and_then(|mut providers| {
-                        (!providers.is_empty()).then(|| providers.swap_remove(0))
-                    });
+                let provider = self.managed_account().await;
                 let provider_id = provider.as_ref().map(|p| p.provider_id.clone());
                 self.send(Update::AccountProvider(provider));
                 let account = match provider_id {
@@ -3488,9 +3464,8 @@ impl Worker {
         Ok(())
     }
 
-    /// The providers bound to the account namespace; a process binds at
-    /// most one.
-    async fn managed_accounts(&mut self) -> crate::Result<Vec<ManagedAccount>> {
+    /// A process can bind at most one provider to the account namespace.
+    async fn managed_account(&mut self) -> Option<ManagedAccount> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Provider {
@@ -3498,24 +3473,16 @@ impl Worker {
             display_name: String,
             login_methods: Vec<String>,
         }
-        let providers: Vec<Provider> = match self.client.typed("account.providers", json!({})).await
-        {
-            Err(error)
-                if error.downcast_ref::<client::RpcError>().and_then(app_error)
-                    == Some("unknown_method") =>
-            {
-                return Err(PLUGIN_MISSING.into());
-            }
-            result => result?,
-        };
-        Ok(providers
-            .into_iter()
-            .map(|provider| ManagedAccount {
-                provider_id: provider.provider_id,
-                name: crate::sanitize::safe(&provider.display_name),
-                login_methods: provider.login_methods,
-            })
-            .collect())
+        let providers: Vec<Provider> = self
+            .client
+            .typed("account.providers", json!({}))
+            .await
+            .ok()?;
+        providers.into_iter().next().map(|provider| ManagedAccount {
+            provider_id: provider.provider_id,
+            name: crate::sanitize::safe(&provider.display_name),
+            login_methods: provider.login_methods,
+        })
     }
 
     /// The signed-in account of a managed provider, or none when signed out.
@@ -3526,25 +3493,15 @@ impl Worker {
         }
         #[derive(Deserialize)]
         struct Identity {
-            issuer: String,
             subject: String,
             email: Option<String>,
             name: Option<String>,
-        }
-        if !self
-            .managed_accounts()
-            .await?
-            .iter()
-            .any(|provider| provider.provider_id == provider_id)
-        {
-            return Err(PLUGIN_MISSING.into());
         }
         let snapshot: Snapshot = self
             .client
             .typed("account.status", json!({"providerId": provider_id}))
             .await?;
         Ok(snapshot.account.map(|account| Account {
-            issuer: account.issuer,
             subject: crate::sanitize::safe(&account.subject),
             email: account.email.as_deref().map(crate::sanitize::safe),
             name: account.name.as_deref().map(crate::sanitize::safe),
@@ -3590,12 +3547,6 @@ impl Worker {
         }
         let managed = start.namespace == ACCOUNT_NAMESPACE;
         let mut params = crate::login::target(&start.namespace, &start.provider_id);
-        if managed {
-            params["directory"] = json!(crate::login::account_directory());
-            if let Some(email) = &start.email {
-                params["email"] = json!(email);
-            }
-        }
         let mut listener = None;
         let attempt_id = if start.device {
             match self.client.typed::<Device>(&method, params).await {

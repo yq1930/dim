@@ -6,9 +6,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{io::IsTerminal, time::Duration};
 
-/// What an account command reports when the build has no Dim account
+/// What an account command reports when the build has no Lacus account
 /// provider.
-pub const ACCOUNT_UNAVAILABLE: &str = "This build has no Dim account provider, so the Dim account is unavailable; configure an API-key provider instead.";
+pub const ACCOUNT_UNAVAILABLE: &str = "This build has no Lacus account provider, so the Lacus account is unavailable; configure an API-key provider instead.";
 
 /// `provider.management`'s `account` descriptor, reduced to sign-in needs.
 #[derive(Deserialize)]
@@ -86,23 +86,6 @@ pub(crate) fn browser_begin(namespace: &str) -> String {
 /// The namespace's device sign-in begin method.
 pub(crate) fn device_begin(namespace: &str) -> String {
     format!("{namespace}.login.begin")
-}
-
-/// The Dim account directory of the entry the CLI was started from: the npm
-/// launcher names its package in `DIMCODE_NPM_PACKAGE`, a standalone binary
-/// goes by its command name. `dimagent` signs in at dimagent.com; `dimcode`
-/// and anything else at dimagent.cn.
-pub fn account_directory() -> &'static str {
-    let entry = std::env::var("DIMCODE_NPM_PACKAGE").ok().or_else(|| {
-        std::env::args_os()
-            .next()
-            .map(std::path::PathBuf::from)
-            .and_then(|path| Some(path.file_stem()?.to_string_lossy().into_owned()))
-    });
-    match entry.as_deref() {
-        Some("dimagent") => "https://dimagent.com",
-        _ => "https://dimagent.cn",
-    }
 }
 
 /// The accounts the daemon describes, in its own order.
@@ -200,9 +183,10 @@ pub async fn login(
         return Err("The provider does not support the requested login method".into());
     }
     println!("Sign in to {}", safe(&provider.display_name));
-    let directory = options.directory.as_deref().unwrap_or(account_directory());
     let mut params = target(&provider.namespace, provider_id);
-    if provider.namespace == ACCOUNT_NAMESPACE {
+    if provider.namespace == ACCOUNT_NAMESPACE
+        && let Some(directory) = &options.directory
+    {
         params["directory"] = json!(directory);
     }
     if method == "device" {

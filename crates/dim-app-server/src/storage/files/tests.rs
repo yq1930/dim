@@ -520,7 +520,7 @@ async fn a_delete_removes_shell_output_of_its_last_owner() {
         .unwrap();
     let store = SessionStore::new(fixture.db.clone(), fixture.root.clone(), 0);
     fixture.session("source").await;
-    let log = fixture.home.join(".dim/exec/source/main/exec-1.log");
+    let log = fixture.home.join(".lacus/exec/source/main/exec-1.log");
     std::fs::create_dir_all(log.parent().unwrap()).unwrap();
     std::fs::write(&log, b"output").unwrap();
     fixture

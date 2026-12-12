@@ -888,10 +888,10 @@ async fn node_workflow_files_enforces_project_and_original_row_package_authority
         .await,
         true
     );
-    assert!(project.join(".dimcode/workflows").is_dir());
+    assert!(project.join(".lacus/workflows").is_dir());
     assert!(!project.join("workflows").exists());
     let definition = vec![0xff_u8, 0, 0x80, b'\n'];
-    let target = project.join(".dimcode/workflows/flow.yaml");
+    let target = project.join(".lacus/workflows/flow.yaml");
     std::fs::write(&target, b"old").unwrap();
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o640)).unwrap();
     assert_eq!(
@@ -919,10 +919,10 @@ async fn node_workflow_files_enforces_project_and_original_row_package_authority
     )
     .await;
     assert_eq!(read, json!({"bytes":definition,"typed":true}));
-    std::fs::create_dir(project.join(".dimcode/workflows/directory")).unwrap();
+    std::fs::create_dir(project.join(".lacus/workflows/directory")).unwrap();
     symlink(
         home.join("workflow.json"),
-        project.join(".dimcode/workflows/link.yaml"),
+        project.join(".lacus/workflows/link.yaml"),
     )
     .unwrap();
     let entries = workflow_file_call(
@@ -942,7 +942,7 @@ async fn node_workflow_files_enforces_project_and_original_row_package_authority
     {
         use std::os::unix::ffi::OsStringExt;
         let bad_name = project
-            .join(".dimcode/workflows")
+            .join(".lacus/workflows")
             .join(std::ffi::OsString::from_vec(vec![0xff]));
         std::fs::write(&bad_name, b"untouched").unwrap();
         let bad = workflow_file_call(
@@ -1059,7 +1059,7 @@ async fn node_workflow_files_enforces_project_and_original_row_package_authority
     assert_eq!(read["value"]["document"], document);
     for root in [project_root.clone(), json!({"package":"installed"})] {
         let path = if root.get("project").is_some() {
-            project.join(".dimcode/workflows/oversized.yaml")
+            project.join(".lacus/workflows/oversized.yaml")
         } else {
             package.join("workflows/oversized.yaml")
         };

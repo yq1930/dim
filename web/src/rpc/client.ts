@@ -10,7 +10,7 @@ export type ConnectionPhase =
   | "connecting"
   | "connected"
   | "reconnecting"
-  /** The entry refused the access cookie; only a fresh `dimcode web` link helps. */
+  /** The entry refused the access cookie; only a fresh link from Lacus helps. */
   | "unauthenticated"
   | "version-mismatch"
 

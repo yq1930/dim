@@ -356,10 +356,7 @@ impl SessionFiles {
             .ok_or_else(|| error("the Session's resource node storage is unavailable"))?;
         let host = self.0.ctx.get::<HostPlatform>();
         for candidate in candidates {
-            if let Some(host) = host
-                .as_ref()
-                .filter(|host| candidate.starts_with(host.exec_root()))
-            {
+            if let Some(host) = host.as_ref().filter(|host| host.in_exec_root(&candidate)) {
                 let path = candidate.clone();
                 let host = host.clone();
                 tokio::task::spawn_blocking(move || host.remove_exec_directory(&path))

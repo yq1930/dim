@@ -1,5 +1,5 @@
 //! Hooks configuration: the `hooks`, `hooks-projects` and `hooks-plugins`
-//! Settings sources, the project file `.dimcode/hooks.json` and the `hooks.*`
+//! Settings sources, the project file `.lacus/hooks.json` and the `hooks.*`
 //! management methods (Hooks design A.1, A.2, A.7, appendix D item 8).
 use dim_agent_capabilities::{file_storage::FileStoragePlugin, methods::Owner};
 use dim_agent_runtime::Names;
@@ -75,9 +75,9 @@ impl Fixture {
     }
 
     fn write_project(&self, document: Value) {
-        fs::create_dir_all(self.project.join(".dimcode")).unwrap();
+        fs::create_dir_all(self.project.join(".lacus")).unwrap();
         fs::write(
-            self.project.join(".dimcode/hooks.json"),
+            self.project.join(".lacus/hooks.json"),
             serde_json::to_vec_pretty(&document).unwrap(),
         )
         .unwrap();
@@ -160,7 +160,7 @@ async fn catalog_reports_sources_states_and_never_reads_foreign_hook_files() {
     assert_eq!(by_event("UnknownEvent")["state"], "unsupported");
 
     // An invalid document is a source state, not a failed call.
-    fs::write(fixture.project.join(".dimcode/hooks.json"), b"{ nope").unwrap();
+    fs::write(fixture.project.join(".lacus/hooks.json"), b"{ nope").unwrap();
     let catalog = fixture
         .call(
             "hooks.catalog",
@@ -248,7 +248,7 @@ async fn project_hooks_stay_disabled_until_the_user_enables_them_and_edits_apply
             .unwrap()["sources"][1]["enabled"],
         false
     );
-    assert!(fixture.project.join(".dimcode/hooks.json").exists());
+    assert!(fixture.project.join(".lacus/hooks.json").exists());
     fixture.root.shutdown().await.unwrap();
     fs::remove_dir_all(&fixture.home).unwrap();
 }

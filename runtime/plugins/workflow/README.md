@@ -49,7 +49,7 @@ An unavailable dependency leaves its optional row Pending under existing assembl
 saves the definition into the `workflow` Settings document with owner CAS: at `expectedRevision`
 when the caller gives one, and at the revision the owner reads otherwise; a user save that names
 `cwd` is refused. `{source:"project", cwd, document}` writes
-`.dimcode/workflows/<name>.yaml` through `workflowFiles` and refuses `expectedRevision`, since the
+`.lacus/workflows/<name>.yaml` (or the earlier `.dimcode/workflows/`, while a project has only that) through `workflowFiles` and refuses `expectedRevision`, since the
 file belongs to the workspace `cwd` names. Project definitions start disabled.
 Only the user's local `settings.update` can change the protected
 `projectEnabled[canonicalCwd][name]` field. An enabled definition takes effect at the next start;

@@ -1,4 +1,4 @@
-//! SSH hosts: Lacus copies its `dimcode` to another computer over the system
+//! SSH hosts: Lacus copies its `lacus-cli` to another computer over the system
 //! `ssh`, holds the Web workspace there, forwards its port to this Mac and
 //! shows it in a window of its own. That window's page gets no native
 //! commands: its paths are on the other computer.
@@ -264,7 +264,7 @@ pub async fn remove_ssh_host(
 }
 
 /// Connects to a host and opens its window, or brings the open one forward.
-/// The first connection of a Lacus build copies that build's `dimcode` over.
+/// The first connection of a Lacus build copies that build's `lacus-cli` over.
 #[tauri::command]
 pub async fn open_ssh_host(
     app: AppHandle,
@@ -565,7 +565,7 @@ struct Probe {
     installed: bool,
 }
 
-/// What Lacus copies to a remote computer: `dimcode`, the frontend and the
+/// What Lacus copies to a remote computer: `lacus-cli`, the frontend and the
 /// default plugins, as a gzip tar.
 struct Payload {
     /// Names the copy on the remote computer; another Lacus build replaces it.
@@ -583,7 +583,7 @@ impl Payload {
             .map_err(|error| error.to_string())?;
         let local_backend = std::env::current_exe()
             .map_err(|error| error.to_string())?
-            .with_file_name("dimcode");
+            .with_file_name("lacus-cli");
         let info = crate::update::BuildInfo::read(app);
         let build = match (&info.version, &info.source_commit, info.stamp()) {
             (Some(version), Some(commit), Some(stamp)) => {
@@ -629,7 +629,7 @@ impl Payload {
                     .arg("-")
                     .arg("-C")
                     .arg(self.local_backend.parent().ok_or("No backend directory")?)
-                    .arg("dimcode")
+                    .arg("lacus-cli")
                     .arg("-C")
                     .arg(&self.resources)
                     .args(["web", "plugins-payload"]);
@@ -658,7 +658,7 @@ fn probe(host: &Host, build: &str) -> Result<Probe, Failure> {
     let output = remote(
         host,
         &format!(
-            "{}; uname -s; uname -m; if test -x \"$d/dimcode\" && test -f \"$d/.complete\"; then echo installed; else echo missing; fi",
+            "{}; uname -s; uname -m; if test -x \"$d/lacus-cli\" && test -f \"$d/.complete\"; then echo installed; else echo missing; fi",
             remote_paths(build)
         ),
     )
@@ -690,7 +690,7 @@ fn probe(host: &Host, build: &str) -> Result<Probe, Failure> {
 fn install(host: &Host, payload: &Payload, probe: &Probe) -> Result<(), Failure> {
     let build = &payload.build;
     let script = format!(
-        "set -e; umask 077; {}; r=\"$HOME/.lacus/server\"; t=\"$d.part\"; mkdir -p \"$r\"; rm -rf \"$t\"; mkdir \"$t\"; tar -xzf - -C \"$t\"; test -x \"$t/dimcode\"; touch \"$t/.complete\"; rm -rf \"$d\"; mv \"$t\" \"$d\"; for o in \"$r\"/*; do if test \"$o\" != \"$d\"; then rm -rf \"$o\"; fi; done",
+        "set -e; umask 077; {}; r=\"$HOME/.lacus/server\"; t=\"$d.part\"; mkdir -p \"$r\"; rm -rf \"$t\"; mkdir \"$t\"; tar -xzf - -C \"$t\"; test -x \"$t/lacus-cli\"; touch \"$t/.complete\"; rm -rf \"$d\"; mv \"$t\" \"$d\"; for o in \"$r\"/*; do if test \"$o\" != \"$d\"; then rm -rf \"$o\"; fi; done",
         remote_paths(build)
     );
     let mut source = payload
@@ -728,7 +728,7 @@ fn install(host: &Host, payload: &Payload, probe: &Probe) -> Result<(), Failure>
 /// sessions run find what that shell's profile puts on `PATH`.
 fn hold(host: &Host, build: &str, port: u16) -> Result<Child, Failure> {
     let inner = format!(
-        "{}; if test -d \"$d/web\"; then export DIMCODE_WEB_ASSETS=\"$d/web\"; fi; if test -f \"$d/plugins-payload/default-plugins.json\"; then export DIMCODE_DEFAULT_PLUGINS=\"$d/plugins-payload/default-plugins.json\"; fi; export NO_COLOR=1; cd \"$HOME\" && exec \"$d/dimcode\" --home \"$h\" web --no-open --port {port}",
+        "{}; if test -d \"$d/web\"; then export DIMCODE_WEB_ASSETS=\"$d/web\"; fi; if test -f \"$d/plugins-payload/default-plugins.json\"; then export DIMCODE_DEFAULT_PLUGINS=\"$d/plugins-payload/default-plugins.json\"; fi; export NO_COLOR=1; cd \"$HOME\" && exec \"$d/lacus-cli\" --home \"$h\" web --no-open --port {port}",
         remote_paths(build)
     );
     let outer = "case \"${SHELL##*/}\" in bash|zsh|ksh|dash|sh) s=\"$SHELL\";; *) s=/bin/sh;; esac; exec \"$s\" -l -c \"$0\"";
@@ -767,7 +767,7 @@ fn forward(host: &Host, port: u16) -> Result<Child, Failure> {
 
 fn stop_remote(host: &Host, build: &str) {
     let script = format!(
-        "{}; if test -x \"$d/dimcode\"; then exec \"$d/dimcode\" --home \"$h\" daemon stop; fi",
+        "{}; if test -x \"$d/lacus-cli\"; then exec \"$d/lacus-cli\" --home \"$h\" daemon stop; fi",
         remote_paths(build)
     );
     let Ok(mut child) = remote(host, &script)

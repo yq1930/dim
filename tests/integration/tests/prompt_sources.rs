@@ -82,7 +82,7 @@ async fn system_is_static_and_instructions_and_environment_arrive_as_inputs() {
     in_order(
         &system,
         &[
-            "You are DimAgent.",
+            "You are Lacus.",
             "Safety:",
             "<skills_instructions>",
             "SESSION-S",

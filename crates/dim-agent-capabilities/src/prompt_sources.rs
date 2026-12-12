@@ -118,7 +118,7 @@ pub(crate) fn sha256_version(text: &str) -> String {
     version
 }
 
-const IDENTITY: &str = "You are DimAgent. You and the user work together in their workspace toward whatever they're trying to get done.";
+const IDENTITY: &str = "You are Lacus. You and the user work together in their workspace toward whatever they're trying to get done.";
 const DEFAULTS: &str = "Safety:
 Never introduce code that exposes, logs, or commits secrets, tokens, or credentials.
 Do not weaken existing authentication, authorization, or input validation unless the user explicitly asks.

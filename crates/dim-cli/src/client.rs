@@ -133,20 +133,29 @@ pub fn web_hint(error: &crate::Error, executable: &Path, home: &Path) -> Option<
     }
 }
 
-/// The name the daemon shows in process lists.
-pub const SERVER_NAME: &str = if cfg!(windows) {
-    "dimcode-server.exe"
-} else {
-    "dimcode-server"
-};
+/// The name the daemon shows in process lists: `lacus-server` when the Lacus
+/// desktop's bundled executable (`lacus-cli`) starts it, `dimcode-server`
+/// otherwise.
+fn server_name(exe: &Path) -> &'static str {
+    let lacus = exe
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .is_some_and(|stem| stem.starts_with("lacus"));
+    match (lacus, cfg!(windows)) {
+        (true, false) => "lacus-server",
+        (true, true) => "lacus-server.exe",
+        (false, false) => "dimcode-server",
+        (false, true) => "dimcode-server.exe",
+    }
+}
 
-/// `<native_home>/dimcode-server`, a link to `exe`, kept pointing at the
+/// `<native_home>/<server name>`, a link to `exe`, kept pointing at the
 /// executable that starts the daemon: a hard link, whose name the kernel
 /// takes as the process name, else a symbolic one, which still names the
 /// command line; `exe` itself when neither can be made (the name is
 /// cosmetic, the daemon runs either way).
 fn server_link(native_home: &Path, exe: &Path) -> PathBuf {
-    let link = native_home.join(SERVER_NAME);
+    let link = native_home.join(server_name(exe));
     if same_file(&link, exe) {
         return link;
     }

@@ -84,8 +84,9 @@ for (const file of ['LICENSE', 'NOTICE']) {
 }
 run('cargo', ['build', '--locked', '-p', 'dimcode', ...(profile === 'release' ? ['--release'] : [])]);
 assert.equal(read('lipo', ['-archs', binary]), 'arm64', 'The backend must be Apple Silicon native.');
-copyFileSync(binary, path.join(stage, `dimcode-${target}`));
-chmodSync(path.join(stage, `dimcode-${target}`), 0o755);
+// The bundled backend is named lacus-cli; its daemon then shows as lacus-server.
+copyFileSync(binary, path.join(stage, `lacus-cli-${target}`));
+chmodSync(path.join(stage, `lacus-cli-${target}`), 0o755);
 
 if (!existsSync(path.join(zigbuild, 'bin/cargo-zigbuild'))) {
   run('python3', ['-m', 'venv', zigbuild]);
@@ -102,7 +103,7 @@ for (const [name, triple, machine] of linuxTargets) {
     ...(profile === 'release' ? ['--release'] : [])], repo, crossEnv);
   const linuxBinary = path.join(repo, 'target', triple, profile, 'dimcode');
   assert.match(read('file', ['-b', linuxBinary]), new RegExp(`^ELF 64-bit LSB .*, ${machine},`), `${name} backend`);
-  run('tar', ['--no-mac-metadata', '--no-xattrs', '--no-acls', '--no-fflags', '-czf',
+  run('tar', ['--no-mac-metadata', '--no-xattrs', '--no-acls', '--no-fflags', '-s', '/^dimcode$/lacus-cli/', '-czf',
     path.join(stage, 'remote', `${name}.tar.gz`), '-C', path.dirname(linuxBinary), 'dimcode',
     '-C', stage, 'web', 'plugins-payload'], repo, tarEnv);
 }
@@ -116,7 +117,7 @@ run('npm', ['exec', '--', 'tauri', 'build', '--bundles', 'app', '--target', targ
   ...(profile === 'debug' ? ['--debug'] : []), '--', '--locked'], desktop);
 const bundle = path.join(desktop, 'src-tauri/target', target, profile, 'bundle/macos/Lacus.app');
 assert(existsSync(bundle), 'Tauri did not produce Lacus.app.');
-for (const name of ['dim-desktop', 'dimcode']) {
+for (const name of ['Lacus', 'lacus-cli']) {
   assert.equal(read('lipo', ['-archs', path.join(bundle, 'Contents/MacOS', name)]), 'arm64', name);
 }
 run('codesign', ['--verify', '--deep', '--strict', bundle]);

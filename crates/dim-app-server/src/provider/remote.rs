@@ -6,11 +6,11 @@ pub(super) fn client(network: &ModelNetwork) -> Result<Client, HostError> {
     let mut builder = Client::builder()
         .timeout(Duration::from_millis(network.timeout_ms.unwrap_or(15_000)))
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent("DimCode/Rust")
+        .user_agent("Lacus/Rust")
         .default_headers(
             [(
                 reqwest::header::HeaderName::from_static("x-title"),
-                reqwest::header::HeaderValue::from_static("DimCode"),
+                reqwest::header::HeaderValue::from_static("Lacus"),
             )]
             .into_iter()
             .collect(),

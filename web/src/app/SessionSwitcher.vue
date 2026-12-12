@@ -320,7 +320,7 @@ function onClick(event: MouseEvent): void {
 <style scoped>
 .session-switcher { width: min(672px, calc(100vw - var(--space-8))); margin: auto; padding: 0; border-radius: var(--radius-2xl); }
 .session-switcher[open] { display: flex; height: min(576px, 84dvh); flex-direction: column; }
-.session-switcher::backdrop { background: rgb(0 0 0 / 38%); }
+.session-switcher::backdrop { background: rgb(2 7 19 / 38%); }
 .switcher-header { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
 .switcher-field { display: flex; align-items: center; gap: var(--space-2); }
 .switcher-field .ui-field { min-width: 0; height: 36px; flex: 1; padding-inline: var(--space-1); border-color: transparent; background: transparent; font-size: var(--text-base); box-shadow: none; }

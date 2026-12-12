@@ -28,8 +28,9 @@ let writes = Promise.resolve()
 let sentSize = ""
 let frame = 0
 
-const LIGHT: ITheme = { black: "#000000", red: "#cd3131", green: "#00bc00", yellow: "#949800", blue: "#0451a5", magenta: "#bc05bc", cyan: "#0598bc", white: "#555555", brightBlack: "#666666", brightRed: "#cd3131", brightGreen: "#14ce14", brightYellow: "#b5ba00", brightBlue: "#0451a5", brightMagenta: "#bc05bc", brightCyan: "#0598bc", brightWhite: "#a5a5a5" }
-const DARK: ITheme = { black: "#000000", red: "#cd3131", green: "#0dbc79", yellow: "#e5e510", blue: "#2472c8", magenta: "#bc3fbc", cyan: "#11a8cd", white: "#e5e5e5", brightBlack: "#666666", brightRed: "#f14c4c", brightGreen: "#23d18b", brightYellow: "#f5f543", brightBlue: "#3b8eea", brightMagenta: "#d670d6", brightCyan: "#29b8db", brightWhite: "#e5e5e5" }
+/** ANSI colors in the lake palette: blues from the app icon (deep lake, lake, bright lake, shallow water, ice white), the rest the status tones of styles/global.css, readable on its --background. */
+const LIGHT: ITheme = { black: "#0c213a", red: "#c32831", green: "#087961", yellow: "#9e5a03", blue: "#0668bf", magenta: "#9c3b96", cyan: "#197d99", white: "#53677b", brightBlack: "#697d8e", brightRed: "#d73e41", brightGreen: "#0d8f73", brightYellow: "#b56d13", brightBlue: "#0b80d6", brightMagenta: "#b357ad", brightCyan: "#0e93e9", brightWhite: "#94a8b6" }
+const DARK: ITheme = { black: "#273445", red: "#f47a79", green: "#53d1ab", yellow: "#eeb154", blue: "#0e93e9", magenta: "#d886d1", cyan: "#88dcf9", white: "#dbedf5", brightBlack: "#8b9fac", brightRed: "#ffa09c", brightGreen: "#80e9c6", brightYellow: "#facc7e", brightBlue: "#56b8f2", brightMagenta: "#e9a7e3", brightCyan: "#b6ebfe", brightWhite: "#e3f7ff" }
 
 /** xterm takes sRGB hex; a canvas pixel converts the theme's CSS colors, oklch among them. */
 const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true })

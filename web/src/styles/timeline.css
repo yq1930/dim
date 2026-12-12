@@ -71,6 +71,45 @@
   --ms-text-h1: calc(var(--text-base) * 10 / 7); --ms-text-h2: calc(var(--text-base) * 9 / 7); --ms-text-h3: calc(var(--text-base) * 8 / 7);
   --ms-text-h4: var(--text-base); --ms-text-h5: var(--text-base); --ms-text-h6: var(--text-base);
 }
+/* markstream paints from its own greys and a stock blue: HSL triplets it reads as hsl(var(--ms-…)), often with an
+   alpha of its own. Each is a relative colour on our token, so links, inline code, quotes, tables, admonitions and
+   the code-block chrome take the lake palette and follow the theme; the second selector outranks markstream's .dark. */
+.markstream-vue, .dark .markstream-vue {
+  --ms-background: from var(--background) h s l; --ms-foreground: from var(--foreground) h s l;
+  --ms-muted: from var(--muted) h s l; --ms-muted-foreground: from var(--muted-foreground) h s l;
+  --ms-secondary: from var(--accent) h s l; --ms-secondary-foreground: from var(--accent-foreground) h s l;
+  --ms-accent: from var(--accent) h s l; --ms-accent-foreground: from var(--accent-foreground) h s l;
+  --ms-primary: from var(--primary) h s l; --ms-primary-foreground: from var(--primary-foreground) h s l;
+  --ms-popover: from var(--card) h s l; --ms-popover-foreground: from var(--card-foreground) h s l;
+  --ms-border: from var(--border) h s l; --ms-ring: from var(--ring) h s l;
+  --ms-info: from var(--info) h s l; --ms-success: from var(--success) h s l; --ms-warning: from var(--warning) h s l;
+  --ms-destructive: from var(--danger) h s l; --ms-destructive-foreground: from var(--danger-foreground) h s l;
+  --ms-diff-added: from var(--success) h s l; --ms-diff-removed: from var(--danger) h s l;
+  --ms-highlight: from var(--highlight) h s l;
+  --link-color: var(--primary-ink); --code-bg: var(--card);
+  --ms-shadow-subtle: var(--shadow-xs); --ms-shadow-popover: var(--shadow-pop); --ms-shadow-modal: var(--shadow-dialog);
+}
+/* The dark --border is a 10% ice tint, and markstream's own alphas on top (inline code at .9) would make it near
+   opaque; dark takes that tint already laid on the page. */
+.dark .markstream-vue { --ms-border: from color-mix(in srgb, #e3f7ff 10%, var(--background)) h s l; }
+/* Code blocks keep Vitesse's syntax colours but sit on our card. markstream writes Vitesse's page inline on each
+   block (#121212 behind dark code, diff fills mixed from it), which only !important outranks; the diff renderer
+   repeats it on its shadow root's :host, which any rule out here outranks. */
+.markstream-vue .code-block-container {
+  --markstream-code-fallback-bg: var(--card) !important; --markstream-code-theme-bg: var(--card) !important;
+  --markstream-pre-resolved-theme-bg: var(--card) !important;
+  --markstream-code-theme-line-number: color-mix(in oklab, var(--muted-foreground) 60%, transparent) !important;
+  --markstream-diff-shell-bg: var(--card) !important; --markstream-diff-editor-bg: var(--card) !important;
+  --markstream-diff-added-line-fill: color-mix(in oklab, var(--success) 14%, var(--card)) !important;
+  --markstream-diff-added-number-fill: color-mix(in oklab, var(--success) 10%, var(--card)) !important;
+  --markstream-diff-removed-line-fill: color-mix(in oklab, var(--danger) 14%, var(--card)) !important;
+  --markstream-diff-removed-number-fill: color-mix(in oklab, var(--danger) 10%, var(--card)) !important;
+}
+.markstream-vue diffs-container {
+  --diffs-bg: var(--card); --diffs-addition-color: var(--success); --diffs-deletion-color: var(--danger); --diffs-modified-color: var(--info);
+  --diffs-fg-number-override: color-mix(in oklab, var(--muted-foreground) 60%, transparent); /* the tool panel's line numbers */
+  background-color: var(--card);
+}
 .chat-markdown { min-width: 0; color: var(--foreground); font-size: var(--text-base); line-height: var(--leading-relaxed); --markstream-code-font-family: var(--font-mono); }
 /* markstream spaces its blocks by these, at a document's widths; a chat answer sets them closer.
    Below 1024px it gives a bullet list a margin of its own, so the list's is restated. */
@@ -88,6 +127,8 @@
 .chat-markdown .strong-node { font-weight: var(--weight-semibold); }
 .chat-markdown .inline-code { font-size: calc(13em / 14); }
 .chat-markdown a { color: var(--primary-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* ==marked== text is a <mark>, which the browser inks black; the words keep the prose colour on the splash. */
+.chat-markdown .highlight-node { color: inherit; }
 .chat-markdown--pending { overflow-wrap: anywhere; white-space: pre-wrap; }
 .timeline-work-row { min-width: 0; color: var(--muted-foreground); }
 /* Tool rows (spec v1): sm 28 rows pulled 8px left so the 14px chevron sits on the

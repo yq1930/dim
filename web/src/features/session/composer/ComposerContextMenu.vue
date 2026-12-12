@@ -31,14 +31,15 @@ const loading = ref(false)
 const compacting = ref(false)
 const error = ref("")
 
+/** The chart series in their fixed order, the conversation in the lake blue; the list beside the bar names every part. */
 const COLORS: Record<ContextPartKind, string> = {
-  messages: "var(--info)",
-  tools: "var(--warning)",
-  mcpTools: "var(--success)",
-  systemPrompt: "var(--accent-ultra)",
-  instructions: "var(--danger)",
-  skills: "var(--primary)",
-  state: "var(--muted-foreground)",
+  messages: "var(--series-1)",
+  tools: "var(--series-2)",
+  mcpTools: "var(--series-3)",
+  skills: "var(--series-4)",
+  instructions: "var(--series-5)",
+  systemPrompt: "var(--series-7)",
+  state: "var(--series-0)",
 }
 const size = computed(() => props.usage.contextWindow)
 const used = computed(() => props.usage.estimatedInputTokens)

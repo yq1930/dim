@@ -5,20 +5,33 @@ import type { ComposerDraft } from "./composer-drafts"
 import { fitImage } from "./image-fit"
 
 /** The files the attachment button offers. */
-export const FILE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf,text/*,application/json,application/javascript,application/xml,.ts,.tsx,.jsx,.vue,.rs,.go,.py,.php,.sql,.md,.yaml,.yml,.toml,.ini,.sh,.css,.scss,.jsonc,.log,.diff,.patch,.svg"
+export const FILE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,text/*,application/json,application/javascript,application/xml,.ts,.tsx,.jsx,.vue,.rs,.go,.py,.php,.sql,.md,.yaml,.yml,.toml,.ini,.sh,.css,.scss,.jsonc,.log,.diff,.patch,.svg"
 
 /** The limits of `crates/lacus-cli/src/attachments.rs`: a paste longer than this is stored as a Session attachment. */
 const INLINE_PASTE = 16 * 1024
 const MAX_PASTE = 10 * 1024 * 1024
 const MAX_ATTACHMENTS = 20
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"])
+/** Word, Excel and PowerPoint files, which `read` gives the model as text. */
+const OFFICE_FILE = /\.(docx|docm|dotx|dotm|xlsx|xlsm|xltx|xltm|pptx|pptm|potx|potm|ppsx|ppsm)$/i
+/** Their older binary formats, which `read` cannot open. */
+const OFFICE_LEGACY = /\.(doc|dot|xls|xlt|ppt|pot|pps)$/i
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]
+const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]
+/** An OLE compound file: an encrypted Office file, or a `.doc`, `.xls` or `.ppt`. */
+const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+
+function startsWith(head: Uint8Array, magic: number[]): boolean {
+  return magic.every((byte, index) => head[index] === byte)
+}
 
 function count(target: ComposerDraft): number {
   return target.images.length + target.pastes.length + target.files.length
 }
 
 /**
- * The draft's attachments: pasted, dropped or chosen images, PDFs and text files,
+ * The draft's attachments: pasted, dropped or chosen images, PDFs, Word, Excel
+ * and PowerPoint files, and text files,
  * and long pastes kept aside, within the CLI's limits. `enabled` is false where a
  * draft carries no attachments; `storesPastes` is true where the Session stores
  * text attachments. A read that finishes after the draft changed still lands on
@@ -44,9 +57,11 @@ export function useComposerAttachments(draft: ComputedRef<ComposerDraft>, option
     })
   }
 
-  async function readPdf(file: File): Promise<string> {
-    const head = new TextDecoder("latin1").decode(await file.slice(0, 5).arrayBuffer())
-    if (head !== "%PDF-") throw new Error(t("composer.unsupportedFile", { name: file.name }))
+  /** A PDF's or an Office file's bytes as base64, once its first bytes show it is one. */
+  async function readDocument(file: File, magic: number[]): Promise<string> {
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+    if (startsWith(head, OLE_MAGIC) && magic === ZIP_MAGIC) throw new Error(t("composer.officeLegacy", { name: file.name }))
+    if (!startsWith(head, magic)) throw new Error(t("composer.unsupportedFile", { name: file.name }))
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => {
@@ -73,8 +88,13 @@ export function useComposerAttachments(draft: ComputedRef<ComposerDraft>, option
             if (target.images.reduce((size, item) => size + item.block.source.data.length, 0) + image.block.source.data.length > MAX_PASTE) { target.error = t("composer.imagesTooLarge"); continue }
             if (count(target) < MAX_ATTACHMENTS) target.images = [...target.images, { id: ++target.nextId, ...image }]
           } else if (textAllowed && (file.type === "application/pdf" || /\.pdf$/i.test(file.name))) {
-            const pdfBase64 = await readPdf(file)
+            const pdfBase64 = await readDocument(file, PDF_MAGIC)
             if (count(target) < MAX_ATTACHMENTS) target.files = [...target.files, { id: ++target.nextId, name: file.name, text: "", pdfBase64 }]
+          } else if (textAllowed && OFFICE_FILE.test(file.name)) {
+            const officeBase64 = await readDocument(file, ZIP_MAGIC)
+            if (count(target) < MAX_ATTACHMENTS) target.files = [...target.files, { id: ++target.nextId, name: file.name, text: "", officeBase64 }]
+          } else if (textAllowed && OFFICE_LEGACY.test(file.name)) {
+            throw new Error(t("composer.officeLegacy", { name: file.name }))
           } else {
             if (!textAllowed || /\.(pdf|docx?|xlsx?|pptx?|zip|gz|7z|rar|exe|dmg|mp[34]|mov|wav|bin)$/i.test(file.name) || (file.type.startsWith("image/") && file.type !== "image/svg+xml")) throw new Error(t("composer.unsupportedFile", { name: file.name }))
             const bytes = await file.arrayBuffer()

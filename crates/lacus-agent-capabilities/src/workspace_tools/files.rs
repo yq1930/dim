@@ -8,6 +8,8 @@
 
 mod codec;
 mod edit;
+mod office;
+pub use office::office_extension;
 pub(super) mod present;
 mod read;
 pub mod rewind;

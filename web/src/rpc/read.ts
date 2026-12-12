@@ -285,7 +285,8 @@ export function readFileView(value: unknown): FileView {
     case "image": return { ...place, ...file, kind: "image", mime: str(source, "mime", at), data: str(source, "data", at) }
     case "text": {
       const revision = optStr(source, "revision", at)
-      return { ...place, ...file, kind: "text", text: str(source, "text", at), truncated: bool(source, "truncated", at), lossy: bool(source, "lossy", at), editable: source.editable === true, ...(revision === undefined ? {} : { revision }) }
+      const converted = optStr(source, "converted", at)
+      return { ...place, ...file, kind: "text", text: str(source, "text", at), truncated: bool(source, "truncated", at), lossy: bool(source, "lossy", at), editable: source.editable === true, ...(revision === undefined ? {} : { revision }), ...(converted === undefined ? {} : { converted }) }
     }
     default: return fail(`${at}.kind`, "directory, binary, image or text")
   }

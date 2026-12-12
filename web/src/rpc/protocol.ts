@@ -131,7 +131,7 @@ export type UserInput = { content: Array<Record<string, unknown>> }
 /** A base64 image content block, as the server's `ContentBlock::Image` reads it. */
 export type ImageBlock = { type: "image"; source: { type: "base64"; mediaType: string; data: string } }
 
-export type DraftFile = { name: string; text: string; pdfBase64?: string }
+export type DraftFile = { name: string; text: string; pdfBase64?: string; officeBase64?: string }
 /** Images as content blocks; pasted text and UTF-8 files stored as Session attachments. */
 export type DraftAttachments = { images: ImageBlock[]; pastes: string[]; files?: DraftFile[] }
 
@@ -148,7 +148,7 @@ export type FileView = {
   | { kind: "directory" }
   | { kind: "binary"; size: number; modified?: number }
   | { kind: "image"; size: number; modified?: number; mime: string; data: string }
-  | { kind: "text"; size: number; modified?: number; text: string; truncated: boolean; lossy: boolean; editable: boolean; revision?: string }
+  | { kind: "text"; size: number; modified?: number; text: string; truncated: boolean; lossy: boolean; editable: boolean; revision?: string; converted?: string }
 )
 
 /** The session permission presets, named as the server's `PermissionPreset` serializes them. */

@@ -174,7 +174,7 @@ Compaction keeps neither images nor file contents verbatim, only the summary (a 
 
 | Interface | Kind | Purpose |
 | --- | --- | --- |
-| `attachment.put` | `sessionMethods` (Session, namespace `attachment`) | Store a text attachment or a PDF as a Session file, return its path. Exactly one of `text` and `pdfBase64` is given; bytes that do not open with `%PDF-` fail `attachment_invalid`, and the 10 MiB limit counts the decoded bytes |
+| `attachment.put` | `sessionMethods` (Session, namespace `attachment`) | Store a text attachment, a PDF, or a Word, Excel or PowerPoint file as a Session file, return its path. Exactly one of `text`, `pdfBase64` and `officeBase64` is given; PDF bytes that do not open with `%PDF-`, and Office bytes whose package names no Word, Excel or PowerPoint main part, fail `attachment_invalid`. An Office file is named `attachment.docx`, `.xlsx` or `.pptx` by its kind unless `name` is given, so that `read` extracts its text. The 10 MiB limit counts the decoded bytes |
 | CLI image checks and paste reference | Client contract (A.1, A.3) | Sniff the format and enforce limits before submitting; quote a stored paste by its path |
 | Image handling at request build | ModelProvider supplement (implemented, S11, A.1) | Send each image block or replace it with a text placeholder per the request's model |
 | `attachment.put` errors | `appError` (A.2, Appendix C) | Rejection reasons |

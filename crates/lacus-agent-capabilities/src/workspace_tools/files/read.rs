@@ -2,6 +2,7 @@
 
 use super::super::file_reads::{FileReads, TextEncoding, TextFileBinding};
 use super::codec::{self, CodecError};
+use super::office::{self, OFFICE_MAX_BYTES, Office, ZIP_MAGIC};
 use super::{
     Cancelled, FileTools, NotRegular, blocking, cancelled, failed, field, hex, invalid_input,
     js_len, not_regular, object, open_regular, resolve_path, succeeded,
@@ -36,11 +37,11 @@ const DETECT_BYTES: usize = 4096;
 const CHUNK_BYTES: usize = 64 * 1024;
 /// A larger PDF is refused before it is read into memory.
 const PDF_MAX_BYTES: u64 = 256 * 1024 * 1024;
-/// How long a read waits for a PDF's text.
-const PDF_PARSE_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a read waits for a PDF's or an Office file's text.
+const PARSE_TIMEOUT: Duration = Duration::from_secs(60);
 /// PDF objects nest as deep as the file says, and a parser recursing through
 /// them must not overflow the stack of the process hosting every Session.
-const PDF_PARSE_STACK_BYTES: usize = 64 * 1024 * 1024;
+const PARSE_STACK_BYTES: usize = 64 * 1024 * 1024;
 
 /// Known binary extensions, refused once the head shows the content is not an
 /// image.
@@ -372,6 +373,27 @@ fn read_text(
     let extension = path
         .extension()
         .map(|extension| extension.to_string_lossy().to_lowercase());
+    if let Some(office) = extension.as_deref().and_then(Office::from_extension) {
+        if head.starts_with(ZIP_MAGIC) {
+            return done(read_office(
+                &mut file,
+                office,
+                display,
+                metadata.len(),
+                input,
+                cancel,
+            )?);
+        }
+        if head.starts_with(OLE_MAGIC) {
+            return done(failed(
+                format!(
+                    "{display} is protected by a password or saved in an older binary format, which read cannot open. Save it as an unprotected .{} file and read it again.",
+                    office.kind()
+                ),
+                json!({ "code": "office_unsupported" }),
+            ));
+        }
+    }
     if extension.is_some_and(|extension| BINARY_EXTENSIONS.contains(&extension.as_str())) {
         return done(binary(display));
     }
@@ -641,21 +663,11 @@ fn read_pdf(
             json!({ "code": "pdf_too_large", "bytes": size, "limit": PDF_MAX_BYTES }),
         ));
     }
-    if let Err(error) = file.seek(SeekFrom::Start(0)) {
-        return Ok(open_failure(&error, display));
-    }
-    let mut bytes = Vec::with_capacity(size as usize);
-    let mut chunk = vec![0; CHUNK_BYTES];
-    loop {
-        Cancelled::check(cancel)?;
-        match file.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(read) => bytes.extend_from_slice(&chunk[..read]),
-            Err(error) if error.kind() == ErrorKind::Interrupted => {}
-            Err(error) => return Ok(open_failure(&error, display)),
-        }
-    }
-    let pages = match pdf_pages(bytes, cancel)? {
+    let bytes = match read_all(file, size, display, cancel)? {
+        Ok(bytes) => bytes,
+        Err(result) => return Ok(result),
+    };
+    let pages = match off_thread("lacus-read-pdf", move || parse_pdf(&bytes), cancel)? {
         Ok(pages) => pages,
         Err(reason) => {
             return Ok(failed(
@@ -706,30 +718,54 @@ fn read_pdf(
     ))
 }
 
-/// Each page's text, `None` for a page the parser could not read. The parser
-/// runs on a thread of its own, since malformed input can make it panic or run
-/// long; a read cancelled or timed out leaves that thread to finish on its own.
-fn pdf_pages(
-    bytes: Vec<u8>,
+/// The whole file, read from its start.
+fn read_all(
+    file: &mut std::fs::File,
+    size: u64,
+    display: &str,
     cancel: &CancellationToken,
-) -> Result<Result<Vec<Option<String>>, String>, Cancelled> {
+) -> Result<Result<Vec<u8>, ToolResult>, Cancelled> {
+    if let Err(error) = file.seek(SeekFrom::Start(0)) {
+        return Ok(Err(open_failure(&error, display)));
+    }
+    let mut bytes = Vec::with_capacity(size as usize);
+    let mut chunk = vec![0; CHUNK_BYTES];
+    loop {
+        Cancelled::check(cancel)?;
+        match file.read(&mut chunk) {
+            Ok(0) => return Ok(Ok(bytes)),
+            Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(error) => return Ok(Err(open_failure(&error, display))),
+        }
+    }
+}
+
+/// `parse` on a thread of its own, since malformed input can make a parser
+/// panic or run long; a read cancelled or timed out leaves that thread to
+/// finish on its own.
+fn off_thread<T: Send + 'static>(
+    name: &str,
+    parse: impl FnOnce() -> Result<T, String> + Send + 'static,
+    cancel: &CancellationToken,
+) -> Result<Result<T, String>, Cancelled> {
     let unreadable = || "the file could not be parsed".to_owned();
     let (sender, receiver) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("lacus-read-pdf".into())
-        .stack_size(PDF_PARSE_STACK_BYTES)
+        .name(name.into())
+        .stack_size(PARSE_STACK_BYTES)
         .spawn(move || {
-            let pages = std::panic::catch_unwind(|| parse_pdf(&bytes));
-            let _ = sender.send(pages);
+            let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(parse));
+            let _ = sender.send(parsed);
         });
     if spawned.is_err() {
         return Ok(Err(unreadable()));
     }
-    let deadline = Instant::now() + PDF_PARSE_TIMEOUT;
+    let deadline = Instant::now() + PARSE_TIMEOUT;
     loop {
         Cancelled::check(cancel)?;
         match receiver.recv_timeout(Duration::from_millis(50)) {
-            Ok(Ok(pages)) => return Ok(pages),
+            Ok(Ok(parsed)) => return Ok(parsed),
             Ok(Err(_)) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                 return Ok(Err(unreadable()));
             }
@@ -760,6 +796,68 @@ fn parse_pdf(bytes: &[u8]) -> Result<Vec<Option<String>>, String> {
             .flatten()
         })
         .collect())
+}
+
+/// An OLE compound file: an encrypted Office file, or a `.doc`, `.xls` or `.ppt`.
+const OLE_MAGIC: &[u8] = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+
+/// A Word, Excel or PowerPoint file's result: its text as numbered lines, a
+/// line marking each sheet or slide. It binds nothing: `write` and `edit`
+/// cannot produce one from text.
+fn read_office(
+    file: &mut std::fs::File,
+    office: Office,
+    display: &str,
+    size: u64,
+    input: &Input,
+    cancel: &CancellationToken,
+) -> Result<ToolResult, Cancelled> {
+    if size > OFFICE_MAX_BYTES {
+        return Ok(failed(
+            format!(
+                "{} is too large for read: {display} is {size} bytes, limit is {OFFICE_MAX_BYTES} bytes.",
+                office.noun()
+            ),
+            json!({ "code": "office_too_large", "bytes": size, "limit": OFFICE_MAX_BYTES }),
+        ));
+    }
+    let bytes = match read_all(file, size, display, cancel)? {
+        Ok(bytes) => bytes,
+        Err(result) => return Ok(result),
+    };
+    let text = match off_thread(
+        "lacus-read-office",
+        move || office::extract(office, &bytes),
+        cancel,
+    )? {
+        Ok(text) => text,
+        Err(reason) => {
+            return Ok(failed(
+                format!("Could not read {} {display}: {reason}.", office.noun()),
+                json!({ "code": "office_unreadable" }),
+            ));
+        }
+    };
+    if !text.has_text {
+        return Ok(failed(
+            format!("{} {display} has no text to extract.", office.noun()),
+            json!({ "code": "office_no_text", office.unit(): text.units }),
+        ));
+    }
+    let total = text.lines.len() as u64;
+    if input.offset > total {
+        return Ok(offset_out_of_range(input.offset));
+    }
+    let window: Vec<String> = text
+        .lines
+        .into_iter()
+        .skip(input.offset as usize - 1)
+        .take(input.limit as usize)
+        .collect();
+    Ok(succeeded(
+        render_window(&window, input, total),
+        json!({ "kind": office.kind(), "path": display, "size": size, office.unit(): text.units }),
+    ))
 }
 
 /// An image file's result: the image block and one line naming the path, the

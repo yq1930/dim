@@ -1,9 +1,12 @@
 //! `session.files.read`: a file of the Session's workspace, or of its command
 //! output, as the web workspace's file pane shows it. The read is for display
 //! only and registers nothing with FileReads. A whole UTF-8 file of the
-//! workspace is `editable`, with the `revision` `session.files.save` expects.
+//! workspace is `editable`, with the `revision` `session.files.save` expects; a
+//! Word, Excel or PowerPoint file is `converted`, shown as the text `read`
+//! gives the model.
 
 use super::super::file_reads::TextEncoding;
+use super::office::{self, OFFICE_MAX_BYTES, Office, ZIP_MAGIC};
 use super::{
     NotRegular, codec, hex, open_regular, read::BINARY_EXTENSIONS, resolve_path, revision,
 };
@@ -98,6 +101,11 @@ pub(crate) fn view(cwd: &Path, home: &Path, output: &Path, input: &str) -> Resul
     let extension = path
         .extension()
         .map(|extension| extension.to_string_lossy().to_lowercase());
+    if let Some(office) = extension.as_deref().and_then(Office::from_extension)
+        && bytes.starts_with(ZIP_MAGIC)
+    {
+        return office_text(reply, office, file, bytes, size, input);
+    }
     if bytes.starts_with(PDF_MAGIC)
         || extension.is_some_and(|extension| BINARY_EXTENSIONS.contains(&extension.as_str()))
     {
@@ -207,6 +215,46 @@ fn split_location(input: &str) -> Option<(&str, Location)> {
             end_line: None,
         },
     ))
+}
+
+/// A Word, Excel or PowerPoint file as the text `read` gives the model: shown,
+/// never edited. One that cannot be read is binary.
+fn office_text(
+    mut reply: Value,
+    office: Office,
+    mut file: std::fs::File,
+    mut bytes: Vec<u8>,
+    size: u64,
+    input: &str,
+) -> Result<Value, RpcError> {
+    if size > OFFICE_MAX_BYTES {
+        return Ok(binary(reply));
+    }
+    file.read_to_end(&mut bytes)
+        .map_err(|error| io_error(&error, input))?;
+    let Ok(Ok(extracted)) = std::panic::catch_unwind(|| office::extract(office, &bytes)) else {
+        return Ok(binary(reply));
+    };
+    let mut text = String::new();
+    for line in &extracted.lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    let truncated = text.len() as u64 > TEXT_MAX_BYTES;
+    if truncated {
+        let mut end = TEXT_MAX_BYTES as usize;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(text[..end].rfind('\n').map_or(end, |at| at + 1));
+    }
+    reply["kind"] = json!("text");
+    reply["text"] = json!(text);
+    reply["truncated"] = json!(truncated);
+    reply["lossy"] = json!(false);
+    reply["editable"] = json!(false);
+    reply["converted"] = json!(office.kind());
+    Ok(reply)
 }
 
 fn binary(mut reply: Value) -> Value {

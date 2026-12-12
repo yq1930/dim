@@ -2367,6 +2367,7 @@ dependencies = [
  "libc",
  "pdf-extract",
  "portable-pty",
+ "quick-xml",
  "regex",
  "rutis",
  "rutis-bridge",
@@ -2380,6 +2381,7 @@ dependencies = [
  "tracing",
  "uuid",
  "windows-sys 0.61.2",
+ "zip",
 ]
 
 [[package]]

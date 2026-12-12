@@ -1,11 +1,17 @@
 <script lang="ts">
 import type { Component } from "vue"
-import type { ParseOptions } from "markstream-vue"
+import type { NodeRendererProps, ParseOptions } from "markstream-vue"
 
 // Module scope, not per instance: a per-row cache made every row render its plain
 // text first and swap in the renderer a tick later, so each session switch kept
 // re-measuring the timeline and held the restore cover open.
 let renderer: Component | undefined
+
+/**
+ * Text reads as written, as GitHub shows it: the parser's typographer would turn a
+ * `(c)` list label into ©, `--force` in prose into –force, and straight quotes curly.
+ */
+const literal: NonNullable<NodeRendererProps["customMarkdownIt"]> = (md) => md.set({ typographer: false })
 
 /** Stands in for a masked character while the Markdown is parsed, so a mask never reads as emphasis. */
 const HIDDEN = "\uE000"
@@ -141,6 +147,7 @@ async function onLinkClick(event: MouseEvent): Promise<void> {
     :class="{ dark: isDark }"
     :content="masked"
     :parse-options="parseOptions"
+    :custom-markdown-it="literal"
     :final="final"
     :index-key="messageId"
     :is-dark="isDark"

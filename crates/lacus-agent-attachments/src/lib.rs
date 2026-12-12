@@ -1,11 +1,13 @@
 //! Attachments ([design](../../../docs/design/plugins/Attachments.md)): the
-//! Session method `attachment.put`, which stores a large paste or a PDF as a
-//! Session file through SessionStore's `sessionFiles` and returns its path. The
-//! model reads the file with `read` like any file; images need no plugin.
+//! Session method `attachment.put`, which stores a large paste, a PDF or a
+//! Word, Excel or PowerPoint file as a Session file through SessionStore's
+//! `sessionFiles` and returns its path. The model reads the file with `read`
+//! like any file; images need no plugin.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use lacus_agent_capabilities::{
     host::{SessionFileError, SessionFileErrorCode, SessionFilesHost},
     methods::{self, Interruption, MethodDecl, RpcError, SessionMethods},
+    workspace_tools::files::office_extension,
 };
 use lacus_agent_runtime::{AgentBuilder, Names, SessionIdentity};
 use rutis::Ctx;
@@ -37,6 +39,9 @@ struct PutParams {
     text: Option<String>,
     /// A PDF's bytes, in place of `text`.
     pdf_base64: Option<String>,
+    /// A Word, Excel or PowerPoint file's bytes, in place of `text`; the file
+    /// is named for its kind unless `name` is given.
+    office_base64: Option<String>,
 }
 
 /// SessionStore's reply passed through, with `attachmentId = fileId`.
@@ -103,27 +108,39 @@ impl DynPlugin for AttachmentsPlugin {
                             name,
                             text,
                             pdf_base64,
+                            office_base64,
                             ..
                         } = methods::params(value)?;
                         let invalid =
                             |message| RpcError::app(-32000, "attachment_invalid", message);
-                        let (default_name, bytes) = match (text, pdf_base64) {
-                            (Some(text), None) if text.is_empty() => {
+                        let (default_name, bytes) = match (text, pdf_base64, office_base64) {
+                            (Some(text), None, None) if text.is_empty() => {
                                 return Err(invalid("Attachment text is empty"));
                             }
-                            (Some(text), None) => ("paste.txt", text.into_bytes()),
-                            (None, Some(encoded)) => {
+                            (Some(text), None, None) => ("paste.txt".to_owned(), text.into_bytes()),
+                            (None, Some(encoded), None) => {
                                 let bytes = STANDARD
                                     .decode(encoded)
                                     .map_err(|_| invalid("Attachment PDF is not valid base64"))?;
                                 if !bytes.starts_with(b"%PDF-") {
                                     return Err(invalid("Attachment is not a PDF"));
                                 }
-                                ("attachment.pdf", bytes)
+                                ("attachment.pdf".to_owned(), bytes)
+                            }
+                            (None, None, Some(encoded)) => {
+                                let bytes = STANDARD.decode(encoded).map_err(|_| {
+                                    invalid("Attachment Office file is not valid base64")
+                                })?;
+                                let Some(extension) = office_extension(&bytes) else {
+                                    return Err(invalid(
+                                        "Attachment is not a Word, Excel or PowerPoint file",
+                                    ));
+                                };
+                                (format!("attachment.{extension}"), bytes)
                             }
                             _ => {
                                 return Err(RpcError::invalid(
-                                    "attachment.put takes exactly one of text and pdfBase64",
+                                    "attachment.put takes exactly one of text, pdfBase64 and officeBase64",
                                 ));
                             }
                         };
@@ -138,7 +155,7 @@ impl DynPlugin for AttachmentsPlugin {
                             .0
                             .put(
                                 session_id,
-                                name.unwrap_or_else(|| default_name.into()),
+                                name.unwrap_or(default_name),
                                 bytes,
                                 cancel,
                             )

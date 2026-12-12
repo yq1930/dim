@@ -37,7 +37,10 @@ const label = computed(() => view.value?.relativePath ?? props.file.path)
 /** The file's own name, which a saved copy of its picture takes. */
 const fileName = computed(() => props.file.path.split("/").at(-1) ?? "image")
 const imageMenu = ref<InstanceType<typeof ImageContextMenu>>()
-const markdown = computed(() => /\.(md|markdown|mdx)$/i.test(props.file.path))
+/** The kind of Office file whose text, as `read` gives it to the model, is shown in its place. */
+const converted = computed(() => view.value?.kind === "text" ? view.value.converted : undefined)
+/** A Word document's or a presentation's text is Markdown, as `read` writes it. */
+const markdown = computed(() => /\.(md|markdown|mdx)$/i.test(props.file.path) || converted.value === "docx" || converted.value === "pptx")
 const previewable = computed(() => text.value !== undefined && (markdown.value || /\.svg$/i.test(props.file.path)))
 const mode = ref<"preview" | "source">(previewable.value && props.file.target === undefined ? "preview" : "source")
 const editable = computed(() => view.value?.kind === "text" && view.value.editable && files.supports(props.sessionId, "session.files.save"))
@@ -88,6 +91,8 @@ watch(text, async (value) => {
 }, { immediate: true })
 
 watch(() => props.file.target?.seq, (seq) => { if (seq !== undefined) mode.value = "source" })
+// A file whose text arrives after the viewer opened shows as it would have.
+watch(previewable, (now, before) => { if (now && !before && props.file.target === undefined) mode.value = "preview" })
 watch(editing, (now) => {
   if (now) mode.value = "source"
   selected.value = undefined
@@ -270,6 +275,7 @@ onBeforeUnmount(() => document.removeEventListener("selectionchange", onSelectio
     </div>
     <p v-if="view?.kind === 'text' && view.truncated" class="ui-banner file-banner" data-tone="warning">{{ t("files.truncated") }}</p>
     <p v-if="view?.kind === 'text' && view.lossy" class="ui-banner file-banner" data-tone="warning">{{ t("files.lossy") }}</p>
+    <p v-if="converted" class="ui-banner file-banner" data-tone="info">{{ t(converted === "xlsx" ? "files.convertedXlsx" : converted === "pptx" ? "files.convertedPptx" : "files.convertedDocx") }}</p>
     <div ref="scroller" class="file-body" @mouseup="!editing && readSelection()">
       <div v-if="view?.kind === 'image'" class="file-image" @contextmenu="imageMenu?.open($event, fileName)"><img :src="`data:${view.mime};base64,${view.data}`" :alt="label" /></div>
       <p v-else-if="view?.kind === 'binary'" class="file-empty">{{ t("files.binary") }}</p>

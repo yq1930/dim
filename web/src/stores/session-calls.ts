@@ -9,6 +9,13 @@ import type { PermissionOutcome, SessionView } from "./chat"
 /** The part of the connection's client the calls use. */
 type Caller = { call<T>(method: string, params: Record<string, unknown>, read: (value: unknown) => T): Promise<T> }
 
+/** What an attached Office file is, for the line that names it to the model. */
+function officeNoun(name: string): string {
+  if (/\.x[a-z]+$/i.test(name)) return "Excel workbook"
+  if (/\.p[a-z]+$/i.test(name)) return "PowerPoint presentation"
+  return "Word document"
+}
+
 export function removeApproval(view: SessionView, branchId: string, requestId: string): void {
   view.approvals = view.approvals.filter((approval) => approval.branchId !== branchId || approval.requestId !== requestId)
 }
@@ -36,9 +43,10 @@ export function sessionCalls(deps: {
       body = `${body}${body === "" ? "" : "\n"}[Pasted text: ${path} (${paste.split("\n").length} lines)]`
     }
     for (const file of attachments.files ?? []) {
-      const path = await client().call("attachment.put", file.pdfBase64 === undefined ? { sessionId, text: file.text } : { sessionId, pdfBase64: file.pdfBase64 }, readAttachmentPath)
+      const stored = file.pdfBase64 !== undefined ? { pdfBase64: file.pdfBase64 } : file.officeBase64 !== undefined ? { officeBase64: file.officeBase64 } : { text: file.text }
+      const path = await client().call("attachment.put", { sessionId, ...stored }, readAttachmentPath)
       const name = file.name.replace(/([\\`*_\[\]<>!])/g, "\\$1").replace(/[\r\n]/g, " ")
-      const size = file.pdfBase64 === undefined ? `${file.text.split("\n").length} lines` : "PDF"
+      const size = file.pdfBase64 !== undefined ? "PDF" : file.officeBase64 !== undefined ? officeNoun(file.name) : `${file.text.split("\n").length} lines`
       body = `${body}${body === "" ? "" : "\n"}[File: ${name}; ${path} (${size})]`
     }
     const params: Record<string, unknown> = { sessionId, branchId, submissionId: crypto.randomUUID(), mode }

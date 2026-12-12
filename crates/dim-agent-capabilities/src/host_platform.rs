@@ -31,6 +31,10 @@ pub use exec_shell_settings::{ExecShellSettings, ExecShellSettingsError, ShellCh
 
 pub const EXEC_SHELL_CONFIG_INVALID: &str = "EXEC_SHELL_CONFIG_INVALID";
 pub const EXEC_SHELL_UNAVAILABLE: &str = "EXEC_SHELL_UNAVAILABLE";
+/// The persistent shell's output directory, below the user's home.
+pub const EXEC_DIRECTORY: &str = ".lacus/exec";
+/// Where it was before Lacus.
+const LEGACY_EXEC_DIRECTORY: &str = ".dim/exec";
 
 #[cfg(windows)]
 const WINDOWS_SANDBOX_UNAVAILABLE: &str =
@@ -2135,19 +2139,34 @@ impl HostPlatform {
         })
     }
 
-    /// The directory the persistent shell owns: `<home>/.dim/exec`.
+    /// The directory the persistent shell owns: `<home>/.lacus/exec`.
     pub fn exec_root(&self) -> PathBuf {
-        let root = self.home.join(".dim").join("exec");
+        let root = self.home.join(EXEC_DIRECTORY);
         std::fs::canonicalize(&root).unwrap_or(root)
     }
 
+    /// Whether `path` is at or below [`exec_root`](Self::exec_root) or the
+    /// earlier `<home>/.dim/exec`, where Sessions recorded before Lacus still
+    /// own output directories.
+    pub fn in_exec_root(&self, path: &Path) -> bool {
+        self.exec_roots().iter().any(|root| path.starts_with(root))
+    }
+
+    fn exec_roots(&self) -> [PathBuf; 2] {
+        let legacy = self.home.join(LEGACY_EXEC_DIRECTORY);
+        [
+            self.exec_root(),
+            std::fs::canonicalize(&legacy).unwrap_or(legacy),
+        ]
+    }
+
     /// Removes `path`, one persistent shell output directory below
-    /// [`exec_root`](Self::exec_root), and syncs its parent. An absent
-    /// directory counts as removed. The caller has decided with the
-    /// ownership rows that no Session still needs it (ADR 013 D4).
+    /// [`exec_root`](Self::exec_root) or the earlier one, and syncs its
+    /// parent. An absent directory counts as removed. The caller has decided
+    /// with the ownership rows that no Session still needs it (ADR 013 D4).
     pub fn remove_exec_directory(&self, path: &Path) -> io::Result<()> {
-        let root = self.exec_root();
-        if path == root || !path.starts_with(&root) {
+        let roots = self.exec_roots();
+        if roots.iter().any(|root| path == root) || !self.in_exec_root(path) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "not a persistent shell output directory",
@@ -2158,9 +2177,14 @@ impl HostPlatform {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
+        // A parent that is gone too has nothing left to sync.
         #[cfg(unix)]
         if let Some(parent) = path.parent() {
-            std::fs::File::open(parent)?.sync_all()?;
+            match std::fs::File::open(parent) {
+                Ok(parent) => parent.sync_all()?,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
         }
         Ok(())
     }

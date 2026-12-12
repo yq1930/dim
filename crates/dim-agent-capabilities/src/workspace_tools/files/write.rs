@@ -367,7 +367,7 @@ pub(super) fn write_target(
             }
         }
     }
-    let staged = path.with_file_name(format!(".dim-write-{}", uuid::Uuid::new_v4()));
+    let staged = path.with_file_name(format!(".lacus-write-{}", uuid::Uuid::new_v4()));
     let mut options = open_options();
     options.write(true).create_new(true);
     #[cfg(unix)]

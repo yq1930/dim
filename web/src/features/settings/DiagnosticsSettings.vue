@@ -32,9 +32,8 @@ const phase = computed(() => {
   }
 })
 const commands = computed(() => [
-  { id: "log", title: s("Log file", "日志文件"), note: s("When the CLI starts the daemon, its output goes to the private daemon.log in its native home and appends across starts; started directly, to stderr.", "CLI 启动守护进程时，输出写入其本机目录中的私有 daemon.log，跨启动追加；直接启动时写入 stderr。"), lines: ["daemon.log"], copy: false },
-  { id: "level", title: s("Raise the log level", "提高日志级别"), note: s("RUST_LOG is read when the daemon starts; unset, it keeps errors only. Stop the daemon, then start it from a terminal with the filter set.", "RUST_LOG 在守护进程启动时读取，未设置时只保留错误。先停止守护进程，再从终端带过滤条件启动。"), lines: ["dimcode daemon stop", "RUST_LOG=debug dimcode"], copy: true },
-  { id: "export", title: s("Export a run", "导出运行记录"), note: s("The complete record of what a run committed; read it with daemon.log.", "一次运行提交内容的完整记录，可与 daemon.log 一起阅读。"), lines: ["dimcode export SESSION_ID"], copy: true },
+  { id: "log", title: s("Log file", "日志文件"), note: s("The local service writes to the private rust/daemon.log in the data folder, appending across starts; the Help menu shows it in Finder.", "本地服务的输出写入数据目录中的私有 rust/daemon.log，跨启动追加；“帮助”菜单可在访达中显示它。"), lines: ["rust/daemon.log"], copy: false },
+  { id: "level", title: s("Raise the log level", "提高日志级别"), note: s("RUST_LOG is read when the local service starts; unset, it keeps errors only. Quit Lacus, then reopen it from a terminal with the filter set.", "RUST_LOG 在本地服务启动时读取，未设置时只保留错误。先退出 Lacus，再在终端用下面的命令重新打开。"), lines: ["open --env RUST_LOG=debug -a Lacus"], copy: true },
 ])
 
 async function refresh(): Promise<void> {

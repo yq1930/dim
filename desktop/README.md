@@ -1,6 +1,6 @@
 # Lacus for macOS
 
-Apple Silicon 自用桌面入口。Tauri 窗口复用现有 Web 工作区，通过随应用携带的 `dimcode web --no-open` 启动本地服务；不要求用户先启动终端或安装全局 npm 包。
+Apple Silicon 自用桌面入口。Tauri 窗口复用现有 Web 工作区，通过随应用携带的 `lacus-cli web --no-open` 启动本地服务；不要求用户先启动终端或安装全局 npm 包。
 
 ## 构建
 
@@ -15,7 +15,7 @@ LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 
 安装包始终从远程 `origin/master` 的最新提交构建。构建入口会重新获取远程主线，并要求本地位于 `master`、工作区干净且提交完全一致；功能分支、未提交改动，以及未推送或落后的提交都会被拒绝。构建结束时再次核对本地代码和远程主线，主线在构建期间变化时须重新构建。`--debug` 同样遵守这些来源约束。
 
-`LACUS_ACCOUNT_URL` 填 Lacus 账户服务的 http(s) 地址，编译进 `dimcode` 供账户登录使用；它是部署地址，不写进仓库。没设置或不是 http(s) 地址时，构建一开始就停止。
+`LACUS_ACCOUNT_URL` 填 Lacus 账户服务的 http(s) 地址，编译进随应用携带的后端 `lacus-cli` 供账户登录使用；它是部署地址，不写进仓库。没设置或不是 http(s) 地址时，构建一开始就停止。
 
 产物是 `dist/macos/Lacus.app`，可以拖入用户的 `Applications` 目录后双击打开。`--debug` 可生成同样结构的开发包。构建会安装锁定的前端与桌面依赖，编译 Rust 后端，打包 Web 资源、默认插件（含工作流插件）和应用图标，并验证两个可执行文件的 ARM64 架构及应用签名。
 
@@ -56,16 +56,16 @@ LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 - “设置 > 通用”中打开“PR 或合并请求合并、关闭后自动归档”后，每 5 分钟检查一次各会话所在分支的 PR（需要已安装并登录 GitHub CLI `gh`；origin 在“设置 > GitLab”所配实例上的仓库改查合并请求）：之前看到过处于打开状态的 PR 或合并请求合并或关闭后，归档在该目录下工作的会话；合并时还会移除 Lacus 创建的工作树，分支保留。有未提交改动的会话不会归档，正在运行或正在查看的会话留到下一轮。
 - “设置 > GitLab”填上实例地址（如 `https://gitlab.example.com`，可带端口）和个人访问令牌（需要 `read_api` 权限）后，origin 在这个实例上的仓库（http、https、ssh 写法都认），右侧面板“Git”标签页显示当前分支的合并请求和流水线作业；“CI 失败时自动修复”会由本地服务读取失败作业日志的最后几行，随修复请求一起交给 Agent。令牌只保存在本机数据目录，不回传页面，也不进入模型上下文。
 - 输入框里的 `/review` 让 Agent 评审当前未提交的改动（可在后面写关注点），`/status` 查看模型、模式、上下文用量和工作区，`/copy` 复制最后一条回复。
-- 输入框里的 `/workflow` 打开“工作流”页面，列出当前工作区的工作流定义（个人定义、项目 `.dimcode/workflows/` 下的定义和插件自带的定义）。项目定义默认关闭，打开开关后才能运行；点“运行”填写参数启动，可选择把结果发回当前会话。运行列表显示每次运行的状态和完成的阶段，点开可看各阶段的结果、日志并打开阶段会话，运行中可停止。从页面启动的工作流默认只读，定义里写了权限的按定义执行，但不超过本机上限。工作流插件需要 Node.js 运行时：首次使用时页面提示“下载并启用”，下载约 60 MB 并按官方校验和核对，页面显示下载进度，失败时显示原因并可重试。
+- 输入框里的 `/workflow` 打开“工作流”页面，列出当前工作区的工作流定义（个人定义、项目 `.lacus/workflows/` 下的定义和插件自带的定义；只有旧的 `.dimcode/workflows/` 的项目继续用它）。项目定义默认关闭，打开开关后才能运行；点“运行”填写参数启动，可选择把结果发回当前会话。运行列表显示每次运行的状态和完成的阶段，点开可看各阶段的结果、日志并打开阶段会话，运行中可停止。从页面启动的工作流默认只读，定义里写了权限的按定义执行，但不超过本机上限。工作流插件需要 Node.js 运行时：首次使用时页面提示“下载并启用”，下载约 60 MB 并按官方校验和核对，页面显示下载进度，失败时显示原因并可重试。
 - 左侧会话行的圆点：琥珀色表示在等你审批、回答或确认计划，蓝色表示在别的页面时已跑完、尚未查看，绿色闪动表示正在运行。
 - 选择规划（或 `/plan`）开启规划模式：会话临时变为只读，Agent 只调查并用 `exit_plan_mode` 提交计划；批准后恢复原模式并开始执行，“继续规划”可附修改意见退回。新会话可先选规划再发送首条消息。Agent 用 `todo_write` 维护的任务清单显示在输入框上方。
 - 窗口不在前台时，任务结束、等待审批或等待回答或等待确认计划会发送系统通知并让 Dock 图标跳动一次，Dock 图标上的数字是尚未查看的提醒数，回到窗口后清零。首次启用时如未显示，请在“系统设置 > 通知”中允许 Lacus。
-- 设置中的“网络搜索”用于配置 `web_search`：可选 Dim 账号、DeepSeek、Tavily 或 Brave Search，后三者需要各自的 API Key，密钥只保存在本地应用数据目录。
+- 设置中的“网络搜索”用于配置 `web_search`：可选 Lacus 账号、DeepSeek、Tavily 或 Brave Search，后三者需要各自的 API Key，密钥只保存在本地应用数据目录。
 - 本地服务启动前，先按账户的登录 shell 读取一次环境变量（与打开终端时读取同样的 `.zprofile`、`.zshrc`），因此从 Finder 打开时，Agent 运行的命令也能找到 nvm、pyenv、Homebrew 等安装的工具。读取超过 10 秒或失败时依次改用 `/bin/zsh`、`/bin/bash`、`/bin/sh`，都不成功则沿用继承的环境；无论哪种情况，`PATH` 末尾都会补上 `~/.local/bin`、`~/.cargo/bin`、`/opt/homebrew/bin` 等常用目录。
 - 环境变量中没有 `HTTPS_PROXY` 等代理变量时，读取 macOS 网络设置中的 HTTP/HTTPS 代理并传给本地服务，使模型请求能走系统代理（如 Clash 的“系统代理”）。切换系统代理或修改 shell 配置后，用“帮助 > 重启本地服务”即可生效，不必退出应用。
 - 切换工作区、会话或进入设置时，未发送的文字和附件分别保留在原草稿中；这些草稿只保留到本次应用退出或页面重新加载。
 - 模型菜单可直达模型服务设置，也可将当前模型设为全局默认；工作区已有的专属默认值仍优先使用。
-- 会话和模型配置保存在 `~/Library/Application Support/com.yetang.dim`，与命令行版本的 home 分开，不自动迁移或修改已有会话。应用由 Dim 改名为 Lacus 后，内部标识仍是 `com.yetang.dim`，原有会话和设置照常可用。`webview-id` 保存一个 UUID，对应 macOS 管理的独立 WebKit 存储空间，隔离不同 home 的 Cookie、界面偏好和最近工作区。
+- 会话和模型配置保存在 `~/Library/Application Support/com.yetang.lacus`，与命令行版本的 home 分开。应用标识从 Dim 时期的 `com.yetang.dim` 改为 `com.yetang.lacus` 后，首次启动会把原数据目录、WebKit 存储和缓存搬到新标识下，并改写会话记录的数据目录路径（无文件夹会话的目录、命令输出），原有会话和设置照常可用；搬不动时（例如旧的本地服务还在运行）继续使用原目录，下次启动再搬。macOS 把新标识当作新应用，“电脑操作”和通知权限需要重新允许一次。本地服务的进程名是 `lacus-server`，持久 Shell 的输出在 `~/.lacus/exec`。`webview-id` 保存一个 UUID，对应 macOS 管理的独立 WebKit 存储空间，隔离不同 home 的 Cookie、界面偏好和最近工作区。
 - 关闭窗口（含 `Cmd+W`）会隐藏应用；再次点击 Dock 图标或启动应用会显示原窗口。`Cmd+Q` 退出应用并停止这个独立 home 下的本地服务。
 - 窗口大小和是否最大化在关闭窗口或退出时保存，下次打开时恢复；最大化时保留的是还原后的大小。
 - 菜单栏为中文。“Lacus > 设置…”（`Cmd+,`）和“文件 > 新建会话”（`Cmd+N`）总在主窗口里打开，在会话窗口里按也一样；“文件 > 关闭窗口”（`Cmd+W`）关闭当前窗口。“显示”菜单可重新加载页面（`Cmd+R`）、缩放（`Cmd+=`、`Cmd+-`、`Cmd+0`，共 9 档，跨启动保留）、进入全屏和打开开发者工具（`Option+Cmd+I`，打包版同样可用）；“帮助”菜单可打开数据目录、在 Finder 中显示本地服务日志、重启本地服务；“关于 Lacus”显示版本号以及构建所用的提交和日期。
@@ -73,7 +73,7 @@ LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 - 外部 HTTP/HTTPS 链接由默认浏览器打开，桌面窗口保留在本地工作区。
 - 会话菜单（侧栏会话的“⋯”或顶栏标题）里的“在新窗口打开”把会话放进单独的窗口：没有侧栏，只显示这个会话；同一个会话再次打开时切到已有窗口。重启本地服务时这些窗口会关闭。
 - `/export` 导出整个对话为 Markdown，可复制到剪贴板，或用 macOS 存储面板保存为文件；对话和文件面板里的图片右键可复制或存储。
-- 默认构建支持 API-key 模型服务。Dim 账号登录沿用现有构建时的 OAuth 配置；Node/Python 插件沿用 RuntimeManager 的显式安装机制，首次启动不下载运行时；工作流页面的“下载并启用”就是这一显式安装。
+- 默认构建支持 API-key 模型服务。Lacus 账号登录使用构建时设置的 `LACUS_ACCOUNT_URL`；Node/Python 插件沿用 RuntimeManager 的显式安装机制，首次启动不下载运行时；工作流页面的“下载并启用”就是这一显式安装。
 
 需要使用另一个本地数据目录时，可以通过 `DIM_DESKTOP_HOME` 指定绝对路径。`DIMCODE_MODEL_CONFIG` 可指定现有 CLI 格式的模型配置文件；这些环境变量适合从终端启动应用可执行文件。开发和验收必须使用独立的临时 home 和本地模型夹具，不连接实际模型服务。
 
@@ -103,7 +103,7 @@ LACUS_ACCOUNT_URL=https://account.example.com node scripts/build-macos-app.mjs
 
 ## 应用内更新
 
-- 启动约 10 秒后和之后每 6 小时，Lacus 读取 `https://github.com/yq1930/dim/releases/latest/download/latest.json`。发现更新的构建（版本号更高，或版本号相同但构建时间更晚）时，在窗口上提示但不把窗口提到前台，可选“稍后”“更新并重启”“跳过此版本”；默认按钮是“稍后”，按回车不会开始更新。窗口隐藏或最小化时不提示，等下一次检查。
+- 启动约 10 秒后和之后每 6 小时，Lacus 读取 `https://github.com/yq1930/lacus/releases/latest/download/latest.json`。发现更新的构建（版本号更高，或版本号相同但构建时间更晚）时，在窗口上提示但不把窗口提到前台，可选“稍后”“更新并重启”“跳过此版本”；默认按钮是“稍后”，按回车不会开始更新。窗口隐藏或最小化时不提示，等下一次检查。
 - “Lacus > 检查更新…”随时手动检查，已跳过的版本也会再次提示；没有更新时显示当前构建。
 - 选择“更新并重启”后在后台下载，Dock 图标显示进度；连接中断或 60 秒收不到数据时，从已下载的位置续传，连续 4 次没有进展才放弃并提示。下载完成后先用内置公钥校验签名，通过后才停止本地服务、替换应用并重启，正在运行的任务会中断。下载或校验失败时保持当前版本；替换失败时恢复原应用后重启。
 - 检查和下载使用 macOS 系统代理。跳过的版本记录在数据目录的 `desktop-update.json`。
@@ -121,7 +121,7 @@ node scripts/publish-macos-app.mjs --dry-run
 node scripts/publish-macos-app.mjs
 ```
 
-发布脚本先确认 `dist/macos/Lacus.app` 是当前 `origin/master` 的发布构建、应用签名有效，且其中的公钥与私钥匹配；然后打包 `Lacus.app.tar.gz` 并签名（签名绑定版本号），生成 `latest.json`，在 `yq1930/dim` 创建标记为 latest 的 Release `lacus-<构建日期>-<提交>`，并附带首次安装用的 `Lacus-macos-arm64.zip`。版本号是 `npm/package.json` 的版本加构建时间和提交，例如 `0.1.0-alpha.18+20261107071400.42138b5`；同一提交只发布一次。`--dry-run` 只在 `staging/macos-release` 生成文件，不上传。
+发布脚本先确认 `dist/macos/Lacus.app` 是当前 `origin/master` 的发布构建、应用签名有效，且其中的公钥与私钥匹配；然后打包 `Lacus.app.tar.gz` 并签名（签名绑定版本号），生成 `latest.json`，在 `yq1930/lacus` 创建标记为 latest 的 Release `lacus-<构建日期>-<提交>`，并附带首次安装用的 `Lacus-macos-arm64.zip`。版本号是 `npm/package.json` 的版本加构建时间和提交，例如 `0.1.0-alpha.18+20261107071400.42138b5`；同一提交只发布一次。`--dry-run` 只在 `staging/macos-release` 生成文件，不上传。
 
 从 Release 首次安装时，压缩包经浏览器下载，ad-hoc 签名的应用会被 Gatekeeper 拦下，第一次需在 Finder 中右键选择“打开”；之后的应用内更新不经过浏览器下载，不会再被拦。
 
@@ -132,7 +132,8 @@ node scripts/publish-macos-app.mjs
 | 模块 | 职责 |
 | --- | --- |
 | `main.rs` | 组装插件、菜单、窗口和本地服务，分发窗口与退出事件 |
-| `service.rs` | 本地服务的生命周期：启动 `dimcode web --no-open`、识别工作区地址、授予原生命令、意外停止时询问重启或退出、重启与停止 |
+| `migrate.rs` | 改名后的首次启动：把 `com.yetang.dim` 下的数据目录、WebKit 存储和缓存搬到 `com.yetang.lacus`，改写会话记录的数据目录路径，清掉空的 `~/.dim/exec` |
+| `service.rs` | 本地服务的生命周期：启动 `lacus-cli web --no-open`、识别工作区地址、授予原生命令、意外停止时询问重启或退出、重启与停止 |
 | `environment.rs` | 本地服务的环境变量：登录 shell 环境、`PATH` 补充目录、系统代理 |
 | `window.rs` | 主窗口：导航规则、窗口大小与缩放的保存和恢复、关闭即隐藏 |
 | `menu.rs` | 中文应用菜单及其命令 |
@@ -151,7 +152,7 @@ node scripts/publish-macos-app.mjs
 
 ```sh
 cd desktop
-npm exec -- tauri build --debug --bundles app --config '{"identifier":"com.yetang.dim.dev","productName":"LacusDev"}'
+npm exec -- tauri build --debug --bundles app --config '{"identifier":"com.yetang.lacus.dev","productName":"LacusDev"}'
 ```
 
 运行时用 `DIM_DESKTOP_HOME` 指向临时目录。

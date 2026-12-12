@@ -44,7 +44,7 @@ assert(read('git', ['remote', 'get-url', 'origin']).replace(/\.git$/, '').endsWi
   `origin is not ${slug}, which the updater reads.`);
 assert(existsSync(key), `The update signing key ${key} is missing; set TAURI_SIGNING_PRIVATE_KEY_PATH.`);
 assert.equal(readFileSync(`${key}.pub`, 'utf8').trim(), pubkey, `${key} does not belong to the updater public key of this build.`);
-assert(readFileSync(path.join(app, 'Contents/MacOS/dim-desktop')).includes(pubkey),
+assert(readFileSync(path.join(app, 'Contents/MacOS/Lacus')).includes(pubkey),
   'The bundle does not carry the updater public key.');
 
 const stamp = String(info.builtAt).slice(0, 19).replace(/\D/g, '');

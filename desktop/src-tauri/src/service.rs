@@ -1,4 +1,4 @@
-//! The local service: the bundled `dimcode web --no-open` under the Desktop
+//! The local service: the bundled `lacus-cli web --no-open` under the Desktop
 //! home, the workspace URL it prints, and what happens when it stops.
 
 use crate::{Result, environment, window};
@@ -171,7 +171,7 @@ impl Service {
     fn command(&self, app: &AppHandle) -> Result<Command> {
         let mut command = app
             .shell()
-            .sidecar("dimcode")?
+            .sidecar("lacus-cli")?
             .current_dir(app.path().home_dir()?)
             .args([std::ffi::OsStr::new("--home"), self.home.as_os_str()]);
         if let Some(path) = &self.model_config {

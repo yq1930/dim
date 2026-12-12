@@ -32,7 +32,7 @@ watch([showShell, title], ([shell, next]) => {
     <span class="auth-signal" aria-hidden="true" />
     <p class="eyebrow">{{ t("brand.webHost") }}</p>
     <h1>{{ title }}</h1>
-    <p v-if="connection.phase === 'unauthenticated'">{{ t("auth.expiredBefore") }}<code>dimcode web</code>{{ t("auth.expiredAfter") }}</p>
+    <p v-if="connection.phase === 'unauthenticated'">{{ t("auth.expiredDescription") }}</p>
     <p v-else>{{ t("auth.versionDescription") }}</p>
   </main>
 </template>

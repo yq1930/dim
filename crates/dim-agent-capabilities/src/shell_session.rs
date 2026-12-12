@@ -1387,7 +1387,7 @@ impl DynPlugin for ShellSessionPlugin {
                         == dim_agent_runtime::CollaborationRole::Member,
                     output_dir: host
                         .home
-                        .join(".dim/exec")
+                        .join(crate::host_platform::EXEC_DIRECTORY)
                         .join(&identity.session_id)
                         .join(&identity.branch_id),
                     env: config.env.clone(),

@@ -95,7 +95,7 @@ pub enum HookState {
 }
 
 /// The user's document (Settings source `hooks`) or a project's
-/// `.dimcode/hooks.json`, in the Claude Code and Codex shape.
+/// `.lacus/hooks.json` (earlier `.dimcode/hooks.json`), in the Claude Code and Codex shape.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HooksDocument {

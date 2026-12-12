@@ -22,7 +22,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const CLIENT_NAME: &str = "Dim";
+const CLIENT_NAME: &str = "Lacus";
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 const REVOCATION_TIMEOUT: Duration = Duration::from_secs(10);
 

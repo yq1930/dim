@@ -755,7 +755,7 @@ async fn sign_in_connects_refreshes_once_per_key_and_signs_out() {
     assert_eq!(query["resource"], resource.url());
     assert_eq!(query["scope"], "files:read offline_access");
     let registration = authority.registrations.lock().unwrap()[0].clone();
-    assert_eq!(registration["client_name"], "Dim");
+    assert_eq!(registration["client_name"], "Lacus");
     assert_eq!(
         registration["redirect_uris"],
         json!(["http://localhost:1456/callback"])

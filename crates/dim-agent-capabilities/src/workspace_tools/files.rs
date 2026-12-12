@@ -666,7 +666,7 @@ mod mutation_tests {
                             if entry
                                 .file_name()
                                 .to_string_lossy()
-                                .starts_with(".dim-write-")
+                                .starts_with(".lacus-write-")
                             {
                                 std::fs::remove_file(entry.path()).unwrap();
                                 std::fs::write(entry.path(), b"foreign").unwrap();
@@ -679,7 +679,7 @@ mod mutation_tests {
                             if entry
                                 .file_name()
                                 .to_string_lossy()
-                                .starts_with(".dim-write-")
+                                .starts_with(".lacus-write-")
                             {
                                 std::fs::remove_file(entry.path()).unwrap();
                             }
@@ -730,7 +730,7 @@ mod mutation_tests {
                             entry
                                 .file_name()
                                 .to_string_lossy()
-                                .starts_with(".dim-write-")
+                                .starts_with(".lacus-write-")
                         })
                         .unwrap();
                     assert_eq!(std::fs::read(foreign.path()).unwrap(), b"foreign");

@@ -2,7 +2,8 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lacus",
   "version": "../package.json",
-  "identifier": "com.yetang.dim",
+  "mainBinaryName": "Lacus",
+  "identifier": "com.yetang.lacus",
   "build": {
     "frontendDist": "../../staging/macos-app/boot"
   },
@@ -17,7 +18,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ5RENFRTNGRDY0MkJGN0YKUldSL3YwTFdQKzdjU1NPYTdsajhzVXUraXU2VWg1TTdWRE9zenNzYzNNa0lVTDBYOG0zSE4yVkQK",
-      "endpoints": ["https://github.com/yq1930/dim/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/yq1930/lacus/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }
   },
@@ -27,7 +28,7 @@
     "category": "DeveloperTool",
     "shortDescription": "Lacus local agent workspace",
     "icon": ["../../staging/macos-app/icons/icon.icns", "../../staging/macos-app/icons/icon.png"],
-    "externalBin": ["../../staging/macos-app/dimcode"],
+    "externalBin": ["../../staging/macos-app/lacus-cli"],
     "resources": {
       "../../staging/macos-app/web/": "web/",
       "../../staging/macos-app/plugins-payload/": "plugins-payload/",

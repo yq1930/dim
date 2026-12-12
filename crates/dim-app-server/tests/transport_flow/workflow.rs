@@ -813,7 +813,7 @@ async fn node_workflow_project_enablement_invalid_sources_and_tool_policy() {
             )
             .await,
     );
-    let near_limit_path = home.join(".dimcode/workflows/near-limit.yaml");
+    let near_limit_path = home.join(".lacus/workflows/near-limit.yaml");
     {
         let mut near_limit = document.clone();
         near_limit["name"] = json!("near-limit");
@@ -827,7 +827,7 @@ async fn node_workflow_project_enablement_invalid_sources_and_tool_policy() {
     }
     for (path, length) in [
         (
-            home.join(".dimcode/workflows/oversized.yaml"),
+            home.join(".lacus/workflows/oversized.yaml"),
             13 * 1024 * 1024,
         ),
         (
@@ -859,7 +859,7 @@ async fn node_workflow_project_enablement_invalid_sources_and_tool_policy() {
     );
     std::fs::remove_file(near_limit_path).unwrap();
     {
-        let path = home.join(".dimcode/workflows/project.yaml");
+        let path = home.join(".lacus/workflows/project.yaml");
         let original = std::fs::read(&path).unwrap();
         let mut oversized = document.clone();
         oversized["description"] = json!("x".repeat(13 * 1024 * 1024));
@@ -878,7 +878,7 @@ async fn node_workflow_project_enablement_invalid_sources_and_tool_policy() {
     assert_eq!(refused["error"]["data"]["appError"], "definition_not_found");
     assert_eq!(stored(&home)["runs"], json!([]));
     std::fs::write(
-        home.join(".dimcode/workflows/mismatched.yaml"),
+        home.join(".lacus/workflows/mismatched.yaml"),
         serde_json::to_vec(&document).unwrap(),
     )
     .unwrap();

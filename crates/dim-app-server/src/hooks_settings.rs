@@ -1,5 +1,5 @@
 //! Hooks configuration: the `hooks`, `hooks-projects` and `hooks-plugins`
-//! Settings sources, the project file `.dimcode/hooks.json`, the `hooks.*`
+//! Settings sources, the project file `.lacus/hooks.json`, the `hooks.*`
 //! management methods and the Session binding of Hooks' `HookSourcesHost`
 //! (Hooks A.1, A.2, A.7).
 use crate::{
@@ -27,7 +27,9 @@ use std::{
 use tokio_util::sync::CancellationToken;
 
 /// The project's hook document in its repository (A.1).
-const PROJECT_FILE: &str = ".dimcode/hooks.json";
+const PROJECT_FILE: &str = ".lacus/hooks.json";
+/// Where a project kept it before Lacus: read when `PROJECT_FILE` is absent.
+const LEGACY_PROJECT_FILE: &str = ".dimcode/hooks.json";
 /// A hook document larger than this is refused without reading it.
 const PROJECT_FILE_LIMIT: usize = 1024 * 1024;
 
@@ -216,46 +218,60 @@ impl SettingsHookSources {
     ) -> Result<HookSourceSnapshot, dim_agent_capabilities::host::HostError> {
         let workspace = self.settings.project_path(root).map_err(host_error)?;
         let workspace_key = workspace.to_string_lossy().into_owned();
-        let path = self
-            .files
-            .path(root, PROJECT_FILE)
-            .map_err(|error| host_error_message(error.to_string()))?;
-        let state = match self
-            .files
-            .read_limited(&path, PROJECT_FILE_LIMIT, cancel)
-            .await
-        {
-            Ok(bytes) => match serde_json::from_slice::<HooksDocument>(&bytes) {
-                Ok(document) => {
-                    return Ok(HookSourceSnapshot {
-                        id: HookSourceId::Project,
-                        path: Some(workspace.join(PROJECT_FILE)),
-                        enabled: projects.enabled.contains(&workspace_key),
-                        state: HookSourceState::Ok,
-                        document: Some(document),
-                    });
+        let enabled = projects.enabled.contains(&workspace_key);
+        // The first document present answers; with neither, the source is
+        // missing at the current location.
+        for file in [PROJECT_FILE, LEGACY_PROJECT_FILE] {
+            let path = self
+                .files
+                .path(root, file)
+                .map_err(|error| host_error_message(error.to_string()))?;
+            let state = match self
+                .files
+                .read_limited(&path, PROJECT_FILE_LIMIT, cancel)
+                .await
+            {
+                Ok(bytes) => match serde_json::from_slice::<HooksDocument>(&bytes) {
+                    Ok(document) => {
+                        return Ok(HookSourceSnapshot {
+                            id: HookSourceId::Project,
+                            path: Some(workspace.join(file)),
+                            enabled,
+                            state: HookSourceState::Ok,
+                            document: Some(document),
+                        });
+                    }
+                    Err(error) => HookSourceState::Invalid(format!(
+                        "invalid hook document at line {}, column {}",
+                        error.line(),
+                        error.column()
+                    )),
+                },
+                Err(FileStorageError::Io(error))
+                    if error.kind() == std::io::ErrorKind::NotFound =>
+                {
+                    continue;
                 }
-                Err(error) => HookSourceState::Invalid(format!(
-                    "invalid hook document at line {}, column {}",
-                    error.line(),
-                    error.column()
-                )),
-            },
-            Err(FileStorageError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
-                HookSourceState::Missing
-            }
-            Err(FileStorageError::Cancelled) => {
-                return Err(dim_agent_capabilities::host::HostError::Cancelled(
-                    "hook sources read cancelled".into(),
-                ));
-            }
-            Err(error) => HookSourceState::Invalid(error.to_string()),
-        };
+                Err(FileStorageError::Cancelled) => {
+                    return Err(dim_agent_capabilities::host::HostError::Cancelled(
+                        "hook sources read cancelled".into(),
+                    ));
+                }
+                Err(error) => HookSourceState::Invalid(error.to_string()),
+            };
+            return Ok(HookSourceSnapshot {
+                id: HookSourceId::Project,
+                path: Some(workspace.join(file)),
+                enabled,
+                state,
+                document: None,
+            });
+        }
         Ok(HookSourceSnapshot {
             id: HookSourceId::Project,
             path: Some(workspace.join(PROJECT_FILE)),
-            enabled: projects.enabled.contains(&workspace_key),
-            state,
+            enabled,
+            state: HookSourceState::Missing,
             document: None,
         })
     }

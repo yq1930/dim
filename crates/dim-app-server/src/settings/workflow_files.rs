@@ -5,30 +5,9 @@ use rutis::host::{CtxHost, ErrorKind, Key};
 use rutis::{Ctx, Error};
 use rutis_bridge::session::Bytes;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    io,
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{collections::BTreeMap, io, path::PathBuf, sync::Arc};
 
 const DEFINITION_BYTES: usize = 8 * 1024 * 1024;
-/// Where a project keeps its definitions.
-const PROJECT_DIRECTORY: &str = ".lacus/workflows";
-/// Where a project kept them before Lacus.
-const LEGACY_PROJECT_DIRECTORY: &str = ".dimcode/workflows";
-
-/// The project's definition directory: `.lacus/workflows`, unless the project
-/// has only the earlier `.dimcode/workflows`, which then stays in use so its
-/// definitions are neither hidden nor split across two folders.
-fn project_directory(project: &Path) -> &'static str {
-    if !project.join(PROJECT_DIRECTORY).is_dir() && project.join(LEGACY_PROJECT_DIRECTORY).is_dir()
-    {
-        LEGACY_PROJECT_DIRECTORY
-    } else {
-        PROJECT_DIRECTORY
-    }
-}
 
 /// Package placement from one process row's structural configuration.
 pub(crate) struct WorkflowPackages(BTreeMap<String, usize>);
@@ -187,7 +166,7 @@ impl WorkflowFiles {
             WorkflowRoot::Project { project } => self
                 .0
                 .project_root(project)
-                .map(|root| (root, project_directory(project)))
+                .map(|root| (root, ".lacus/workflows"))
                 .ok_or_else(|| WorkflowFilesError::invalid("unauthorized project")),
             WorkflowRoot::Package { package } if !write => packages
                 .0
@@ -274,8 +253,7 @@ impl WorkflowFiles {
             .await?)
     }
 
-    /// Ensures only the project's definition directory and its parent folder
-    /// (`.lacus` and `.lacus/workflows`, or the earlier `.dimcode` ones).
+    /// Ensures only the project's .lacus and .lacus/workflows directories.
     pub async fn create_directory(
         &self,
         caller: &Ctx,
@@ -284,8 +262,7 @@ impl WorkflowFiles {
         let (root, prefix) = self.root(caller, &request.root, true)?;
         let cancel = caller.cancellation_token().child_token();
         let _cancel = cancel.clone().drop_guard();
-        let folder = prefix.split('/').next().unwrap_or(prefix);
-        for relative in [folder, prefix] {
+        for relative in [".lacus", prefix] {
             let path = self.0.files.path(root, relative)?;
             self.0.files.create_directory(&path, &cancel).await?;
         }

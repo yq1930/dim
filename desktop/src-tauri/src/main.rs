@@ -6,7 +6,6 @@ mod awake;
 mod commands;
 mod environment;
 mod menu;
-mod migrate;
 mod preview;
 mod service;
 mod ssh;
@@ -73,7 +72,7 @@ fn main() {
         .setup(|app| {
             let home = match std::env::var_os("DIM_DESKTOP_HOME") {
                 Some(home) => PathBuf::from(home),
-                None => migrate::home(&app.config().identifier, app.path().app_data_dir()?),
+                None => app.path().app_data_dir()?,
             };
             if !home.is_absolute() {
                 return Err("DIM_DESKTOP_HOME must be an absolute path".into());

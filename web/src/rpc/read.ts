@@ -74,6 +74,7 @@ export function readContextUsage(value: unknown): ContextUsage {
       const kind = str(part, "kind", `${at}.parts[${index}]`)
       return CONTEXT_PART_KINDS.includes(kind as ContextPartKind) ? [{ kind: kind as ContextPartKind, tokens: finite(part, "tokens", `${at}.parts[${index}]`) }] : []
     }),
+    ...(source.autoCompactWindow === undefined ? {} : { autoCompactWindow: finite(source, "autoCompactWindow", at) }),
   }
 }
 

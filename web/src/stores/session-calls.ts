@@ -263,8 +263,8 @@ export function sessionCalls(deps: {
     return client().call("session.model.update", { sessionId, branchId: MAIN_BRANCH, modelPreferences: { reasoningEffort: effort ?? { action: "clear" } } }, readConfigurationOutcome)
   }
 
-  /** Has the main line compact as if the model's window were `tokens` (`startup.autoCompactWindow`), keeping its model. */
-  async function setAutoCompact(sessionId: string, tokens: number): Promise<void> {
+  /** Has the main line compact as if the model's window were `tokens` (`startup.autoCompactWindow`), keeping its model; `"auto"` follows the model's window again. */
+  async function setAutoCompact(sessionId: string, tokens: number | "auto"): Promise<void> {
     await client().call("session.model.update", { sessionId, branchId: MAIN_BRANCH, startup: { autoCompactWindow: tokens } }, readModelUpdate)
   }
 

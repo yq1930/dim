@@ -319,6 +319,8 @@ export type ContextUsage = {
   baselineSource: string
   /** The estimate split by what it carries; empty from a service that does not split it. */
   parts: { kind: ContextPartKind; tokens: number }[]
+  /** The window `thresholdTokens` counts against when the Session set one (`startup.autoCompactWindow`); absent, the model's. */
+  autoCompactWindow?: number
 }
 
 /** One model call's tokens, or several summed; absent cache and thinking counts mean no call reported them. */

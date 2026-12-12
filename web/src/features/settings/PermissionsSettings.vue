@@ -42,7 +42,7 @@ function isolationLabel(choice: Isolation): string {
 function isolationNote(choice: Isolation): string {
   switch (choice) {
     case "off": return s("Commands run with your OS user's permissions: its environment, home folder and network, not the file tools' limits.", '命令以你的系统用户权限运行：可用其环境变量、主目录和网络，不受文件工具的限制。')
-    case "sandboxed": return s('The session workspace is writable, system folders are read-only, and there is no network.', '会话工作区可写，系统目录只读，没有网络。')
+    case "sandboxed": return s('The session workspace is writable, system folders are read-only, and there is no network.', '会话工作区可写，系统文件夹只读，没有网络。')
     case "network": return s('The same files as the sandbox, plus the host network.', '文件范围与沙盒相同，另外可以使用主机网络。')
   }
 }

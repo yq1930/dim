@@ -209,7 +209,7 @@ onMounted(() => load())
     </header>
     <form class="settings-panel settings-scope" @submit.prevent="load()">
       <label>
-        <span>{{ s('Project directory (optional)', '项目目录（可选）') }}</span>
+        <span>{{ s('Project folder (optional)', '项目文件夹（可选）') }}</span>
         <input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" :aria-describedby="catalog ? 'skills-loaded-scope' : undefined">
       </label>
       <button class="ui-button" type="submit" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load', '加载') }}</button>

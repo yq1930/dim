@@ -63,7 +63,7 @@ const groups = computed<ArchivedGroup[]>(() => {
   for (const session of page.value?.sessions ?? []) {
     const key = hasProject(session.cwd) ? session.cwd : ""
     let group = byKey.get(key)
-    if (!group) byKey.set(key, group = { key, name: key === "" ? s("No project", "无项目") : workspaceName(key), sessions: [] })
+    if (!group) byKey.set(key, group = { key, name: key === "" ? s("No folder", "无文件夹") : workspaceName(key), sessions: [] })
     group.sessions.push(session)
   }
   return [...byKey.values()]
@@ -127,8 +127,8 @@ onMounted(() => load())
       </div>
       <div v-if="projects.length" class="ui-field-wrap archived-project">
         <Folder aria-hidden="true" />
-        <select v-model="project" class="ui-field" data-size="md" :aria-label="s('Project', '项目')">
-          <option value="">{{ s('All projects', '所有项目') }}</option>
+        <select v-model="project" class="ui-field" data-size="md" :aria-label="s('Folder', '文件夹')">
+          <option value="">{{ s('All folders', '所有文件夹') }}</option>
           <option v-for="path in projects" :key="path" :value="path">{{ workspaceName(path) }}</option>
         </select>
       </div>

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
-import { Check, ChevronDown, Laptop } from "lucide-vue-next"
+import { Check, Laptop } from "lucide-vue-next"
 import BrandMark from "../../components/BrandMark.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
 import EnvironmentDialog from "./EnvironmentDialog.vue"
@@ -44,7 +44,6 @@ const preset = ref<PermissionPreset>(storedPreset() ?? "workspace-write")
 const permissionControl = computed(() => connection.supports("session.permission.get") && connection.supports("session.permission.update")
   ? { policy: { preset: preset.value, allowedTools: [], disallowedTools: [] }, select: async (next: PermissionPreset) => { choosePreset(next) } }
   : undefined)
-const environments = ref<InstanceType<typeof EnvironmentMenu>>()
 const environmentDialog = ref<InstanceType<typeof EnvironmentDialog>>()
 const sshDialog = ref<InstanceType<typeof SshHostDialog>>()
 const composer = ref<InstanceType<typeof ComposerPanel>>()
@@ -177,10 +176,7 @@ function modelFailure(cause: unknown): unknown {
             </button>
           </div>
           <div class="environment-choose-row">
-            <button type="button" class="ui-menu-item environment-choose" aria-haspopup="menu" @click="environments?.open()">
-              <span>{{ t("newThread.selectEnvironment") }}</span>
-              <ChevronDown aria-hidden="true" />
-            </button>
+            <EnvironmentMenu variant="card" :cwd="cwd" @select="choose" @create="environmentDialog?.open()" @edit="(folder) => environmentDialog?.open(folder)" @add-host="sshDialog?.open()" @edit-host="(host) => sshDialog?.open(host)" />
           </div>
         </div>
         <div v-if="recentSessions.length" class="new-session-card new-session-list" role="group" :aria-label="t('newThread.recentSessions')">
@@ -193,7 +189,7 @@ function modelFailure(cause: unknown): unknown {
     </div>
     <ComposerPanel ref="composer" :placeholder="t('composer.describeTask')" :draft-key="`new:${cwd}`" :running="false" :model="model" :model-selectable="true" :send="send" :stores-pastes="true" :select-model="(next) => { picked = next }" :reasoning-effort="reasoningEffort" :select-effort="(value) => { reasoningEffort = value }" :list-skills="listSkills" :permission="permissionControl" :plan-mode="{ active: planning, toggle: () => { planning = !planning } }">
       <template #status>
-        <EnvironmentMenu ref="environments" :cwd="cwd" @select="choose" @create="environmentDialog?.open()" @edit="(folder) => environmentDialog?.open(folder)" @add-host="sshDialog?.open()" @edit-host="(host) => sshDialog?.open(host)" />
+        <EnvironmentMenu :cwd="cwd" @select="choose" @create="environmentDialog?.open()" @edit="(folder) => environmentDialog?.open(folder)" @add-host="sshDialog?.open()" @edit-host="(host) => sshDialog?.open(host)" />
         <template v-if="inRepository">
           <label class="worktree-toggle" v-tooltip="t('git.newWorktreeHint')">
             <input v-model="worktree" type="checkbox">
@@ -212,8 +208,6 @@ function modelFailure(cause: unknown): unknown {
 .environment-choose-row { padding: var(--space-1); }
 .new-session-no-model { flex-wrap: wrap; }
 .new-session-list + .environment-choose-row { border-top: 1px solid var(--border); }
-.environment-choose { min-height: 36px; font-size: var(--text-base); font-weight: var(--weight-regular); }
-.environment-choose > span { flex: 0 1 auto; }
 .ui-button[aria-pressed="true"] { background: var(--hover); color: var(--foreground); }
 .worktree-toggle { display: inline-flex; min-height: var(--control-sm); align-items: center; gap: var(--space-1); padding-inline: var(--space-1); white-space: nowrap; cursor: pointer; }
 .worktree-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); cursor: pointer; }

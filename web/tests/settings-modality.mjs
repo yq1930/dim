@@ -79,7 +79,6 @@ function mount(call) {
 }
 const selects = (root) => all(root).filter((element) => element.type === "select")
 const save = (root) => all(root).find((element) => element.type === "button" && text(element) === "Save defaults")
-const submit = (root) => all(root).find((element) => element.type === "form" && element.props.onSubmit !== undefined)
 
 test("modality rows show the automatic effective model and an unavailable default's reason", async () => {
   const { root, app } = mount(async (method, params, read) => {
@@ -108,21 +107,28 @@ test("modality rows show the automatic effective model and an unavailable defaul
     assert.match(text(understand), /Fixture \/ Alpha \(unavailable\)/)
     assert.equal(understand.props.value, JSON.stringify([PROVIDER, "alpha"]))
     assert.equal(selects(root)[1].props.disabled, false)
-    assert.equal(save(root).props.disabled, true, "nothing is dirty yet")
+    assert.equal(save(root), undefined, "a choice applies when made")
     assert.equal(edit.props.value, "")
   } finally { app.unmount(); delete globalThis.settingsConnection; delete globalThis.settingsModels }
 })
 
-test("a conflicting configure keeps the draft and asks for a reload", async () => {
+test("each choice is configured when made, and a conflict reloads the defaults", async () => {
   const calls = []
+  let reads = 0
   const initial = snapshot("native:user/modality:3", [
     operation("generate", "modality.image.generate", { effective: effective("beta"), options: [option("alpha"), option("beta")] }),
     operation("edit", "modality.image.edit", { default: option("beta"), effective: effective("beta", "default"), options: [option("alpha"), option("beta")] }),
     operation("enhance", "modality.image.enhance", { available: false, reasons: [{ dimension: "adapter", detail: "No image adapter in this build" }] }),
     operation("understand", "modality.image.understand", { options: [option("alpha")] }),
   ])
+  const reloaded = snapshot("native:user/modality:5", [
+    operation("generate", "modality.image.generate", { default: option("alpha"), effective: effective("alpha", "default"), options: [option("alpha"), option("beta")] }),
+    operation("edit", "modality.image.edit", { default: option("alpha"), effective: effective("alpha", "default"), options: [option("alpha"), option("beta")] }),
+    operation("enhance", "modality.image.enhance", { available: false, reasons: [{ dimension: "adapter", detail: "No image adapter in this build" }] }),
+    operation("understand", "modality.image.understand", { options: [option("alpha")] }),
+  ])
   const { root, app } = mount(async (method, params, read) => {
-    if (method === "modality.capabilities") return read(initial)
+    if (method === "modality.capabilities") return read(reads++ === 0 ? initial : reloaded)
     assert.equal(method, "modality.configure")
     calls.push(JSON.parse(JSON.stringify(params)))
     if (calls.length === 1) return read(snapshot("native:user/modality:4", [
@@ -135,19 +141,17 @@ test("a conflicting configure keeps the draft and asks for a reload", async () =
   })
   try {
     await flush()
-    const [generate, edit] = selects(root)
-    generate.props.onChange({ target: { value: JSON.stringify([PROVIDER, "alpha"]) } })
-    edit.props.onChange({ target: { value: "" } })
+    selects(root)[0].props.onChange({ target: { value: JSON.stringify([PROVIDER, "alpha"]) } })
     await flush()
-    assert.equal(save(root).props.disabled, false)
-    submit(root).props.onSubmit({ preventDefault() {} })
+    assert.deepEqual(calls, [{ expectedRevision: "native:user/modality:3", category: "image", operation: "generate", model: { providerId: PROVIDER, modelId: "alpha" } }])
+    assert.equal(selects(root)[0].props.value, JSON.stringify([PROVIDER, "alpha"]))
+    selects(root)[1].props.onChange({ target: { value: "" } })
     await flush()
     assert.equal(calls.length, 2)
-    assert.deepEqual(calls[0], { expectedRevision: "native:user/modality:3", category: "image", operation: "generate", model: { providerId: PROVIDER, modelId: "alpha" } })
     assert.deepEqual(calls[1], { expectedRevision: "native:user/modality:4", category: "image", operation: "edit", model: null })
-    assert.equal(selects(root)[0].props.value, JSON.stringify([PROVIDER, "alpha"]), "the saved key keeps its value")
-    assert.equal(selects(root)[1].props.value, "", "the conflicting draft is preserved")
-    assert.equal(selects(root)[1].props.disabled, true, "a conflict disables further picks until reload")
-    assert.equal(save(root).props.disabled, true)
+    assert.equal(reads, 2, "a conflict reloads the defaults")
+    assert.equal(selects(root)[1].props.value, JSON.stringify([PROVIDER, "alpha"]), "the choice shows what the reload holds")
+    assert.equal(selects(root)[1].props.disabled, false)
+    assert.equal(save(root), undefined)
   } finally { app.unmount(); delete globalThis.settingsConnection; delete globalThis.settingsModels }
 })

@@ -80,14 +80,14 @@ function mount() {
   return { root, app, calls, unarchived }
 }
 
-test("archived chats are grouped under their project with a count, and the search box searches as you type", async () => {
+test("archived chats are grouped under their folder with a count, and the search box searches as you type", async () => {
   const { root, app, calls } = mount()
   try {
     await flush()
     assert.deepEqual(calls[0], { method: "session.catalog", params: { limit: 50, archived: true } })
-    assert.deepEqual(of(root, "h3").map(text), ["alpha", "beta", "No project"])
+    assert.deepEqual(of(root, "h3").map(text), ["alpha", "beta", "No folder"])
     assert.deepEqual(of(root, "span").filter((element) => element.props.class === "archived-count").map(text), ["2 chats", "1 chat", "1 chat"])
-    assert.deepEqual(of(root, "option").map(text), ["All projects", "alpha", "beta"])
+    assert.deepEqual(of(root, "option").map(text), ["All folders", "alpha", "beta"])
     assert.deepEqual(of(root, "time").map((element) => element.text), ["January 1, 1970, 08:00", "January 1, 1970, 08:00", "January 1, 1970, 08:00", "January 1, 1970, 08:00"])
 
     of(root, "input")[0].props["onUpdate:modelValue"]("report")
@@ -100,14 +100,14 @@ test("archived chats are grouped under their project with a count, and the searc
   } finally { app.unmount() }
 })
 
-test("choosing a project searches inside it, keeps the other projects in the menu, and Unarchive removes the chat", async () => {
+test("choosing a folder searches inside it, keeps the other folders in the menu, and Unarchive removes the chat", async () => {
   const { root, app, calls, unarchived } = mount()
   try {
     await flush()
     of(root, "select")[0].props["onUpdate:modelValue"]("/me/alpha")
     await flush()
     assert.deepEqual(calls[1], { method: "session.catalog", params: { limit: 50, archived: true, cwd: "/me/alpha" } })
-    assert.deepEqual(of(root, "option").map(text), ["All projects", "alpha", "beta"])
+    assert.deepEqual(of(root, "option").map(text), ["All folders", "alpha", "beta"])
     assert.deepEqual(of(root, "strong").map(text), ["alpha-report", "alpha-notes"])
 
     await of(root, "button").find((element) => text(element) === "Unarchive" && element.props.disabled === false).props.onClick()

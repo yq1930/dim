@@ -14,6 +14,8 @@ import { useSshHostsStore } from "../../stores/ssh-hosts"
 const props = defineProps<{
   /** The folder chosen; empty for no folder. */
   cwd: string
+  /** `card`: a row of the new-session card, the menu opening from it rather than over the composer. */
+  variant?: "card"
 }>()
 const emit = defineEmits<{ select: [cwd: string]; create: []; edit: [cwd: string]; addHost: []; editHost: [host: SshHost] }>()
 const { t } = useI18n()
@@ -33,11 +35,17 @@ const MORE_MAX_HEIGHT = 320
 /** The submenu keeps this far from the window's edges. */
 const VIEWPORT_MARGIN = 8
 const moreOpen = ref(false)
-/** Beside the menu with its bottom level with its row; in the menu on a window too narrow for either side. */
-const morePlacement = ref<{ side: "left" | "right" | "inline"; left: number; bottom: number; maxHeight: number }>({ side: "right", left: 0, bottom: 0, maxHeight: MORE_MAX_HEIGHT })
+/** Beside the menu, level with its row (top to top under a card row, else bottom to bottom); in the menu on a window too narrow for either side. */
+const morePlacement = ref<{ side: "left" | "right" | "inline"; left: number; top?: number; bottom?: number; maxHeight: number }>({ side: "right", left: 0, bottom: 0, maxHeight: MORE_MAX_HEIGHT })
 const moreStyle = computed(() => morePlacement.value.side === "inline"
   ? undefined
-  : { left: `${morePlacement.value.left}px`, bottom: `${morePlacement.value.bottom}px`, maxHeight: `${morePlacement.value.maxHeight}px` })
+  : { left: `${morePlacement.value.left}px`, top: px(morePlacement.value.top), bottom: px(morePlacement.value.bottom), maxHeight: `${morePlacement.value.maxHeight}px` })
+/** A card row's menu is placed in the window, under the row or, with more room there, over it; a scrolling page would clip it otherwise. */
+const cardPlacement = ref<{ side: "below" | "above"; left: number; width: number; top?: number; bottom?: number; maxHeight: number }>()
+const cardStyle = computed(() => cardPlacement.value && { left: `${cardPlacement.value.left}px`, width: `${cardPlacement.value.width}px`, top: px(cardPlacement.value.top), bottom: px(cardPlacement.value.bottom), maxHeight: `${cardPlacement.value.maxHeight}px` })
+/** The menu under a card row wants this much room before it opens over the row instead. */
+const CARD_ROOM = 320
+function px(value: number | undefined): string { return value === undefined ? "auto" : `${value}px` }
 
 const offersNone = computed(() => sessions.scratchRoot !== undefined)
 const environments = computed(() => sessions.workspaces.filter((workspace) => workspace.cwd !== ""))
@@ -52,9 +60,26 @@ const noneShown = computed(() => offersNone.value && (needle.value === "" || t("
 const hosts = computed(() => ssh.hosts.filter((host) => needle.value === "" || host.name.toLocaleLowerCase().includes(needle.value) || host.destination.toLocaleLowerCase().includes(needle.value)))
 const label = computed(() => props.cwd !== "" || offersNone.value ? workspaceName(props.cwd) : t("newThread.selectEnvironment"))
 
-const onResize = () => { moreOpen.value = false }
-onMounted(() => window.addEventListener("resize", onResize))
-onBeforeUnmount(() => window.removeEventListener("resize", onResize))
+const onResize = () => {
+  moreOpen.value = false
+  if (props.variant === "card") close()
+}
+/** A card row's menu is placed in the window, so it follows the row when the page under it scrolls; More, placed by its row, closes. */
+const onScroll = (event: Event) => {
+  if (props.variant !== "card" || details.value?.open !== true) return
+  const target = event.target instanceof Node ? event.target : null
+  if (target && document.getElementById(`${id}-more`)?.contains(target)) return
+  moreOpen.value = false
+  if (!target || !content.value?.contains(target)) placeUnderRow()
+}
+onMounted(() => {
+  window.addEventListener("resize", onResize)
+  window.addEventListener("scroll", onScroll, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", onResize)
+  window.removeEventListener("scroll", onScroll, true)
+})
 
 function close(): void {
   moreOpen.value = false
@@ -98,10 +123,21 @@ function chooseFirst(): void {
   if (first !== undefined) choose(first)
 }
 
+function placeUnderRow(): void {
+  const row = details.value?.querySelector("summary")?.getBoundingClientRect()
+  if (row === undefined) return
+  const below = window.innerHeight - row.bottom - MORE_GAP - VIEWPORT_MARGIN
+  const above = row.top - MORE_GAP - VIEWPORT_MARGIN
+  cardPlacement.value = below >= CARD_ROOM || below >= above
+    ? { side: "below", left: row.left, width: row.width, top: row.bottom + MORE_GAP, maxHeight: below }
+    : { side: "above", left: row.left, width: row.width, bottom: window.innerHeight - row.top + MORE_GAP, maxHeight: above }
+}
+
 async function onToggle(): Promise<void> {
   moreOpen.value = false
   query.value = ""
   if (details.value?.open !== true) return
+  if (props.variant === "card") placeUnderRow()
   void ssh.refresh()
   await nextTick()
   if (!matchMedia("(pointer: coarse)").matches) search.value?.focus()
@@ -125,12 +161,9 @@ async function openMore(row: EventTarget | null, focus = false): Promise<void> {
     const side = window.innerWidth < 720 ? "inline"
       : right + MORE_WIDTH <= window.innerWidth - VIEWPORT_MARGIN ? "right"
         : left >= VIEWPORT_MARGIN ? "left" : "inline"
-    morePlacement.value = {
-      side,
-      left: side === "left" ? left : right,
-      bottom: window.innerHeight - rect.bottom,
-      maxHeight: Math.min(MORE_MAX_HEIGHT, rect.bottom - VIEWPORT_MARGIN),
-    }
+    morePlacement.value = cardPlacement.value?.side === "below" && props.variant === "card"
+      ? { side, left: side === "left" ? left : right, top: rect.top, maxHeight: Math.min(MORE_MAX_HEIGHT, window.innerHeight - rect.top - VIEWPORT_MARGIN) }
+      : { side, left: side === "left" ? left : right, bottom: window.innerHeight - rect.bottom, maxHeight: Math.min(MORE_MAX_HEIGHT, rect.bottom - VIEWPORT_MARGIN) }
   }
   moreOpen.value = true
   if (!focus) return
@@ -143,18 +176,20 @@ function closeMore(): void {
   moreOpen.value = false
   content.value?.querySelector<HTMLElement>(".environment-more-row")?.focus()
 }
-
-defineExpose({ open: () => { if (details.value) details.value.open = true } })
 </script>
 
 <template>
-  <details ref="details" class="composer-popover environment-menu" @toggle="onToggle" @keydown.esc="dismiss">
-    <summary class="ui-button environment-trigger" data-variant="ghost" data-size="sm" :title="cwd || undefined">
+  <details ref="details" class="composer-popover environment-menu" :data-variant="variant" @toggle="onToggle" @keydown.esc="dismiss">
+    <summary v-if="variant === 'card'" class="ui-menu-item environment-choose">
+      <span>{{ t("newThread.selectEnvironment") }}</span>
+      <ChevronDown class="environment-chevron" aria-hidden="true" />
+    </summary>
+    <summary v-else class="ui-button environment-trigger" data-variant="ghost" data-size="sm" :title="cwd || undefined">
       <Laptop aria-hidden="true" />
       <span class="environment-trigger-label">{{ label }}</span>
       <ChevronDown class="environment-chevron" aria-hidden="true" />
     </summary>
-    <div ref="content" class="composer-popover-content ui-popover environment-content" role="menu" :aria-label="t('newThread.selectEnvironment')">
+    <div ref="content" class="composer-popover-content ui-popover environment-content" role="menu" :aria-label="t('newThread.selectEnvironment')" :data-side="variant === 'card' ? cardPlacement?.side : undefined" :style="variant === 'card' ? cardStyle : undefined">
       <label class="ui-menu-search">
         <Search aria-hidden="true" />
         <input ref="search" v-model="query" type="text" spellcheck="false" autocapitalize="off" :placeholder="t('environment.search')" :aria-label="t('environment.search')" @input="moreOpen = false" @keydown.enter.prevent="chooseFirst">
@@ -246,6 +281,13 @@ defineExpose({ open: () => { if (details.value) details.value.open = true } })
 .environment-chevron { transition: transform var(--duration-press) var(--ease-out); }
 .environment-menu[open] .environment-chevron { transform: rotate(180deg); }
 .environment-menu[open] .environment-trigger { background: var(--press); color: var(--foreground); }
+.environment-menu[data-variant="card"] { display: flex; width: 100%; }
+.environment-choose { min-height: 36px; font-size: var(--text-base); font-weight: var(--weight-regular); list-style: none; }
+.environment-choose::-webkit-details-marker { display: none; }
+.environment-choose > span { flex: 0 1 auto; }
+.environment-menu[open] > .environment-choose { background: var(--hover); }
+.environment-menu[data-variant="card"] > .environment-content { position: fixed; overflow-y: auto; transform-origin: top left; --popover-enter-y: -4px; }
+.environment-menu[data-variant="card"] > .environment-content[data-side="above"] { transform-origin: bottom left; --popover-enter-y: 4px; }
 .environment-content { border-radius: var(--radius-xl); padding: var(--space-1) var(--space-2); }
 .environment-content .ui-menu-label { text-transform: none; letter-spacing: 0; }
 .environment-content .ui-menu-check, .environment-more-panel .ui-menu-check { color: var(--info); }

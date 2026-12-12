@@ -63,7 +63,7 @@ function scope(): Record<string, unknown> { return loadedCwd.value ? { cwd: load
 function target(server: McpEntry): Record<string, unknown> { return { ...scope(), id: server.id, source: server.source } }
 function revision(source: "user" | "project"): string {
   const value = source === "user" ? catalog.value?.userRevision : catalog.value?.projectRevision
-  if (value === undefined) throw new Error(s('Load the project catalog before editing it.', '编辑项目前请先加载项目目录。'))
+  if (value === undefined) throw new Error(s('Load the project catalog before editing it.', '编辑前请先加载项目的服务器列表。'))
   return value
 }
 async function read(): Promise<void> { catalog.value = await connection.client.call("mcp.catalog", scope(), readMcp) }
@@ -249,7 +249,7 @@ async function move(server: McpEntry): Promise<void> {
   if (busy.value || server.source === "plugin" || !connection.supports("mcp.move")) return
   const from = server.source === "user" ? "user" as const : "project" as const
   const to = from === "user" ? "project" as const : "user" as const
-  if (to === "project" && !loadedCwd.value) { error.value = s('Load a project directory before moving a server into it.', '移入项目前请先加载项目目录。'); return }
+  if (to === "project" && !loadedCwd.value) { error.value = s('Load a project folder before moving a server into it.', '移入项目前请先加载项目文件夹。'); return }
   if (dirty.value && !await discard()) return
   const moved = to === "project"
     ? await ask(s('Move this server to the project?', '把这个服务器移入项目？'), s('Move', '移动'), s('Withheld values stay in your local Lacus configuration, the workspace file gets only the public configuration, and the entry starts disabled.', '隐藏值保留在本地 Lacus 配置中，工作区文件只写入公开配置，且条目默认禁用。'))
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
     </header>
     <form class="settings-panel settings-scope" @submit.prevent="load">
       <label>
-        <span>{{ s('Project directory (optional)', '项目目录（可选）') }}</span>
+        <span>{{ s('Project folder (optional)', '项目文件夹（可选）') }}</span>
         <input v-model="cwd" class="ui-field" data-size="md" :disabled="busy" placeholder="/path/to/project" :aria-describedby="catalog ? 'mcp-loaded-scope' : undefined">
       </label>
       <button class="ui-button" type="submit" data-size="md" data-variant="secondary" :disabled="busy">{{ s('Load / refresh', '加载 / 刷新') }}</button>

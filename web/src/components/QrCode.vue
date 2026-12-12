@@ -4,7 +4,7 @@ import { renderSVG } from "uqr"
 
 /** A QR code of `value`, drawn in the page: dark on white in either theme, so a phone can scan it. */
 const props = defineProps<{ value: string; label: string }>()
-const svg = computed(() => renderSVG(props.value, { ecc: "M", border: 2, pixelSize: 8, whiteColor: "#ffffff", blackColor: "#111111" }))
+const svg = computed(() => renderSVG(props.value, { ecc: "M", border: 2, pixelSize: 8, whiteColor: "#ffffff", blackColor: "#093768" }))
 </script>
 
 <template>

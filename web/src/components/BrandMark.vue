@@ -15,8 +15,8 @@ const lake = useId()
   <svg class="brand-mark" :class="{ 'is-animated': animated }" viewBox="78 78 868 868">
     <defs>
       <linearGradient :id="lake" x2="0" y2="1">
-        <stop offset="0" stop-color="#0e94e9" />
-        <stop offset="1" stop-color="#0768bf" />
+        <stop offset="0" stop-color="#0e93e9" />
+        <stop offset="1" stop-color="#0668bf" />
       </linearGradient>
     </defs>
     <rect x="78" y="78" width="868" height="868" rx="190" :fill="`url(#${lake})`" />

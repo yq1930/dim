@@ -177,15 +177,8 @@ function figures(value: Totals, share: number): Record<string, string> {
 </template>
 
 <style scoped>
-.usage-details {
-  --series-0: #a3a3a3; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
-  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
-  display: grid; gap: var(--space-6);
-}
-:global(.dark .usage-details) {
-  --series-0: #5c5c5c; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
-  --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
-}
+/* Series colors are the global --series-* tokens (styles/global.css). */
+.usage-details { display: grid; gap: var(--space-6); }
 .details-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .details-filters > select { width: auto; max-width: 260px; }
 .details-by { margin-left: auto; }

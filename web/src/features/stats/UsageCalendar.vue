@@ -64,10 +64,12 @@ function describe(day: number, tokens: number): string {
 
 <style scoped>
 .usage-calendar {
-  --heat-0: #ececec; --heat-1: #7bc78b; --heat-2: #51aa68; --heat-3: #2f8b4b; --heat-4: #196b34;
+  /* The icon's water by depth, shallow to deep: a lighter bright lake (clears 2:1 on the card), bright lake, deep lake, deep blue. */
+  --heat-0: #e1ebf0; --heat-1: #60bff4; --heat-2: #0e93e9; --heat-3: #0668bf; --heat-4: #093768;
   display: grid; min-width: 600px; grid-template-columns: auto minmax(0, 1fr); gap: 4px var(--space-2); color: var(--muted-foreground); font-size: var(--text-xs);
 }
-:global(.dark .usage-calendar) { --heat-0: #2c2c2a; --heat-1: #2b6339; --heat-2: #36884d; --heat-3: #4aad65; --heat-4: #67d283; }
+/* In the dark the busiest days rise to the surface: deep water up to the shallow water's light. */
+:global(.dark .usage-calendar) { --heat-0: #1f2b3b; --heat-1: #094f92; --heat-2: #0668bf; --heat-3: #0e93e9; --heat-4: #88dcf9; }
 .calendar-months { display: grid; grid-column: 2; line-height: 1; }
 .calendar-months > span { white-space: nowrap; }
 .calendar-weekdays { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); row-gap: 3px; line-height: 1; }

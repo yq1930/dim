@@ -98,7 +98,7 @@ button.settings-row:hover { background: var(--hover); }
 .settings-row-main small, .settings-meta { color: var(--muted-foreground); font-size: var(--text-sm); overflow-wrap: anywhere; }
 button.settings-row:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .settings-status { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--muted-foreground); }
-.settings-status[data-connected="true"] { background: var(--success, #268556); }
+.settings-status[data-connected="true"] { background: var(--success); }
 .settings-status[data-tone="success"] { background: var(--success); }
 .settings-status[data-tone="warning"] { background: var(--warning); }
 .settings-status[data-tone="danger"] { background: var(--danger); }

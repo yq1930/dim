@@ -132,6 +132,6 @@ defineExpose({ open, close })
 .match-row { gap: var(--space-3); }
 .file-results .match-line { flex: none; min-width: 3ch; color: var(--muted-foreground); font-size: var(--text-xs); text-align: right; }
 .file-results .match-text { min-width: 0; flex: 1; }
-.match-text mark { border-radius: 2px; background: color-mix(in oklab, var(--warning) 35%, transparent); color: inherit; }
+.match-text mark { border-radius: 2px; background: var(--highlight); color: inherit; }
 .file-results .match-more { font-size: var(--text-xs); }
 </style>

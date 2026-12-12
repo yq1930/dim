@@ -156,7 +156,7 @@
 
 .drawer-content { position: fixed; inset: 0 auto 0 0; width: min(88vw, 340px); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; outline: none; opacity: 0; transform: translateX(-18px); transition: opacity var(--duration-popover) var(--ease-out), transform var(--duration-popover) var(--ease-out), display var(--duration-popover) allow-discrete; }
 .drawer-content[open] { opacity: 1; transform: none; }
-.drawer-content::backdrop { background: oklch(0.08 0 0 / 55%); opacity: 0; transition: opacity var(--duration-popover) var(--ease-out), display var(--duration-popover) allow-discrete; }
+.drawer-content::backdrop { background: rgb(2 7 19 / 55%); opacity: 0; transition: opacity var(--duration-popover) var(--ease-out), display var(--duration-popover) allow-discrete; }
 .drawer-content[open]::backdrop { opacity: 1; }
 @starting-style {
   .drawer-content[open] { opacity: 0; transform: translateX(-18px); }

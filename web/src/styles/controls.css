@@ -42,7 +42,7 @@
   box-shadow: var(--shadow-xs), inset 0 1px 0 oklch(1 0 0 / 18%);
 }
 :is(.ui-button, .ui-icon-button)[data-variant="primary"]:hover:not(:disabled) { background: linear-gradient(180deg, var(--primary-fill-hover-top), var(--primary-fill-hover)) border-box; box-shadow: var(--shadow-sm), inset 0 1px 0 oklch(1 0 0 / 22%); }
-:is(.ui-button, .ui-icon-button)[data-variant="primary"]:active:not(:disabled) { background: var(--primary-fill-press); box-shadow: inset 0 1px 2px oklch(0 0 0 / 22%); }
+:is(.ui-button, .ui-icon-button)[data-variant="primary"]:active:not(:disabled) { background: var(--primary-fill-press); box-shadow: inset 0 1px 2px rgb(4 17 37 / 22%); }
 :is(.ui-button, .ui-icon-button)[data-variant="primary"]:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary); }
 
 /* secondary — the default button: cancel, reconnect, copy */
@@ -67,7 +67,7 @@ summary:is(.ui-button, .ui-icon-button)::-webkit-details-marker { display: none;
 /* danger — only the final action of a confirm dialog */
 :is(.ui-button, .ui-icon-button)[data-variant="danger"] { background: var(--danger); color: var(--danger-foreground); box-shadow: var(--shadow-xs), inset 0 1px 0 oklch(1 0 0 / 16%); }
 :is(.ui-button, .ui-icon-button)[data-variant="danger"]:hover:not(:disabled) { background: var(--danger-hover); box-shadow: var(--shadow-sm); }
-:is(.ui-button, .ui-icon-button)[data-variant="danger"]:active:not(:disabled) { background: var(--danger-press); box-shadow: inset 0 1px 2px oklch(0 0 0 / 22%); }
+:is(.ui-button, .ui-icon-button)[data-variant="danger"]:active:not(:disabled) { background: var(--danger-press); box-shadow: inset 0 1px 2px rgb(4 17 37 / 22%); }
 :is(.ui-button, .ui-icon-button)[data-variant="danger"]:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--danger); }
 
 /* danger-ghost — destructive actions on pages and in rows */
@@ -130,7 +130,7 @@ select.ui-field:disabled { background-color: var(--muted); }
 }
 .ui-switch::before {
   content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--radius-pill);
-  background: oklch(1 0 0); box-shadow: 0 1px 2px oklch(0 0 0 / 20%); transition: transform var(--duration-popover) var(--ease-out);
+  background: #fff; box-shadow: 0 1px 2px rgb(4 17 37 / 20%); transition: transform var(--duration-popover) var(--ease-out);
 }
 .ui-switch[aria-checked="true"] { background: var(--primary); }
 .ui-switch[aria-checked="true"]::before { transform: translateX(16px); }
@@ -174,8 +174,8 @@ select.ui-field:disabled { background-color: var(--muted); }
   transition: background-color var(--duration-hover) ease, color var(--duration-hover) ease, box-shadow var(--duration-hover) ease;
 }
 .ui-segmented > button:hover:not(:disabled) { color: var(--foreground); }
-.ui-segmented > button:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-xs), 0 0 0 1px oklch(0 0 0 / 4%); }
-.dark .ui-segmented > button:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) { background: oklch(1 0 0 / 12%); box-shadow: none; }
+.ui-segmented > button:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-xs), 0 0 0 1px rgb(4 17 37 / 4%); }
+.dark .ui-segmented > button:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) { background: rgb(227 247 255 / 12%); box-shadow: none; }
 .ui-segmented > button:focus-visible { box-shadow: var(--focus-ring); }
 .ui-segmented > button:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -285,16 +285,17 @@ select.ui-field:disabled { background-color: var(--muted); }
 .ui-menu-search > input { min-width: 0; flex: 1; padding: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-md); outline: none; }
 
 /* ---------- Tooltip ---------- */
+/* The icon's eyes and face: deep blue #093768 under ice-white text; a lighter navy in the dark theme. */
 .ui-tooltip {
   z-index: var(--z-tooltip); display: inline-flex; height: var(--control-sm); align-items: center; gap: var(--space-2); padding: 0 var(--space-2);
-  border-radius: var(--control-sm-radius); background: oklch(0.2 0 0); color: oklch(0.97 0 0); box-shadow: var(--shadow-pop);
+  border-radius: var(--control-sm-radius); background: #093768; color: #e3f7ff; box-shadow: var(--shadow-pop);
   font-size: var(--text-sm); white-space: nowrap; pointer-events: none;
 }
 /* The display above beats the UA's hidden-popover rule; a closed v-tooltip must still leave. */
 .ui-tooltip[popover]:not(:popover-open) { display: none; }
-.dark .ui-tooltip { background: oklch(0.32 0 0); }
+.dark .ui-tooltip { background: #27384e; }
 .ui-tooltip[data-lines] { height: auto; padding-block: var(--space-1); line-height: 1.5; white-space: pre; }
-.ui-tooltip .ui-kbd { min-width: 0; height: auto; padding: 0; border: 0; background: transparent; color: oklch(0.72 0 0); font-size: var(--text-xs); }
+.ui-tooltip .ui-kbd { min-width: 0; height: auto; padding: 0; border: 0; background: transparent; color: #a8c3d0; font-size: var(--text-xs); }
 /* Rich tooltip: multi-line help (permission hints) on a light card, styled like a menu surface. */
 .ui-tooltip[data-rich] {
   display: flex; width: 280px; max-width: calc(100vw - var(--space-8)); height: auto; flex-direction: column; align-items: stretch; gap: var(--space-1);
@@ -314,7 +315,7 @@ select.ui-field:disabled { background-color: var(--muted); }
 /* Enter and exit: closed dialogs rest faded and nudged down; display/overlay are
    transitioned discretely so the close animates before the dialog leaves the top layer. */
 .ui-dialog:not([open]) { opacity: 0; transform: scale(.97) translateY(6px); }
-.ui-dialog::backdrop { background: oklch(0.08 0 0 / 55%); opacity: 0; transition: opacity var(--duration-popover) var(--ease-out), overlay var(--duration-popover) allow-discrete, display var(--duration-popover) allow-discrete; }
+.ui-dialog::backdrop { background: rgb(2 7 19 / 55%); opacity: 0; transition: opacity var(--duration-popover) var(--ease-out), overlay var(--duration-popover) allow-discrete, display var(--duration-popover) allow-discrete; }
 .ui-dialog[open]::backdrop { opacity: 1; }
 @starting-style {
   .ui-dialog[open] { opacity: 0; transform: scale(.97) translateY(6px); }

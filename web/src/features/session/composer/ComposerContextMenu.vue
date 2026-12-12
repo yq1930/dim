@@ -40,14 +40,15 @@ const windowId = useId()
 const WINDOWS = [800_000, 512_000, 400_000, 256_000, 200_000, 160_000, 128_000, 100_000, 64_000]
 const MIN_ROOM = 32_000
 
+/** The chart series in their fixed order, the conversation in the lake blue; the list beside the bar names every part. */
 const COLORS: Record<ContextPartKind, string> = {
-  messages: "var(--info)",
-  tools: "var(--warning)",
-  mcpTools: "var(--success)",
-  systemPrompt: "var(--accent-ultra)",
-  instructions: "var(--danger)",
-  skills: "var(--primary)",
-  state: "var(--muted-foreground)",
+  messages: "var(--series-1)",
+  tools: "var(--series-2)",
+  mcpTools: "var(--series-3)",
+  skills: "var(--series-4)",
+  instructions: "var(--series-5)",
+  systemPrompt: "var(--series-7)",
+  state: "var(--series-0)",
 }
 const size = computed(() => props.usage.contextWindow)
 const used = computed(() => props.usage.estimatedInputTokens)

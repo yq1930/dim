@@ -28,6 +28,9 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 const CANCELLED: &str = "Tool execution cancelled";
+/// The result of a call the user denied. Protocol (Permission, "Model-facing
+/// texts"): the model reads it as the user's denial and does not retry.
+pub const DENIED_BY_USER: &str = "Tool execution denied by user";
 
 pub struct AdmitCall {
     pub source: BranchSource,
@@ -44,12 +47,20 @@ pub enum ApprovalRespondError {
     Closed,
 }
 
+/// How a request ended for the call waiting on it.
+enum Outcome {
+    Answered(ApprovalDecision),
+    /// A response arrived after the caller's batch was cancelled.
+    Late,
+    /// Its owner ended it without an answer; the call fails with this text.
+    Ended(String),
+}
+
 struct Pending {
     request: ApprovalRequestData,
     cancel: CancellationToken,
-    /// `None`: a response arrived after the caller's batch was cancelled.
     /// A dropped sender means branch close or reload.
-    response: oneshot::Sender<Option<ApprovalDecision>>,
+    response: oneshot::Sender<Outcome>,
 }
 
 #[derive(Default)]
@@ -159,11 +170,10 @@ impl Approval {
         };
         match decision {
             Err(_) => Err(HostError::Cancelled(CAPABILITY_RELOADING.into())),
-            Ok(None) => Err(HostError::Cancelled(CANCELLED.into())),
-            Ok(Some(ApprovalDecision::Deny)) => {
-                Err(HostError::failed("Tool execution denied by user"))
-            }
-            Ok(Some(ApprovalDecision::Allow)) => {
+            Ok(Outcome::Late) => Err(HostError::Cancelled(CANCELLED.into())),
+            Ok(Outcome::Ended(reason)) => Err(HostError::failed(reason)),
+            Ok(Outcome::Answered(ApprovalDecision::Deny)) => Err(HostError::failed(DENIED_BY_USER)),
+            Ok(Outcome::Answered(ApprovalDecision::Allow)) => {
                 match self.permission.decide(&checked, risk, &cancel).await {
                     Ok(Decision::Deny { reason }) => {
                         self.cancelled(approval_id, &reason);
@@ -228,6 +238,29 @@ impl Approval {
         }
         result.await.unwrap_or(Err(ApprovalRespondError::Closed))
     }
+    /// Ends a pending request without an answer: `approval/cancelled` records
+    /// `reason`, and the waiting call fails with it as the text its model
+    /// reads. For an owner that routed the request to someone other than the
+    /// user and settles it in their place (Collaboration's member route);
+    /// the user's answer is [`Approval::respond`]. `Unknown` once the request
+    /// has ended. A call whose batch was cancelled reports the cancellation.
+    pub fn end(&self, approval_id: &str, reason: &str) -> Result<(), ApprovalRespondError> {
+        let item = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.closed {
+                return Err(ApprovalRespondError::Closed);
+            }
+            take(&mut inner, approval_id).ok_or(ApprovalRespondError::Unknown)?
+        };
+        let (outcome, reason) = if item.cancel.is_cancelled() {
+            (Outcome::Late, CANCELLED)
+        } else {
+            (Outcome::Ended(reason.to_owned()), reason)
+        };
+        self.cancelled(approval_id, reason);
+        let _ = item.response.send(outcome);
+        Ok(())
+    }
     /// Ends the requests an earlier generation left open. They were settled
     /// at its unload unless the process stopped.
     fn rebuild(&self, events: &[Arc<AgentEvent>]) -> dim_agent_runtime::Result<()> {
@@ -261,12 +294,12 @@ impl Approval {
         let mut cancelled = false;
         let result = match take(&mut inner, &data.approval_id) {
             Some(item) if item.cancel.is_cancelled() => {
-                let _ = item.response.send(None);
+                let _ = item.response.send(Outcome::Late);
                 cancelled = true;
                 Err(ApprovalRespondError::Cancelled)
             }
             Some(item) => {
-                let _ = item.response.send(Some(data.decision));
+                let _ = item.response.send(Outcome::Answered(data.decision));
                 Ok(())
             }
             None => Err(ApprovalRespondError::Unknown),

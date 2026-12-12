@@ -6,6 +6,7 @@ use axum::routing::post;
 use axum::{Json, Router};
 use dim_agent_capabilities::adapters::DefaultPrepareModelPlugin;
 use dim_agent_capabilities::defaults::{self as capability_defaults};
+use dim_agent_capabilities::environment_clients;
 use dim_agent_capabilities::history::HistoryRenderer;
 use dim_agent_capabilities::host::{
     ContextModel, HostError, HostFuture, IdentityContext, ModelChunk, ModelDriver, ModelHost,
@@ -16,7 +17,7 @@ use dim_agent_capabilities::prompt_suggestion;
 use dim_agent_capabilities::timeline_tree::BranchToolConfig;
 use dim_agent_capabilities::workspace_tools::WorkspaceToolsConfig;
 use dim_agent_runtime::testing::branch_events;
-use dim_agent_types::{EventKind, MessageContent, MessagePart, ModelRequest, Role};
+use dim_agent_types::{EventKind, InputBlock, MessageContent, MessagePart, ModelRequest, Role};
 use std::sync::Mutex;
 
 #[derive(Clone)]
@@ -499,7 +500,36 @@ async fn create(fixture: &Fixture, interactive: bool) -> (Client, String) {
     assert_ok(&created);
     let id = created["result"]["sessionId"].as_str().unwrap().to_owned();
     assert_ok(&client.rpc("session.attach", json!({"sessionId":id})).await);
+    presence_settled(fixture, &id).await;
     (client, id)
+}
+
+/// Waits until `main` records the attached client's presence. The server
+/// announces an attachment after answering it, so the snapshot could land
+/// after the first turn and add a message to the next request.
+async fn presence_settled(fixture: &Fixture, id: &str) {
+    let session = fixture.server.agent().unwrap().get_session(id).unwrap();
+    let source = format!("<dim-state source=\"{}\">", environment_clients::CLIENTS);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let events = branch_events(&session, "main", ..).await.unwrap();
+            let attached = events.iter().rev().find_map(|event| match &event.kind {
+                EventKind::InputMessage(data) => data.blocks.iter().find_map(|block| match block {
+                    InputBlock::Raw { text, .. } if text.starts_with(&source) => {
+                        Some(!text.contains("No client connection is attached."))
+                    }
+                    _ => None,
+                }),
+                _ => None,
+            });
+            if attached == Some(true) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the attached client's presence is recorded");
 }
 
 /// Sends `text` as input without waiting for the run it may start.
@@ -895,13 +925,15 @@ async fn a_head_past_the_compaction_threshold_is_not_asked() {
 async fn a_turn_without_text_offers_nothing() {
     let fixture = serve_fixture(Reply::Text("run the tests".into())).await;
     let (mut client, id) = create(&fixture, true).await;
+    // A reply with thinking and no text is an empty reply: it fails its turn
+    // (ModelProvider), and a failed turn is not asked.
     fixture.model.set_main(Reply::Thinking);
     submit(&mut client, &id, "add a test").await;
     let turn = latest_turn(&mut client, &id).await;
     configure(&mut client, json!({"enabled":true})).await;
     assert_eq!(
         suggest(&mut client, &id, &turn).await,
-        json!({"accepted": false, "reason": "no_text"})
+        json!({"accepted": false, "reason": "turn_not_completed"})
     );
     assert!(fixture.model.suggestions().is_empty(), "no model call");
     fixture.end().await;

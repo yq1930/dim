@@ -1460,7 +1460,11 @@ impl CollaborationSession {
             });
         }
         drop(state);
-        self.spawn_retire(branch_id, retired);
+        self.spawn_retire(
+            branch_id,
+            retired,
+            approvals::Ending::unanswered(approvals::LEADER_UNDECIDED),
+        );
     }
 
     /// Starts delivery work, or refuses an operation of an interrupted turn

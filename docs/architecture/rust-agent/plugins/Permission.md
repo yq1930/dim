@@ -335,13 +335,26 @@ requests. Recovery cancels unmatched historical requests because their execution
 did not survive. The service owns request state, not tool execution tasks.
 Responses are not unconditional authority: cancelled batches and changed policy
 can prevent execution. Approval does not sandbox an admitted tool.
+An owner that routed a request to someone other than the user ends one that
+nobody answered with `end(approvalId, reason)`: the request leaves the pending
+set under the Approval lock, `approval/cancelled` records the reason, and the
+waiting call fails with that reason as its result (a call whose batch was
+already cancelled reports the cancellation). Collaboration's member route is
+the one such owner
+([subagent tool approval §5](../../../design/subagent-tool-approval.md#5-decision-tools-and-detail-query)).
+It is not an answer: no `approval/respond` is written, and a stale id answers
+`Unknown`.
 
 ### Model-facing texts
 
 `Tool execution denied by user` is the result of a call the user denied, and it
 is protocol
 ([model-facing prompts §4](../../../design/model-prompts.md#4-protocol-and-policy)):
-the model recognises it as a denial and does not retry the call.
+the model recognises it as a denial and does not retry the call. A request
+ended by its owner fails with the owner's reason instead, whose words are that
+owner's protocol. Compatibility: before `end` existed, a member ask the leader
+rejected or never decided also failed with `Tool execution denied by user`, so
+older histories keep that text there; either text means the call did not run.
 
 ### Client notifications
 

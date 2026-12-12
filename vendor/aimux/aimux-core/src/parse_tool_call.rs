@@ -306,7 +306,7 @@ fn parse_and_validate_tool_call(
 /// An empty input is `{}`; a malformed input, or one carrying a prototype
 /// pollution key, is [`AiMuxError::InvalidToolInput`]. Public for hosts that
 /// drive [`LanguageModel::do_stream`](crate::language_model::LanguageModel)
-/// directly and execute tool calls themselves (dim patch,
+/// directly and execute tool calls themselves (Lacus patch,
 /// arcships/aimux#463).
 pub fn parse_json_input(tool_call: &RawToolCall) -> Result<Value, AiMuxError> {
     if tool_call.input.trim().is_empty() {

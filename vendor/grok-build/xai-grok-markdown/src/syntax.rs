@@ -1,4 +1,4 @@
-// Modified by dim-agent: the patched Swift grammar is not bundled (see
+// Modified for Lacus: the patched Swift grammar is not bundled (see
 // PATCHES.md); Swift resolves to two-face's own syntax like every other.
 //! Syntax highlighting support using syntect.
 

@@ -156,7 +156,7 @@ pub enum ToolResultOutput {
     Content {
         value: Vec<ToolResultContent>,
         /// Whether the tool call failed, carried beside content so a result
-        /// that has an image or a file can still be an error (dim patch for
+        /// that has an image or a file can still be an error (Lacus patch for
         /// arcships/aimux#470).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         is_error: Option<bool>,

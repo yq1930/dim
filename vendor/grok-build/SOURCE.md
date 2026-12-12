@@ -13,7 +13,7 @@
 
 Copied from `crates/codegen/<crate>` with the original names and layout.
 
-| Crate | Role in dim | Use |
+| Crate | Role in Lacus | Use |
 | --- | --- | --- |
 | `xai-ratatui-textarea` | input box base | direct dependency |
 | `xai-grok-markdown`, `xai-grok-markdown-core` | Markdown rendering base | direct dependency |

@@ -1,4 +1,4 @@
-// Modified by dim-agent: omit the extra Swift syntax asset pending license verification.
+// Modified for Lacus: omit the extra Swift syntax asset pending license verification.
 use std::env;
 use std::path::Path;
 

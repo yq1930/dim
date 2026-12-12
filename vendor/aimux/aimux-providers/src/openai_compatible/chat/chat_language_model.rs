@@ -806,8 +806,8 @@ impl Transformer for OpenAICompatibleChatStream {
                 }));
             }
             // Refusal text is visible output, not a silent empty answer
-            // (dim patch for arcships/aimux#461, applied to the Chat model
-            // dim's protocols run on).
+            // (Lacus patch for arcships/aimux#461, applied to the Chat model
+            // Lacus's protocols run on).
             if let Some(refusal) = choice.delta.refusal.filter(|text| !text.is_empty()) {
                 delta_content.push(GenerateContent::Text {
                     text: refusal,

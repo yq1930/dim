@@ -897,7 +897,7 @@ fn apply_provider_option_passthrough(
 
 /// `service_tier` from the provider options.
 ///
-/// dim patch (arcships/aimux#462): an explicitly selected tier is sent for
+/// Lacus patch (arcships/aimux#462): an explicitly selected tier is sent for
 /// every model id, deployment aliases included. The product catalog and the
 /// remote account entitlement remain the authorities.
 fn apply_service_tier(body: &mut Value, provider_opts: &Option<SharedProviderOptions>) {
@@ -1040,7 +1040,7 @@ pub(crate) fn build_request_body_with_chat_options(
         body["stream_options"] = json!({ "include_usage": true });
     }
 
-    // OpenAI itself has no `top_k`, but dim sent it as a body field for every
+    // OpenAI itself has no `top_k`, but Lacus sent it as a body field for every
     // model id on this protocol before the upgrade, and compatible endpoints
     // read it; the tag drops it with a warning, which a strict stream then
     // fails the call on.

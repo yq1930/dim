@@ -811,7 +811,7 @@ fn apply_responses_provider_options(
 
 /// `service_tier` from the provider options.
 ///
-/// dim patch (arcships/aimux#462): an explicitly selected tier is sent for
+/// Lacus patch (arcships/aimux#462): an explicitly selected tier is sent for
 /// every model id, deployment aliases included. The product catalog and the
 /// remote account entitlement remain the authorities.
 fn apply_responses_service_tier(

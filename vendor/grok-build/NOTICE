@@ -9,6 +9,6 @@ Ratatui (MIT OR Apache-2.0, Copyright (c) 2023-2024 The Ratatui Developers).
 Bundled assets in xai-grok-markdown/assets:
   - tokyo-night.tmTheme: Tokyo Night, from folke/tokyonight.nvim (Apache-2.0).
 
-Files modified by dim-agent are marked at the top and listed in PATCHES.md.
+Files modified for Lacus are marked at the top and listed in PATCHES.md.
 Full third-party dependency licenses are in the upstream repository's
 THIRD-PARTY-NOTICES.

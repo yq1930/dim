@@ -1,4 +1,6 @@
 import "markstream-vue/index.css"
+// KaTeX writes each formula twice, MathML for screen readers and HTML to see; its stylesheet hides the first.
+import "katex/dist/katex.min.css"
 import "./styles/global.css"
 import "./styles/controls.css"
 import "./styles/settings.css"

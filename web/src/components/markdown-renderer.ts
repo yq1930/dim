@@ -9,10 +9,46 @@ let loading: Promise<Component> | undefined
  * `module => module.default` kept all of it).
  */
 export function loadMarkdownRenderer(): Promise<Component> {
-  return loading ??= import("markstream-vue").then(({ default: renderer, setMermaidLoader }) => {
+  return loading ??= import("markstream-vue").then(({ default: renderer, setMermaidLoader, setMermaidWorker }) => {
     setMermaidLoader(loadMermaid)
+    setMermaidWorker(inlineMermaidParser())
     return renderer
   })
+}
+
+type ParserCall = { id: string, action: string, payload: { code: string, theme: "light" | "dark" } }
+
+/**
+ * markstream checks a diagram's syntax in a parser worker while it streams, and when the reply
+ * completes with no worker set it draws "No worker instance set" where the diagram belongs. This
+ * stands in for that worker on the main thread, where markstream's own fallback parses too, with
+ * the mermaid already loaded for drawing. It answers `canParse`; it declines `findPrefix`, and
+ * markstream falls back to its own guess at the longest drawable prefix.
+ */
+function inlineMermaidParser(): Worker {
+  const parser = {
+    onmessage: null as ((event: MessageEvent) => void) | null,
+    onerror: null,
+    onmessageerror: null,
+    postMessage({ id, action, payload }: ParserCall): void {
+      void canParse(action, payload)
+        .then(
+          result => ({ id, ok: true, result }),
+          (error: unknown) => ({ id, ok: false, error: error instanceof Error ? error.message : String(error) }),
+        )
+        .then(data => parser.onmessage?.({ data } as MessageEvent))
+    },
+    terminate(): void {},
+  }
+  return parser as unknown as Worker
+}
+
+async function canParse(action: string, { code, theme }: ParserCall["payload"]): Promise<boolean> {
+  if (action !== "canParse") throw new Error(`Unsupported parser action: ${action}`)
+  const { default: mermaid } = await import("mermaid")
+  const themed = code.trimStart().startsWith("%%{") ? code : `%%{init: {"theme": "${theme === "dark" ? "dark" : "default"}"}}%%\n${code}`
+  await mermaid.parse(themed)
+  return true
 }
 
 /** A design token's value on <html>, as styles/global.css writes it: each one read here is a hex in both themes. */

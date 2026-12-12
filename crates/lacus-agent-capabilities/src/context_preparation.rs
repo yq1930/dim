@@ -36,6 +36,8 @@ const REPLY_KINDS: &[&str] = &[
 /// Events one page of a reply read asks for, and the most pages it reads.
 const REPLY_PAGE: u64 = 256;
 const REPLY_PAGES: usize = 64;
+/// Configurations read back to find the one the measured call ran under.
+const CONFIGURED_PAGE: u64 = 32;
 
 /// The tool part of a configuration: the complete declaration and the
 /// source versions it was built from.
@@ -630,10 +632,12 @@ impl ContextPreparation {
         let events = estimate_events(&self.timeline)
             .await
             .map_err(ContextOpError::Read)?;
-        if let Some(request) = canary_request(&events) {
+        if let Some(request) = canary_request(&events)
+            && let Some(window) = self.window_since(&events, through, &request).await?
+        {
             let model = policy
                 .resolver
-                .resolve(request.clone(), cancel.clone())
+                .resolve(window, cancel.clone())
                 .await
                 .map_err(ContextOpError::Model)?;
             if let Some(input) = self
@@ -678,8 +682,74 @@ impl ContextPreparation {
             auto_compact_window: model.auto_compact_window(),
         })
     }
+    /// The measured call's request under the configuration adopted since it.
+    /// One that keeps what the provider measured (the same model, its
+    /// capabilities, system and tools) moves only the window: its output
+    /// allowance and auto-compact threshold apply and the measurement stands.
+    /// None when a configuration since changes the measured input, or the one
+    /// the call ran under lies past the page read.
+    async fn window_since(
+        &self,
+        events: &[EstimateEvent],
+        through: u64,
+        request: &Arc<ModelRequest>,
+    ) -> std::result::Result<Option<Arc<ModelRequest>>, ContextOpError> {
+        let Some(usage) = last_usage(events) else {
+            return Ok(None);
+        };
+        let Some((call, _)) = last_call(events, &usage.request_id) else {
+            return Ok(None);
+        };
+        let segments = self
+            .timeline
+            .segments(through)
+            .map_err(ContextOpError::Read)?;
+        let rank = |branch: &str| segments.iter().position(|(name, _)| name == branch);
+        let at = (rank(&call.branch_id), call.sequence);
+        if !events.iter().any(|(position, event)| {
+            (rank(&position.branch_id), position.sequence) > at
+                && matches!(event.kind, EventKind::ContextConfigured(_))
+        }) {
+            return Ok(Some(request.clone()));
+        }
+        let page = self
+            .timeline
+            .query(newest_chain(
+                Some("context/configured"),
+                None,
+                None,
+                CONFIGURED_PAGE,
+            ))
+            .await
+            .map_err(ContextOpError::Read)?;
+        let mut since = Vec::new();
+        let mut ran = None;
+        for (event, position) in page.events.iter().zip(&page.positions) {
+            let EventKind::ContextConfigured(data) = &event.kind else {
+                continue;
+            };
+            if (rank(&position.branch_id), position.sequence) > at {
+                since.push(data);
+            } else {
+                ran = Some(data);
+                break;
+            }
+        }
+        let (Some(latest), Some(ran)) = (since.first(), ran) else {
+            return Ok(None);
+        };
+        if !since.iter().all(|data| same_measure(ran, data)) {
+            return Ok(None);
+        }
+        Ok(Some(Arc::new(ModelRequest {
+            config: latest.settings.config.clone(),
+            metadata: latest.settings.metadata.clone(),
+            ..(**request).clone()
+        })))
+    }
     /// The last provider measurement plus the messages written after it, when
-    /// the request's system and tools are unchanged since that call.
+    /// no compaction completed since that call; `window_since` has judged the
+    /// configurations adopted since.
     async fn incremental_usage(
         &self,
         events: &[EstimateEvent],
@@ -706,13 +776,12 @@ impl ContextPreparation {
             (rank(&position.branch_id), position.sequence) > at
                 && matches!(
                     &event.kind,
-                    lacus_agent_types::EventKind::ContextConfigured(_)
-                        | lacus_agent_types::EventKind::ContextCompaction(
-                            lacus_agent_types::ContextCompactionData {
-                                outcome: lacus_agent_types::ContextCompactionResult::Completed { .. },
-                                ..
-                            }
-                        )
+                    lacus_agent_types::EventKind::ContextCompaction(
+                        lacus_agent_types::ContextCompactionData {
+                            outcome: lacus_agent_types::ContextCompactionResult::Completed { .. },
+                            ..
+                        }
+                    )
                 )
         }) {
             return Ok(None);
@@ -1136,6 +1205,17 @@ fn last_usage(facts: &[EstimateEvent]) -> Option<&lacus_agent_types::ModelUsageD
         lacus_agent_types::EventKind::ModelUsage(data) => Some(data),
         _ => None,
     })
+}
+
+/// Whether a request under `next` carries the input a request under `ran`
+/// did: the same model and capabilities, system and tools. Sampling,
+/// reasoning, the output allowance and the auto-compact window do not count.
+fn same_measure(ran: &ContextConfiguredData, next: &ContextConfiguredData) -> bool {
+    ran.settings.provider_id == next.settings.provider_id
+        && ran.settings.model_id == next.settings.model_id
+        && ran.settings.capability_snapshot == next.settings.capability_snapshot
+        && ran.settings.tools == next.settings.tools
+        && ran.system == next.system
 }
 
 fn last_call<'a>(facts: &'a [EstimateEvent], request_id: &str) -> Option<&'a EstimateEvent> {

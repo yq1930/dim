@@ -24,17 +24,12 @@ function reveal(value: unknown): void {
   }
 }
 
-const REVEAL: ParseOptions = {
-  postTransformNodes(nodes) {
-    reveal(nodes)
-    return nodes
-  },
-}
 </script>
 
 <script setup lang="ts">
 import { copyText } from "../clipboard"
 import { canChooseWorkspace, openWorkspacePath } from "../desktop"
+import { type AlertKind, githubAlerts } from "./markdown-alerts"
 import { loadMarkdownRenderer } from "./markdown-renderer"
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
 import { useI18n } from "vue-i18n"
@@ -51,7 +46,7 @@ const props = defineProps<{
   messageId: string
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToastStore()
 const files = useFilesStore()
 const previews = usePreviewsStore()
@@ -64,6 +59,18 @@ let observer: MutationObserver | undefined
 const mask = useSecretMask()
 const masked = computed(() => mask.value(props.content, HIDDEN))
 const hiding = computed(() => masked.value !== props.content)
+/** GitHub's `> [!NOTE]` alerts become admonitions; while a mask is in effect its stand-in goes back to `*`. */
+const parseOptions = computed<ParseOptions>(() => {
+  const hide = hiding.value
+  void locale.value
+  const title = (kind: AlertKind) => t(`chat.alert.${kind}`)
+  return {
+    postTransformNodes(nodes) {
+      if (hide) reveal(nodes)
+      return githubAlerts(nodes, title)
+    },
+  }
+})
 
 function readTheme(): void {
   isDark.value = document.documentElement.dataset.theme === "dark"
@@ -133,7 +140,7 @@ async function onLinkClick(event: MouseEvent): Promise<void> {
     class="chat-markdown"
     :class="{ dark: isDark }"
     :content="masked"
-    :parse-options="hiding ? REVEAL : undefined"
+    :parse-options="parseOptions"
     :final="final"
     :index-key="messageId"
     :is-dark="isDark"

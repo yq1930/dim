@@ -115,6 +115,15 @@
    Below 1024px it gives a bullet list a margin of its own, so the list's is restated. */
 .chat-markdown { --ms-flow-paragraph-y: .7em; --ms-flow-list-y: .7em; --ms-flow-blockquote-y: .7em; --ms-flow-codeblock-y: 1em; --ms-flow-table-y: 1em; --ms-flow-hr-y: 1.4em; }
 .chat-markdown .list-node { margin-block: var(--ms-flow-list-y); }
+/* GitHub's IMPORTANT alert (markdown-alerts.ts) has no markstream rule. The palette keeps no violet, so it takes the
+   bright lake blue a step stronger than a note's deep blue; markstream's legend sits on the page colour. */
+.chat-markdown .admonition-important { border-color: color-mix(in oklab, var(--primary) 45%, transparent); background-color: color-mix(in oklab, var(--primary) 7%, transparent); }
+.chat-markdown .admonition-important .admonition-legend { color: var(--primary); }
+/* The other four carry markstream's 14px stroke icons; this one draws GitHub's speech bubble the same way. */
+.chat-markdown .admonition-important .admonition-legend::before {
+  content: ""; width: 14px; height: 14px; flex-shrink: 0; background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3Cpath d='M12 7v2'/%3E%3Cpath d='M12 13h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .chat-markdown li > .list-node { margin-block: 0; }
 /* A block's edge margin would stack on top of the row gap, so the first and
    last block sit flush with the row box: the only space between rows is the

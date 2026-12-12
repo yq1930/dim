@@ -246,11 +246,22 @@ async function compactContext(): Promise<void> {
   }
 }
 
-/** The composer's context popover reads the window again and compacts it, where the Session serves those. */
+/** Moves where the main line compacts (`startup.autoCompactWindow`, `"auto"` for the model's window), then reads the window again. */
+async function setContextWindow(tokens: number | "auto"): Promise<void> {
+  const sessionId = props.sessionId
+  await chat.setAutoCompact(sessionId, tokens)
+  if (sessionId === props.sessionId) await readContext()
+}
+
+/** The composer's context popover reads the window again, compacts it and moves its threshold, where the Session serves those. */
 const contextActions = computed<ContextActions | undefined>(() => {
   const methods = view.value?.methods ?? []
   if (!methods.includes("session.context.usage")) return undefined
-  return { refresh: readContext, compact: methods.includes("session.context.compact") ? compactContext : undefined }
+  return {
+    refresh: readContext,
+    compact: methods.includes("session.context.compact") ? compactContext : undefined,
+    setWindow: connection.supports("session.model.update") ? setContextWindow : undefined,
+  }
 })
 
 // A turn that completes while this Session is shown asks for the message the user would send next,

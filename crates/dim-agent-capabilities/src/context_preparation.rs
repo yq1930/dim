@@ -367,6 +367,10 @@ pub struct ContextUsage {
     /// `estimated_input_tokens` split by what the request carries; the shares
     /// sum to it.
     pub parts: Vec<ContextPart>,
+    /// The window `threshold_tokens` counts against when the Session set one
+    /// (`startup.autoCompactWindow`); absent, it follows `context_window`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_compact_window: Option<u64>,
 }
 
 /// What a share of the estimated input carries: the system prompt, the
@@ -644,6 +648,7 @@ impl ContextPreparation {
                     estimated_input_tokens: input,
                     baseline_source: BaselineSource::ProviderBaseline,
                     parts: context_parts(&request, model.as_ref(), input),
+                    auto_compact_window: model.auto_compact_window(),
                 });
             }
         }
@@ -670,6 +675,7 @@ impl ContextPreparation {
             estimated_input_tokens: estimate.input,
             baseline_source: estimate.source,
             parts: context_parts(&request, model.as_ref(), estimate.input),
+            auto_compact_window: model.auto_compact_window(),
         })
     }
     /// The last provider measurement plus the messages written after it, when

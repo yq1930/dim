@@ -759,6 +759,11 @@ pub trait ContextModel: Send + Sync + 'static {
     fn output_tokens(&self) -> f64;
     fn threshold_tokens(&self) -> f64;
     fn count_tokens(&self, request: &ModelRequest) -> f64;
+    /// The window compaction counts against when the request declares one
+    /// (`startup.autoCompactWindow`); `None` follows `context_window`.
+    fn auto_compact_window(&self) -> Option<u64> {
+        None
+    }
 }
 /// A strategy's diagnostics: its model calls, their summed usage and its own
 /// record.

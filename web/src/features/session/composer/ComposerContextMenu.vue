@@ -1,14 +1,16 @@
 <script lang="ts">
-/** What the context popover does besides show the reading: read the window again, and compact the Session now. */
+/** What the context popover does besides show the reading: read the window again, compact the Session now, and move where it compacts. */
 export type ContextActions = {
   refresh: () => Promise<void>
   /** Absent where the Session cannot compact. */
   compact?: () => Promise<void>
+  /** Has the Session compact as if the model's window were `tokens`, or the model's own with `"auto"`; absent where it cannot change that. */
+  setWindow?: (tokens: number | "auto") => Promise<void>
 }
 </script>
 
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, nextTick, ref, useId } from "vue"
 import { useI18n } from "vue-i18n"
 import { RefreshCw } from "lucide-vue-next"
 import type { ContextPartKind, ContextUsage } from "../../../rpc/protocol"
@@ -17,7 +19,8 @@ import { formatTokens } from "./usage-format"
 /**
  * The composer's context dial and, opened from it as Claude Code's, what fills the window: the share
  * used, a bar and list of its parts (`session.context.usage` `parts`), the autocompact buffer and free
- * space, and what is left before auto-compaction with a button that compacts now.
+ * space, and what is left before auto-compaction with a button that compacts now; below it, as Claude Code's, the
+ * auto-compact threshold: the window the Session compacts against, the model's or a smaller one.
  */
 const props = defineProps<{
   usage: ContextUsage
@@ -29,7 +32,13 @@ const { t } = useI18n()
 const details = ref<HTMLDetailsElement>()
 const loading = ref(false)
 const compacting = ref(false)
+const saving = ref(false)
 const error = ref("")
+const windowId = useId()
+
+/** Windows offered below the model's, largest first; each still leaves `MIN_ROOM` to fill once a reply's allowance is set aside. */
+const WINDOWS = [800_000, 512_000, 400_000, 256_000, 200_000, 160_000, 128_000, 100_000, 64_000]
+const MIN_ROOM = 32_000
 
 const COLORS: Record<ContextPartKind, string> = {
   messages: "var(--info)",
@@ -46,6 +55,14 @@ const ratio = computed(() => Math.min(1, Math.max(0, used.value / size.value)))
 const reserve = computed(() => Math.max(0, size.value - props.usage.thresholdTokens))
 const free = computed(() => Math.max(0, props.usage.thresholdTokens - used.value))
 const parts = computed(() => [...props.usage.parts].sort((left, right) => right.tokens - left.tokens))
+/** The model's window first, then the smaller ones; a window set elsewhere stays listed so the choice shows it. */
+const windowChoices = computed(() => {
+  const current = props.usage.autoCompactWindow
+  const offered = WINDOWS.filter((tokens) => tokens < size.value && tokens - props.usage.outputTokens >= MIN_ROOM)
+  if (current !== undefined && !offered.includes(current)) offered.push(current)
+  return offered.sort((left, right) => right - left)
+})
+const windowValue = computed(() => props.usage.autoCompactWindow === undefined ? "auto" : String(props.usage.autoCompactWindow))
 /** Within a tenth of where auto-compaction starts. */
 const near = computed(() => props.usage.thresholdTokens > 0 && used.value >= props.usage.thresholdTokens * 0.9)
 /** A dial filling with the window, a wedge in a thin circle so it never reads as a spinner; its numbers in the tooltip. */
@@ -92,6 +109,26 @@ async function compact(): Promise<void> {
   }
 }
 
+/** Moves the threshold; the select shows the Session's window again once the reading that follows arrives, or at once on failure. */
+async function chooseWindow(event: Event): Promise<void> {
+  const select = event.target as HTMLSelectElement
+  const run = props.actions?.setWindow
+  const value = select.value
+  if (run !== undefined && !saving.value && value !== windowValue.value) {
+    saving.value = true
+    error.value = ""
+    try {
+      await run(value === "auto" ? "auto" : Number(value))
+    } catch (cause) {
+      error.value = t("context.windowFailed", { message: message(cause) })
+    } finally {
+      saving.value = false
+    }
+  }
+  await nextTick()
+  select.value = windowValue.value
+}
+
 /** Opening reads the window again; during a run the reading waits for its end. */
 function onToggle(): void {
   if (details.value?.open !== true) return
@@ -135,6 +172,16 @@ function dismiss(event: KeyboardEvent): void {
         <span :data-near="near ? '' : undefined">{{ near ? t("context.compactSoon") : t("context.untilCompact", { tokens: formatTokens(free) }) }}</span>
         <button v-if="actions?.compact" type="button" class="ui-button" data-variant="secondary" data-size="sm" :disabled="running" :aria-busy="compacting" @click="compact">{{ t(compacting ? "context.compacting" : "context.compact") }}</button>
       </footer>
+      <template v-if="actions?.setWindow">
+        <div class="context-window">
+          <label :for="windowId">{{ t("context.window") }}</label>
+          <select :id="windowId" class="ui-field" data-size="sm" :value="windowValue" :aria-busy="saving" :aria-describedby="`${windowId}-note`" @change="chooseWindow">
+            <option value="auto">{{ t("context.windowModel", { size: formatTokens(size) }) }}</option>
+            <option v-for="tokens in windowChoices" :key="tokens" :value="String(tokens)">{{ formatTokens(tokens) }}</option>
+          </select>
+        </div>
+        <p :id="`${windowId}-note`" class="context-window-note">{{ t("context.windowNote") }}</p>
+      </template>
       <p v-if="error" class="context-note" role="alert">{{ error }}</p>
       <p v-else-if="running" class="context-note">{{ t("context.refreshAfterTurn") }}</p>
     </div>
@@ -167,5 +214,8 @@ function dismiss(event: KeyboardEvent): void {
 .context-compact { display: flex; min-height: var(--control-sm); align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-sm); }
 .context-compact > span[data-near] { color: var(--danger); }
 .context-compact > .ui-button { flex: none; }
+.context-window { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-2); color: var(--fg-2); font-size: var(--text-sm); }
+.context-window select { width: auto; max-width: 62%; flex: none; }
+.context-window-note { margin: var(--space-1) 0 0; color: var(--muted-foreground); font-size: var(--text-xs); }
 .context-note { margin: var(--space-2) 0 0; color: var(--muted-foreground); font-size: var(--text-xs); }
 </style>

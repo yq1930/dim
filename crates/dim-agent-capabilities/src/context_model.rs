@@ -94,6 +94,9 @@ impl ContextModel for WindowFacts {
             threshold.min((window as f64 - self.output_tokens).max(0.))
         })
     }
+    fn auto_compact_window(&self) -> Option<u64> {
+        self.auto_compact_window
+    }
     fn count_tokens(&self, request: &ModelRequest) -> f64 {
         let mut bytes = size(&request.system) + size(&request.tools);
         let mut images = 0.;

@@ -74,6 +74,7 @@ or Session-wide route cache. All resources register cleanup before use and start
 | Requesting branch's public Permission state | Sample a new member's creation policy |
 | Member branch Dispatcher | Consume the member's own `approval/request`, `approval/respond` and `approval/cancelled` facts in order; no initial pending replay or Session-wide observation loop |
 | Member Approval's respond operation | Answer the original request at decision time; a stale identity answers `Unknown`/`Cancelled`; no direct modification of Approval state |
+| Member Approval's end operation | End an original request nobody answered, with the reason the member's call reports (§5); a stale identity answers `Unknown` |
 | Branch Timeline and Dispatcher | Consume delegation, submitted-input and decision-tool facts in order |
 | Session/branch input and input withdrawal | Deliver final request content and retire unapplied requests |
 | ToolRegistry, PromptRegistry guide entries and Session method registry | Publish decision tools, the producer-owned `dim-agent-approval` input guide and the detail query below |
@@ -189,7 +190,7 @@ clear unavailable reason. Role controls declarations; `interactive` does not alt
 | Tool | Input | Risk | Effect |
 | --- | --- | --- | --- |
 | `member_approval_allow` | `{approvalId: string}` | Unclassified (no new risk category) | Answer the bound member request with allow once after ordinary leader admission |
-| `member_approval_reject` | `{approvalId: string}` | `session` | Answer that request with deny |
+| `member_approval_reject` | `{approvalId: string}` | `session` | End that request as rejected by the leader |
 
 With standard policies and no explicit tool overrides, read-only denies allow; workspace-write
 asks the user; full-access allows it automatically. Reject is available under each preset.
@@ -217,10 +218,23 @@ the wrong type cannot create a route or change its target. The read method appli
 boundary validation to its identity fields.
 
 A leader admission denial or a cancelled allow call must not leave the member suspended. Once the
-owning Collaboration branch consumes that terminal tool result, it attempts deny on the original
-pending request and retires the route. This cleanup is the owner's safe settlement, not a new model
+owning Collaboration branch consumes that terminal tool result, it settles the original pending
+request and retires the route. This cleanup is the owner's safe settlement, not a new model
 action. A failed respond with an uncertain outcome is reconciled against live pending state before
 any retry; never infer an accepted allow from a transport error.
+
+Only the user's own denial reaches the member as a denial by the user. Every other end is the
+member Approval's `end` with the reason its call reports, so the member's model and its readers see
+who declined the action and need not wait for an answer that will not come. These texts are protocol
+([Collaboration §1](plugins/Collaboration.md#1-model-facing-texts)):
+
+| How the ask ended | The member's call reports |
+| --- | --- |
+| The user denied the leader's allow call | `Tool execution denied by user` (an `approval/respond` deny) |
+| The leader called `member_approval_reject` | `Tool execution rejected by the team leader` |
+| The consuming leader turn ended, was stopped or withdrew the input without a decision | `Tool execution not approved: the team leader did not decide` |
+| The leader's allow call failed otherwise (its own policy, a hook, the cancelled approval of that call) | `Tool execution not approved: the team leader's approval failed: ` followed by that call's error |
+| No leader can decide it: no live assignment or destination, a non-interactive leader, decision tools not mounted, the request input could not be submitted, the assignment was cancelled, closed or settled, or the leader branch unloaded | `Tool execution not approved: no team leader can decide it` |
 
 The same owner registers read-only Session method `session.collaboration.approval.get`:
 
@@ -254,7 +268,7 @@ cannot reopen it. It uses the [existing notice contract](appserver/session-notic
 | Member answers/cancels before leader decision | Retire route and withdraw its input if still held. A later decision returns `not_pending` |
 | Original request ends while user prompt is open | The terminal notice retires the client prompt; detail lookup also returns `ended`; the client denies the still-pending leader wrapper. A late allow cannot target a different request |
 | Input was already applied | Do not delete adopted context or stop unrelated leader work. The old input remains history; decision tools check live status and return `not_pending` |
-| Leader rejects or declines to decide | Reject tool answers deny. If the leader turn that consumed the request ends with that ask unanswered, deny it; do not wait indefinitely for a model decision |
+| Leader rejects or declines to decide | Reject tool ends the ask as rejected by the leader. If the leader turn that consumed the request ends with that ask unanswered, end it as undecided (§5); do not wait indefinitely for a model decision |
 | Leader turn ends before request input is adopted | A still-pending driving input follows normal InputQueue scheduling; it can start the next turn. Applying an input just before the previous turn ends does not bind it to that turn; only `input/consumed` binds its decision turn. An interrupted branch instead withdraws it and denies the request |
 | Leader stop/branch end or delegation cancel/close/result | A turn stop closes admission and retires routes only for the requests it covers: the interrupted turn's undelivered operations. Delivered delegations that keep running retain route admission. Branch end, cancel, close and settlement close admission for their own requests, withdraw unapplied request inputs and deny outstanding original asks before releasing assignment resources. Do not cancel unrelated members or branches |
 | Member stop/close or Approval reload | The member branch consumes its own `approval/respond` or `approval/cancelled` and submits terminal input; the leader consumes it, retiring routes and inputs; no synthetic successful answer |
@@ -262,7 +276,7 @@ cannot reopen it. It uses the [existing notice contract](appserver/session-notic
 | Restart/fork | Old executions and route ids confer no authority. Native Approval performs its own abandoned-request recovery; copied leader facts do not recreate a team or pending decision |
 | Leader detaches / client disconnects | Detach is not Session close. Pending requests remain answerable on another attached client; attach replays leader pending Approval requests and clients query details again |
 | Leader closes while detached member work continues | Existing detached-work contract remains. Pending asks are denied; a member branch with no live assignment denies later asks instead of forwarding to a dead leader |
-| Leader cannot decide (`interactive: false` or decision tools not mounted) | Before denying, send an ordinary leader message to the original member branch explaining the specific cause; create no driving leader approval input |
+| Leader cannot decide (`interactive: false` or decision tools not mounted) | Before ending the ask, send an ordinary leader message to the original member branch explaining the specific cause; create no driving leader approval input |
 | Headless `dimcode exec` needs leader approval | Existing client denies it, stops/settles and exits 3; cancellation settles the member ask. No unattended allow fallback |
 
 A definitively failed input submission denies the original ask; an uncertain reply is looked up
@@ -284,9 +298,10 @@ page and generated assembly/catalog only if the actual dependencies change.
 | CLI clients | Present trusted member details and only once/reject controls for the wrapper; defined in [CLI contract](cli-commands.md#subagent-tool-approval). Generic raw tool-input display lacks the member action, hence the read method |
 | Web and ACP clients | Use the same detail query before offering a member-allow answer; [client contract](clients.md#member-tool-approval) owns their projection |
 | ExternalAgent | Supply/retire provider asks through this route and answer only once, using its [existing requirement](plugins/ExternalAgent.md#93-member-approval-route-accepts-provider-asks); no native policy inheritance is imposed on an external process |
+| Approval | `end(approvalId, reason)`: end a pending request nobody answered, record `approval/cancelled` with the reason and fail the waiting call with it ([Permission](../architecture/rust-agent/plugins/Permission.md#approval)). Without it every unanswered ask read as the user's denial (§5) |
 
-No infrastructure change is required. Existing idempotent branch input, ordered dispatch, public
-Permission state, Approval respond, input withdrawal and named method registration suffice.
+No other infrastructure change is required. Existing idempotent branch input, ordered dispatch, public
+Permission state, Approval respond and end, input withdrawal and named method registration suffice.
 A decision calls the member branch's public Approval.respond at answer time; that is an existing
 public service call, not a new cross-branch dependency or ownership. No `before` hook, generic
 approval router or new host port is needed.
@@ -329,7 +344,8 @@ Observable flow verification accompanying implementation must cover:
    first-answer races close prompts correctly. Web/ACP preserve the same action information.
 5. Reject, leader admission denial, no model decision, interrupted/cancelled allow, unapplied versus
    applied input, member/delegation end, detached work, reload/restart/fork and non-interactive/headless
-   flows terminate the original wait. Cleanup failure is reported rather than hidden.
+   flows terminate the original wait, and the member's call reports the ending §5 assigns it.
+   Cleanup failure is reported rather than hidden.
 6. Route inputs survive storage roundtrip using the existing event format; uncertain submissions
    deduplicate by submission identity, a decision before request consumption returns `not_pending` without waiting, and no replay
    executes an allow. Copied or forged source blocks create no live authority.

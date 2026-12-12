@@ -182,7 +182,7 @@ session.notice {sessionId, source: "PromptSuggestion", kind: "cleared", data: {t
 | 7 | 该轮没有在途请求；若有，待其预检结束，一个请求同时答复双方 | `accepted: true` |
 | 8 | `main` 已提交的头不会先压缩：`estimatedInputTokens` 加指令的 token 未超过 `thresholdTokens` | `compaction_due` |
 
-运行中的轮次消费的输入（例如 steer）在该轮结束之前到达，不算更新的输入：接受了它的轮次仍然提供建议。
+运行中的轮次消费的输入（例如 steer）在该轮结束之前到达，不算更新的输入：接受了它的轮次仍然提供建议。运行时自行追加的上下文也不算——不带用户内容的 `append` 输入，例如客户端连接快照、随轮次失效的规则——它不驱动轮次，也不是对所提供那一轮的回应；它的 `input/message` 与 `input/applied` 都不会拒绝该轮或清除提示。
 
 未采用计数：显示后被清除而未采用记一次；连续二十次后该 Session 停止提供并以 `throttled` 答复。计数在一次采用后清零，也在开关由关转为开时清零，因此在 `/settings` 中关闭再开启即可恢复。该暂停有意持续整个 Session：它阻止为不使用建议的用户继续花费请求，而忽略提示的用户通常是在自己输入消息。
 
@@ -198,7 +198,7 @@ session.notice {sessionId, source: "PromptSuggestion", kind: "cleared", data: {t
 
 | 触发 | 清除原因 |
 | --- | --- |
-| 新输入（`input/message`、`input/applied`） | `new_input` |
+| 新输入（`input/message`、`input/applied`），运行时追加的上下文除外 | `new_input` |
 | 轮次开始 | `turn_started` |
 | `session.suggestion.respond {action: dismiss}` | `dismissed` |
 | `session.suggestion.respond {action: accept}` | `accepted` |

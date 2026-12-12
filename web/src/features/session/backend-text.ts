@@ -18,6 +18,9 @@ const RULES = new Map<string, string>([
   ["It only reads files in the workspace", "backend.rule.readOnly"],
   ["Auto mode could not check this call", "backend.autoUnchecked"],
   ["Tool execution denied by user", "backend.deniedByUser"],
+  ["Tool execution rejected by the team leader", "backend.leaderRejected"],
+  ["Tool execution not approved: the team leader did not decide", "backend.leaderUndecided"],
+  ["Tool execution not approved: no team leader can decide it", "backend.noLeader"],
   ["No one is available to answer questions in this session. Proceed without asking.", "backend.noOneToAsk"],
   ["The question was cancelled before the user answered.", "backend.questionCancelled"],
   ["User declined to answer. Proceed without these answers.", "backend.questionDeclined"],
@@ -60,6 +63,7 @@ const FORMS: Array<[RegExp, (t: Translate, parts: string[]) => string]> = [
   [/^Auto review: ([\s\S]+)$/u, (t, [reason = ""]) => t("backend.autoReview", { reason: localizeBackendText(t, reason) })],
   // The line after the reason tells the model what to do next; the operator reads the block alone.
   [/^Auto mode blocked this call\. Reason: ([\s\S]+)\nFind another way within the user's request, or stop and tell the user what you need\.$/u, (t, [reason = ""]) => t("backend.autoBlocked", { reason: localizeBackendText(t, reason) })],
+  [/^Tool execution not approved: the team leader's approval failed: ([\s\S]+)$/u, (t, [reason = ""]) => t("backend.leaderApprovalFailed", { reason: localizeBackendText(t, reason) })],
   [/^Writing outside the session workspace requires approval: ([\s\S]+)$/u, (t, [path = ""]) => t("backend.writeOutside", { path })],
   [/^Reading outside the session workspace requires approval, which a read of several paths cannot ask for: ([\s\S]+)\. Read that file with its own read call\.$/u, (t, [path = ""]) => t("backend.readOutsideBatch", { path })],
   [/^Reading outside the session workspace requires approval: ([\s\S]+)$/u, (t, [path = ""]) => t("backend.readOutside", { path })],

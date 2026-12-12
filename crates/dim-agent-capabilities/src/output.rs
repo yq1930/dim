@@ -90,6 +90,40 @@ pub(crate) fn closure(
     })
 }
 
+/// The failure of a conversation reply that finished its turn with neither
+/// non-whitespace text nor a tool call: the provider called it a success, but
+/// the turn would end in silence. Only the conversation's own requests read
+/// their output here; titles, suggestions, compaction and review keep their
+/// replies as they are.
+pub const EMPTY_REPLY: &str = "Model reply had no text and no tool call";
+
+fn empty_reply() -> HostError {
+    HostError::Failed {
+        message: EMPTY_REPLY.into(),
+        budget: None,
+        kind: HostErrorKind::Other,
+        model: Some(Box::new(ModelFailureFacts {
+            origin: ModelFailureOrigin::StreamEvent,
+            error_type: Some(ModelFailureFacts::EMPTY_REPLY.into()),
+            message: Some(EMPTY_REPLY.into()),
+            request_id: None,
+            transient: false,
+            retry_after: None,
+        })),
+        presentation: None,
+    }
+}
+
+/// Whether a reply's complete content holds neither non-whitespace text nor a
+/// tool call.
+fn silent(content: &[MessagePart]) -> bool {
+    !content.iter().any(|part| match part {
+        MessagePart::Text { text, .. } => !text.trim().is_empty(),
+        MessagePart::ToolUse { .. } => true,
+        _ => false,
+    })
+}
+
 /// What one request committed to the Timeline, and its progress: received
 /// output not committed yet.
 pub(crate) struct Output {
@@ -234,6 +268,13 @@ impl Output {
                 *progress = ModelProgress::default();
             }
         });
+    }
+    /// Whether the request committed none of its output (text, thinking or a
+    /// tool call), so another attempt repeats nothing a reader saw.
+    fn committed_nothing(&self) -> bool {
+        self.committed_text.is_empty()
+            && self.committed_thinking.is_empty()
+            && self.started.is_empty()
     }
     /// Visible output arrived; a request replaced by a steer stops here.
     fn receive(&self) -> Result<(), HostError> {
@@ -515,13 +556,18 @@ pub(crate) async fn consume_output(
     }
     // A reply cut off before any output is retried like a lost connection;
     // one that streamed output keeps its failure (the turn's Retry covers it).
+    // So is an empty reply that committed nothing: all it handed on is its
+    // usage, which another attempt records again as the request it is.
     if let Err(HostError::Failed {
         model: Some(facts), ..
     }) = &mut result
-        && *replay_safe
-        && facts.truncated()
     {
-        facts.transient = true;
+        if *replay_safe && facts.truncated() {
+            facts.transient = true;
+        } else if facts.empty_reply() && output.committed_nothing() {
+            facts.transient = true;
+            *replay_safe = true;
+        }
     }
     result
 }
@@ -674,6 +720,11 @@ async fn parse_output(
                 output.tool_use(call)?;
             }
             ModelChunk::Content(content) => {
+                // Complete content closes the reply before its stop, so an
+                // empty one fails here, before it is committed.
+                if output.started.is_empty() && silent(&content) {
+                    return Err(empty_reply());
+                }
                 output.receive()?;
                 output.content(content)?;
                 content_seen = true;
@@ -714,6 +765,9 @@ async fn parse_output(
                     ));
                 }
                 output.flush_text()?;
+                if output.started.is_empty() && output.committed_text.trim().is_empty() {
+                    return Err(empty_reply());
+                }
                 finish = Some(match reason {
                     ModelStopReason::EndTurn => FinishReason::EndTurn,
                     ModelStopReason::ToolUse => FinishReason::ToolUse,

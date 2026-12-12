@@ -28,7 +28,7 @@ use dim_agent_runtime::{
     SessionLifecycle,
 };
 use dim_agent_types::{
-    EventKind, Message, MessageContent, MessagePart, ModelRequest, Role, TurnOutcome,
+    EventKind, InputMode, Message, MessageContent, MessagePart, ModelRequest, Role, TurnOutcome,
 };
 use futures_util::StreamExt;
 use rutis::Ctx;
@@ -773,6 +773,13 @@ impl Part {
                     state.content = Some((data.request_id.clone(), data.content.clone()));
                 }
             }
+            // Context the runtime appends on its own, such as a client
+            // connecting or a rule expiring with the turn, is an append
+            // without user content: it drives no turn and is no reply to
+            // the turn, so the suggestion stays current.
+            EventKind::InputMessage(data)
+                if data.user.is_none() && data.effective_mode() == InputMode::Append => {}
+            EventKind::InputApplied(data) if data.mode == Some(InputMode::Append) => {}
             EventKind::InputMessage(_) | EventKind::InputApplied(_) => {
                 // Input the running turn consumes, such as a steer,
                 // arrives before the turn's end; only input after that

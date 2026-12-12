@@ -45,9 +45,17 @@ impl ModelFailureFacts {
     /// itself: the conversation's own requests retry it while nothing was
     /// streamed, side requests do not.
     pub const TRUNCATED: &'static str = "dim_truncated_reply";
+    /// The `error_type` of a conversation reply that finished its turn with
+    /// neither text nor a tool call. Not transient by itself: the request is
+    /// retried while the attempt committed none of its output.
+    pub const EMPTY_REPLY: &'static str = "dim_empty_reply";
 
     pub fn truncated(&self) -> bool {
         self.error_type.as_deref() == Some(Self::TRUNCATED)
+    }
+
+    pub fn empty_reply(&self) -> bool {
+        self.error_type.as_deref() == Some(Self::EMPTY_REPLY)
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]

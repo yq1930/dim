@@ -4929,6 +4929,19 @@ impl ToolDriver for MemberApprovalTools {
     }
 }
 
+/// The text of the leader's latest member result.
+async fn last_report(session: &Session) -> String {
+    events(session)
+        .await
+        .iter()
+        .rev()
+        .find_map(|event| match &event.kind {
+            EventKind::CollaborationResult(data) => Some(data.text.clone()),
+            _ => None,
+        })
+        .unwrap()
+}
+
 async fn approval_team(runs: Arc<AtomicUsize>) -> (RunningServer, Agent) {
     let mut builder = AgentBuilder::new(AgentConfig::default());
     defaults::install(&mut builder);
@@ -5241,6 +5254,10 @@ async fn member_tool_approval_reviews_the_original_action_and_settles_cancelled_
             if !ended_member { assert_ok(&response); }
             returned(&mut client, lead, &leader, index + 1).await;
             assert_eq!(runs.load(Ordering::SeqCst), 1);
+            if decision == "deny" {
+                let report = last_report(&leader).await;
+                assert!(report.contains("Tool result: Tool execution denied by user"), "the user's denial of the leader's allow reaches the member as the user's: {report}");
+            }
             let route = detail["result"]["approvalId"].as_str().unwrap();
             let timeline = events(&leader).await;
             let request_input = timeline.iter().find(|event| matches!(&event.kind,
@@ -5281,23 +5298,22 @@ async fn member_tool_approval_reviews_the_original_action_and_settles_cancelled_
         }).await;
         leader.idle(&child).await.unwrap();
         assert_eq!(runs.load(Ordering::SeqCst), 2);
-        for (offset, (preset, prompt, expected)) in [
-            ("full-access", "tool:danger {\"command\":\"once under full access\"}", 3),
-            ("read-only", "tool:danger {\"command\":\"denied by leader policy\"}", 3),
-            ("read-only", "tool:danger {\"reject\":true}", 3),
-            ("full-access", "tool:danger {\"noDecision\":true}", 3),
+        // The member's call reports how its ask ended, never a denial the
+        // user did not give (subagent tool approval §5).
+        for (offset, (preset, prompt, expected, reported)) in [
+            ("full-access", "tool:danger {\"command\":\"once under full access\"}", 3, "Tool result: Action executed"),
+            ("read-only", "tool:danger {\"command\":\"denied by leader policy\"}", 3, "Tool result: Tool execution not approved: the team leader's approval failed: Tool `member_approval_allow` is not allowed by the read-only preset"),
+            ("read-only", "tool:danger {\"reject\":true}", 3, "Tool result: Tool execution rejected by the team leader"),
+            ("full-access", "tool:danger {\"noDecision\":true}", 3, "Tool result: Tool execution not approved: the team leader did not decide"),
         ].into_iter().enumerate() {
             let state = leader.get::<dim_agent_capabilities::permission::PermissionState>("main").unwrap().unwrap();
             leader.service::<dim_agent_capabilities::permission::Permission>("main").unwrap().update(state.version, serde_json::from_value(json!({"preset":preset,"allowedTools":["agent"]})).unwrap()).await.unwrap();
             say(&mut client, lead, tool(json!({"action":"request","agentId":agent_id,"sessionId":member_id,"prompt":prompt})), "queue").await;
             returned(&mut client, lead, &leader, offset + 6).await;
             assert_eq!(runs.load(Ordering::SeqCst), expected, "preset={preset}, prompt={prompt}, leader events={:?}", events(&leader).await);
+            let report = last_report(&leader).await;
+            assert!(report.contains(reported), "preset={preset}, prompt={prompt}: {report}");
         }
-        let unanswered = events(&leader).await.iter().rev().find_map(|event| match &event.kind {
-            EventKind::CollaborationResult(data) => Some(data.text.clone()),
-            _ => None,
-        }).unwrap();
-        assert!(unanswered.contains("denied"), "ending the consuming turn without a decision denies the original member ask: {unanswered}");
         let state = leader.get::<dim_agent_capabilities::permission::PermissionState>("main").unwrap().unwrap();
         leader.service::<dim_agent_capabilities::permission::Permission>("main").unwrap().update(state.version, serde_json::from_value(json!({"preset":"workspace-write","allowedTools":["agent"]})).unwrap()).await.unwrap();
         say(&mut client, lead, tool(json!({"action":"request","agentId":agent_id,"sessionId":member_id,"prompt":"tool:danger {\"command\":\"must not run after reload\"}"})), "queue").await;

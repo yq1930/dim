@@ -1,11 +1,60 @@
 use super::*;
 use dim_agent_capabilities::{
-    approval::{Approval, ApprovalRespondError},
+    approval::{Approval, ApprovalRespondError, DENIED_BY_USER},
     input_queue::InputQueue,
     methods::{Interruption, MethodDecl, RpcError, SessionMethods, params, reply},
     session_broadcast::{SessionNotice, notify},
 };
 use sha2::{Digest, Sha256};
+
+/// What a member's call reports when its forwarded ask ends without the
+/// user's own answer. Protocol (Collaboration §1): the member's model reads
+/// that the action did not run and who declined it, rather than a denial the
+/// user never gave.
+const LEADER_REJECTED: &str = "Tool execution rejected by the team leader";
+pub(super) const LEADER_UNDECIDED: &str =
+    "Tool execution not approved: the team leader did not decide";
+const NO_LEADER: &str = "Tool execution not approved: no team leader can decide it";
+/// Followed by the error of the leader's own approval call.
+const LEADER_FAILED: &str = "Tool execution not approved: the team leader's approval failed: ";
+
+/// How retiring a route settles the member's ask that is still pending.
+#[derive(Clone)]
+pub(super) enum Ending {
+    /// The user denied the leader's approval call: the member's call reports
+    /// the user's denial.
+    UserDenied,
+    /// No one answered; the member's call fails with this text.
+    Unanswered(String),
+}
+
+impl Ending {
+    pub(super) fn unanswered(reason: &str) -> Self {
+        Self::Unanswered(reason.into())
+    }
+
+    /// The ending of a route whose approval call the leader branch answered
+    /// with an error: the user's denial, or a refusal or failure of the
+    /// leader's own.
+    fn failed_call(result: &ToolResult) -> Self {
+        let text = match &result.content {
+            ToolContent::Text(text) => text.clone(),
+            ToolContent::Blocks(blocks) => blocks
+                .iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        };
+        if text == DENIED_BY_USER {
+            Self::UserDenied
+        } else {
+            Self::Unanswered(format!("{LEADER_FAILED}{text}"))
+        }
+    }
+}
 
 #[derive(Clone)]
 pub(super) struct Route {
@@ -105,13 +154,22 @@ impl CollaborationSession {
         member.service::<Approval>(branch_id).ok()
     }
 
-    async fn deny_member(&self, descriptor: &MemberApprovalDescriptor) {
-        if let Some(approval) =
+    /// Settles the member's original ask with `ending` if it is still pending.
+    async fn settle_member(&self, descriptor: &MemberApprovalDescriptor, ending: &Ending) {
+        let Some(approval) =
             self.member_approval(&descriptor.member.session_id, &descriptor.member.branch_id)
-        {
-            let _ = approval
-                .respond(&descriptor.request_id, ApprovalDecision::Deny)
-                .await;
+        else {
+            return;
+        };
+        match ending {
+            Ending::UserDenied => {
+                let _ = approval
+                    .respond(&descriptor.request_id, ApprovalDecision::Deny)
+                    .await;
+            }
+            Ending::Unanswered(reason) => {
+                let _ = approval.end(&descriptor.request_id, reason);
+            }
         }
     }
 
@@ -172,17 +230,17 @@ impl CollaborationSession {
             .map(|relation| relation.leader.clone())
             .and_then(|id| self.collaboration.index.session(&id));
         let Some((_, leader)) = leader else {
-            self.deny(branch_id, &request.approval_id);
+            self.end_ask(branch_id, &request.approval_id);
             return;
         };
         let Some(leader_service) = leader.session_service::<CollaborationSession>().ok() else {
-            self.deny(branch_id, &request.approval_id);
+            self.end_ask(branch_id, &request.approval_id);
             return;
         };
         let Some((leader_branch, delegation_id, agent_id)) =
             leader_service.approval_destination(&self.session_id)
         else {
-            self.deny(branch_id, &request.approval_id);
+            self.end_ask(branch_id, &request.approval_id);
             return;
         };
         if !leader_service.interactive || !leader_service.approval_tools {
@@ -206,7 +264,7 @@ impl CollaborationSession {
                         let _ = member.input(input, &branch_id).await;
                     }
                 }
-                owner.deny(&branch_id, &request_id);
+                owner.end_ask(&branch_id, &request_id);
             });
             return;
         }
@@ -244,7 +302,7 @@ impl CollaborationSession {
             if !matches!(committed, Ok(ref event) if matches!(&event.kind, EventKind::InputMessage(data) if data == &input))
             {
                 owner.end_approval(&branch_id, &source.descriptor.request_id);
-                owner.deny(&branch_id, &source.descriptor.request_id);
+                owner.end_ask(&branch_id, &source.descriptor.request_id);
                 return;
             }
             tokio::select! {
@@ -264,7 +322,8 @@ impl CollaborationSession {
         }
     }
 
-    fn deny(self: &Arc<Self>, branch_id: &str, approval_id: &str) {
+    /// Ends one of this member branch's own asks that no leader can decide.
+    fn end_ask(self: &Arc<Self>, branch_id: &str, approval_id: &str) {
         let tasks = {
             let state = self.state.lock().unwrap();
             state
@@ -284,7 +343,7 @@ impl CollaborationSession {
                 .get(&branch_id)
                 .and_then(|branch| branch.service::<Approval>())
             {
-                let _ = approval.respond(&approval_id, ApprovalDecision::Deny).await;
+                let _ = approval.end(&approval_id, NO_LEADER);
             }
         });
     }
@@ -327,7 +386,7 @@ impl CollaborationSession {
             .collect()
     }
 
-    async fn retire_route(&self, branch_id: &str, route: &Route) {
+    async fn retire_route(&self, branch_id: &str, route: &Route, ending: &Ending) {
         let (ctx, dispatcher) = {
             let state = self.state.lock().unwrap();
             let Some(branch) = state.branches.get(branch_id) else {
@@ -348,7 +407,7 @@ impl CollaborationSession {
                 .expect("member approval notice serializes"),
             },
         );
-        self.deny_member(&route.descriptor).await;
+        self.settle_member(&route.descriptor, ending).await;
         if let Ok(branch) = self.tree.get(branch_id)
             && let Ok(queue) = branch.service::<InputQueue>()
             && let Err(error) = queue
@@ -366,7 +425,12 @@ impl CollaborationSession {
         }
     }
 
-    pub(super) fn spawn_retire(self: &Arc<Self>, branch_id: &str, routes: Vec<Route>) {
+    pub(super) fn spawn_retire(
+        self: &Arc<Self>,
+        branch_id: &str,
+        routes: Vec<Route>,
+        ending: Ending,
+    ) {
         if routes.is_empty() {
             return;
         }
@@ -384,23 +448,27 @@ impl CollaborationSession {
         let branch_id = branch_id.to_owned();
         tasks.spawn(async move {
             for route in routes {
-                owner.retire_route(&branch_id, &route).await;
+                owner.retire_route(&branch_id, &route, &ending).await;
             }
         });
     }
 
+    /// The member's assignment settled: its open asks have no leader left.
     pub(super) async fn retire_member_approvals(&self, branch_id: &str, member: &str) {
         let routes = self.take_routes(branch_id, |route| {
             route.descriptor.member.session_id == member
         });
+        let ending = Ending::unanswered(NO_LEADER);
         for route in routes {
-            self.retire_route(branch_id, &route).await;
+            self.retire_route(branch_id, &route, &ending).await;
         }
     }
 
+    /// The leader branch is unloading: no asks it holds can be decided.
     pub(super) async fn retire_branch_approvals(&self, branch_id: &str) {
+        let ending = Ending::unanswered(NO_LEADER);
         for route in self.take_routes(branch_id, |_| true) {
-            self.retire_route(branch_id, &route).await;
+            self.retire_route(branch_id, &route, &ending).await;
         }
     }
 
@@ -435,11 +503,13 @@ impl CollaborationSession {
                             )
                             .await;
                     }
-                    owner.deny_member(&source.descriptor).await;
+                    owner
+                        .settle_member(&source.descriptor, &Ending::unanswered(NO_LEADER))
+                        .await;
                 });
             }
         }
-        let mut retired: Vec<(String, Route)> = Vec::new();
+        let mut retired: Vec<(String, Route, Ending)> = Vec::new();
         {
             let mut state = self.state.lock().unwrap();
             if let Some((member, agent_id)) = match &event.kind {
@@ -467,7 +537,7 @@ impl CollaborationSession {
                         .collect::<Vec<_>>();
                     for id in ids {
                         if let Some(route) = branch.approvals.remove(&id) {
-                            retired.push((owner.clone(), route));
+                            retired.push((owner.clone(), route, Ending::unanswered(NO_LEADER)));
                         }
                     }
                 }
@@ -475,7 +545,8 @@ impl CollaborationSession {
             let Some(branch) = state.branches.get_mut(branch_id) else {
                 return;
             };
-            let mut removed = Vec::new();
+            let undecided = || Ending::unanswered(LEADER_UNDECIDED);
+            let mut removed: Vec<(String, Ending)> = Vec::new();
             match &event.kind {
                 EventKind::InputMessage(data) => {
                     if let Some(route) = committed {
@@ -487,7 +558,7 @@ impl CollaborationSession {
                             .get(&source.approval_id)
                             .is_some_and(|route| route.descriptor == source.descriptor)
                     {
-                        removed.push(source.approval_id);
+                        removed.push((source.approval_id, undecided()));
                     }
                 }
                 EventKind::InputConsumed(data) => {
@@ -503,14 +574,14 @@ impl CollaborationSession {
                         .approvals
                         .iter()
                         .filter(|(_, route)| route.turn_id.as_ref() == Some(&data.turn_id))
-                        .map(|(id, _)| id.clone()),
+                        .map(|(id, _)| (id.clone(), undecided())),
                 ),
                 EventKind::InputDeleted(data) => removed.extend(
                     branch
                         .approvals
                         .iter()
                         .filter(|(_, route)| route.input_id == data.input_id)
-                        .map(|(id, _)| id.clone()),
+                        .map(|(id, _)| (id.clone(), undecided())),
                 ),
                 EventKind::ToolCall(data) => {
                     for call in &data.calls {
@@ -536,21 +607,21 @@ impl CollaborationSession {
                                 .remove(&(batch.clone(), result.call_id.clone()))
                                 && result.result.is_error == Some(true)
                             {
-                                removed.push(id);
+                                removed.push((id, Ending::failed_call(&result.result)));
                             }
                         }
                     }
                 }
                 _ => {}
             }
-            for id in removed {
+            for (id, ending) in removed {
                 if let Some(route) = branch.approvals.remove(&id) {
-                    retired.push((branch_id.to_owned(), route));
+                    retired.push((branch_id.to_owned(), route, ending));
                 }
             }
         }
-        for (owner, route) in retired {
-            self.spawn_retire(&owner, vec![route]);
+        for (owner, route, ending) in retired {
+            self.spawn_retire(&owner, vec![route], ending);
         }
     }
 
@@ -634,11 +705,13 @@ impl ToolHandler for DecisionTool {
                     json!({"code":"not_pending","approvalId":answer.approval_id}),
                 ));
             };
+            let undecided = Ending::unanswered(LEADER_UNDECIDED);
             if cancel.is_cancelled() {
                 let routes = self
                     .session
                     .take_routes(&context.branch_id, |route| route.id == answer.approval_id);
-                self.session.spawn_retire(&context.branch_id, routes);
+                self.session
+                    .spawn_retire(&context.branch_id, routes, undecided);
                 return Err(HostError::Cancelled(
                     "Member approval decision cancelled".into(),
                 ));
@@ -648,15 +721,18 @@ impl ToolHandler for DecisionTool {
             } else {
                 ApprovalDecision::Deny
             };
+            // A rejection is the leader's, not the user's: the member's call
+            // reports who rejected it.
             let result = match self.session.member_approval(
                 &route.descriptor.member.session_id,
                 &route.descriptor.member.branch_id,
             ) {
-                Some(approval) => {
+                Some(approval) if self.allow => {
                     approval
                         .respond(&route.descriptor.request_id, decision)
                         .await
                 }
+                Some(approval) => approval.end(&route.descriptor.request_id, LEADER_REJECTED),
                 None => Err(ApprovalRespondError::Unknown),
             };
             let code = match result {
@@ -669,7 +745,8 @@ impl ToolHandler for DecisionTool {
             let routes = self
                 .session
                 .take_routes(&context.branch_id, |route| route.id == answer.approval_id);
-            self.session.spawn_retire(&context.branch_id, routes);
+            self.session
+                .spawn_retire(&context.branch_id, routes, undecided);
             Ok(success(
                 json!({"code":code,"approvalId":route.id,"target":route.descriptor.member,"decision":decision}),
             ))

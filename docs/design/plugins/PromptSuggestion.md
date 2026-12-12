@@ -182,7 +182,7 @@ The gates of `request`, in order. A refused request answers `{accepted: false, r
 | 7 | No request is in flight for this turn; if one is, it answers for both once that request's preflight settles | `accepted: true` |
 | 8 | `main`'s committed head is not about to compact: `estimatedInputTokens` plus the instruction's tokens does not exceed `thresholdTokens` | `compaction_due` |
 
-Input that the running turn consumes, such as a steer, arrives before that turn's end and does not count as newer input: the turn that took it still offers.
+Input that the running turn consumes, such as a steer, arrives before that turn's end and does not count as newer input: the turn that took it still offers. Nor does context the runtime appends on its own — an `append` input without user content, such as a client-connection snapshot or a rule that expires with the turn — since it drives no turn and is no reply to the offered one; neither its `input/message` nor its `input/applied` refuses the turn or clears an offer.
 
 The unused counter: an offer shown and then cleared without an accept counts once; twenty in a row stop offering in that Session with `throttled`. The count resets on an accept and when the switch is turned on after being off, so turning suggestions off and on in `/settings` resumes them. The pause is Session-long on purpose: it stops spending requests on a user who does not use suggestions, and a user who ignores an offer is usually typing their own message.
 
@@ -198,7 +198,7 @@ Cancellation always keeps the Session's one in-flight slot consistent, and each 
 
 | Trigger | Clearing reason |
 | --- | --- |
-| New input (`input/message`, `input/applied`) | `new_input` |
+| New input (`input/message`, `input/applied`), other than appended runtime context | `new_input` |
 | A turn starts | `turn_started` |
 | `session.suggestion.respond {action: dismiss}` | `dismissed` |
 | `session.suggestion.respond {action: accept}` | `accepted` |

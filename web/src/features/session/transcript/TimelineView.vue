@@ -109,6 +109,13 @@ function incompleteStream(text: string): boolean {
   return text.startsWith("invalid_response_data:") && text.includes("Strict stream: the stream ended without ")
 }
 
+/** A failure the reader knows by a plain heading, its text kept under the details. */
+function failureHeading(text: string): string | undefined {
+  if (incompleteStream(text)) return t("timeline.streamInterrupted")
+  if (text.includes("Model reply had no text and no tool call")) return t("timeline.emptyReply")
+  return undefined
+}
+
 const emptyRows: readonly TimelineRow[] = []
 const settledRows = computed(() => props.transcript?.settled ?? emptyRows)
 const settled = computed(() => groupRows(settledRows.value, view.value))
@@ -568,11 +575,11 @@ onBeforeUnmount(() => {
             <p v-else-if="entry.row.kind === 'source-ended'" class="timeline-line-notice">{{ t("timeline.lineEnded", { id: entry.row.branch }) }}</p>
             <div v-else-if="entry.row.kind === 'error'" class="notice-row error-row">
               <div class="error-heading">
-                <strong v-if="incompleteStream(entry.row.text)" role="alert">{{ t("timeline.streamInterrupted") }}</strong>
+                <strong v-if="failureHeading(entry.row.text) !== undefined" role="alert">{{ failureHeading(entry.row.text) }}</strong>
                 <span v-else role="alert">{{ shown(entry.row.text) }}</span>
                 <button v-if="!running && quotable && entry.row.turnEnd !== undefined && entry.row.turnEnd === continuableTurn" type="button" class="ui-button" data-variant="secondary" data-size="sm" @click="emit('retry')"><RotateCcw aria-hidden="true" />{{ t("timeline.retry") }}</button>
               </div>
-              <details v-if="incompleteStream(entry.row.text)" class="stream-failure-detail">
+              <details v-if="failureHeading(entry.row.text) !== undefined" class="stream-failure-detail">
                 <summary>{{ t("timeline.errorDetails") }}</summary>
                 <p>{{ shown(entry.row.text) }}</p>
               </details>

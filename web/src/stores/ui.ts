@@ -151,6 +151,8 @@ export const useUiStore = defineStore("ui", () => {
   const shortcutsOpen = ref(false)
   /** Whether the Session switcher is open. */
   const switcherOpen = ref(false)
+  /** The tab a link asks the Usage page to show; the page takes it once. */
+  const statsTab = ref<"app" | "plan">()
   /** The Session shown beside the routed one, when the shell is wide enough. */
   const splitSessionId = ref(persisted.splitSessionId)
   const splitAvailable = computed(() => shellWidth.value >= SPLIT_MIN_WIDTH)
@@ -334,7 +336,7 @@ export const useUiStore = defineStore("ui", () => {
     sidebarGroupBy, sidebarSortBy, workspaceOrder,
     sessionGroups, sessionGroupOf, moveToSessionGroup, createSessionGroup, renameSessionGroup, deleteSessionGroup,
     viewingSessionId, unread, viewSession, markUnread, setUnread, splitSessionId, splitAvailable, activePane, openSplit, closeSplit,
-    reviewNotes, addReviewNote, removeReviewNote, clearReviewNotes, composerInsert, requestComposerInsert, composerMenu, requestComposerMenu, interruptRequest, requestInterrupt, shortcutsOpen, switcherOpen,
+    reviewNotes, addReviewNote, removeReviewNote, clearReviewNotes, composerInsert, requestComposerInsert, composerMenu, requestComposerMenu, interruptRequest, requestInterrupt, shortcutsOpen, switcherOpen, statsTab,
     approvalKeyboard,
     requestNewLine, closeNewLine, requestEndLine, closeEndLine, resetSessionTabs,
   }

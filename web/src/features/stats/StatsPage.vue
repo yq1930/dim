@@ -68,6 +68,12 @@ function duration(ms: number | undefined): string {
 function select(next: Tab): void {
   selected.value = next
 }
+// A link elsewhere, as the sidebar's usage popover, opens the page on a tab.
+watch(() => ui.statsTab, (request) => {
+  if (request === undefined) return
+  selected.value = request
+  ui.statsTab = undefined
+}, { immediate: true })
 
 /** Arrow keys move between the tabs, as a tab list's do. */
 function onTabKey(event: KeyboardEvent): void {

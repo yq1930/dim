@@ -7,6 +7,7 @@ import { useConnectionStore } from "../../stores/connection"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import { shortcutText, withKeys } from "../../app/shortcuts"
 import AccountChip from "./AccountChip.vue"
+import UsageMenu from "./UsageMenu.vue"
 import OpenInMenu from "../session/header/OpenInMenu.vue"
 import SidebarWorkspaceGroup from "./SidebarWorkspaceGroup.vue"
 import SidebarSessionRow from "./SidebarSessionRow.vue"
@@ -369,6 +370,7 @@ onBeforeUnmount(clearDrag)
 
     <footer class="sidebar-footer">
       <AccountChip @navigate="$emit('navigate')" />
+      <UsageMenu :session-id="activeSessionId" @navigate="$emit('navigate')" />
     </footer>
   </aside>
   <WorkspaceOpenDialog ref="workspaceDialog" @select="openWorkspace" />

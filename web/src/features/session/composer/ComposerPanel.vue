@@ -5,10 +5,10 @@ import { useI18n } from "vue-i18n"
 import { ArrowUp, FileSearch, FileText, Paperclip, Plus, Square, SquareTerminal, X } from "lucide-vue-next"
 import type { ContextUsage, DraftAttachments, FileCandidate, ModelId, PermissionPreset, PermissionPolicy } from "../../../rpc/protocol"
 import type { ShellMode } from "../../../rpc/shell"
-import { formatTokens } from "./usage-format"
 import { linkMentions } from "../../../mentions"
 import { useModelsStore } from "../../../stores/models"
 import { useSessionsStore } from "../../../stores/sessions"
+import ComposerContextMenu, { type ContextActions } from "./ComposerContextMenu.vue"
 import ComposerModeMenu, { type WorkMode } from "./ComposerModeMenu.vue"
 import ComposerModelMenu from "./ComposerModelMenu.vue"
 import WorkspaceFileDialog from "../../../components/WorkspaceFileDialog.vue"
@@ -71,7 +71,7 @@ const props = withDefaults(defineProps<{
   attachments?: boolean
   /** The Skills a `/` command can reference; the menu lists only built-in commands without it. */
   listSkills?: () => Promise<Array<{ name: string; description: string }>>
-  /** The latest context window reading, shown beside the model. */
+  /** The latest context window reading, shown beside the model as a dial that opens what fills it. */
   contextUsage?: ContextUsage
   /** Plan mode of the line, when it can be switched here; the mode menu offers it beside the presets. */
   planMode?: { active: boolean; toggle: () => void | Promise<void> }
@@ -90,8 +90,8 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   createBranch?: (prompt: string) => Promise<void>
   openLines?: () => void
-  /** Opens the Session's details at its context; the context meter is then a button. */
-  showContext?: () => void
+  /** What the context popover can do besides show the reading. */
+  contextActions?: ContextActions
   /** Session commands the menu lists, each only when given. */
   sessionCommands?: SessionCommands
   /** The line's earlier messages, oldest first, as sent. */
@@ -196,18 +196,8 @@ const { matches, commandMode, open: menuOpen, active: activeIndex, move: moveCom
   ],
   listSkills: () => props.listSkills,
 })
-/** As Claude Code's composer: a dial filling with the window, its numbers in the tooltip. A wedge in a thin circle, so it never reads as a spinner. */
-const contextMeter = computed(() => {
-  const reading = props.contextUsage
-  if (reading === undefined || reading.contextWindow <= 0) return undefined
-  const ratio = Math.min(1, Math.max(0, reading.estimatedInputTokens / reading.contextWindow))
-  const details = { used: formatTokens(reading.estimatedInputTokens), size: formatTokens(reading.contextWindow), percent: Math.round(ratio * 100) }
-  return { ratio, label: reading.thresholdTokens > 0 ? t("composer.contextDetailsCompact", { ...details, threshold: formatTokens(reading.thresholdTokens) }) : t("composer.contextDetails", details) }
-})
-const contextNearLimit = computed(() => {
-  const reading = props.contextUsage
-  return reading !== undefined && reading.thresholdTokens > 0 && reading.estimatedInputTokens >= reading.thresholdTokens * 0.9
-})
+/** As Claude Code's composer: the context window's dial, once there is a reading of it. */
+const contextShown = computed(() => props.contextUsage !== undefined && props.contextUsage.contextWindow > 0)
 /** The stop button stays while a run is under way; a draft then puts the send button beside it, which queues. */
 const showStop = computed(() => props.running && props.stop !== undefined)
 const showSend = computed(() => !showStop.value || text.value.trim() !== "" || !noAttachments.value)
@@ -631,14 +621,12 @@ defineExpose({
       </div>
     </div>
     <span class="sr-only" role="status" aria-live="polite">{{ announcement }}</span>
-    <div v-if="$slots.status || variant !== 'panel' || contextMeter" class="composer-statusbar">
+    <div v-if="$slots.status || variant !== 'panel' || contextShown" class="composer-statusbar">
       <div v-if="$slots.status" class="composer-status-start"><slot name="status" /></div>
-      <div v-if="variant !== 'panel' || contextMeter" class="composer-status-end">
+      <div v-if="variant !== 'panel' || contextShown" class="composer-status-end">
         <ComposerModelMenu v-if="variant !== 'panel'" ref="modelMenu" :model="model" :selectable="modelSelectable" :disabled="changingModel || changingEffort" :effort="reasoningEffort" :effort-selectable="selectEffort !== undefined" @select="onModel" @effort="onEffort" />
         <ComposerModeMenu v-if="workModes.length && variant !== 'panel'" ref="modeMenu" :modes="workModes" :current="workMode" :policy="permission?.policy" :disabled="changingMode" @select="onMode" />
-        <button v-if="contextMeter" type="button" class="ui-icon-button composer-context" data-variant="ghost" data-size="sm" :data-near="contextNearLimit ? '' : undefined" :aria-label="contextMeter.label" v-tooltip="contextMeter.label" :disabled="showContext === undefined" @click="showContext?.()">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" class="context-track" /><circle v-if="contextMeter.ratio > 0" cx="8" cy="8" r="2.75" class="context-fill" :stroke-dasharray="`${contextMeter.ratio * 17.28} 17.28`" transform="rotate(-90 8 8)" /></svg>
-        </button>
+        <ComposerContextMenu v-if="contextShown && contextUsage" :usage="contextUsage" :running="running" :actions="contextActions" />
       </div>
     </div>
   </section>
@@ -649,12 +637,6 @@ defineExpose({
 <style scoped>
 .draft-file-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-status { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
-.composer-context { color: var(--muted-foreground); }
-.composer-context:disabled { opacity: 1; cursor: default; }
-.composer-context svg { width: 16px; height: 16px; fill: none; }
-.composer-context .context-track { stroke: var(--border-strong); stroke-width: 1; }
-.composer-context .context-fill { stroke: currentColor; stroke-width: 5.5; }
-.composer-context[data-near] .context-fill { stroke: var(--danger); }
 .composer-input { display: block; width: 100%; min-width: 0; flex: 1; min-height: 24px; max-height: 300px; resize: none; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-base)/var(--leading-relaxed) var(--font-sans); outline: none; }
 .composer-input::placeholder { color: var(--muted-foreground); }
 .composer-field { position: relative; display: flex; flex: 1; min-width: 0; }

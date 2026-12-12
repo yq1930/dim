@@ -8,6 +8,7 @@ import ConfirmDialog from "../../components/ConfirmDialog.vue"
 import RowActionMenu from "../../components/RowActionMenu.vue"
 import ApprovalPrompt from "./composer/ApprovalPrompt.vue"
 import ComposerPanel from "./composer/ComposerPanel.vue"
+import type { ContextActions } from "./composer/ComposerContextMenu.vue"
 import QueuedInputs from "./composer/QueuedInputs.vue"
 import PlanReview from "./composer/PlanReview.vue"
 import QuestionPrompt from "./composer/QuestionPrompt.vue"
@@ -221,13 +222,36 @@ const listSkills = computed(() => {
   return async () => (await connection.client.call("skills.catalog", { cwd }, readSkills)).entries.filter((skill) => skill.enabled && skill.shadowedBy === undefined)
 })
 watch(() => props.sessionId, () => { contextUsage.value = undefined })
-watch(() => [props.sessionId, view.value?.status, view.value?.running] as const, async ([sessionId, status, running]) => {
+watch(() => [props.sessionId, view.value?.status, view.value?.running] as const, async ([, status, running]) => {
   if (status !== "ready" || running || !view.value?.methods.includes("session.context.usage")) return
   try {
-    const reading = await chat.usage(sessionId)
-    if (sessionId === props.sessionId) contextUsage.value = reading
+    await readContext()
   } catch { /* the meter keeps its last reading; /usage reports the failure */ }
 }, { immediate: true })
+
+/** Reads the main line's context window again, for the Session still shown. */
+async function readContext(): Promise<void> {
+  const sessionId = props.sessionId
+  const reading = await chat.usage(sessionId)
+  if (sessionId === props.sessionId) contextUsage.value = reading
+}
+
+async function compactContext(): Promise<void> {
+  try {
+    const result = await chat.compact(props.sessionId)
+    toast.push({ tone: result.status === "completed" ? "success" : "info", title: t(result.status === "completed" ? "context.compacted" : "context.compactSkipped") })
+    await readContext()
+  } catch (cause) {
+    toast.push({ tone: "danger", title: t("context.compactFailed"), description: cause instanceof Error ? cause.message : String(cause) })
+  }
+}
+
+/** The composer's context popover reads the window again and compacts it, where the Session serves those. */
+const contextActions = computed<ContextActions | undefined>(() => {
+  const methods = view.value?.methods ?? []
+  if (!methods.includes("session.context.usage")) return undefined
+  return { refresh: readContext, compact: methods.includes("session.context.compact") ? compactContext : undefined }
+})
 
 // A turn that completes while this Session is shown asks for the message the user would send next,
 // when the draft is empty and nothing else waits for the user (PromptSuggestion §4.2).
@@ -464,7 +488,7 @@ async function setPermission(preset: PermissionPreset): Promise<void> {
       :session-commands="sessionCommands"
       :list-skills="listSkills"
       :context-usage="contextUsage"
-      :show-context="() => panes.show(sessionId, 'details')"
+      :context-actions="contextActions"
       :plan-mode="planControl"
       :history="sentMessages"
       :shell="shellControl"

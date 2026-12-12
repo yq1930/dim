@@ -1,0 +1,171 @@
+<script lang="ts">
+/** What the context popover does besides show the reading: read the window again, and compact the Session now. */
+export type ContextActions = {
+  refresh: () => Promise<void>
+  /** Absent where the Session cannot compact. */
+  compact?: () => Promise<void>
+}
+</script>
+
+<script setup lang="ts">
+import { computed, ref } from "vue"
+import { useI18n } from "vue-i18n"
+import { RefreshCw } from "lucide-vue-next"
+import type { ContextPartKind, ContextUsage } from "../../../rpc/protocol"
+import { formatTokens } from "./usage-format"
+
+/**
+ * The composer's context dial and, opened from it as Claude Code's, what fills the window: the share
+ * used, a bar and list of its parts (`session.context.usage` `parts`), the autocompact buffer and free
+ * space, and what is left before auto-compaction with a button that compacts now.
+ */
+const props = defineProps<{
+  usage: ContextUsage
+  /** A run is under way: its end reads the window again, and the Session cannot compact until then. */
+  running: boolean
+  actions?: ContextActions
+}>()
+const { t } = useI18n()
+const details = ref<HTMLDetailsElement>()
+const loading = ref(false)
+const compacting = ref(false)
+const error = ref("")
+
+const COLORS: Record<ContextPartKind, string> = {
+  messages: "var(--info)",
+  tools: "var(--warning)",
+  mcpTools: "var(--success)",
+  systemPrompt: "var(--accent-ultra)",
+  instructions: "var(--danger)",
+  skills: "var(--primary)",
+  state: "var(--muted-foreground)",
+}
+const size = computed(() => props.usage.contextWindow)
+const used = computed(() => props.usage.estimatedInputTokens)
+const ratio = computed(() => Math.min(1, Math.max(0, used.value / size.value)))
+const reserve = computed(() => Math.max(0, size.value - props.usage.thresholdTokens))
+const free = computed(() => Math.max(0, props.usage.thresholdTokens - used.value))
+const parts = computed(() => [...props.usage.parts].sort((left, right) => right.tokens - left.tokens))
+/** Within a tenth of where auto-compaction starts. */
+const near = computed(() => props.usage.thresholdTokens > 0 && used.value >= props.usage.thresholdTokens * 0.9)
+/** A dial filling with the window, a wedge in a thin circle so it never reads as a spinner; its numbers in the tooltip. */
+const label = computed(() => {
+  const numbers = { used: formatTokens(used.value), size: formatTokens(size.value), percent: Math.round(ratio.value * 100) }
+  return props.usage.thresholdTokens > 0
+    ? t("composer.contextDetailsCompact", { ...numbers, threshold: formatTokens(props.usage.thresholdTokens) })
+    : t("composer.contextDetails", numbers)
+})
+
+function share(tokens: number): string {
+  if (size.value <= 0) return ""
+  const percent = tokens / size.value * 100
+  if (percent > 0 && percent < 0.1) return "<0.1%"
+  return `${percent.toFixed(1)}%`
+}
+
+function message(cause: unknown): string {
+  return cause instanceof Error && cause.message ? cause.message : String(cause)
+}
+
+async function refresh(): Promise<void> {
+  const actions = props.actions
+  if (actions === undefined || loading.value) return
+  loading.value = true
+  try {
+    await actions.refresh()
+    error.value = ""
+  } catch (cause) {
+    error.value = message(cause)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function compact(): Promise<void> {
+  const run = props.actions?.compact
+  if (run === undefined || compacting.value) return
+  compacting.value = true
+  try {
+    await run()
+  } finally {
+    compacting.value = false
+  }
+}
+
+/** Opening reads the window again; during a run the reading waits for its end. */
+function onToggle(): void {
+  if (details.value?.open !== true) return
+  error.value = ""
+  if (!props.running) void refresh()
+}
+
+/** Escape closes the popover and leaves focus on the dial, so a second Escape is the pane's. */
+function dismiss(event: KeyboardEvent): void {
+  if (details.value?.open !== true) return
+  event.preventDefault()
+  event.stopPropagation()
+  details.value.open = false
+  details.value.querySelector("summary")?.focus()
+}
+</script>
+
+<template>
+  <details ref="details" class="composer-popover context-menu" @toggle="onToggle" @keydown.esc="dismiss">
+    <summary class="ui-icon-button context-dial" data-variant="ghost" data-size="sm" :data-near="near ? '' : undefined" aria-haspopup="dialog" :aria-label="label" v-tooltip="label">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" class="context-track" /><circle v-if="ratio > 0" cx="8" cy="8" r="2.75" class="context-fill" :stroke-dasharray="`${ratio * 17.28} 17.28`" transform="rotate(-90 8 8)" /></svg>
+    </summary>
+    <div class="composer-popover-content is-end ui-popover context-popover" data-width="lg" role="dialog" :aria-label="t('context.title')">
+      <header class="context-heading">
+        <h3>{{ t("context.title") }}</h3>
+        <button v-if="actions" type="button" class="ui-icon-button" data-variant="ghost" data-size="xs" :aria-busy="loading" :aria-label="t('context.refresh')" v-tooltip="t('context.refresh')" @click="refresh"><RefreshCw :class="{ 'is-spinning': loading }" aria-hidden="true" /></button>
+      </header>
+      <p class="context-total"><strong>{{ t("context.used", { percent: share(used) }) }}</strong><span>{{ formatTokens(used) }} / {{ formatTokens(size) }}</span></p>
+      <div class="context-bar" role="img" :aria-label="t('context.used', { percent: share(used) })">
+        <span v-for="part in parts" :key="part.kind" :style="{ width: `${part.tokens / size * 100}%`, background: COLORS[part.kind] }" />
+        <span v-if="parts.length === 0" :style="{ width: `${ratio * 100}%`, background: COLORS.messages }" />
+      </div>
+      <ul class="context-parts" :aria-label="t('context.title')">
+        <li v-for="part in parts" :key="part.kind">
+          <i :style="{ background: COLORS[part.kind] }" aria-hidden="true" /><span>{{ t(`context.part.${part.kind}`) }}</span><small>{{ formatTokens(part.tokens) }}</small><small>{{ share(part.tokens) }}</small>
+        </li>
+        <li class="is-quiet context-reserve"><i aria-hidden="true" /><span>{{ t("context.reserve") }}</span><small>{{ formatTokens(reserve) }}</small><small>{{ share(reserve) }}</small></li>
+        <li class="is-quiet is-free"><i aria-hidden="true" /><span>{{ t("context.free") }}</span><small>{{ formatTokens(free) }}</small><small>{{ share(free) }}</small></li>
+      </ul>
+      <footer class="context-compact">
+        <span :data-near="near ? '' : undefined">{{ near ? t("context.compactSoon") : t("context.untilCompact", { tokens: formatTokens(free) }) }}</span>
+        <button v-if="actions?.compact" type="button" class="ui-button" data-variant="secondary" data-size="sm" :disabled="running" :aria-busy="compacting" @click="compact">{{ t(compacting ? "context.compacting" : "context.compact") }}</button>
+      </footer>
+      <p v-if="error" class="context-note" role="alert">{{ error }}</p>
+      <p v-else-if="running" class="context-note">{{ t("context.refreshAfterTurn") }}</p>
+    </div>
+  </details>
+</template>
+
+<style scoped>
+.context-dial { color: var(--muted-foreground); }
+.context-dial svg { width: 16px; height: 16px; fill: none; }
+.context-dial .context-track { stroke: var(--border-strong); stroke-width: 1; }
+.context-dial .context-fill { stroke: currentColor; stroke-width: 5.5; }
+.context-dial[data-near] .context-fill { stroke: var(--danger); }
+.context-popover { display: grid; max-height: min(520px, 70dvh); overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); }
+.context-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.context-heading h3 { margin: 0; font-size: var(--text-md); font-weight: var(--weight-medium); }
+.context-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--space-2); font-size: var(--text-md); }
+.context-total strong { font-weight: var(--weight-medium); }
+.context-total span { color: var(--muted-foreground); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.context-bar { display: flex; height: 4px; overflow: hidden; border-radius: 3px; background: var(--muted); margin-bottom: var(--space-3); }
+.context-bar > span { height: 100%; flex: none; }
+.context-bar > span + span { border-left: 1px solid var(--card); }
+.context-parts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.context-parts li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3.4em; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.context-parts i { width: 10px; height: 10px; border-radius: 2px; }
+.context-parts li > span { overflow: hidden; color: var(--fg-2); text-overflow: ellipsis; white-space: nowrap; }
+.context-parts small { color: var(--muted-foreground); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: right; }
+.context-parts .context-reserve { margin-top: var(--space-2); }
+.context-parts .is-quiet i { background: var(--border-strong); }
+.context-parts .is-free i { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.context-compact { display: flex; min-height: var(--control-sm); align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-sm); }
+.context-compact > span[data-near] { color: var(--danger); }
+.context-compact > .ui-button { flex: none; }
+.context-note { margin: var(--space-2) 0 0; color: var(--muted-foreground); font-size: var(--text-xs); }
+</style>

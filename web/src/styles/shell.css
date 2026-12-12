@@ -99,7 +99,7 @@
    shared by the grouped and flat sidebars. */
 .reveal-more > svg { transition: transform var(--duration-press) var(--ease-out); }
 .reveal-more > svg[data-open="true"] { transform: rotate(90deg); }
-.sidebar-footer { padding: var(--space-2); }
+.sidebar-footer { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); }
 
 .content-region { display: grid; min-width: 0; min-height: 0; grid-column: 2; overflow: hidden; }
 .main-region { position: relative; display: grid; min-width: 0; min-height: 0; grid-column: 1; grid-row: 1; grid-template-rows: 56px auto minmax(0, 1fr); overflow: hidden; }
